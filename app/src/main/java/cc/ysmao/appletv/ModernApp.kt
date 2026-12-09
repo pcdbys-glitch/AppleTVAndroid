@@ -417,12 +417,12 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     }
 }
 
-@Composable
 private fun formatPlaybackTime(value: Long): String {
     val total = (value / 1000L).coerceAtLeast(0L)
     return "%02d:%02d".format(total / 60L, total % 60L)
 }
 
+@Composable
 private fun ModernPlayer(
     episodes: List<PlayEpisode>,
     initialIndex: Int,
