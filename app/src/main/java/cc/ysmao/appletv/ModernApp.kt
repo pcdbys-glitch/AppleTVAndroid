@@ -5,12 +5,6 @@ import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.WindowManager
 import android.view.ViewGroup
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.JavascriptInterface
-import android.graphics.Color as AndroidColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
@@ -114,7 +112,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.movies) { movie = it }
-                    3 -> ModernDownloads()
+                    3 -> ModernDownloads { episode -> episodes = listOf(episode); episodeIndex = 0 }
                     else -> ModernProfile()
                 }
             }
@@ -127,10 +125,11 @@ private fun ModernPoster(movie: Movie, width: Int = 116, onClick: () -> Unit) {
     Column(Modifier.width(width.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().height((width * 1.43f).dp).clip(RoundedCornerShape(13.dp)).background(ModernRaised)) {
             AsyncImage(posterUrl(movie.vodPic), movie.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (!movie.vodRemarks.isNullOrBlank()) Text(movie.vodRemarks.orEmpty(), color = Color(0xFF20242B),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp)
-                    .background(Color(0xAA000000), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 3.dp),
-                style = MaterialTheme.typography.labelSmall)
+            if (!movie.vodRemarks.isNullOrBlank()) Text(movie.vodRemarks.orEmpty(), color = Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                    .background(Color(0xE6263444), RoundedCornerShape(topStart = 9.dp, bottomEnd = 10.dp))
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(movie.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Medium,
             maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
@@ -163,11 +162,10 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                     Text("APPLE TV", color = Color(0xFF20242B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
                     Text("好内容，随时看", color = ModernMuted)
                 }
-                Icon(Icons.Default.Wifi, contentDescription = null, tint = ModernAccent)
             }
         }
         if (state.movies.isNotEmpty()) item {
-            val featured = state.movies.take(6)
+            val featured = state.movies.sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }.take(6)
             val pager = rememberPagerState(pageCount = { featured.size })
             LaunchedEffect(featured.size) {
                 while (featured.size > 1) {
@@ -208,11 +206,11 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         item {
             ModernSection("正在热播", "热门影视")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(state.movies.take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
+                items(state.movies.sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }.take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
         }
         categories.take(8).forEach { cat ->
-            val group = state.categoryMovies[cat.typeId].orEmpty()
+            val group = state.categoryMovies[cat.typeId].orEmpty().sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
             if (group.isNotEmpty()) item {
                 ModernSection(cat.typeName, "为你挑选", { onCategory(cat) })
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -259,7 +257,7 @@ private fun ModernCategories(
             if (state.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
             else LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                gridItems(state.movies, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
+                gridItems(state.categoryMovies[selected.typeId].orEmpty(), key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
             }
         }
     }
@@ -296,6 +294,8 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     val sources = remember(data.vodPlayFrom, data.vodPlayUrl) { parsePlaySources(data) }
     var sourceIndex by remember(sources) { mutableIntStateOf(0) }
     var expanded by remember(sources, sourceIndex) { mutableStateOf(false) }
+    var selectMode by remember(sources, sourceIndex) { mutableStateOf(false) }
+    var selectedDownloadUrls by remember(sources, sourceIndex) { mutableStateOf(setOf<String>()) }
     Scaffold(containerColor = ModernBg, topBar = {
         TopAppBar(title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } },
@@ -360,16 +360,30 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                 item { Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("共 " + eps.size + " 集", color = ModernMuted)
                     Spacer(Modifier.weight(1f))
-                    if (eps.isNotEmpty()) TextButton(onClick = { onDownload(eps.first()) }) { Text("下载", color = ModernAccent) }
+                    if (eps.isNotEmpty()) {
+                        TextButton(onClick = { selectMode = !selectMode; selectedDownloadUrls = emptySet() }) {
+                            Text(if (selectMode) "取消选择" else "批量选择", color = ModernAccent)
+                        }
+                        if (selectMode) TextButton(onClick = {
+                            selectedDownloadUrls = if (selectedDownloadUrls.size == eps.size) emptySet() else eps.map { it.url }.toSet()
+                        }) { Text(if (selectedDownloadUrls.size == eps.size) "取消全选" else "全选", color = ModernAccent) }
+                        if (selectMode && selectedDownloadUrls.isNotEmpty()) TextButton(onClick = {
+                            eps.filter { it.url in selectedDownloadUrls }.forEach(onDownload)
+                            selectMode = false; selectedDownloadUrls = emptySet()
+                        }) { Text("下载 ${selectedDownloadUrls.size} 集", color = ModernAccent) }
+                    }
                 } }
                 items(show.chunked(4)) { row ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { ep ->
                             Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp))
-                                .background(ModernCard).clickable { onPlay(eps, show.indexOf(ep)) }.padding(4.dp),
+                                 .background(ModernCard).clickable { onPlay(eps, eps.indexOf(ep)) }.padding(4.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(ep.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelMedium)
+                                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = if (selectMode) 18.dp else 0.dp))
+                                if (selectMode) Checkbox(checked = ep.url in selectedDownloadUrls,
+                                    onCheckedChange = { checked -> selectedDownloadUrls = if (checked) selectedDownloadUrls + ep.url else selectedDownloadUrls - ep.url },
+                                    modifier = Modifier.align(Alignment.TopEnd).size(22.dp))
                             }
                         }
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
