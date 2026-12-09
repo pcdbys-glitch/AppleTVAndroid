@@ -13,12 +13,12 @@ fun parsePlaySources(movie: Movie): List<PlaySource> {
         val episodes = sourceText.split('#').mapNotNull { item ->
             val separator = item.indexOf('$')
             if (separator <= 0 || separator == item.lastIndex) return@mapNotNull null
-            val episodeName = item.substring(0, separator).trim().ifBlank { "第\${index + 1}集" }
-            val url = item.substring(separator + 1).trim().replace("&amp;", "&").trim('"', '\\'')
+            val episodeName = item.substring(0, separator).trim().ifBlank { "第${index + 1}集" }
+            val url = item.substring(separator + 1).trim().replace("&amp;", "&").trim('"')
             if (url.startsWith("http://", true) || url.startsWith("https://", true))
                 PlayEpisode(episodeName, url) else null
         }.distinctBy { it.url }
         if (episodes.isEmpty()) null else
-            PlaySource(names.getOrNull(index)?.trim().orEmpty().ifBlank { "线路\${index + 1}" }, episodes)
+            PlaySource(names.getOrNull(index)?.trim().orEmpty().ifBlank { "线路${index + 1}" }, episodes)
     }
 }
