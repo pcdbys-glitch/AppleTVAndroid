@@ -8,6 +8,8 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -416,6 +418,11 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
 }
 
 @Composable
+private fun formatPlaybackTime(value: Long): String {
+    val total = (value / 1000L).coerceAtLeast(0L)
+    return "%02d:%02d".format(total / 60L, total % 60L)
+}
+
 private fun ModernPlayer(
     episodes: List<PlayEpisode>,
     initialIndex: Int,
@@ -436,6 +443,8 @@ private fun ModernPlayer(
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
     var dlnaMessage by remember { mutableStateOf("") }
     var speed by remember { mutableFloatStateOf(1f) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(1L) }
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
     val player = remember(episodes, offlineOnly) {
@@ -451,6 +460,13 @@ private fun ModernPlayer(
         player.setPlaybackSpeed(speed)
     }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.takeIf { it > 0L } ?: 1L
+            delay(500)
+        }
+    }
 
     DisposableEffect(activity, player) {
         val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -502,8 +518,7 @@ private fun ModernPlayer(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         this.player = player
-                        useController = true
-                        controllerAutoShow = true
+                        useController = false
                         resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -512,29 +527,64 @@ private fun ModernPlayer(
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { it.player = null }
             )
-        }
-        Row(
-            Modifier.fillMaxWidth().background(Color(0xFF101722)).padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("上一集") }
-            TextButton(onClick = { chooseEpisode = true }) { Text("选集", color = Color(0xFF79B9FF)) }
-            TextButton(onClick = { speedDialog = true }) { Text("${speed}x", color = Color(0xFF79B9FF)) }
-            TextButton(onClick = {
-                val nextMode = when (orientationMode) {
-                    "auto" -> "landscape"
-                    "landscape" -> "portrait"
-                    else -> "auto"
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+                        Icon(if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = "播放暂停", tint = Color.White, modifier = Modifier.size(30.dp))
+                    }
+                    Text(formatPlaybackTime(position), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Slider(
+                        value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
+                        onValueChange = { value -> position = value.toLong(); player.seekTo(value.toLong()) },
+                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                    )
+                    Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
-                orientationMode = nextMode
-                activity?.requestedOrientation = when (nextMode) {
-                    "auto" -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) }) {
+                        Text("−10秒", color = Color.White)
+                    }
+                    Box(Modifier.pointerInput(player) {
+                        detectTapGestures(onPress = {
+                            player.setPlaybackSpeed(3f)
+                            tryAwaitRelease()
+                            player.setPlaybackSpeed(speed)
+                        })
+                    }.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                        Text("长按 3 倍速", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duration)) }) {
+                        Text("+10秒", color = Color.White)
+                    }
+                    TextButton(onClick = { speedDialog = true }) { Text("${speed}x", color = Color(0xFF8FC5FF)) }
+                    TextButton(onClick = {
+                        val nextMode = when (orientationMode) {
+                            "auto" -> "landscape"
+                            "landscape" -> "portrait"
+                            else -> "auto"
+                        }
+                        orientationMode = nextMode
+                        activity?.requestedOrientation = when (nextMode) {
+                            "auto" -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        }
+                    }) {
+                        Text(when (orientationMode) { "auto" -> "自动"; "landscape" -> "横屏"; else -> "竖屏" },
+                            color = Color(0xFF8FC5FF))
+                    }
                 }
-            }) { Text(when (orientationMode) { "auto" -> "自动方向"; "landscape" -> "横屏"; else -> "竖屏" }, color = Color(0xFF79B9FF)) }
-            TextButton(onClick = { if (index < episodes.lastIndex) index++ }, enabled = index < episodes.lastIndex) { Text("下一集") }
+            }
         }
     }
 
