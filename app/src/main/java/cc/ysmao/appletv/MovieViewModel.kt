@@ -26,7 +26,7 @@ class MovieViewModel : ViewModel() {
             _detail.value = DetailState(loading = true)
             try {
                 val byId = runCatching { CmsClient.api.detail(ids = id).list.firstOrNull() }.getOrNull()
-                val completeById = byId?.takeIf { !it.vodPlayFrom.isNullOrBlank() || !it.vodPlayUrl.isNullOrBlank() }
+                val completeById = byId?.takeIf { !it.vodPlayFrom.isNullOrBlank() && !it.vodPlayUrl.isNullOrBlank() }
                 val byName = if (completeById == null) CmsClient.api.detailByName(keyword = name).list else emptyList()
                 val result = completeById ?: byName.firstOrNull { it.vodId == id } ?: byName.firstOrNull()
                 _detail.value = if (result != null) DetailState(movie = result) else DetailState(error = "暂时无法获取影片信息")
