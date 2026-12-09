@@ -211,8 +211,8 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                 items(state.movies.take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
         }
-        categories.take(5).forEach { cat ->
-            val group = state.movies.filter { it.typeId == cat.typeId }
+        categories.take(8).forEach { cat ->
+            val group = state.categoryMovies[cat.typeId].orEmpty()
             if (group.isNotEmpty()) item {
                 ModernSection(cat.typeName, "为你挑选", { onCategory(cat) })
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
