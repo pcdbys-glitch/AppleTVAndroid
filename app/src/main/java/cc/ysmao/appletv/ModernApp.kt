@@ -430,7 +430,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
             IconButton(onClick = { onDownload(current) }) { Icon(Icons.Default.Download, null, tint = ModernAccent) }
             AndroidView(factory = { ctx ->
                 MediaRouteButton(ctx).also { button ->
-                    runCatching { button.routeSelector = CastContext.getSharedInstance(ctx).mergedSelector }
+                    runCatching { button.routeSelector = CastContext.getSharedInstance(ctx).mergedSelector!! }
                 }
             }, modifier = Modifier.size(44.dp))
             IconButton(onClick = { fullscreen = !fullscreen }) {
