@@ -1,0 +1,558 @@
+package cc.ysmao.appletv
+
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.view.View
+import android.view.WindowManager
+import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.cast.CastPlayer
+import androidx.media3.ui.PlayerView
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastButtonFactory
+import androidx.mediarouter.app.MediaRouteButton
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+
+private val ModernBg = Color(0xFF0B0D12)
+private val ModernCard = Color(0xFF171B24)
+private val ModernRaised = Color(0xFF242B38)
+private val ModernAccent = Color(0xFFB7D4FF)
+private val ModernMuted = Color(0xFF9AA4B2)
+
+private fun posterUrl(raw: String?): String? {
+    val value = raw?.trim().orEmpty()
+    if (value.isBlank()) return null
+    return when {
+        value.startsWith("//") -> "https:" + value
+        value.startsWith("/") -> "https://ysmao.cc" + value
+        value.startsWith("http://", true) || value.startsWith("https://", true) -> value
+        else -> "https://ysmao.cc/" + value
+    }
+}
+
+@Composable
+fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
+    val context = LocalContext.current
+    var tab by remember { mutableStateOf(0) }
+    var movie by remember { mutableStateOf<Movie?>(null) }
+    var category by remember { mutableStateOf<MovieCategory?>(null) }
+    var episodes by remember { mutableStateOf<List<PlayEpisode>>(emptyList()) }
+    var episodeIndex by remember { mutableIntStateOf(0) }
+    val state by vm.state.collectAsState()
+    BackHandler(episodes.isNotEmpty() || movie != null || category != null) {
+        when {
+            episodes.isNotEmpty() -> episodes = emptyList()
+            movie != null -> movie = null
+            category != null -> category = null
+        }
+    }
+    when {
+        episodes.isNotEmpty() -> ModernPlayer(episodes, episodeIndex, { episodes = emptyList() }) {
+            OfflineDownloads.enqueue(context, it)
+        }
+        movie != null -> ModernDetail(movie!!, vm, { movie = null }, { list, index ->
+            episodes = list
+            episodeIndex = index
+        }) { OfflineDownloads.enqueue(context, it) }
+        else -> Scaffold(
+            containerColor = ModernBg,
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF11151D)) {
+                    val labels = listOf("首页", "分类", "搜索", "下载", "我的")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Explore, Icons.Default.Search, Icons.Default.Download, Icons.Default.Person)
+                    labels.forEachIndexed { index, label ->
+                        NavigationBarItem(selected = tab == index, onClick = { tab = index; category = null },
+                            icon = { Icon(icons[index], contentDescription = label) }, label = { Text(label) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = ModernAccent,
+                                selectedTextColor = ModernAccent, indicatorColor = ModernRaised,
+                                unselectedIconColor = ModernMuted, unselectedTextColor = ModernMuted))
+                    }
+                }
+            }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (tab) {
+                    0 -> ModernHome(vm, { movie = it }) { category = it; vm.loadCategory(it.typeId); tab = 1 }
+                    1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
+                        { category = null }, { movie = it })
+                    2 -> ModernSearch(vm, state.movies) { movie = it }
+                    3 -> ModernDownloads()
+                    else -> ModernProfile()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernPoster(movie: Movie, width: Int = 116, onClick: () -> Unit) {
+    Column(Modifier.width(width.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().height((width * 1.43f).dp).clip(RoundedCornerShape(13.dp)).background(ModernRaised)) {
+            AsyncImage(posterUrl(movie.vodPic), movie.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (!movie.vodRemarks.isNullOrBlank()) Text(movie.vodRemarks.orEmpty(), color = Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp)
+                    .background(Color(0xAA000000), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall)
+        }
+        Text(movie.vodName, color = Color.White, fontWeight = FontWeight.Medium,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+        Text(movie.vodYear.orEmpty(), color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text(subtitle, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+        }
+        if (action != null) TextButton(onClick = action) { Text("全部", color = ModernAccent) }
+    }
+}
+
+@Composable
+private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit) {
+    val state by vm.state.collectAsState()
+    LaunchedEffect(Unit) { if (state.movies.isEmpty()) vm.loadHome() }
+    val categories = if (state.categories.isNotEmpty()) state.categories.filter { it.typePid == 0 }
+        else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("APPLE TV", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                    Text("好内容，随时看", color = ModernMuted)
+                }
+                Icon(Icons.Default.Wifi, contentDescription = null, tint = ModernAccent)
+            }
+        }
+        if (state.movies.isNotEmpty()) item {
+            val hero = state.movies.first()
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(220.dp)
+                .clip(RoundedCornerShape(22.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
+                AsyncImage(posterUrl(hero.vodPic), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE05070B)))))
+                Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+                    Text("精选推荐", color = ModernAccent)
+                    Text(hero.vodName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                    Text("立即观看  ›", color = Color.White)
+                }
+            }
+        }
+        item {
+            ModernSection("内容分类", "按类型探索")
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(categories) { item ->
+                    Column(Modifier.width(112.dp).height(84.dp).clip(RoundedCornerShape(15.dp))
+                        .background(ModernRaised).clickable { onCategory(item) }.padding(12.dp),
+                        verticalArrangement = Arrangement.SpaceBetween) {
+                        Icon(Icons.Default.Movie, contentDescription = null, tint = ModernAccent)
+                        Text(item.typeName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        if (state.loading && state.movies.isEmpty()) item {
+            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
+        }
+        item {
+            ModernSection("正在热播", "热门影视")
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(state.movies.take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
+            }
+        }
+        categories.take(5).forEach { cat ->
+            val group = state.movies.filter { it.typeId == cat.typeId }
+            if (group.isNotEmpty()) item {
+                ModernSection(cat.typeName, "为你挑选", { onCategory(cat) })
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(group.take(12), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
+                }
+            }
+        }
+        if (state.error != null && state.movies.isEmpty()) item {
+            Text("加载失败，点击重试", color = ModernAccent, modifier = Modifier.clickable { vm.loadHome() }.padding(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ModernCategories(
+    state: HomeState, selected: MovieCategory?, onSelect: (MovieCategory) -> Unit,
+    onBack: () -> Unit, onMovie: (Movie) -> Unit
+) {
+    val categories = if (state.categories.isNotEmpty()) state.categories.filter { it.typePid == 0 }
+        else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
+    if (selected == null) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Text("全部分类", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+            items(categories.chunked(2)) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { cat ->
+                        Column(Modifier.weight(1f).height(105.dp).clip(RoundedCornerShape(18.dp))
+                            .background(ModernCard).clickable { onSelect(cat) }.padding(16.dp),
+                            verticalArrangement = Arrangement.SpaceBetween) {
+                            Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = ModernAccent)
+                            Text(cat.typeName, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "返回") }
+                Text(selected.typeName, color = Color.White, style = MaterialTheme.typography.titleLarge)
+            }
+            if (state.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
+            else LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                gridItems(state.movies, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movie) -> Unit) {
+    val state by vm.state.collectAsState()
+    var query by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize()) {
+        Text("搜索影片", color = Color.White, style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            placeholder = { Text("输入片名或关键词") }, singleLine = true,
+            trailingIcon = { IconButton(onClick = { vm.search(query) }) { Icon(Icons.Default.Search, null, tint = ModernAccent) } })
+        if (state.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
+        else LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            gridItems(movies, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
+        }
+    }
+}
+
+@Composable
+private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
+                         onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit) {
+    val detail by vm.detail.collectAsState()
+    LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId, movie.vodName) }
+    val data = detail.movie ?: movie
+    val context = LocalContext.current
+    val fav = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
+    var favorite by remember(data.vodId) { mutableStateOf(fav.getBoolean(data.vodId.toString(), false)) }
+    val sources = remember(data.vodPlayFrom, data.vodPlayUrl) { parsePlaySources(data) }
+    var sourceIndex by remember(sources) { mutableIntStateOf(0) }
+    var expanded by remember(sources, sourceIndex) { mutableStateOf(false) }
+    Scaffold(containerColor = ModernBg, topBar = {
+        TopAppBar(title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = ModernBg, titleContentColor = Color.White))
+    }) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 26.dp)) {
+            item {
+                Box(Modifier.fillMaxWidth().height(228.dp).background(ModernRaised)) {
+                    AsyncImage(posterUrl(data.vodPic), data.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), ModernBg))))
+                    Row(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f)) {
+                            Text(data.vodName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                            Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).joinToString(" · "), color = Color.White)
+                            Text("评分 " + (data.vodScore ?: "暂无"), color = ModernAccent)
+                        }
+                        IconButton(onClick = {
+                            favorite = !favorite
+                            fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
+                        }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
+                            tint = if (favorite) Color(0xFFFF7085) else Color.White) }
+                    }
+                }
+            }
+            item {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("影片简介", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("导演：" + (data.vodDirector ?: "未知"), color = ModernMuted)
+                    Text("主演：" + (data.vodActor ?: "未知"), color = ModernMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(data.vodContent ?: "暂无简介", color = ModernMuted)
+                }
+            }
+            item {
+                Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("选集", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    if (detail.loading) CircularProgressIndicator(Modifier.size(18.dp), color = ModernAccent, strokeWidth = 2.dp)
+                }
+            }
+            if (sources.isEmpty()) item {
+                Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                    if (detail.loading) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = ModernAccent); Text("正在加载线路…", color = ModernMuted)
+                    } else Text("暂无可播放内容", color = ModernMuted)
+                }
+            } else {
+                item {
+                    LazyRow(contentPadding = PaddingValues(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(sources) { src ->
+                            val idx = sources.indexOf(src)
+                            FilterChip(selected = idx == sourceIndex, onClick = { sourceIndex = idx; expanded = false }, label = { Text(src.name) })
+                        }
+                    }
+                }
+                val eps = sources[sourceIndex].episodes
+                val show = if (expanded) eps else eps.take(20)
+                item { Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("共 " + eps.size + " 集", color = ModernMuted)
+                    Spacer(Modifier.weight(1f))
+                    if (eps.isNotEmpty()) TextButton(onClick = { onDownload(eps.first()) }) { Text("下载", color = ModernAccent) }
+                } }
+                items(show.chunked(4)) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { ep ->
+                            Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp))
+                                .background(ModernCard).clickable { onPlay(eps, show.indexOf(ep)) }.padding(4.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(ep.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                if (eps.size > 20) item {
+                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (expanded) "收起集数 ▲" else "展开剩余 " + (eps.size - 20) + " 集 ▼", color = ModernAccent)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit, onDownload: (PlayEpisode) -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    var index by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
+    var fullscreen by remember { mutableStateOf(false) }
+    var speed by remember { mutableFloatStateOf(1f) }
+    var chooseEpisode by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val current = episodes[index]
+    val cast = remember { runCatching { CastPlayer(CastContext.getSharedInstance(context)) }.getOrNull() }
+    val local = remember { runCatching { androidx.media3.exoplayer.ExoPlayer.Builder(context.applicationContext).build() }.getOrNull() }
+    val player: Player? = cast ?: local
+    LaunchedEffect(current.url, player) {
+        error = ""
+        player?.setMediaItem(MediaItem.fromUri(current.url))
+        player?.setPlaybackSpeed(speed)
+        player?.prepare()
+        player?.playWhenReady = true
+        context.getSharedPreferences("play_history", Context.MODE_PRIVATE).edit()
+            .putString("name", current.name).putString("url", current.url).apply()
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(exception: PlaybackException) { error = "播放失败：" + exception.errorCodeName }
+            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && index < episodes.lastIndex) index++ }
+        }
+        player?.addListener(listener)
+        onDispose {
+            player?.removeListener(listener)
+            runCatching { cast?.release() }; runCatching { local?.release() }
+        }
+    }
+    DisposableEffect(activity, fullscreen) {
+        val oldOrientation = activity?.requestedOrientation
+        val oldUi = activity?.window?.decorView?.systemUiVisibility ?: 0
+        if (fullscreen) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        } else {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.decorView?.systemUiVisibility = oldUi
+        }
+        onDispose {
+            activity?.requestedOrientation = oldOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.decorView?.systemUiVisibility = oldUi
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().background(ModernBg).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
+            Column(Modifier.weight(1f)) {
+                Text(current.name, color = Color.White, maxLines = 1)
+                Text("第 " + (index + 1) + " / " + episodes.size + " 集", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = {
+                speed = when (speed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                player?.setPlaybackSpeed(speed)
+            }) { Text(speed.toString() + "x", color = ModernAccent) }
+            IconButton(onClick = { onDownload(current) }) { Icon(Icons.Default.Download, null, tint = ModernAccent) }
+            AndroidView(factory = { ctx ->
+                MediaRouteButton(ctx).also { button ->
+                    runCatching { CastButtonFactory.setUpMediaRouteButton(ctx, button, CastContext.getSharedInstance(ctx).mergedSelector) }
+                }
+            }, modifier = Modifier.size(44.dp))
+            IconButton(onClick = { fullscreen = !fullscreen }) {
+                Icon(if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null, tint = ModernAccent)
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
+            if (player != null) AndroidView(factory = { ctx ->
+                PlayerView(ctx).apply {
+                    this.player = player; useController = true
+                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                }
+            }, modifier = Modifier.fillMaxSize(), onRelease = { it.player = null })
+            else Text("播放器初始化失败", color = Color.White)
+            if (error.isNotBlank()) Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.align(Alignment.BottomCenter).background(Color(0xAA000000)).padding(10.dp))
+        }
+        Row(Modifier.fillMaxWidth().background(ModernBg), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("上一集") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { chooseEpisode = true }) { Text("选集", color = ModernAccent) }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { if (index < episodes.lastIndex) index++ }, enabled = index < episodes.lastIndex) { Text("下一集") }
+        }
+    }
+    if (chooseEpisode) AlertDialog(onDismissRequest = { chooseEpisode = false }, title = { Text("选择剧集") },
+        text = {
+            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                episodes.forEachIndexed { i, ep ->
+                    TextButton(onClick = { index = i; chooseEpisode = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (i == index) "✓ " + ep.name else ep.name, color = if (i == index) ModernAccent else Color.White)
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { chooseEpisode = false }) { Text("关闭") } })
+}
+
+@Composable
+private fun ModernDownloads() {
+    val context = LocalContext.current
+    val entries = OfflineDownloads.entries
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        Text("离线下载", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("下载任务保存在本机", color = ModernMuted)
+        Spacer(Modifier.height(16.dp))
+        if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("暂无下载任务", color = ModernMuted)
+        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(entries, key = { it.id }) { entry ->
+                Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(entry.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("已加入离线下载队列", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    IconButton(onClick = { OfflineDownloads.remove(context, entry) }) { Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernProfile() {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+    var user by remember { mutableStateOf(prefs.getString("username", "").orEmpty()) }
+    var name by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var register by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("我的", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (user.isNotBlank()) {
+            Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(20.dp)).padding(20.dp)) {
+                Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(52.dp))
+                Text(user, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("已连接网站会员账户", color = ModernMuted)
+                Button(onClick = {
+                    CmsClient.clearSession(context); prefs.edit().remove("username").apply()
+                    user = ""; message = "已退出"
+                }) { Text("退出登录") }
+            }
+        } else {
+            Text("使用 ysmao.cc 会员账号登录", color = ModernMuted)
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true)
+            OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
+                singleLine = true, visualTransformation = PasswordVisualTransformation())
+            if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
+                label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            Button(onClick = {
+                if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
+                else {
+                    loading = true
+                    scope.launch {
+                        runCatching {
+                            if (register) CmsClient.api.register(name.trim(), password, confirm)
+                            else CmsClient.api.login(name.trim(), password)
+                        }.onSuccess { response ->
+                            val body = response.body()
+                            if (response.isSuccessful && body?.code == 1 && !register) {
+                                prefs.edit().putString("username", name.trim()).apply()
+                                user = name.trim(); password = ""; message = body.msg ?: "登录成功"
+                            } else message = body?.msg ?: "请求失败，请检查网站会员配置"
+                        }.onFailure { message = it.message ?: "网络请求失败" }
+                        loading = false
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(if (register) "注册" else "登录")
+            }
+            TextButton(onClick = { register = !register; message = "" }) {
+                Text(if (register) "返回登录" else "没有账号？立即注册", color = ModernAccent)
+            }
+            if (message.isNotBlank()) Text(message, color = ModernAccent)
+            Text("若网站开启图形验证码，App 登录可能无法使用；需要在苹果CMS后台按接口要求关闭登录验证码。", color = ModernMuted,
+                style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
