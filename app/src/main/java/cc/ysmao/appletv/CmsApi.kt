@@ -1,10 +1,21 @@
 package cc.ysmao.appletv
 
+import android.content.Context
 import com.google.gson.annotations.SerializedName
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.Headers
+import okhttp3.OkHttpClient
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Query
+import java.util.concurrent.TimeUnit
 
 data class CmsResponse(
     val code: Int = 0, val msg: String? = null, val page: Int = 1,
@@ -36,18 +47,63 @@ data class MovieCategory(
     @SerializedName("type_pid") val typePid: Int = 0,
     @SerializedName("type_name") val typeName: String = ""
 )
+data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
+
 interface CmsApi {
     @GET("api.php/provide/vod/")
     suspend fun list(@Query("ac") action: String = "list", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
+    @GET("api.php/provide/vod/")
+    suspend fun category(@Query("ac") action: String = "detail", @Query("t") typeId: Int, @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
     @GET("api.php/provide/vod/")
     suspend fun search(@Query("ac") action: String = "detail", @Query("wd") keyword: String, @Query("pg") page: Int = 1): CmsResponse
     @GET("api.php/provide/vod/")
     suspend fun detail(@Query("ac") action: String = "detail", @Query("ids") ids: Int): CmsResponse
     @GET("api.php/provide/vod/")
     suspend fun detailByName(@Query("ac") action: String = "detail", @Query("wd") keyword: String): CmsResponse
+
+    @FormUrlEncoded
+    @POST("index.php/user/login")
+    suspend fun login(@Field("user_name") username: String, @Field("user_pwd") password: String): Response<CmsUserResponse>
+
+    @FormUrlEncoded
+    @POST("index.php/user/reg")
+    suspend fun register(
+        @Field("user_name") username: String,
+        @Field("user_pwd") password: String,
+        @Field("user_pwd2") passwordConfirm: String
+    ): Response<CmsUserResponse>
 }
+
 object CmsClient {
     private const val BASE_URL = "https://ysmao.cc/"
-    val api: CmsApi = Retrofit.Builder().baseUrl(BASE_URL)
-        .addConverterFactory(GsonConverterFactory.create()).build().create(CmsApi::class.java)
+    @Volatile private var apiInstance: CmsApi? = null
+
+    fun initialize(context: Context) {
+        if (apiInstance != null) return
+        synchronized(this) {
+            if (apiInstance != null) return
+            val prefs = context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val cookieJar = object : CookieJar {
+                override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                    prefs.edit().putString("cookies", cookies.joinToString("\n") { it.toString() }).apply()
+                }
+                override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                    val raw = prefs.getString("cookies", "").orEmpty()
+                    if (raw.isBlank()) return emptyList()
+                    val builder = Headers.Builder()
+                    raw.lineSequence().filter { it.isNotBlank() }.forEach { builder.add("Set-Cookie", it) }
+                    return Cookie.parseAll(url, builder.build())
+                }
+            }
+            val client = OkHttpClient.Builder().cookieJar(cookieJar)
+                .connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+                .build()
+            apiInstance = Retrofit.Builder().baseUrl(BASE_URL).client(client)
+                .addConverterFactory(GsonConverterFactory.create()).build().create(CmsApi::class.java)
+        }
+    }
+    val api: CmsApi get() = checkNotNull(apiInstance) { "CMS client not initialized" }
+    fun clearSession(context: Context) {
+        context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().clear().apply()
+    }
 }
