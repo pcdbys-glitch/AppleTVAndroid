@@ -41,7 +41,6 @@ import androidx.media3.common.Player
 import androidx.media3.cast.CastPlayer
 import androidx.media3.ui.PlayerView
 import com.google.android.gms.cast.framework.CastContext
-import com.google.android.gms.cast.framework.CastButtonFactory
 import androidx.mediarouter.app.MediaRouteButton
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -268,6 +267,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                          onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit) {
@@ -429,7 +429,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
             IconButton(onClick = { onDownload(current) }) { Icon(Icons.Default.Download, null, tint = ModernAccent) }
             AndroidView(factory = { ctx ->
                 MediaRouteButton(ctx).also { button ->
-                    runCatching { CastButtonFactory.setUpMediaRouteButton(ctx, button, CastContext.getSharedInstance(ctx).mergedSelector) }
+                    runCatching { button.routeSelector = CastContext.getSharedInstance(ctx).mergedSelector }
                 }
             }, modifier = Modifier.size(44.dp))
             IconButton(onClick = { fullscreen = !fullscreen }) {
