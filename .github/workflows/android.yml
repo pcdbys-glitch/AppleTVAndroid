@@ -26,12 +26,43 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Restore stable signing key
+        env:
+          SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
+        run: |
+          if [ -z "$SIGNING_SECRET" ]; then
+            echo "SIGNING_SECRET is not configured; only debug APK will be built."
+            exit 0
+          fi
+          mkdir -p app
+          base64 -d signing/release.keystore.enc.b64 > /tmp/release.keystore.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in /tmp/release.keystore.enc -out app/release.keystore -pass env:SIGNING_SECRET
+          keytool -list -keystore app/release.keystore -storepass "$SIGNING_SECRET" -alias appletv >/dev/null
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Build stable signed release APK
+        env:
+          SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
+        run: |
+          if [ -n "$SIGNING_SECRET" ] && [ -f app/release.keystore ]; then
+            gradle --no-daemon assembleRelease
+          else
+            echo "Stable signing secret not configured; skipping release APK."
+          fi
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: AppleTV-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload stable signed release APK
+        if: ${{ hashFiles('app/build/outputs/apk/release/*.apk') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppleTV-signed-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
