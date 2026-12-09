@@ -6,8 +6,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.media3.common.MimeTypes
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.offline.DefaultDownloadIndex
-import androidx.media3.exoplayer.offline.DefaultDownloaderFactory
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.cache.NoOpCacheEvictor
+import java.io.File
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import org.json.JSONArray
@@ -26,9 +27,8 @@ object OfflineDownloads {
             if (manager != null) return
             val app = context.applicationContext
             val database = StandaloneDatabaseProvider(app)
-            val index = DefaultDownloadIndex(database)
-            val factory = DefaultDownloaderFactory(DefaultHttpDataSource.Factory())
-            manager = DownloadManager(app, index, factory, Executors.newFixedThreadPool(2))
+            val cache = SimpleCache(File(app.cacheDir, "offline_media"), NoOpCacheEvictor(), database)
+            manager = DownloadManager(app, database, cache, DefaultHttpDataSource.Factory(), Executors.newFixedThreadPool(2))
             val raw = app.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE).getString("entries", "[]")
             runCatching {
                 val array = JSONArray(raw)
