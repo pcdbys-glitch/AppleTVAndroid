@@ -38,18 +38,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.cast.CastPlayer
 import androidx.media3.ui.PlayerView
-import com.google.android.gms.cast.framework.CastContext
-import androidx.mediarouter.app.MediaRouteButton
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
-private val ModernBg = Color(0xFF0B0D12)
-private val ModernCard = Color(0xFF171B24)
-private val ModernRaised = Color(0xFF242B38)
-private val ModernAccent = Color(0xFFB7D4FF)
-private val ModernMuted = Color(0xFF9AA4B2)
+private val ModernBg = Color(0xFFF6F7F9)
+private val ModernCard = Color(0xFFFFFFFF)
+private val ModernRaised = Color(0xFFE9EDF2)
+private val ModernAccent = Color(0xFF2878D0)
+private val ModernMuted = Color(0xFF687383)
 
 private fun posterUrl(raw: String?): String? {
     val value = raw?.trim().orEmpty()
@@ -89,7 +87,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         else -> Scaffold(
             containerColor = ModernBg,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF11151D)) {
+                NavigationBar(containerColor = Color.White) {
                     val labels = listOf("首页", "分类", "搜索", "下载", "我的")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Explore, Icons.Default.Search, Icons.Default.Download, Icons.Default.Person)
                     labels.forEachIndexed { index, label ->
@@ -121,12 +119,12 @@ private fun ModernPoster(movie: Movie, width: Int = 116, onClick: () -> Unit) {
     Column(Modifier.width(width.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().height((width * 1.43f).dp).clip(RoundedCornerShape(13.dp)).background(ModernRaised)) {
             AsyncImage(posterUrl(movie.vodPic), movie.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (!movie.vodRemarks.isNullOrBlank()) Text(movie.vodRemarks.orEmpty(), color = Color.White,
+            if (!movie.vodRemarks.isNullOrBlank()) Text(movie.vodRemarks.orEmpty(), color = Color(0xFF20242B),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp)
                     .background(Color(0xAA000000), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 3.dp),
                 style = MaterialTheme.typography.labelSmall)
         }
-        Text(movie.vodName, color = Color.White, fontWeight = FontWeight.Medium,
+        Text(movie.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Medium,
             maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         Text(movie.vodYear.orEmpty(), color = ModernMuted, style = MaterialTheme.typography.labelSmall)
     }
@@ -136,7 +134,7 @@ private fun ModernPoster(movie: Movie, width: Int = 116, onClick: () -> Unit) {
 private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text(title, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
             Text(subtitle, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
         }
         if (action != null) TextButton(onClick = action) { Text("全部", color = ModernAccent) }
@@ -154,7 +152,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("APPLE TV", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                    Text("APPLE TV", color = Color(0xFF20242B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
                     Text("好内容，随时看", color = ModernMuted)
                 }
                 Icon(Icons.Default.Wifi, contentDescription = null, tint = ModernAccent)
@@ -165,11 +163,11 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(220.dp)
                 .clip(RoundedCornerShape(22.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
                 AsyncImage(posterUrl(hero.vodPic), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE05070B)))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEEF6F7F9)))))
                 Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
                     Text("精选推荐", color = ModernAccent)
-                    Text(hero.vodName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                    Text("立即观看  ›", color = Color.White)
+                    Text(hero.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                    Text("立即观看  ›", color = Color(0xFF20242B))
                 }
             }
         }
@@ -181,7 +179,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                         .background(ModernRaised).clickable { onCategory(item) }.padding(12.dp),
                         verticalArrangement = Arrangement.SpaceBetween) {
                         Icon(Icons.Default.Movie, contentDescription = null, tint = ModernAccent)
-                        Text(item.typeName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(item.typeName, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -219,7 +217,7 @@ private fun ModernCategories(
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
     if (selected == null) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("全部分类", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+            item { Text("全部分类", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
             items(categories.chunked(2)) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { cat ->
@@ -227,7 +225,7 @@ private fun ModernCategories(
                             .background(ModernCard).clickable { onSelect(cat) }.padding(16.dp),
                             verticalArrangement = Arrangement.SpaceBetween) {
                             Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = ModernAccent)
-                            Text(cat.typeName, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(cat.typeName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -238,7 +236,7 @@ private fun ModernCategories(
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "返回") }
-                Text(selected.typeName, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text(selected.typeName, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge)
             }
             if (state.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
             else LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
@@ -254,7 +252,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
     val state by vm.state.collectAsState()
     var query by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
-        Text("搜索影片", color = Color.White, style = MaterialTheme.typography.headlineSmall,
+        Text("搜索影片", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             placeholder = { Text("输入片名或关键词") }, singleLine = true,
@@ -283,38 +281,43 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     Scaffold(containerColor = ModernBg, topBar = {
         TopAppBar(title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = ModernBg, titleContentColor = Color.White))
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = ModernBg, titleContentColor = Color(0xFF20242B)))
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 26.dp)) {
             item {
                 Box(Modifier.fillMaxWidth().height(228.dp).background(ModernRaised)) {
                     AsyncImage(posterUrl(data.vodPic), data.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), ModernBg))))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11FFFFFF), ModernBg))))
                     Row(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f)) {
-                            Text(data.vodName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                            Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).joinToString(" · "), color = Color.White)
+                            Text(data.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                            Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).joinToString(" · "), color = Color(0xFF20242B))
                             Text("评分 " + (data.vodScore ?: "暂无"), color = ModernAccent)
                         }
                         IconButton(onClick = {
                             favorite = !favorite
                             fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
                         }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
-                            tint = if (favorite) Color(0xFFFF7085) else Color.White) }
+                            tint = if (favorite) Color(0xFFFF7085) else Color(0xFF20242B)) }
                     }
                 }
             }
             item {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("影片简介", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("影片简介", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
                     Text("导演：" + (data.vodDirector ?: "未知"), color = ModernMuted)
                     Text("主演：" + (data.vodActor ?: "未知"), color = ModernMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(data.vodContent ?: "暂无简介", color = ModernMuted)
+                    var synopsisExpanded by remember(data.vodId) { mutableStateOf(false) }
+                    val synopsis = data.vodContent.orEmpty().ifBlank { "暂无简介" }
+                    Text(synopsis, color = ModernMuted, maxLines = if (synopsisExpanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
+                    if (synopsis.length > 90) TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
+                        Text(if (synopsisExpanded) "收起简介" else "展开全部", color = ModernAccent)
+                    }
                 }
             }
             item {
                 Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("选集", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("选集", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
                     if (detail.loading) CircularProgressIndicator(Modifier.size(18.dp), color = ModernAccent, strokeWidth = 2.dp)
                 }
@@ -347,7 +350,7 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                             Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp))
                                 .background(ModernCard).clickable { onPlay(eps, show.indexOf(ep)) }.padding(4.dp),
                                 contentAlignment = Alignment.Center) {
-                                Text(ep.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                Text(ep.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelMedium)
                             }
                         }
@@ -368,6 +371,7 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
 private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit, onDownload: (PlayEpisode) -> Unit) {
     val context = LocalContext.current
     val activity = context as? android.app.Activity
+    val scope = rememberCoroutineScope()
     var index by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
     var fullscreen by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
@@ -378,9 +382,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
     var dlnaMessage by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val current = episodes[index]
-    val cast = remember { runCatching { CastPlayer(CastContext.getSharedInstance(context)) }.getOrNull() }
-    val local = remember { runCatching { androidx.media3.exoplayer.ExoPlayer.Builder(context.applicationContext).build() }.getOrNull() }
-    val player: Player? = cast ?: local
+    val player = remember { runCatching { androidx.media3.exoplayer.ExoPlayer.Builder(context.applicationContext).build() }.getOrNull() }
     LaunchedEffect(current.url, player) {
         error = ""
         player?.setMediaItem(MediaItem.fromUri(current.url))
@@ -398,7 +400,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
         player?.addListener(listener)
         onDispose {
             player?.removeListener(listener)
-            runCatching { cast?.release() }; runCatching { local?.release() }
+            runCatching { player?.release() }
         }
     }
     DisposableEffect(activity, fullscreen) {
@@ -420,11 +422,11 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().background(ModernBg).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF11151D)).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
             Column(Modifier.weight(1f)) {
                 Text(current.name, color = Color.White, maxLines = 1)
-                Text("第 " + (index + 1) + " / " + episodes.size + " 集", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                Text("第 " + (index + 1) + " / " + episodes.size + " 集", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
             }
             IconButton(onClick = {
                 speed = when (speed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
@@ -432,7 +434,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
             }) { Text(speed.toString() + "x", color = ModernAccent) }
             IconButton(onClick = {
                 dlnaDialog = true; dlnaSearching = true; dlnaMessage = ""
-                kotlinx.coroutines.MainScope().launch {
+                scope.launch {
                     runCatching { DlnaRenderer.discover(context) }
                         .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视。请确认手机和电视连接同一 Wi-Fi，并开启电视的投屏/DLNA功能。" }
                         .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
@@ -485,7 +487,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text(device.name, color = ModernAccent) }
                 }
-                if (dlnaMessage.isNotBlank()) Text(dlnaMessage, color = ModernMuted)
+                if (dlnaMessage.isNotBlank()) Text(dlnaMessage, color = Color.LightGray)
             }
         }, confirmButton = {
             TextButton(onClick = {
@@ -515,7 +517,7 @@ private fun ModernDownloads() {
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
     Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Text("离线下载", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("下载任务保存在本机", color = ModernMuted)
         Spacer(Modifier.height(16.dp))
         if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -527,7 +529,7 @@ private fun ModernDownloads() {
                     Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(entry.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(entry.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("已加入离线下载队列", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     IconButton(onClick = { OfflineDownloads.remove(context, entry) }) { Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted) }
@@ -550,11 +552,11 @@ private fun ModernProfile() {
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("我的", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("我的", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (user.isNotBlank()) {
             Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(20.dp)).padding(20.dp)) {
                 Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(52.dp))
-                Text(user, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text(user, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge)
                 Text("已连接网站会员账户", color = ModernMuted)
                 Button(onClick = {
                     CmsClient.clearSession(context); prefs.edit().remove("username").apply()
