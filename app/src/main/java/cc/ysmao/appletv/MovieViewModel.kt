@@ -10,6 +10,7 @@ data class HomeState(
     val loading: Boolean = false,
     val movies: List<Movie> = emptyList(),
     val categories: List<MovieCategory> = emptyList(),
+    val categoryMovies: Map<Int, List<Movie>> = emptyMap(),
     val error: String? = null
 )
 data class DetailState(val loading: Boolean = false, val movie: Movie? = null, val error: String? = null)
@@ -28,8 +29,19 @@ class MovieViewModel : ViewModel() {
                 val pages = (2..minOf(first.pagecount.coerceAtLeast(1), 4)).map { page ->
                     runCatching { CmsClient.api.list(page = page, pageSize = 60).list }.getOrDefault(emptyList())
                 }
-                val allMovies = (first.list + pages.flatten()).distinctBy { it.vodId }
-                _state.value = HomeState(movies = allMovies, categories = first.categories)
+                val rootCategories = first.categories.filter { it.typePid == 0 }.take(8)
+                val categoryData = linkedMapOf<Int, List<Movie>>()
+                for (category in rootCategories) {
+                    val categoryFirst = runCatching { CmsClient.api.category(typeId = category.typeId, page = 1, pageSize = 60) }.getOrNull()
+                    if (categoryFirst != null) {
+                        val extraPages = (2..minOf(categoryFirst.pagecount.coerceAtLeast(1), 3)).map { page ->
+                            runCatching { CmsClient.api.category(typeId = category.typeId, page = page, pageSize = 60).list }.getOrDefault(emptyList())
+                        }
+                        categoryData[category.typeId] = (categoryFirst.list + extraPages.flatten()).distinctBy { it.vodId }
+                    }
+                }
+                val allMovies = (first.list + pages.flatten() + categoryData.values.flatten()).distinctBy { it.vodId }
+                _state.value = HomeState(movies = allMovies, categories = first.categories, categoryMovies = categoryData)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
             }
