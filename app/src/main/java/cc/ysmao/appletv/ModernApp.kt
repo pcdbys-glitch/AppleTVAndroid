@@ -6,6 +6,8 @@ import android.view.View
 import android.view.WindowManager
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
@@ -445,6 +447,8 @@ private fun ModernPlayer(
     var speed by remember { mutableFloatStateOf(1f) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(1L) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
     val player = remember(episodes, offlineOnly) {
@@ -458,19 +462,29 @@ private fun ModernPlayer(
         player.prepare()
         player.playWhenReady = true
         player.setPlaybackSpeed(speed)
+        controlsVisible = true
     }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 1L
-            delay(500)
+            delay(400)
+        }
+    }
+    LaunchedEffect(controlsVisible, isPlaying, index) {
+        if (controlsVisible && isPlaying) {
+            delay(3500)
+            controlsVisible = false
         }
     }
 
     DisposableEffect(activity, player) {
         val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val controller = activity?.window?.let { WindowInsetsControllerCompat(it, it.decorView) }
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 if (modeState == "auto" && videoSize.width > 0 && videoSize.height > 0) {
@@ -479,112 +493,136 @@ private fun ModernPlayer(
                     else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
             }
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
         }
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
             player.release()
             activity?.requestedOrientation = oldOrientation
+            controller?.show(WindowInsetsCompat.Type.systemBars())
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(
-            Modifier.fillMaxWidth().background(Color(0xFF101722)).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
-            Column(Modifier.weight(1f)) {
-                Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                Text(if (offlineOnly) "离线观看" else "正在播放 · 第 ${index + 1} / ${episodes.size} 集",
-                    color = Color(0xFF9AA8BA), style = MaterialTheme.typography.labelSmall)
-            }
-            if (!offlineOnly) IconButton(onClick = {
-                dlnaDialog = true; dlnaSearching = true; dlnaMessage = ""
-                scope.launch {
-                    runCatching { DlnaRenderer.discover(context) }
-                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
-                        .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
-                    dlnaSearching = false
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    this.player = player
+                    useController = false
+                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 }
-            }) { Icon(Icons.Default.Cast, null, tint = Color(0xFF79B9FF)) }
-            if (!offlineOnly) IconButton(onClick = { onDownload(current) }) {
-                Icon(Icons.Default.Download, null, tint = Color(0xFF79B9FF))
-            }
-        }
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        this.player = player
-                        useController = false
-                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-                onRelease = { it.player = null }
-            )
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
-                        Icon(if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "播放暂停", tint = Color.White, modifier = Modifier.size(30.dp))
-                    }
-                    Text(formatPlaybackTime(position), color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    Slider(
-                        value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
-                        onValueChange = { value -> position = value.toLong(); player.seekTo(value.toLong()) },
-                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                    )
-                    Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
-                }
+            },
+            modifier = Modifier.fillMaxSize().pointerInput(controlsVisible) {
+                detectTapGestures(onTap = { controlsVisible = !controlsVisible })
+            },
+            onRelease = { it.player = null }
+        )
+
+        if (controlsVisible) {
+            // ArtPlayer-inspired layered controls: restrained gradients, clear hierarchy and icon actions.
+            Column(Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xD9000000)))
+            )) {
                 Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) }) {
-                        Text("−10秒", color = Color.White)
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                     }
-                    Box(Modifier.pointerInput(player) {
-                        detectTapGestures(onPress = {
-                            player.setPlaybackSpeed(3f)
-                            tryAwaitRelease()
-                            player.setPlaybackSpeed(speed)
-                        })
-                    }.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                        Text("长按 3 倍速", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Column(Modifier.weight(1f)) {
+                        Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.SemiBold)
+                        Text(if (offlineOnly) "离线观看" else "第 ${index + 1} / ${episodes.size} 集",
+                            color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                     }
-                    TextButton(onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duration)) }) {
-                        Text("+10秒", color = Color.White)
-                    }
-                    TextButton(onClick = { speedDialog = true }) { Text("${speed}x", color = Color(0xFF8FC5FF)) }
-                    TextButton(onClick = {
-                        val nextMode = when (orientationMode) {
-                            "auto" -> "landscape"
-                            "landscape" -> "portrait"
-                            else -> "auto"
+                    if (!offlineOnly) {
+                        IconButton(onClick = {
+                            dlnaDialog = true; dlnaSearching = true; dlnaMessage = ""
+                            scope.launch {
+                                runCatching { DlnaRenderer.discover(context) }
+                                    .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
+                                    .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
+                                dlnaSearching = false
+                            }
+                        }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White) }
+                        IconButton(onClick = { onDownload(current) }) {
+                            Icon(Icons.Default.Download, contentDescription = "下载", tint = Color.White)
                         }
-                        orientationMode = nextMode
-                        activity?.requestedOrientation = when (nextMode) {
-                            "auto" -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                            else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                        modifier = Modifier.size(64.dp)) {
+                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
+                            contentDescription = if (isPlaying) "暂停" else "播放", tint = Color.White,
+                            modifier = Modifier.size(58.dp))
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatPlaybackTime(position), color = Color.White,
+                            style = MaterialTheme.typography.labelSmall)
+                        Slider(
+                            value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
+                            onValueChange = { value -> position = value.toLong() },
+                            onValueChangeFinished = { player.seekTo(position) },
+                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White, activeTrackColor = Color(0xFF42A5F5),
+                                inactiveTrackColor = Color(0x66FFFFFF)
+                            )
+                        )
+                        Text(formatPlaybackTime(duration), color = Color.White,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { speedDialog = true }) {
+                            Text("${speed}x", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
-                    }) {
-                        Text(when (orientationMode) { "auto" -> "自动"; "landscape" -> "横屏"; else -> "竖屏" },
-                            color = Color(0xFF8FC5FF))
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = {
+                            orientationMode = when (orientationMode) {
+                                "auto" -> "landscape"
+                                "landscape" -> "portrait"
+                                else -> "auto"
+                            }
+                            activity?.requestedOrientation = when (orientationMode) {
+                                "auto" -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                            }
+                        }) {
+                            Icon(
+                                when (orientationMode) {
+                                    "landscape" -> Icons.Default.StayCurrentLandscape
+                                    "portrait" -> Icons.Default.StayCurrentPortrait
+                                    else -> Icons.Default.ScreenRotation
+                                },
+                                contentDescription = when (orientationMode) {
+                                    "landscape" -> "锁定横屏"
+                                    "portrait" -> "锁定竖屏"
+                                    else -> "跟随视频方向"
+                                }, tint = Color.White
+                            )
+                        }
+                        IconButton(onClick = { chooseEpisode = true }) {
+                            Icon(Icons.Default.PlaylistPlay, contentDescription = "选集", tint = Color.White)
+                        }
                     }
                 }
             }
+        } else {
+            // Invisible tap target remains available while controls are hidden.
+            Box(Modifier.fillMaxSize().clickable { controlsVisible = true })
         }
     }
 
@@ -595,7 +633,8 @@ private fun ModernPlayer(
             Column {
                 listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f).forEach { rate ->
                     TextButton(onClick = { speed = rate; speedDialog = false }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (rate == speed) "✓  ${rate}x" else "${rate}x", color = if (rate == speed) ModernAccent else Color.DarkGray)
+                        Text(if (rate == speed) "✓  ${rate}x" else "${rate}x",
+                            color = if (rate == speed) ModernAccent else Color.DarkGray)
                     }
                 }
             }
@@ -607,8 +646,10 @@ private fun ModernPlayer(
         title = { Text("选择剧集") },
         text = { Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
             episodes.forEachIndexed { i, ep ->
-                TextButton(onClick = { index = i; chooseEpisode = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (i == index) "✓ ${ep.name}" else ep.name, color = if (i == index) ModernAccent else Color.DarkGray)
+                TextButton(onClick = { index = i; chooseEpisode = false; controlsVisible = true },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(if (i == index) "✓ ${ep.name}" else ep.name,
+                        color = if (i == index) ModernAccent else Color.DarkGray)
                 }
             }
         } },
