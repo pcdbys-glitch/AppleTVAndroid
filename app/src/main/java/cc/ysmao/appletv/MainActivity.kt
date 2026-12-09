@@ -279,7 +279,6 @@ private fun DetailScreen(movie: Movie, vm: MovieViewModel, onBack: () -> Unit, o
                     Spacer(Modifier.weight(1f))
                     if (detailState.loading) CircularProgressIndicator(Modifier.size(18.dp), color = Accent, strokeWidth = 2.dp)
                 }
-                if (detailState.error != null) Text(detailState.error!!, color = Color(0xFFFF8A80))
             }
             if (sources.isEmpty()) {
                 item {
