@@ -372,6 +372,10 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
     var fullscreen by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
     var chooseEpisode by remember { mutableStateOf(false) }
+    var dlnaDialog by remember { mutableStateOf(false) }
+    var dlnaSearching by remember { mutableStateOf(false) }
+    var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
+    var dlnaMessage by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val current = episodes[index]
     val cast = remember { runCatching { CastPlayer(CastContext.getSharedInstance(context)) }.getOrNull() }
@@ -426,6 +430,15 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
                 speed = when (speed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; else -> 1f }
                 player?.setPlaybackSpeed(speed)
             }) { Text(speed.toString() + "x", color = ModernAccent) }
+            IconButton(onClick = {
+                dlnaDialog = true; dlnaSearching = true; dlnaMessage = ""
+                kotlinx.coroutines.MainScope().launch {
+                    runCatching { DlnaRenderer.discover(context) }
+                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视。请确认手机和电视连接同一 Wi-Fi，并开启电视的投屏/DLNA功能。" }
+                        .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
+                    dlnaSearching = false
+                }
+            }) { Icon(Icons.Default.Cast, null, tint = ModernAccent) }
             IconButton(onClick = { onDownload(current) }) { Icon(Icons.Default.Download, null, tint = ModernAccent) }
             AndroidView(factory = { ctx ->
                 MediaRouteButton(ctx).also { button ->
@@ -455,6 +468,36 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
             TextButton(onClick = { if (index < episodes.lastIndex) index++ }, enabled = index < episodes.lastIndex) { Text("下一集") }
         }
     }
+    if (dlnaDialog) AlertDialog(onDismissRequest = { dlnaDialog = false }, title = { Text("选择智能电视") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                if (dlnaSearching) Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp)); Text("正在搜索局域网电视…")
+                }
+                dlnaDevices.forEach { device ->
+                    TextButton(onClick = {
+                        dlnaMessage = "正在连接：${device.name}"
+                        kotlinx.coroutines.MainScope().launch {
+                            runCatching { DlnaRenderer.play(device, current.url, current.name) }
+                                .onSuccess { dlnaMessage = "已发送播放指令，请查看电视。" }
+                                .onFailure { dlnaMessage = it.message ?: "投屏失败" }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(device.name, color = ModernAccent) }
+                }
+                if (dlnaMessage.isNotBlank()) Text(dlnaMessage, color = ModernMuted)
+            }
+        }, confirmButton = {
+            TextButton(onClick = {
+                dlnaSearching = true; dlnaMessage = ""
+                kotlinx.coroutines.MainScope().launch {
+                    runCatching { DlnaRenderer.discover(context) }
+                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi 和电视投屏设置。" }
+                        .onFailure { dlnaMessage = it.message ?: "搜索失败" }
+                    dlnaSearching = false
+                }
+            }) { Text("重新搜索") }
+        }, dismissButton = { TextButton(onClick = { dlnaDialog = false }) { Text("关闭") } })
     if (chooseEpisode) AlertDialog(onDismissRequest = { chooseEpisode = false }, title = { Text("选择剧集") },
         text = {
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
