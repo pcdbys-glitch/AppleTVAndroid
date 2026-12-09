@@ -2,6 +2,7 @@ package cc.ysmao.appletv
 
 import android.content.Context
 import com.google.gson.annotations.SerializedName
+import com.google.gson.Gson
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -75,10 +76,28 @@ interface CmsApi {
 }
 
 object CmsClient {
+    private const val CACHE_PREFS = "home_cache"
+    private const val CACHE_KEY = "home_state"
+    @Volatile private var appContext: Context? = null
+    private val gson = Gson()
+
+    fun cachedHome(): HomeState? = runCatching {
+        val raw = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)?.getString(CACHE_KEY, null)
+        if (raw.isNullOrBlank()) null else gson.fromJson(raw, HomeState::class.java)
+    }.getOrNull()
+
+    fun saveHomeCache(state: HomeState) {
+        runCatching {
+            appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)?.edit()
+                ?.putString(CACHE_KEY, gson.toJson(state.copy(loading = false, error = null)))?.apply()
+        }
+    }
+
     private const val BASE_URL = "https://ysmao.cc/"
     @Volatile private var apiInstance: CmsApi? = null
 
     fun initialize(context: Context) {
+        appContext = context.applicationContext
         if (apiInstance != null) return
         synchronized(this) {
             if (apiInstance != null) return
