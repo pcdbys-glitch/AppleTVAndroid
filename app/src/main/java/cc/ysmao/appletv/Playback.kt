@@ -7,8 +7,9 @@ data class PlayEpisode(val name: String, val url: String)
 fun parsePlaySources(movie: Movie): List<PlaySource> {
     val rawUrls = movie.vodPlayUrl.orEmpty()
     if (rawUrls.isBlank()) return emptyList()
-    val names = movie.vodPlayFrom.orEmpty().split("\\$\\$\\$")
-    val sourceBlocks = rawUrls.split("\\$\\$\\$")
+    val delimiter = 36.toChar().toString().repeat(3)
+    val names = movie.vodPlayFrom.orEmpty().split(delimiter)
+    val sourceBlocks = rawUrls.split(delimiter)
     return sourceBlocks.mapIndexedNotNull { index, sourceText ->
         val episodes = sourceText.split('#').mapNotNull { item ->
             val separator = item.indexOf('$')
