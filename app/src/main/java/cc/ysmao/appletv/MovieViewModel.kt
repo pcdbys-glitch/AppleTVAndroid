@@ -30,13 +30,15 @@ class MovieViewModel : ViewModel() {
             if (_state.value.movies.isEmpty() && cached != null) _state.value = cached.copy(loading = true)
             else _state.value = _state.value.copy(loading = true, error = null)
             try {
-                val first = CmsClient.api.list(page = 1, pageSize = 60)
-                val rootCategories = first.categories.filter { it.typePid == 0 }.take(8)
+                val first = CmsClient.api.list(page = 1, pageSize = 100)
+                val rootCategories = first.categories.filter { it.typePid == 0 }
+                    .ifEmpty { first.categories }
+                // Load every root branch, including nested subcategories such as short dramas.
                 val categoryData = coroutineScope {
                     rootCategories.map { category ->
                         async {
                             category.typeId to runCatching {
-                                CmsClient.api.category(typeId = category.typeId, page = 1, pageSize = 60).list
+                                fetchCategoryTree(category.typeId, first.categories)
                             }.getOrDefault(emptyList())
                         }
                     }.awaitAll().toMap()
@@ -67,19 +69,47 @@ class MovieViewModel : ViewModel() {
             if (!existing.isNullOrEmpty()) return@launch
             _state.value = _state.value.copy(loading = true, error = null)
             try {
-                val response = CmsClient.api.category(typeId = typeId, page = 1, pageSize = 60)
-                val result = response.list.distinctBy { it.vodId }
+                val categories = _state.value.categories
+                val result = fetchCategoryTree(typeId, categories).distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
                         .thenByDescending { it.vodTime.orEmpty() })
                 _state.value = _state.value.copy(
                     loading = false,
-                    categories = if (_state.value.categories.isNotEmpty()) _state.value.categories else response.categories,
+                    categories = _state.value.categories,
                     categoryMovies = _state.value.categoryMovies + (typeId to result)
                 )
                 CmsClient.saveHomeCache(_state.value)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "分类加载失败")
             }
+        }
+    }
+
+
+    private suspend fun fetchCategoryTree(rootTypeId: Int, categories: List<MovieCategory>): List<Movie> {
+        val childrenByParent = categories.groupBy { it.typePid }
+        val typeIds = linkedSetOf<Int>()
+        val pending = ArrayDeque<Int>()
+        pending.add(rootTypeId)
+        while (pending.isNotEmpty()) {
+            val current = pending.removeFirst()
+            if (!typeIds.add(current)) continue
+            childrenByParent[current].orEmpty().forEach { child -> pending.add(child.typeId) }
+        }
+        return coroutineScope {
+            typeIds.toList().map { id ->
+                async {
+                    val firstPage = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
+                    val all = firstPage.list.toMutableList()
+                    val lastPage = firstPage.pagecount.coerceIn(1, 30)
+                    for (page in 2..lastPage) {
+                        val next = CmsClient.api.category(typeId = id, page = page, pageSize = 100)
+                        if (next.list.isEmpty()) break
+                        all.addAll(next.list)
+                    }
+                    all
+                }
+            }.awaitAll().flatten().distinctBy { it.vodId }
         }
     }
 
