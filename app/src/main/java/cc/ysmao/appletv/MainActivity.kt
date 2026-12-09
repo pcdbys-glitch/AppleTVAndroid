@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -76,58 +77,150 @@ private fun BackHandlerCompat(enabled: Boolean, onBack: () -> Unit) {
 fun HomeScreen(vm: MovieViewModel = viewModel(), onMovieClick: (Movie) -> Unit = {}, onContinuePlay: (PlayEpisode) -> Unit = {}) {
     val state by vm.state.collectAsState()
     var keyword by remember { mutableStateOf("") }
+    var activeTab by remember { mutableStateOf("推荐") }
+    var selectedCategory by remember { mutableStateOf("全部") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val historyPrefs = remember(context) { context.getSharedPreferences("play_history", android.content.Context.MODE_PRIVATE) }
-    val recentEpisode = remember(context) {
-        PlayEpisode(historyPrefs.getString("name", "").orEmpty(), historyPrefs.getString("url", "").orEmpty())
-            .takeIf { it.url.isNotBlank() }
+    val favoritesPrefs = remember(context) { context.getSharedPreferences("favorites", android.content.Context.MODE_PRIVATE) }
+    val recentEpisode = PlayEpisode(
+        historyPrefs.getString("name", "").orEmpty(),
+        historyPrefs.getString("url", "").orEmpty()
+    ).takeIf { it.url.isNotBlank() }
+    val favoriteIds = favoritesPrefs.all.filterValues { it == true }.keys.mapNotNull { it.toIntOrNull() }.toSet()
+    val categories = listOf("全部") + state.movies.mapNotNull { it.typeName?.takeIf(String::isNotBlank) }.distinct()
+    val visibleMovies = when (activeTab) {
+        "收藏" -> state.movies.filter { it.vodId in favoriteIds }
+        else -> if (selectedCategory == "全部") state.movies else state.movies.filter { it.typeName == selectedCategory }
     }
     LaunchedEffect(Unit) { vm.loadHome() }
+
     Scaffold(containerColor = Bg) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("APPLE", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-                Text(" TV", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.Search, contentDescription = "搜索", tint = Color.White)
-            }
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(value = keyword, onValueChange = { keyword = it }, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("搜索电影、电视剧、动漫") }, singleLine = true,
-                trailingIcon = { TextButton(onClick = { vm.search(keyword) }) { Text("搜索") } },
-                shape = RoundedCornerShape(14.dp))
-            recentEpisode?.let { recent ->
-                Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).clickable { onContinuePlay(recent) }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("继续观看", color = Accent, fontWeight = FontWeight.Bold)
-                        Text(recent.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text("继续播放  ▶", color = Accent)
-                }
-                Spacer(Modifier.height(14.dp))
-            }
             Spacer(Modifier.height(18.dp))
-            Text(if (keyword.isBlank()) "为你推荐" else "搜索结果", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("APPLE TV", color = Accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                    Text("发现值得看的好内容", color = Color(0xFF9299A7), style = MaterialTheme.typography.labelSmall)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("VOD", color = Color(0xFF697386), fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = keyword, onValueChange = { keyword = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("搜索电影、电视剧、动漫") },
+                singleLine = true,
+                trailingIcon = {
+                    TextButton(onClick = {
+                        activeTab = "推荐"
+                        selectedCategory = "全部"
+                        vm.search(keyword)
+                    }) { Text("搜索", color = Accent) }
+                },
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF303744),
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                )
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("推荐", "收藏", "历史").forEach { tab ->
+                    FilterChip(
+                        selected = activeTab == tab,
+                        onClick = { activeTab = tab },
+                        label = { Text(tab) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Accent,
+                            selectedLabelColor = Color.Black,
+                            labelColor = Color.LightGray
+                        )
+                    )
+                }
+            }
+            if (activeTab == "推荐") {
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(categories) { category ->
+                        FilterChip(
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategory = category },
+                            label = { Text(category) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Panel, selectedLabelColor = Accent,
+                                labelColor = Color.LightGray
+                            )
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             when {
-                state.loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Accent) }
-                state.error != null -> Text(state.error!!, color = Color(0xFFFF8A80), modifier = Modifier.padding(vertical = 18.dp))
-                state.movies.isEmpty() -> Text("暂无影片数据，请检查 CMS API 是否开放。", color = Color.LightGray)
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(state.movies, key = { it.vodId }) { movie ->
-                        Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).clickable { onMovieClick(movie) }.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            AsyncImage(model = movie.vodPic, contentDescription = movie.vodName, modifier = Modifier.size(width = 88.dp, height = 116.dp))
-                            Spacer(Modifier.width(12.dp))
+                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Accent)
+                }
+                state.error != null -> Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("内容暂时无法加载", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(state.error!!, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { vm.loadHome() }) { Text("重新加载", color = Accent) }
+                }
+                activeTab == "历史" -> {
+                    if (recentEpisode == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("还没有观看记录", color = Color.Gray)
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
+                                .clickable { onContinuePlay(recentEpisode) }.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Column(Modifier.weight(1f)) {
-                                Text(movie.vodName, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("继续观看", color = Accent, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(6.dp))
-                                Text(movie.vodRemarks.orEmpty(), color = Accent, style = MaterialTheme.typography.bodySmall)
-                                Spacer(Modifier.height(6.dp))
-                                Text(movie.typeName.orEmpty(), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                                Text("查看详情  ›", color = Accent, style = MaterialTheme.typography.labelMedium)
+                                Text(recentEpisode.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text("继续播放  ▶", color = Accent)
+                        }
+                    }
+                }
+                visibleMovies.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(if (activeTab == "收藏") "还没有收藏影片" else "暂无影片数据", color = Color.Gray)
+                }
+                else -> {
+                    Text(
+                        when (activeTab) { "收藏" -> "我的收藏"; else -> if (keyword.isBlank()) "为你推荐" else "搜索结果" },
+                        color = Color.White, fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        items(visibleMovies, key = { it.vodId }) { movie ->
+                            Row(
+                                Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
+                                    .clickable { onMovieClick(movie) }.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = movie.vodPic, contentDescription = movie.vodName,
+                                    modifier = Modifier.size(width = 94.dp, height = 126.dp)
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(movie.vodName, color = Color.White, fontWeight = FontWeight.Bold,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(movie.vodRemarks.orEmpty().ifBlank { "高清影视" }, color = Accent,
+                                        style = MaterialTheme.typography.bodySmall)
+                                    Text(listOfNotNull(movie.typeName, movie.vodYear, movie.vodArea)
+                                        .filter { it.isNotBlank() }.joinToString(" · "),
+                                        color = Color(0xFF9AA3B2), style = MaterialTheme.typography.bodySmall)
+                                    Text("查看详情  ›", color = Accent, style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }
