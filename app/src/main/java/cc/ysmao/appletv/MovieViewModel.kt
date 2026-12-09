@@ -2,6 +2,9 @@ package cc.ysmao.appletv
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -23,25 +26,35 @@ class MovieViewModel : ViewModel() {
 
     fun loadHome() {
         viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null)
+            val cached = CmsClient.cachedHome()
+            if (_state.value.movies.isEmpty() && cached != null) _state.value = cached.copy(loading = true)
+            else _state.value = _state.value.copy(loading = true, error = null)
             try {
                 val first = CmsClient.api.list(page = 1, pageSize = 60)
-                val pages = (2..minOf(first.pagecount.coerceAtLeast(1), 4)).map { page ->
-                    runCatching { CmsClient.api.list(page = page, pageSize = 60).list }.getOrDefault(emptyList())
-                }
                 val rootCategories = first.categories.filter { it.typePid == 0 }.take(8)
-                val categoryData = linkedMapOf<Int, List<Movie>>()
-                for (category in rootCategories) {
-                    val categoryFirst = runCatching { CmsClient.api.category(typeId = category.typeId, page = 1, pageSize = 60) }.getOrNull()
-                    if (categoryFirst != null) {
-                        val extraPages = (2..minOf(categoryFirst.pagecount.coerceAtLeast(1), 3)).map { page ->
-                            runCatching { CmsClient.api.category(typeId = category.typeId, page = page, pageSize = 60).list }.getOrDefault(emptyList())
+                val categoryData = coroutineScope {
+                    rootCategories.map { category ->
+                        async {
+                            category.typeId to runCatching {
+                                CmsClient.api.category(typeId = category.typeId, page = 1, pageSize = 60).list
+                            }.getOrDefault(emptyList())
                         }
-                        categoryData[category.typeId] = (categoryFirst.list + extraPages.flatten()).distinctBy { it.vodId }
-                    }
+                    }.awaitAll().toMap()
                 }
-                val allMovies = (first.list + pages.flatten() + categoryData.values.flatten()).distinctBy { it.vodId }
-                _state.value = HomeState(movies = allMovies, categories = first.categories, categoryMovies = categoryData)
+                val latest = (first.list + categoryData.values.flatten()).distinctBy { it.vodId }
+                    .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+                        .thenByDescending { it.vodTime.orEmpty() })
+                val result = HomeState(
+                    loading = false,
+                    movies = latest,
+                    categories = first.categories,
+                    categoryMovies = categoryData.mapValues { (_, list) ->
+                        list.sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+                            .thenByDescending { it.vodTime.orEmpty() })
+                    }
+                )
+                _state.value = result
+                CmsClient.saveHomeCache(result)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
             }
@@ -50,18 +63,26 @@ class MovieViewModel : ViewModel() {
 
     fun loadCategory(typeId: Int) {
         viewModelScope.launch {
+            val existing = _state.value.categoryMovies[typeId]
+            if (!existing.isNullOrEmpty()) return@launch
             _state.value = _state.value.copy(loading = true, error = null)
             try {
-                val first = CmsClient.api.category(typeId = typeId, page = 1, pageSize = 60)
-                val pages = (2..minOf(first.pagecount.coerceAtLeast(1), 8)).map { page ->
-                    runCatching { CmsClient.api.category(typeId = typeId, page = page, pageSize = 60).list }.getOrDefault(emptyList())
-                }
-                _state.value = _state.value.copy(loading = false, movies = (first.list + pages.flatten()).distinctBy { it.vodId }, categories = first.categories)
+                val response = CmsClient.api.category(typeId = typeId, page = 1, pageSize = 60)
+                val result = response.list.distinctBy { it.vodId }
+                    .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+                        .thenByDescending { it.vodTime.orEmpty() })
+                _state.value = _state.value.copy(
+                    loading = false,
+                    categories = if (_state.value.categories.isNotEmpty()) _state.value.categories else response.categories,
+                    categoryMovies = _state.value.categoryMovies + (typeId to result)
+                )
+                CmsClient.saveHomeCache(_state.value)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "分类加载失败")
             }
         }
     }
+
     fun search(keyword: String) {
         if (keyword.isBlank()) return
         request { CmsClient.api.search(keyword = keyword.trim()).list }
@@ -85,8 +106,11 @@ class MovieViewModel : ViewModel() {
     private fun request(block: suspend () -> List<Movie>) {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
-            try { _state.value = _state.value.copy(loading = false, movies = block().distinctBy { it.vodId }, error = null) }
-            catch (e: Exception) { _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败") }
+            try {
+                _state.value = _state.value.copy(loading = false, movies = block().distinctBy { it.vodId }, error = null)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
+            }
         }
     }
 }
