@@ -268,6 +268,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                          onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit) {
