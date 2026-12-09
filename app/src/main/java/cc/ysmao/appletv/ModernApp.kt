@@ -55,6 +55,16 @@ private val ModernRaised = Color(0xFFE9EDF2)
 private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
+private fun newestOnly(items: List<Movie>): List<Movie> {
+    val years = items.mapNotNull { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() }
+    if (years.isEmpty()) return items
+    val newest = years.maxOrNull() ?: return items
+    return items.filter { movie ->
+        val year = movie.vodYear?.filter(Char::isDigit)?.toIntOrNull()
+        year != null && year >= newest - 3
+    }.sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+}
+
 private fun posterUrl(raw: String?): String? {
     val value = raw?.trim().orEmpty()
     if (value.isBlank()) return null
@@ -84,9 +94,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     when {
-        episodes.isNotEmpty() -> ModernPlayer(episodes, episodeIndex, { episodes = emptyList(); offlinePlayback = false }, offlineOnly = offlinePlayback) {
-            OfflineDownloads.enqueue(context, it)
-        }
+        episodes.isNotEmpty() -> ModernPlayer(
+            episodes = episodes,
+            initialIndex = episodeIndex,
+            onBack = { episodes = emptyList(); offlinePlayback = false },
+            onDownload = { OfflineDownloads.enqueue(context, it) },
+            offlineOnly = offlinePlayback
+        )
         movie != null -> ModernDetail(movie!!, vm, { movie = null }, { list, index ->
             episodes = list
             episodeIndex = index
@@ -167,7 +181,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
             }
         }
         if (state.movies.isNotEmpty()) item {
-            val featured = state.movies.sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }.take(6)
+            val featured = newestOnly(state.movies).take(6)
             val pager = rememberPagerState(pageCount = { featured.size })
             LaunchedEffect(featured.size) {
                 while (featured.size > 1) {
@@ -208,11 +222,11 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         item {
             ModernSection("正在热播", "热门影视")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(state.movies.sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }.take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
+                items(newestOnly(state.movies).take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
         }
         categories.take(8).forEach { cat ->
-            val group = state.categoryMovies[cat.typeId].orEmpty().sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+            val group = newestOnly(state.categoryMovies[cat.typeId].orEmpty())
             if (group.isNotEmpty()) item {
                 ModernSection(cat.typeName, "为你挑选", { onCategory(cat) })
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -508,12 +522,13 @@ private fun ModernPlayer(
             TextButton(onClick = { chooseEpisode = true }) { Text("选集", color = Color(0xFF79B9FF)) }
             TextButton(onClick = { speedDialog = true }) { Text("${speed}x", color = Color(0xFF79B9FF)) }
             TextButton(onClick = {
-                orientationMode = when (orientationMode) {
+                val nextMode = when (orientationMode) {
                     "auto" -> "landscape"
                     "landscape" -> "portrait"
                     else -> "auto"
                 }
-                activity?.requestedOrientation = when (orientationMode) {
+                orientationMode = nextMode
+                activity?.requestedOrientation = when (nextMode) {
                     "auto" -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
