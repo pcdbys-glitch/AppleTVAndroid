@@ -74,6 +74,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var category by remember { mutableStateOf<MovieCategory?>(null) }
     var episodes by remember { mutableStateOf<List<PlayEpisode>>(emptyList()) }
     var episodeIndex by remember { mutableIntStateOf(0) }
+    var offlinePlayback by remember { mutableStateOf(false) }
     val state by vm.state.collectAsState()
     BackHandler(episodes.isNotEmpty() || movie != null || category != null) {
         when {
@@ -83,12 +84,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     when {
-        episodes.isNotEmpty() -> ModernPlayer(episodes, episodeIndex, { episodes = emptyList() }) {
+        episodes.isNotEmpty() -> ModernPlayer(episodes, episodeIndex, { episodes = emptyList(); offlinePlayback = false }, offlineOnly = offlinePlayback) {
             OfflineDownloads.enqueue(context, it)
         }
         movie != null -> ModernDetail(movie!!, vm, { movie = null }, { list, index ->
             episodes = list
             episodeIndex = index
+            offlinePlayback = false
         }) { OfflineDownloads.enqueue(context, it) }
         else -> Scaffold(
             containerColor = ModernBg,
@@ -112,7 +114,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.movies) { movie = it }
-                    3 -> ModernDownloads { episode -> episodes = listOf(episode); episodeIndex = 0 }
+                    3 -> ModernDownloads { episode -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
                     else -> ModernProfile()
                 }
             }
@@ -581,26 +583,48 @@ private fun ModernPlayer(
 }
 
 @Composable
-private fun ModernDownloads() {
+private fun ModernDownloads(onPlay: (PlayEpisode) -> Unit) {
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("下载任务保存在本机", color = ModernMuted)
+        Text("下载完成后可直接离线观看", color = ModernMuted)
         Spacer(Modifier.height(16.dp))
         if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
         } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(entries, key = { it.id }) { entry ->
+                val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
+                val percent = entry.percent.coerceIn(0f, 100f)
                 Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(entry.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("已加入离线下载队列", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            when (entry.state) {
+                                androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> "下载完成 · 可离线观看"
+                                androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> "正在下载 · ${percent.toInt()}%"
+                                androidx.media3.exoplayer.offline.Download.STATE_QUEUED -> "等待下载"
+                                androidx.media3.exoplayer.offline.Download.STATE_STOPPED -> "已暂停"
+                                androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败，可删除后重试"
+                                else -> "下载任务已创建"
+                            },
+                            color = if (completed) Color(0xFF249B69) else ModernMuted,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING) {
+                            Spacer(Modifier.height(5.dp))
+                            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        }
                     }
-                    IconButton(onClick = { OfflineDownloads.remove(context, entry) }) { Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted) }
+                    if (completed) IconButton(onClick = { onPlay(PlayEpisode(entry.name, entry.url)) }) {
+                        Icon(Icons.Default.PlayCircleFilled, contentDescription = "离线播放", tint = ModernAccent)
+                    }
+                    IconButton(onClick = { OfflineDownloads.remove(context, entry) }) {
+                        Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted)
+                    }
                 }
             }
         }
