@@ -385,7 +385,6 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     }
 }
 
-@Composable
 private class ArtPlayerBridge(private val onFullscreen: (Boolean) -> Unit) {
     @JavascriptInterface fun setFullscreen(enabled: Boolean) { onFullscreen(enabled) }
 }
