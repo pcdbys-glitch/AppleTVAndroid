@@ -6,7 +6,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-data class HomeState(val loading: Boolean = false, val movies: List<Movie> = emptyList(), val error: String? = null)
+data class HomeState(
+    val loading: Boolean = false,
+    val movies: List<Movie> = emptyList(),
+    val categories: List<MovieCategory> = emptyList(),
+    val error: String? = null
+)
 data class DetailState(val loading: Boolean = false, val movie: Movie? = null, val error: String? = null)
 
 class MovieViewModel : ViewModel() {
@@ -15,7 +20,21 @@ class MovieViewModel : ViewModel() {
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
 
-    fun loadHome() = request { CmsClient.api.list().list }
+    fun loadHome() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            try {
+                val response = CmsClient.api.list(pageSize = 60)
+                _state.value = HomeState(movies = response.list.distinctBy { it.vodId }, categories = response.categories)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
+            }
+        }
+    }
+
+    fun loadCategory(typeId: Int) {
+        request { CmsClient.api.category(typeId = typeId).list }
+    }
     fun search(keyword: String) {
         if (keyword.isBlank()) return
         request { CmsClient.api.search(keyword = keyword.trim()).list }
@@ -38,9 +57,9 @@ class MovieViewModel : ViewModel() {
 
     private fun request(block: suspend () -> List<Movie>) {
         viewModelScope.launch {
-            _state.value = HomeState(loading = true)
-            try { _state.value = HomeState(movies = block().distinctBy { it.vodId }) }
-            catch (e: Exception) { _state.value = HomeState(error = e.message ?: "网络请求失败") }
+            _state.value = _state.value.copy(loading = true, error = null)
+            try { _state.value = _state.value.copy(loading = false, movies = block().distinctBy { it.vodId }, error = null) }
+            catch (e: Exception) { _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败") }
         }
     }
 }
