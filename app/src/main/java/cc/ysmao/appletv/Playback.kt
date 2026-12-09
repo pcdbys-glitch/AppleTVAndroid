@@ -1,20 +1,24 @@
 package cc.ysmao.appletv
 
-/** One parsed CMS playback source and its selectable episodes. */
 data class PlaySource(val name: String, val episodes: List<PlayEpisode>)
 data class PlayEpisode(val name: String, val url: String)
 
+/** Parses AppleCMS source blocks and their episode URL pairs. */
 fun parsePlaySources(movie: Movie): List<PlaySource> {
-    val names = movie.vodPlayFrom.orEmpty().split("\$\$\$")
-    val urls = movie.vodPlayUrl.orEmpty().split("\$\$\$")
-    return urls.mapIndexedNotNull { index, sourceText ->
+    val rawUrls = movie.vodPlayUrl.orEmpty()
+    if (rawUrls.isBlank()) return emptyList()
+    val names = movie.vodPlayFrom.orEmpty().split("$$$")
+    val sourceBlocks = rawUrls.split("$$$")
+    return sourceBlocks.mapIndexedNotNull { index, sourceText ->
         val episodes = sourceText.split('#').mapNotNull { item ->
-            val pair = item.split('$', limit = 2)
-            if (pair.size < 2) return@mapNotNull null
-            val episodeName = pair[0].trim().ifBlank { "第${item.hashCode()}集" }
-            val url = pair[1].trim()
-            if (url.startsWith("http://") || url.startsWith("https://")) PlayEpisode(episodeName, url) else null
-        }
-        if (episodes.isEmpty()) null else PlaySource(names.getOrNull(index)?.trim().orEmpty().ifBlank { "线路${index + 1}" }, episodes)
+            val separator = item.indexOf('$')
+            if (separator <= 0 || separator == item.lastIndex) return@mapNotNull null
+            val episodeName = item.substring(0, separator).trim().ifBlank { "第\${index + 1}集" }
+            val url = item.substring(separator + 1).trim().replace("&amp;", "&").trim('"', '\\'')
+            if (url.startsWith("http://", true) || url.startsWith("https://", true))
+                PlayEpisode(episodeName, url) else null
+        }.distinctBy { it.url }
+        if (episodes.isEmpty()) null else
+            PlaySource(names.getOrNull(index)?.trim().orEmpty().ifBlank { "线路\${index + 1}" }, episodes)
     }
 }
