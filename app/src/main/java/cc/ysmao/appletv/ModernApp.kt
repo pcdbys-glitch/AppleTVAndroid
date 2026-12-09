@@ -172,7 +172,8 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit) {
     val state by vm.state.collectAsState()
     LaunchedEffect(Unit) { if (state.movies.isEmpty()) vm.loadHome() }
-    val categories = if (state.categories.isNotEmpty()) state.categories.filter { it.typePid == 0 }
+    val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
+        .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)) {
