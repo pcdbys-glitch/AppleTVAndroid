@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val signingSecret = System.getenv("SIGNING_SECRET")
+
 android {
     namespace = "cc.ysmao.appletv"
     compileSdk = 35
@@ -12,6 +14,24 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+    }
+    signingConfigs {
+        if (!signingSecret.isNullOrBlank() && file("release.keystore").exists()) {
+            create("stable") {
+                storeFile = file("release.keystore")
+                storePassword = signingSecret
+                keyAlias = "appletv"
+                keyPassword = signingSecret
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (!signingSecret.isNullOrBlank() && file("release.keystore").exists()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+            isMinifyEnabled = false
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
