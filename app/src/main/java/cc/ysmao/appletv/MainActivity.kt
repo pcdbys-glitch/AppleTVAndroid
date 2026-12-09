@@ -43,7 +43,9 @@ private val Accent = Color(0xFFE4B65C)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AppleTheme { AppleTVApp() } }
+        CmsClient.initialize(applicationContext)
+        OfflineDownloads.initialize(applicationContext)
+        setContent { AppleTheme { ModernAppleTVApp() } }
     }
 }
 
