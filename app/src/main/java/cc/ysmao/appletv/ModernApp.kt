@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -159,15 +161,25 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
             }
         }
         if (state.movies.isNotEmpty()) item {
-            val hero = state.movies.first()
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(220.dp)
-                .clip(RoundedCornerShape(22.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
-                AsyncImage(posterUrl(hero.vodPic), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEEF6F7F9)))))
-                Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                    Text("精选推荐", color = ModernAccent)
-                    Text(hero.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                    Text("立即观看  ›", color = Color(0xFF20242B))
+            val featured = state.movies.take(6)
+            val pager = rememberPagerState(pageCount = { featured.size })
+            LaunchedEffect(featured.size) {
+                while (featured.size > 1) {
+                    delay(4500)
+                    pager.animateScrollToPage((pager.currentPage + 1) % featured.size)
+                }
+            }
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(220.dp)) { page ->
+                val hero = featured[page]
+                Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(22.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
+                    AsyncImage(posterUrl(hero.vodPic), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEEF6F7F9)))))
+                    Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+                        Text("苹果CMS · 精选", color = ModernAccent)
+                        Text(hero.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                        Text("立即观看  ›", color = Color(0xFF20242B))
+                    }
                 }
             }
         }
@@ -457,7 +469,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
             else Text("播放器初始化失败", color = Color.White)
             if (error.isNotBlank()) Text(error, color = Color(0xFFFFA0A0), modifier = Modifier.align(Alignment.BottomCenter).background(Color(0xAA000000)).padding(10.dp))
         }
-        Row(Modifier.fillMaxWidth().background(ModernBg), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF11151D)), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("上一集") }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { chooseEpisode = true }) { Text("选集", color = ModernAccent) }
