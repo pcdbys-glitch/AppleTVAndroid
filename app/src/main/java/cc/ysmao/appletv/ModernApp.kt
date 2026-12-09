@@ -445,6 +445,7 @@ private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack:
             IconButton(onClick = { onDownload(current) }) { Icon(Icons.Default.Download, null, tint = Color(0xFF64B5F6)) }
             IconButton(onClick = { fullscreen = true }) { Icon(Icons.Default.Fullscreen, null, tint = Color.White) }
         }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
         key(current.url) {
             AndroidView(factory = { ctx ->
                 WebView(ctx).apply {
@@ -490,8 +491,14 @@ window.artPlayer=art;
                     """.trimIndent()
                     loadDataWithBaseURL("https://ysmao.cc/", html, "text/html", "UTF-8", null)
                 }
-            }, modifier = Modifier.fillMaxWidth().weight(1f),
+            }, modifier = Modifier.fillMaxSize(),
                 onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() })
+        }
+        if (fullscreen) {
+            IconButton(onClick = { fullscreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                Icon(Icons.Default.FullscreenExit, contentDescription = "退出横屏", tint = Color.White)
+            }
+        }
         }
         if (!fullscreen) Row(Modifier.fillMaxWidth().background(Color(0xFF11151D)), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("上一集") }
