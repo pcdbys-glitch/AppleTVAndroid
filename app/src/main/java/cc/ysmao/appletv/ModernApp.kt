@@ -399,161 +399,187 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     }
 }
 
-private class ArtPlayerBridge(private val onFullscreen: (Boolean) -> Unit) {
-    @JavascriptInterface fun setFullscreen(enabled: Boolean) { onFullscreen(enabled) }
-}
-
 @Composable
-private fun ModernPlayer(episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit, onDownload: (PlayEpisode) -> Unit) {
+private fun ModernPlayer(
+    episodes: List<PlayEpisode>,
+    initialIndex: Int,
+    onBack: () -> Unit,
+    onDownload: (PlayEpisode) -> Unit,
+    offlineOnly: Boolean = false
+) {
+    if (episodes.isEmpty()) return
     val context = LocalContext.current
     val activity = context as? android.app.Activity
     val scope = rememberCoroutineScope()
     var index by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
-    var fullscreen by remember { mutableStateOf(false) }
     var chooseEpisode by remember { mutableStateOf(false) }
+    var speedDialog by remember { mutableStateOf(false) }
+    var orientationMode by remember { mutableStateOf("auto") }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
     var dlnaMessage by remember { mutableStateOf("") }
+    var speed by remember { mutableFloatStateOf(1f) }
+    val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
-
-    DisposableEffect(activity, fullscreen) {
-        val oldOrientation = activity?.requestedOrientation
-        val oldUi = activity?.window?.decorView?.systemUiVisibility ?: 0
-        if (fullscreen) {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            activity?.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        } else {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            activity?.window?.decorView?.systemUiVisibility = oldUi
-        }
-        onDispose {
-            activity?.requestedOrientation = oldOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            activity?.window?.decorView?.systemUiVisibility = oldUi
-        }
+    val player = remember(episodes, offlineOnly) {
+        ExoPlayer.Builder(context.applicationContext)
+            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly))
+            .build()
     }
-    LaunchedEffect(current.url) {
-        context.getSharedPreferences("play_history", Context.MODE_PRIVATE).edit()
-            .putString("name", current.name).putString("url", current.url).apply()
+
+    LaunchedEffect(current.url, player) {
+        player.setMediaItem(MediaItem.fromUri(current.url))
+        player.prepare()
+        player.playWhenReady = true
+        player.setPlaybackSpeed(speed)
+    }
+    LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
+
+    DisposableEffect(activity, player) {
+        val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                if (modeState == "auto" && videoSize.width > 0 && videoSize.height > 0) {
+                    activity?.requestedOrientation = if (videoSize.width > videoSize.height)
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+            activity?.requestedOrientation = oldOrientation
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        if (!fullscreen) Row(Modifier.fillMaxWidth().background(Color(0xFF11151D)).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF101722)).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
             Column(Modifier.weight(1f)) {
-                Text(current.name, color = Color.White, maxLines = 1)
-                Text("第 " + (index + 1) + " / " + episodes.size + " 集", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                Text(if (offlineOnly) "离线观看" else "正在播放 · 第 ${index + 1} / ${episodes.size} 集",
+                    color = Color(0xFF9AA8BA), style = MaterialTheme.typography.labelSmall)
             }
-            IconButton(onClick = {
+            if (!offlineOnly) IconButton(onClick = {
                 dlnaDialog = true; dlnaSearching = true; dlnaMessage = ""
                 scope.launch {
                     runCatching { DlnaRenderer.discover(context) }
-                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视。请确认手机和电视连接同一 Wi-Fi，并开启电视DLNA功能。" }
+                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
                         .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
                     dlnaSearching = false
                 }
-            }) { Icon(Icons.Default.Cast, null, tint = Color(0xFF64B5F6)) }
-            IconButton(onClick = { onDownload(current) }) { Icon(Icons.Default.Download, null, tint = Color(0xFF64B5F6)) }
-            IconButton(onClick = { fullscreen = true }) { Icon(Icons.Default.Fullscreen, null, tint = Color.White) }
-        }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-        key(current.url) {
-            AndroidView(factory = { ctx ->
-                WebView(ctx).apply {
-                    setBackgroundColor(AndroidColor.BLACK)
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                    webViewClient = WebViewClient()
-                    webChromeClient = WebChromeClient()
-                    addJavascriptInterface(ArtPlayerBridge { enabled ->
-                        activity?.runOnUiThread { fullscreen = enabled }
-                    }, "NativePlayer")
-                    val safeUrl = current.url.replace("&", "&amp;").replace("\"", "&quot;")
-                    val html = """
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/artplayer@5.2.2/dist/artplayer.css">
-<style>html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}.art-video-player{width:100%!important;height:100%!important}</style>
-</head><body><div id="player"></div>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/artplayer@5.2.2/dist/artplayer.js"></script>
-<script>
-(function(){
-if(!window.Artplayer){document.body.innerHTML='<div style="color:white;padding:20px">播放器组件加载失败，请检查网络后重试</div>';return;}
-Artplayer.FAST_FORWARD_VALUE=3;Artplayer.FAST_FORWARD_TIME=500;
-Artplayer.PLAYBACK_RATE=[0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,4];
-var url="$safeUrl";var isHls=/\.m3u8(\?|$)/i.test(url);
-var art=new Artplayer({
-container:document.getElementById('player'),url:url,type:isHls?'m3u8':'',
-autoplay:true,theme:'#2878D0',lang:'zh-cn',setting:true,playbackRate:true,
-fastForward:true,gesture:true,fullscreen:true,fullscreenWeb:true,autoOrientation:true,
-mutex:true,playsInline:true,lock:true,
-customType:{m3u8:function(video,src){
-if(window.Hls&&Hls.isSupported()){var hls=new Hls({enableWorker:true,lowLatencyMode:false});hls.loadSource(src);hls.attachMedia(video);
-hls.on(Hls.Events.ERROR,function(_,data){if(data.fatal){if(data.type===Hls.ErrorTypes.NETWORK_ERROR)hls.startLoad();else if(data.type===Hls.ErrorTypes.MEDIA_ERROR)hls.recoverMediaError();}});}
-else{video.src=src;}
-}},
-controls:[{position:'right',html:'横屏',tooltip:'切换横屏',click:function(){window.NativePlayer.setFullscreen(true);}}]
-});
-window.artPlayer=art;
-})();
-</script></body></html>
-                    """.trimIndent()
-                    loadDataWithBaseURL("https://ysmao.cc/", html, "text/html", "UTF-8", null)
-                }
-            }, modifier = Modifier.fillMaxSize(),
-                onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() })
-        }
-        if (fullscreen) {
-            IconButton(onClick = { fullscreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Default.FullscreenExit, contentDescription = "退出横屏", tint = Color.White)
+            }) { Icon(Icons.Default.Cast, null, tint = Color(0xFF79B9FF)) }
+            if (!offlineOnly) IconButton(onClick = { onDownload(current) }) {
+                Icon(Icons.Default.Download, null, tint = Color(0xFF79B9FF))
             }
         }
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = player
+                        useController = true
+                        controllerAutoShow = true
+                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+                onRelease = { it.player = null }
+            )
         }
-        if (!fullscreen) Row(Modifier.fillMaxWidth().background(Color(0xFF11151D)), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF101722)).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("上一集") }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { chooseEpisode = true }) { Text("选集", color = Color(0xFF64B5F6)) }
-            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { chooseEpisode = true }) { Text("选集", color = Color(0xFF79B9FF)) }
+            TextButton(onClick = { speedDialog = true }) { Text("${speed}x", color = Color(0xFF79B9FF)) }
+            TextButton(onClick = {
+                orientationMode = when (orientationMode) {
+                    "auto" -> "landscape"
+                    "landscape" -> "portrait"
+                    else -> "auto"
+                }
+                activity?.requestedOrientation = when (orientationMode) {
+                    "auto" -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+            }) { Text(when (orientationMode) { "auto" -> "自动方向"; "landscape" -> "横屏"; else -> "竖屏" }, color = Color(0xFF79B9FF)) }
             TextButton(onClick = { if (index < episodes.lastIndex) index++ }, enabled = index < episodes.lastIndex) { Text("下一集") }
-            TextButton(onClick = { fullscreen = true }) { Text("横屏", color = Color(0xFF64B5F6)) }
         }
     }
-    if (dlnaDialog) AlertDialog(onDismissRequest = { dlnaDialog = false }, title = { Text("选择智能电视") },
+
+    if (speedDialog) AlertDialog(
+        onDismissRequest = { speedDialog = false },
+        title = { Text("播放速度") },
+        text = {
+            Column {
+                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f).forEach { rate ->
+                    TextButton(onClick = { speed = rate; speedDialog = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (rate == speed) "✓  ${rate}x" else "${rate}x", color = if (rate == speed) ModernAccent else Color.DarkGray)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { speedDialog = false }) { Text("关闭") } }
+    )
+    if (chooseEpisode) AlertDialog(
+        onDismissRequest = { chooseEpisode = false },
+        title = { Text("选择剧集") },
+        text = { Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+            episodes.forEachIndexed { i, ep ->
+                TextButton(onClick = { index = i; chooseEpisode = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (i == index) "✓ ${ep.name}" else ep.name, color = if (i == index) ModernAccent else Color.DarkGray)
+                }
+            }
+        } },
+        confirmButton = { TextButton(onClick = { chooseEpisode = false }) { Text("关闭") } }
+    )
+    if (dlnaDialog) AlertDialog(
+        onDismissRequest = { dlnaDialog = false },
+        title = { Text("选择智能电视") },
         text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
             if (dlnaSearching) Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text("正在搜索局域网电视…")
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp)); Text("正在搜索局域网电视…")
             }
             dlnaDevices.forEach { device ->
                 TextButton(onClick = {
-                    dlnaMessage = "正在连接：" + device.name
-                    scope.launch { runCatching { DlnaRenderer.play(device, current.url, current.name) }
-                        .onSuccess { dlnaMessage = "已发送播放指令，请查看电视。" }
-                        .onFailure { dlnaMessage = it.message ?: "投屏失败" } }
+                    dlnaMessage = "正在连接：${device.name}"
+                    scope.launch {
+                        runCatching { DlnaRenderer.play(device, current.url, current.name) }
+                            .onSuccess { dlnaMessage = "已发送播放指令，请查看电视。" }
+                            .onFailure { dlnaMessage = it.message ?: "投屏失败" }
+                    }
                 }, modifier = Modifier.fillMaxWidth()) { Text(device.name, color = ModernAccent) }
             }
             if (dlnaMessage.isNotBlank()) Text(dlnaMessage, color = ModernMuted)
         } },
         confirmButton = { TextButton(onClick = {
-            dlnaSearching = true; dlnaMessage = ""
-            scope.launch { runCatching { DlnaRenderer.discover(context) }
-                .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi 和电视投屏设置。" }
-                .onFailure { dlnaMessage = it.message ?: "搜索失败" }; dlnaSearching = false }
-        }) { Text("重新搜索") } },
-        dismissButton = { TextButton(onClick = { dlnaDialog = false }) { Text("关闭") } })
-    if (chooseEpisode) AlertDialog(onDismissRequest = { chooseEpisode = false }, title = { Text("选择剧集") },
-        text = { Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-            episodes.forEachIndexed { i, ep ->
-                TextButton(onClick = { index = i; chooseEpisode = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (i == index) "✓ " + ep.name else ep.name, color = if (i == index) ModernAccent else Color.White)
-                }
+            dlnaSearching = true
+            scope.launch {
+                runCatching { DlnaRenderer.discover(context) }
+                    .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi。" }
+                    .onFailure { dlnaMessage = it.message ?: "搜索失败" }
+                dlnaSearching = false
             }
-        } }, confirmButton = { TextButton(onClick = { chooseEpisode = false }) { Text("关闭") } })
+        }) { Text("重新搜索") } },
+        dismissButton = { TextButton(onClick = { dlnaDialog = false }) { Text("关闭") } }
+    )
 }
+
 @Composable
 private fun ModernDownloads() {
     val context = LocalContext.current
