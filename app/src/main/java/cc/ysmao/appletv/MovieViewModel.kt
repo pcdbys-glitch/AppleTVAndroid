@@ -24,8 +24,12 @@ class MovieViewModel : ViewModel() {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             try {
-                val response = CmsClient.api.list(pageSize = 60)
-                _state.value = HomeState(movies = response.list.distinctBy { it.vodId }, categories = response.categories)
+                val first = CmsClient.api.list(page = 1, pageSize = 60)
+                val pages = (2..minOf(first.pagecount.coerceAtLeast(1), 4)).map { page ->
+                    runCatching { CmsClient.api.list(page = page, pageSize = 60).list }.getOrDefault(emptyList())
+                }
+                val allMovies = (first.list + pages.flatten()).distinctBy { it.vodId }
+                _state.value = HomeState(movies = allMovies, categories = first.categories)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
             }
@@ -33,7 +37,18 @@ class MovieViewModel : ViewModel() {
     }
 
     fun loadCategory(typeId: Int) {
-        request { CmsClient.api.category(typeId = typeId).list }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            try {
+                val first = CmsClient.api.category(typeId = typeId, page = 1, pageSize = 60)
+                val pages = (2..minOf(first.pagecount.coerceAtLeast(1), 8)).map { page ->
+                    runCatching { CmsClient.api.category(typeId = typeId, page = page, pageSize = 60).list }.getOrDefault(emptyList())
+                }
+                _state.value = _state.value.copy(loading = false, movies = (first.list + pages.flatten()).distinctBy { it.vodId }, categories = first.categories)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loading = false, error = e.message ?: "分类加载失败")
+            }
+        }
     }
     fun search(keyword: String) {
         if (keyword.isBlank()) return
