@@ -140,7 +140,7 @@ fun HomeScreen(vm: MovieViewModel = viewModel(), onMovieClick: (Movie) -> Unit =
 @Composable
 private fun DetailScreen(movie: Movie, vm: MovieViewModel, onBack: () -> Unit, onPlay: (List<PlayEpisode>) -> Unit) {
     val detailState by vm.detail.collectAsState()
-    LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId) }
+    LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId, movie.vodName) }
     val fullMovie = detailState.movie ?: movie
     val context = androidx.compose.ui.platform.LocalContext.current
     val favorites = remember(context) { context.getSharedPreferences("favorites", android.content.Context.MODE_PRIVATE) }
@@ -189,7 +189,19 @@ private fun DetailScreen(movie: Movie, vm: MovieViewModel, onBack: () -> Unit, o
                 if (detailState.error != null) Text(detailState.error!!, color = Color(0xFFFF8A80))
             }
             if (sources.isEmpty()) {
-                item { Text("暂无可用播放线路，可能需要检查详情接口返回的 vod_play_from / vod_play_url。", color = Color.LightGray) }
+                item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 30.dp), contentAlignment = Alignment.Center) {
+                        if (detailState.loading) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator(color = Accent)
+                                Spacer(Modifier.height(12.dp))
+                                Text("正在加载播放资源…", color = Color.LightGray)
+                            }
+                        } else {
+                            Text("暂时没有可播放内容", color = Color.LightGray)
+                        }
+                    }
+                }
             } else {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,6 +240,15 @@ private fun TopAppBarDark(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun PlayerScreen(candidates: List<PlayEpisode>, onBack: () -> Unit) {
+    if (candidates.isEmpty()) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("播放地址暂不可用", color = Color.White)
+                TextButton(onClick = onBack) { Text("返回", color = Accent) }
+            }
+        }
+        return
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val activity = context as? ComponentActivity
     val prefs = remember(context) { context.getSharedPreferences("play_progress", android.content.Context.MODE_PRIVATE) }
@@ -239,10 +260,21 @@ private fun PlayerScreen(candidates: List<PlayEpisode>, onBack: () -> Unit) {
             .putString("name", episode.name).putString("url", episode.url).apply()
     }
     val player = remember(candidates) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(candidates.first().url))
-            prepare()
+        runCatching {
+            ExoPlayer.Builder(context.applicationContext).build().apply {
+                setMediaItem(MediaItem.fromUri(candidates.first().url))
+                prepare()
+            }
+        }.getOrNull()
+    }
+    if (player == null) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("播放器初始化失败", color = Color.White)
+                TextButton(onClick = onBack) { Text("返回", color = Accent) }
+            }
         }
+        return
     }
 
     // Full-screen landscape playback; restore the previous orientation and system bars on exit.
@@ -309,7 +341,7 @@ private fun PlayerScreen(candidates: List<PlayEpisode>, onBack: () -> Unit) {
                 useController = true
                 resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            } }, modifier = Modifier.fillMaxSize())
+            } }, modifier = Modifier.fillMaxSize(), onRelease = { it.player = null })
         }
         switchMessage?.let { Text(it, color = Color(0xFFFFD180), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) }
     }
