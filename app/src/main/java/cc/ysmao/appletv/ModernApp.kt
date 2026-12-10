@@ -1461,7 +1461,6 @@ private fun ModernProfile(
                             Text(if (emailRegister) "邮箱验证模式" else "普通注册模式", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                         }
                     } else {
-                        emailRegister = false
                         Text("当前网站未开启邮箱验证码注册", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (emailRegister) {
