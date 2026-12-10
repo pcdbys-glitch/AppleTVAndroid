@@ -59,26 +59,29 @@ class MovieViewModel : ViewModel() {
             try {
                 // 首页只请求一次首页列表和分类目录，不再同步遍历全部分类及分页。
                 // 旧逻辑可能触发数十/数百次连续请求，弱网时加载动画会持续很久。
-                val pair = coroutineScope {
-                    val categoriesTask = async { requestWithRetry { CmsClient.api.categories() } }
-                    val moviesTask = async { requestWithRetry { CmsClient.api.list(page = 1, pageSize = 100) } }
-                    Pair(categoriesTask.await(), moviesTask.await())
+                val categoriesTask = viewModelScope.async {
+                    runCatching { requestWithRetry { CmsClient.api.categories() } }
                 }
-                val catalog = pair.first
-                val first = pair.second
+                val first = requestWithRetry { CmsClient.api.list(page = 1, pageSize = 100) }
                 if (first.code != 1) throw IllegalStateException("首页接口异常：" + (first.msg ?: "code=" + first.code))
                 val cachedCategoryMovies = cached?.categoryMovies.orEmpty()
-                val latest = (first.list + cachedCategoryMovies.values.flatten()).distinctBy { it.vodId }
+                val latest = (first.list + cached?.movies.orEmpty() + cachedCategoryMovies.values.flatten()).distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
                         .thenByDescending { it.vodTime.orEmpty() })
                 val result = HomeState(
                     loading = false,
                     movies = latest,
-                    categories = catalog.categories.ifEmpty { first.categories },
+                    categories = cached?.categories.orEmpty(),
                     categoryMovies = cachedCategoryMovies
                 )
                 _state.value = result
                 CmsClient.saveHomeCache(result)
+                val catalogResult = categoriesTask.await().getOrNull()
+                if (catalogResult != null && catalogResult.code == 1 && catalogResult.categories.isNotEmpty()) {
+                    val updated = _state.value.copy(categories = catalogResult.categories, loading = false)
+                    _state.value = updated
+                    CmsClient.saveHomeCache(updated)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
