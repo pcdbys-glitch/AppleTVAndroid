@@ -10,7 +10,7 @@ data class PlayEpisode(
 )
 
 /** Parses AppleCMS source blocks and their episode URL pairs. */
-fun parsePlaySources(movie: Movie): List<PlaySource> {
+fun parsePlaySources(movie: Movie, playerRemarks: Map<String, String> = emptyMap()): List<PlaySource> {
     val rawUrls = movie.vodPlayUrl.orEmpty()
     if (rawUrls.isBlank()) return emptyList()
     val delimiter = 36.toChar().toString().repeat(3)
@@ -25,9 +25,10 @@ fun parsePlaySources(movie: Movie): List<PlaySource> {
             if (url.startsWith("http://", true) || url.startsWith("https://", true))
                 PlayEpisode(episodeName, url, movie.vodName, movie.vodPic, episodeIndex + 1) else null
         }.distinctBy { it.url }
-        if (episodes.isEmpty()) null else
-            // The public AppleCMS VOD API exposes the player key (for example hnm3u8),
-            // but not the backend player-plugin remark/display-name configuration.
-            PlaySource("线路${index + 1}", episodes)
+        if (episodes.isEmpty()) null else {
+            val playerKey = names.getOrNull(index)?.trim().orEmpty()
+            val displayName = playerRemarks[playerKey]?.takeIf { it.isNotBlank() } ?: "线路${index + 1}"
+            PlaySource(displayName, episodes)
+        }
     }
 }
