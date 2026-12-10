@@ -1296,6 +1296,15 @@ private fun ModernProfile(
         }
     }
     LaunchedEffect(user) {
+        if (user.isNotBlank()) {
+            val binding = runCatching { CmsClient.api.bindDevice(deviceKey, android.os.Build.MODEL) }.getOrNull()
+            if (binding?.isSuccessful == true && binding.body()?.code != 1) {
+                CmsClient.clearSession(context)
+                prefs.edit().remove("username").apply()
+                user = ""
+                return@LaunchedEffect
+            }
+        }
         if (user.isNotBlank() && System.currentTimeMillis() - memberPrefs.getLong("sync_$user", 0L) > 6 * 60 * 60 * 1000L) {
             memberLoading = true
             runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
