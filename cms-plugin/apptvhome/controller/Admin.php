@@ -12,6 +12,7 @@ class Admin extends Controller
             if (!headers_sent()) { http_response_code(403); header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); }
             exit('请先登录 AppleCMS 后台，再访问 AppleTV 管理页面。');
         }
+        Schema::ensure();
     }
 
     public function index()
@@ -140,4 +141,43 @@ class Admin extends Controller
         unset($u);
         return $this->fetch('admin/members',array('users'=>$users,'groups'=>$groups ?: array(),'keyword'=>$keyword,'message'=>$message));
     }
+
+    public function cards()
+    {
+        $message = '';
+        $generated = array();
+        if ($this->request->isPost()) {
+            $action = $this->request->post('action', 'generate');
+            if ($action === 'disable') {
+                $id = intval($this->request->post('id', 0));
+                Db::name('apptvhome_card')->where('id', $id)->update(array('status' => 0));
+                $message = '卡密已禁用。';
+            } else {
+                $type = $this->request->post('card_type', 'vip') === 'experience' ? 'experience' : 'vip';
+                $days = max(1, min(36500, intval($this->request->post('days', 3))));
+                $count = max(1, min(500, intval($this->request->post('count', 1))));
+                $maxUses = max(1, min(100000, intval($this->request->post('max_uses', 1))));
+                $perUser = max(1, min(1000, intval($this->request->post('per_user_limit', 1))));
+                $validDays = max(0, min(3650, intval($this->request->post('valid_days', 0))));
+                if ($type === 'vip') { $maxUses = 1; $perUser = 1; }
+                $batch = date('YmdHis').strtoupper(substr(md5(uniqid('', true)), 0, 6));
+                for ($i = 0; $i < $count; $i++) {
+                    try { $code = strtoupper(bin2hex(random_bytes(8))); }
+                    catch (\Exception $e) { $code = strtoupper(md5(uniqid((string)mt_rand(), true))); }
+                    $code = substr($code, 0, 16);
+                    Db::name('apptvhome_card')->insert(array(
+                        'batch_no' => $batch, 'code' => $code, 'card_type' => $type, 'days' => $days,
+                        'max_uses' => $maxUses, 'used_count' => 0, 'per_user_limit' => $perUser,
+                        'valid_from' => time(), 'valid_until' => $validDays > 0 ? time() + $validDays * 86400 : 0,
+                        'status' => 1, 'created_at' => time()
+                    ));
+                    $generated[] = $code;
+                }
+                $message = '成功生成 '.count($generated).' 张卡密，批次号：'.$batch;
+            }
+        }
+        $cards = Db::name('apptvhome_card')->order('id desc')->limit(100)->select();
+        return $this->fetch('admin/cards', array('cards' => $cards ?: array(), 'generated' => $generated, 'message' => $message));
+    }
+
 }
