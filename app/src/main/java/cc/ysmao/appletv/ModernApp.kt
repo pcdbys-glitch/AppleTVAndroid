@@ -1180,6 +1180,11 @@ private fun ModernProfile(
     val downloads = OfflineDownloads.entries
     val completed = downloads.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
     val favoriteCount = favoritePrefs.all.values.count { it == true }
+    var cardCode by remember { mutableStateOf("") }
+    var redeemMessage by remember { mutableStateOf("") }
+    var redeemLoading by remember { mutableStateOf(false) }
+    var showRedeemHistory by remember { mutableStateOf(false) }
+    var redeemRecords by remember { mutableStateOf<List<RedeemRecord>>(emptyList()) }
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -1229,6 +1234,65 @@ private fun ModernProfile(
                     }
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ModernCard).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("会员中心", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(if (memberVip) "会员有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L)) else "兑换卡密即可获得会员体验或 VIP 权益",
+                    color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(cardCode, { cardCode = it.uppercase() }, Modifier.fillMaxWidth(),
+                    label = { Text("输入会员卡密 / 体验卡密") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = {
+                        if (cardCode.isBlank()) redeemMessage = "请先输入卡密"
+                        else {
+                            redeemLoading = true
+                            scope.launch {
+                                runCatching { CmsClient.api.redeemCard(cardCode.trim()) }.onSuccess { response ->
+                                    val body = response.body()
+                                    if (response.isSuccessful && body?.code == 1) {
+                                        redeemMessage = body.msg ?: "兑换成功"
+                                        cardCode = ""
+                                        runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
+                                            if (member.code == 1 && member.data != null) {
+                                                memberVip = member.data.isVip
+                                                memberGroup = member.data.groupName
+                                                memberExpires = member.data.expiresAt
+                                                memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
+                                                    .putLong("expires_$user", memberExpires).putLong("sync_$user", System.currentTimeMillis()).apply()
+                                            }
+                                        }
+                                        showRedeemHistory = false
+                                    } else redeemMessage = body?.msg ?: "兑换失败"
+                                }.onFailure { redeemMessage = it.message ?: "网络请求失败" }
+                                redeemLoading = false
+                            }
+                        }
+                    }, enabled = !redeemLoading, shape = RoundedCornerShape(11.dp)) {
+                        if (redeemLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("立即兑换")
+                    }
+                    TextButton(onClick = {
+                        scope.launch {
+                            runCatching { CmsClient.api.redeemHistory() }.onSuccess {
+                                redeemRecords = it.data
+                                showRedeemHistory = true
+                            }.onFailure { redeemMessage = it.message ?: "读取兑换记录失败" }
+                        }
+                    }) { Text("兑换记录", color = ModernAccent) }
+                }
+                if (redeemMessage.isNotBlank()) Text(redeemMessage, color = ModernAccent, style = MaterialTheme.typography.bodySmall)
+                if (showRedeemHistory) {
+                    Divider(color = Color(0xFFE9EDF2))
+                    if (redeemRecords.isEmpty()) Text("暂无兑换记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    redeemRecords.take(8).forEach { record ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text((if (record.cardType == "experience") "体验卡" else "VIP 卡") + " · " + record.days + " 天",
+                                color = Color(0xFF303846), style = MaterialTheme.typography.bodySmall)
+                            Text(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(record.createdAt * 1000L)),
+                                color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
         } else {
             val fieldColors = OutlinedTextFieldDefaults.colors(
