@@ -395,7 +395,7 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                     Spacer(Modifier.weight(1f))
                     if (eps.isNotEmpty()) {
                         TextButton(onClick = { selectMode = !selectMode; selectedDownloadUrls = emptySet() }) {
-                            Text(if (selectMode) "取消选择" else "批量选择", color = ModernAccent)
+                            Text(if (selectMode) "取消选择" else "批量下载", color = ModernAccent)
                         }
                         if (selectMode) TextButton(onClick = {
                             selectedDownloadUrls = if (selectedDownloadUrls.size == eps.size) emptySet() else eps.map { it.url }.toSet()
@@ -417,6 +417,11 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                                 if (selectMode) Checkbox(checked = ep.url in selectedDownloadUrls,
                                     onCheckedChange = { checked -> selectedDownloadUrls = if (checked) selectedDownloadUrls + ep.url else selectedDownloadUrls - ep.url },
                                     modifier = Modifier.align(Alignment.TopEnd).size(22.dp))
+                                else IconButton(onClick = { onDownload(ep) },
+                                    modifier = Modifier.align(Alignment.BottomEnd).size(28.dp)) {
+                                    Icon(Icons.Default.Download, contentDescription = "下载本集",
+                                        tint = ModernAccent, modifier = Modifier.size(17.dp))
+                                }
                             }
                         }
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
