@@ -459,9 +459,8 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     val fav = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var favorite by remember(data.vodId) { mutableStateOf(fav.getBoolean(data.vodId.toString(), false)) }
     var showLoginPrompt by remember { mutableStateOf(false) }
-    val loggedIn = remember(context) {
-        context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).getString("username", "").orEmpty().isNotBlank()
-    }
+    var favoriteChecking by remember { mutableStateOf(false) }
+    val favoriteScope = rememberCoroutineScope()
     val sources = remember(data.vodPlayFrom, data.vodPlayUrl, CmsClient.playerRemarks) { parsePlaySources(data, CmsClient.playerRemarks) }
     var sourceIndex by remember(sources) { mutableIntStateOf(0) }
     var episodeDescending by remember(sources) { mutableStateOf(false) }
@@ -484,11 +483,17 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                             Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).joinToString(" · "), color = Color(0xFF20242B))
                             Text("评分 " + (data.vodScore ?: "暂无"), color = ModernAccent)
                         }
-                        IconButton(onClick = {
-                            if (!loggedIn) showLoginPrompt = true
-                            else {
-                                favorite = !favorite
-                                fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
+                        IconButton(enabled = !favoriteChecking, onClick = {
+                            favoriteScope.launch {
+                                favoriteChecking = true
+                                val session = runCatching { CmsClient.api.memberInfo() }.getOrNull()
+                                if (session?.code == 1 && session.data?.isLogin == true) {
+                                    favorite = !favorite
+                                    fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
+                                } else {
+                                    showLoginPrompt = true
+                                }
+                                favoriteChecking = false
                             }
                         }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
                             tint = if (favorite) Color(0xFFFF7085) else Color(0xFF20242B)) }
