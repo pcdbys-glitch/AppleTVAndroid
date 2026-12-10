@@ -111,6 +111,7 @@ object OfflineDownloads {
             .setMimeType(if (episode.url.contains(".m3u8", true)) MimeTypes.APPLICATION_M3U8 else null)
             .build()
         manager?.addDownload(request)
+        manager?.resumeDownloads()
         entries.add(DownloadEntry(id, episode.name, episode.url, episode.movieName, episode.poster, episode.episodeNumber))
         persist(context)
         return true
