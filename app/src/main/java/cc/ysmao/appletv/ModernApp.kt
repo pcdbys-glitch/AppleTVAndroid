@@ -218,7 +218,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             }
                         )
                         else -> ModernProfile(
-                            onPlay = { episode, offline -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline },
+                            onPlay = { episode, offline ->
+                                permissionScope.launch {
+                                    if (offline || checkFeaturePermission("play")) {
+                                        episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline
+                                    } else permissionMessage = "在线播放仅对会员开放，请前往会员中心兑换体验卡或 VIP 卡。"
+                                }
+                            },
                             onHistory = { profilePage = "history" },
                             onDownloads = { profilePage = "downloads" },
                             onSettings = { profilePage = "settings" },
