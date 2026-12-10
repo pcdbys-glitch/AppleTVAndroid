@@ -35,4 +35,11 @@ return array (
     'value' => 600,
     'tip' => '默认10分钟，减少数据库压力。',
   ),
+  5 => array (
+    'name' => 'player_remarks',
+    'title' => '播放器线路备注',
+    'type' => 'textarea',
+    'value' => '',
+    'tip' => '每行填写一个播放器标识=备注，例如 hnm3u8=高清线路；留空则显示默认线路名称。',
+  ),
 );
