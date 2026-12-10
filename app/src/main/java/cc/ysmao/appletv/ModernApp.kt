@@ -951,12 +951,19 @@ private fun ModernPlayer(
                     }
                     if (!offlineOnly) {
                         IconButton(onClick = {
-                            dlnaDialog = true; dlnaSearching = true; dlnaMessage = ""
                             scope.launch {
-                                runCatching { DlnaRenderer.discover(context) }
-                                    .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
-                                    .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
-                                dlnaSearching = false
+                                val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
+                                val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
+                                val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
+                                dlnaDialog = true
+                                dlnaSearching = allowed
+                                dlnaMessage = if (allowed) "" else "投屏功能当前仅对会员开放。"
+                                if (allowed) {
+                                    runCatching { DlnaRenderer.discover(context) }
+                                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
+                                        .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
+                                    dlnaSearching = false
+                                }
                             }
                         }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color(0xFF263248)) }
                     }
