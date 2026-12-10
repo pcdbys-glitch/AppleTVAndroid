@@ -238,4 +238,39 @@ class Admin extends Controller
         return $this->fetch('admin/announcements',array('notices'=>$notices ?: array(),'message'=>$message));
     }
 
+
+    public function settings()
+    {
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        $message = '';
+        if ($this->request->isPost()) {
+            $values = array(
+                'app_registration_enabled' => intval($this->request->post('app_registration_enabled',0)) ? 1 : 0,
+                'registration_gift_enabled' => intval($this->request->post('registration_gift_enabled',0)) ? 1 : 0,
+                'registration_gift_days' => max(1,min(365,intval($this->request->post('registration_gift_days',3)))),
+                'registration_gift_type' => $this->request->post('registration_gift_type','experience') === 'vip' ? 'vip' : 'experience',
+                'max_accounts_per_device' => max(0,min(100,intval($this->request->post('max_accounts_per_device',1)))),
+                'allow_nonmember_play' => intval($this->request->post('allow_nonmember_play',0)) ? 1 : 0,
+                'allow_nonmember_download' => intval($this->request->post('allow_nonmember_download',0)) ? 1 : 0,
+                'allow_nonmember_cast' => intval($this->request->post('allow_nonmember_cast',0)) ? 1 : 0,
+                'allow_experience_play' => intval($this->request->post('allow_experience_play',0)) ? 1 : 0,
+                'allow_experience_download' => intval($this->request->post('allow_experience_download',0)) ? 1 : 0
+            );
+            $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
+            foreach ($schema as &$item) if (isset($values[$item['name']])) $item['value'] = $values[$item['name']];
+            unset($item);
+            if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
+                $cfg = array_merge($cfg,$values); $message = '注册与功能权限设置已保存。';
+            } else $message = '保存失败，请检查插件配置写入权限。';
+        }
+        $defaults = array(
+            'app_registration_enabled'=>1,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
+            'registration_gift_type'=>'experience','max_accounts_per_device'=>1,
+            'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
+            'allow_experience_play'=>1,'allow_experience_download'=>0
+        );
+        return $this->fetch('admin/settings',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
+    }
+
 }
