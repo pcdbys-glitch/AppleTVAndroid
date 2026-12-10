@@ -1199,17 +1199,16 @@ private fun ModernProfile(
                     Text(prefs.getString("nickname", "").takeUnless { it.isNullOrBlank() } ?: user,
                         color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("会员账号：$user", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        when {
-                            memberLoading -> "正在同步会员状态…"
-                            memberVip -> "VIP · $memberGroup · 有效期至 " +
-                                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
-                            memberGroup.isNotBlank() -> "普通会员 · $memberGroup""
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(if (memberVip) Icons.Default.Star else Icons.Default.AccountCircle, null,
+                            tint = if (memberVip) Color(0xFFE5A52B) else ModernMuted, modifier = Modifier.size(14.dp))
+                        Text(when {
+                            memberLoading -> "会员状态更新中"
+                            memberVip -> "VIP · $memberGroup · 有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
+                            memberGroup.isNotBlank() -> "普通会员 · $memberGroup"
                             else -> "会员状态暂不可用"
-                        },
-                        color = if (memberVip) Color(0xFFB47A20) else ModernMuted,
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                        }, color = if (memberVip) Color(0xFFB47A20) else ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
             }
@@ -1363,20 +1362,24 @@ private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
                 val percent = entry.percent.coerceIn(0f, 100f)
                 Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
+                    AsyncImage(posterUrl(entry.poster), entry.movieName.ifBlank { entry.name },
+                        Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(listOf(entry.movieName.ifBlank { entry.name }, entry.name).distinct().joinToString(" · "),
                             color = Color(0xFF20242B), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(when (entry.state) {
                             androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> "下载完成 · 可离线观看"
-                            androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> "正在下载 · ${percent.toInt()}%"
+                            androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> if (percent > 0f) "正在下载 · ${percent.toInt()}%" else "正在下载 · ${entry.bytesDownloaded / (1024 * 1024)} MB"
                             androidx.media3.exoplayer.offline.Download.STATE_QUEUED -> "等待下载"
                             androidx.media3.exoplayer.offline.Download.STATE_STOPPED -> "已暂停"
                             androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败：" + (entry.errorMessage ?: "网络或播放源不支持下载")
                             else -> "下载任务已创建"
                         }, color = if (completed) Color(0xFF249B69) else ModernMuted, style = MaterialTheme.typography.labelSmall)
-                        if (!completed && entry.state != androidx.media3.exoplayer.offline.Download.STATE_FAILED) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        if (!completed && entry.state != androidx.media3.exoplayer.offline.Download.STATE_FAILED) {
+                            if (percent > 0f) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED && !entry.errorMessage.isNullOrBlank()) {
                             Text(entry.errorMessage.orEmpty(), color = Color(0xFFB54747), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         }
