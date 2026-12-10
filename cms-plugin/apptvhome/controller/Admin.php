@@ -126,6 +126,7 @@ class Admin extends Controller
                 $nickname = trim((string)$this->request->post('user_nick_name',''));
                 $email = trim((string)$this->request->post('user_email',''));
                 $newPassword = trim((string)$this->request->post('new_password',''));
+                $deviceLimit = max(0,min(100,intval($this->request->post('device_limit',0))));
                 $user = Db::name('user')->where('user_id',$uid)->find();
                 $group = Db::name('group')->where('group_id',$gid)->where('group_status',1)->find();
                 $end = $gid > 2 ? strtotime(str_replace('T',' ',$endInput)) : 0;
@@ -142,9 +143,12 @@ class Admin extends Controller
                     );
                     if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
                     $saved = model('User')->saveData($saveData);
-                    $message = is_array($saved) && intval($saved['code']) === 1
-                        ? '会员资料已保存'.($newPassword !== '' ? '，登录密码已重置。' : '。')
-                        : (is_array($saved) && isset($saved['msg']) ? '保存失败：'.$saved['msg'] : '保存失败，请检查 AppleCMS 用户模型。');
+                    if (is_array($saved) && intval($saved['code']) === 1) {
+                        $meta = Db::name('apptvhome_member')->where('user_id',$uid)->find();
+                        if ($meta) Db::name('apptvhome_member')->where('user_id',$uid)->update(array('device_limit'=>$deviceLimit,'updated_at'=>time()));
+                        else Db::name('apptvhome_member')->insert(array('user_id'=>$uid,'member_type'=>$gid > 2 ? 'vip' : 'none','device_limit'=>$deviceLimit,'updated_at'=>time()));
+                        $message = '会员资料已保存'.($newPassword !== '' ? '，登录密码已重置。' : '。');
+                    } else $message = is_array($saved) && isset($saved['msg']) ? '保存失败：'.$saved['msg'] : '保存失败，请检查 AppleCMS 用户模型。';
                 }
             }
         }
@@ -161,6 +165,9 @@ class Admin extends Controller
             $u['current_group_id'] = $gids ? max($gids) : 2;
             $names = array(); foreach ($gids as $id) if (isset($groupMap[$id])) $names[] = $groupMap[$id];
             $u['group_name'] = implode('、',$names);
+            $meta = Db::name('apptvhome_member')->where('user_id',intval($u['user_id']))->find();
+            $u['device_limit'] = $meta && isset($meta['device_limit']) ? intval($meta['device_limit']) : 0;
+            $u['device_count'] = Db::name('apptvhome_device')->where('user_id',intval($u['user_id']))->where('status',1)->count();
             $u['user_end_time_input'] = intval($u['user_end_time']) > 0 ? date('Y-m-d\\TH:i',intval($u['user_end_time'])) : '';
         }
         unset($u);
