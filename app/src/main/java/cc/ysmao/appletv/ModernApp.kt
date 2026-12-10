@@ -115,11 +115,18 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             onDownload = { OfflineDownloads.enqueue(context, it) },
             offlineOnly = offlinePlayback
         )
-        movie != null -> ModernDetail(movie!!, vm, { movie = null }, { list, index ->
-            episodes = list
-            episodeIndex = index
-            offlinePlayback = false
-        }) { OfflineDownloads.enqueue(context, it) }
+        movie != null -> ModernDetail(
+            movie = movie!!,
+            vm = vm,
+            onBack = { movie = null },
+            onPlay = { list, index ->
+                episodes = list
+                episodeIndex = index
+                offlinePlayback = false
+            },
+            onDownload = { OfflineDownloads.enqueue(context, it) },
+            onLogin = { movie = null; tab = 4 }
+        )
         else -> Scaffold(
             containerColor = ModernBg,
             bottomBar = {
@@ -442,15 +449,21 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
-                         onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit) {
+                         onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
+                         onLogin: () -> Unit) {
     val detail by vm.detail.collectAsState()
     LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId, movie.vodName) }
     val data = detail.movie ?: movie
     val context = LocalContext.current
     val fav = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var favorite by remember(data.vodId) { mutableStateOf(fav.getBoolean(data.vodId.toString(), false)) }
+    var showLoginPrompt by remember { mutableStateOf(false) }
+    val loggedIn = remember(context) {
+        context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).getString("username", "").orEmpty().isNotBlank()
+    }
     val sources = remember(data.vodPlayFrom, data.vodPlayUrl) { parsePlaySources(data) }
     var sourceIndex by remember(sources) { mutableIntStateOf(0) }
+    var episodeDescending by remember(sources) { mutableStateOf(false) }
     var expanded by remember(sources, sourceIndex) { mutableStateOf(false) }
     var selectMode by remember(sources, sourceIndex) { mutableStateOf(false) }
     var selectedDownloadUrls by remember(sources, sourceIndex) { mutableStateOf(setOf<String>()) }
@@ -471,8 +484,11 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                             Text("评分 " + (data.vodScore ?: "暂无"), color = ModernAccent)
                         }
                         IconButton(onClick = {
-                            favorite = !favorite
-                            fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
+                            if (!loggedIn) showLoginPrompt = true
+                            else {
+                                favorite = !favorite
+                                fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
+                            }
                         }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
                             tint = if (favorite) Color(0xFFFF7085) else Color(0xFF20242B)) }
                     }
@@ -514,9 +530,13 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                     }
                 }
                 val eps = sources[sourceIndex].episodes
-                val show = if (expanded) eps else eps.take(20)
+                val orderedEpisodes = if (episodeDescending) eps.reversed() else eps
+                val show = if (expanded) orderedEpisodes else orderedEpisodes.take(20)
                 item { Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("共 " + eps.size + " 集", color = ModernMuted)
+                    TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                        Text(if (episodeDescending) "倒序 ↓" else "正序 ↑", color = ModernAccent)
+                    }
                     Spacer(Modifier.weight(1f))
                     if (eps.isNotEmpty()) {
                         TextButton(onClick = { selectMode = !selectMode; selectedDownloadUrls = emptySet() }) {
@@ -535,7 +555,7 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { ep ->
                             Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp))
-                                 .background(ModernCard).clickable { onPlay(eps, eps.indexOf(ep)) }.padding(4.dp),
+                                 .background(ModernCard).clickable { onPlay(orderedEpisodes, orderedEpisodes.indexOf(ep)) }.padding(4.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(ep.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = if (selectMode) 18.dp else 0.dp))
@@ -556,6 +576,15 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
             }
         }
     }
+    if (showLoginPrompt) AlertDialog(
+        onDismissRequest = { showLoginPrompt = false },
+        title = { Text("需要登录") },
+        text = { Text("登录网站会员账号后才能使用收藏功能。") },
+        confirmButton = {
+            TextButton(onClick = { showLoginPrompt = false; onLogin() }) { Text("去登录") }
+        },
+        dismissButton = { TextButton(onClick = { showLoginPrompt = false }) { Text("取消") } }
+    )
 }
 
 private fun formatPlaybackTime(value: Long): String {
