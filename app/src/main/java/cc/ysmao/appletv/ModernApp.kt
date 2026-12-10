@@ -1551,7 +1551,7 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
-                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0) {
+                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0 && appConfig?.cmsUserStatus != 0) {
                     TextButton(onClick = { register = !register; if (register) emailRegister = appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(if (register) "已有账号？返回登录" else "没有账号？立即注册", color = ModernAccent)
                     }
