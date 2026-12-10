@@ -1183,10 +1183,18 @@ private fun ModernProfile(
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var emailCode by remember { mutableStateOf("") }
+    var emailRegister by remember { mutableStateOf(true) }
     var register by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
+    var sendingCode by remember { mutableStateOf(false) }
+    var codeCooldown by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(codeCooldown) {
+        if (codeCooldown > 0) { delay(1000); codeCooldown-- }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1245,21 +1253,70 @@ private fun ModernProfile(
                     singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                 if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
                     label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
+                if (register) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { emailRegister = !emailRegister; message = ""; emailCode = "" }) {
+                            Text(if (emailRegister) "切换普通注册" else "切换邮箱验证码注册", color = ModernAccent)
+                        }
+                        Text(if (emailRegister) "邮箱验证模式" else "普通注册模式", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (emailRegister) {
+                        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("邮箱地址") },
+                            singleLine = true, colors = fieldColors)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(emailCode, { emailCode = it }, Modifier.weight(1f), label = { Text("邮箱验证码") },
+                                singleLine = true, colors = fieldColors)
+                            OutlinedButton(
+                                onClick = {
+                                    if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) message = "请输入正确的邮箱地址"
+                                    else {
+                                        sendingCode = true
+                                        scope.launch {
+                                            runCatching { CmsClient.api.sendRegistrationCode("email", email.trim()) }
+                                                .onSuccess { response ->
+                                                    val body = response.body()
+                                                    message = body?.msg ?: "验证码发送请求失败"
+                                                    if (response.isSuccessful && body?.code == 1) codeCooldown = 60
+                                                }
+                                                .onFailure { message = it.message ?: "验证码发送失败" }
+                                            sendingCode = false
+                                        }
+                                    }
+                                },
+                                enabled = !sendingCode && codeCooldown == 0 && !loading
+                            ) {
+                                Text(when { sendingCode -> "发送中"; codeCooldown > 0 -> "${codeCooldown}s"; else -> "获取验证码" })
+                            }
+                        }
+                    }
+                }
                 Button(onClick = {
                     if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
+                    else if (register && emailRegister && (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || emailCode.isBlank())) message = "请填写邮箱和验证码"
                     else {
                         loading = true
                         scope.launch {
                             runCatching {
-                                if (register) CmsClient.api.register(name.trim(), password, confirm)
+                                if (register && emailRegister) CmsClient.api.register(name.trim(), password, confirm, "email", email.trim(), emailCode.trim())
+                                else if (register) CmsClient.api.register(name.trim(), password, confirm)
                                 else CmsClient.api.login(name.trim(), password)
                             }.onSuccess { response ->
                                 val body = response.body()
-                                if (response.isSuccessful && body?.code == 1 && !register) {
-                                    prefs.edit().putString("username", name.trim()).apply()
-                                    user = name.trim()
-                                    message = "登录成功"
-                                    password = ""
+                                if (response.isSuccessful && body?.code == 1) {
+                                    if (register) {
+                                        val loginResult = runCatching { CmsClient.api.login(name.trim(), password) }.getOrNull()
+                                        if (loginResult?.isSuccessful == true && loginResult.body()?.code == 1) {
+                                            prefs.edit().putString("username", name.trim()).apply()
+                                            user = name.trim()
+                                            message = "注册成功，已自动登录"
+                                            password = ""; confirm = ""; emailCode = ""
+                                        } else message = "注册成功，请使用新账号登录"
+                                    } else {
+                                        prefs.edit().putString("username", name.trim()).apply()
+                                        user = name.trim()
+                                        message = "登录成功"
+                                        password = ""
+                                    }
                                 } else message = body?.msg ?: "请求失败，请检查网站会员配置"
                             }.onFailure { message = it.message ?: "网络请求失败" }
                             loading = false
@@ -1269,7 +1326,7 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
-                TextButton(onClick = { register = !register; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                TextButton(onClick = { register = !register; if (register) emailRegister = true; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text(if (register) "已有账号？返回登录" else "没有账号？立即注册", color = ModernAccent)
                 }
                 if (message.isNotBlank()) Text(message, color = ModernAccent)
