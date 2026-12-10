@@ -27,6 +27,8 @@ data class DownloadEntry(
     val episodeNumber: Int = 0,
     val state: Int = Download.STATE_QUEUED,
     val percent: Float = 0f,
+    val bytesDownloaded: Long = 0L,
+    val contentLength: Long = -1L,
     val errorMessage: String? = null
 )
 
@@ -42,6 +44,8 @@ object OfflineDownloads {
             if (index >= 0) entries[index] = entries[index].copy(
                 state = if (finalException != null) Download.STATE_FAILED else download.state,
                 percent = download.percentDownloaded,
+                bytesDownloaded = download.bytesDownloaded,
+                contentLength = download.contentLength,
                 errorMessage = finalException?.message
             )
         }
@@ -82,7 +86,9 @@ object OfflineDownloads {
                         id, item.getString("name"), item.getString("url"),
                         item.optString("movieName", ""), item.optString("poster").takeIf { it.isNotBlank() }, item.optInt("episodeNumber", 0),
                         download?.state ?: Download.STATE_QUEUED,
-                        download?.percentDownloaded ?: 0f
+                        download?.percentDownloaded ?: 0f,
+                        download?.bytesDownloaded ?: 0L,
+                        download?.contentLength ?: -1L
                     ))
                 }
             }
