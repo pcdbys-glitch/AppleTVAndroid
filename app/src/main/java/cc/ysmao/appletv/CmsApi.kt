@@ -52,7 +52,22 @@ data class MovieCategory(
 )
 data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
 
+data class HomePluginConfig(
+    @SerializedName("category_limit") val categoryLimit: Int = 12,
+    @SerializedName("slide_limit") val slideLimit: Int = 8
+)
+data class HomePluginResponse(
+    val code: Int = 0,
+    val msg: String? = null,
+    val config: HomePluginConfig? = null,
+    val featured: List<Movie> = emptyList(),
+    @SerializedName("all_categories") val allCategories: List<MovieCategory> = emptyList()
+)
+
 interface CmsApi {
+    @GET("index.php/addons/apptvhome/api/index")
+    suspend fun homePlugin(): HomePluginResponse
+
     @GET("api.php/provide/vod/")
     suspend fun list(@Query("ac") action: String = "detail", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
     @GET("api.php/provide/vod/")
