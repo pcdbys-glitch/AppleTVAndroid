@@ -26,6 +26,8 @@ button{border:0;border-radius:8px;background:linear-gradient(110deg,#d799f7,#36d
     <div class="field"><label>幻灯片数量</label><input type="number" name="slide_limit" min="1" max="30" value="{$cfg.slide_limit|intval}"><div class="hint">建议 5–10 部；优先使用影片的幻灯片封面。</div></div>
     <div class="field"><label>每个首页分类展示数量</label><input type="number" name="category_limit" min="1" max="50" value="{$cfg.category_limit|intval}"><div class="hint">APP 首页每个分类横向展示的影片数量。</div></div>
     <div class="field"><label>接口缓存秒数</label><input type="number" name="cache_seconds" min="0" max="86400" value="{$cfg.cache_seconds|intval}"><div class="hint">0 为关闭缓存；默认 600 秒。</div></div>
+    <div class="field"><label>APP 开屏图片 URL</label><input type="url" name="splash_image" value="{$cfg.splash_image|htmlspecialchars}" placeholder="https://.../splash.jpg"><div class="hint">建议使用横版高清图片，留空则使用 APP 内置默认画面。</div></div>
+    <div class="field"><label>开屏最短展示时间（毫秒）</label><input type="number" name="splash_duration" min="1000" max="10000" value="{$cfg.splash_duration|intval}"><div class="hint">建议 2000–4000 毫秒；后台请求未完成时会继续等待。</div></div>
    </div>
   </div>
   <div class="panel">
