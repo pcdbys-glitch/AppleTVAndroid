@@ -1219,6 +1219,7 @@ private fun ModernProfile(
     val memberPrefs = remember(context, user) { context.getSharedPreferences("member_cache", Context.MODE_PRIVATE) }
     var memberVip by remember(user) { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
     var memberGroup by remember(user) { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
+    var memberType by remember(user) { mutableStateOf(memberPrefs.getString("type_$user", "vip").orEmpty()) }
     var memberExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
     var memberLoading by remember(user) { mutableStateOf(false) }
     val devicePrefs = remember(context) { context.getSharedPreferences("app_device", Context.MODE_PRIVATE) }
@@ -1243,9 +1244,11 @@ private fun ModernProfile(
                 if (response.code == 1 && response.data != null) {
                     memberVip = response.data.isVip
                     memberGroup = response.data.groupName.orEmpty()
-                    memberExpires = response.data.expiresAt ?: 0L
+                    memberType = response.data.memberType
+                    memberExpires = response.data.expiresAt
                     memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
-                        .putLong("expires_$user", memberExpires).putLong("sync_$user", System.currentTimeMillis()).apply()
+                        .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
+                        .putLong("sync_$user", System.currentTimeMillis()).apply()
                 }
             }
             memberPrefs.edit().putLong("sync_$user", System.currentTimeMillis()).apply()
@@ -1304,7 +1307,7 @@ private fun ModernProfile(
                             tint = if (memberVip) Color(0xFFE5A52B) else ModernMuted, modifier = Modifier.size(14.dp))
                         Text(when {
                             memberLoading -> "会员状态更新中"
-                            memberVip -> "VIP · $memberGroup · 有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
+                            memberVip -> (if (memberType == "experience") "体验会员" else "VIP") + " · $memberGroup · 有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
                             memberGroup.isNotBlank() -> "普通会员 · $memberGroup"
                             else -> "会员状态暂不可用"
                         }, color = if (memberVip) Color(0xFFB47A20) else ModernMuted, style = MaterialTheme.typography.labelSmall)
@@ -1334,9 +1337,11 @@ private fun ModernProfile(
                                             if (member.code == 1 && member.data != null) {
                                                 memberVip = member.data.isVip
                                                 memberGroup = member.data.groupName
+                                                memberType = member.data.memberType
                                                 memberExpires = member.data.expiresAt
                                                 memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
-                                                    .putLong("expires_$user", memberExpires).putLong("sync_$user", System.currentTimeMillis()).apply()
+                                                    .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
+                                                    .putLong("sync_$user", System.currentTimeMillis()).apply()
                                             }
                                         }
                                         showRedeemHistory = false
