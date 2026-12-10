@@ -11,7 +11,7 @@ a{color:#2878d0;text-decoration:none}.notice{padding:10px 13px;background:#eefaf
 table{width:100%;border-collapse:collapse;min-width:1080px}th,td{padding:10px 8px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:middle}th{color:#697588;font-weight:600;background:#fafbfd}
 td input,td select{height:36px;border:1px solid #dce2eb;border-radius:7px;padding:0 8px;max-width:180px;background:#fff;color:#263248}td input[type=datetime-local]{min-width:190px}
 button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:#fff;font-weight:700;padding:9px 15px;cursor:pointer}
-.rowform{min-width:550px}.rowform .email{width:165px}.status{font-size:12px;color:#788397}.tablewrap{overflow-x:auto}.hint{font-size:12px;color:#788397;margin-top:8px}
+.rowform{min-width:550px}.rowform .email{width:165px}.rowform input[type=password]{width:165px}.status{font-size:12px;color:#788397}.tablewrap{overflow-x:auto}.hint{font-size:12px;color:#788397;margin-top:8px}
 @media(max-width:700px){body{padding:12px}.panel{padding:12px}}
 </style>
 </head>
@@ -44,6 +44,7 @@ button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d
        <input type="hidden" name="user_id" value="{$vo.user_id}">
        <input name="user_nick_name" value="{$vo.user_nick_name|htmlspecialchars}" placeholder="昵称">
        <input class="email" type="email" name="user_email" value="{$vo.user_email|htmlspecialchars}" placeholder="邮箱">
+       <input type="password" name="new_password" value="" placeholder="重置密码（留空不修改）">
        <select name="group_id">
         {volist name="groups" id="g"}<option value="{$g.group_id}" {if condition="$vo.current_group_id eq $g.group_id"}selected{/if}>{$g.group_name|htmlspecialchars}</option>{/volist}
        </select>
