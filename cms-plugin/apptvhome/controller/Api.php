@@ -286,7 +286,7 @@ class Api extends Controller
         if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效，请重启APP后重试。'));
         $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
         if ($max <= 0) return json(array('code'=>1,'msg'=>'ok'));
-        $count = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->group('user_id')->count();
+        $count = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count();
         if (intval($count) >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
         return json(array('code'=>1,'msg'=>'ok'));
     }
@@ -308,7 +308,7 @@ class Api extends Controller
             return json(array('code'=>1,'msg'=>'账号设备信息已更新。','data'=>array('gift_days'=>intval($existing['gift_days']))));
         }
         $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
-        $deviceCount = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->group('user_id')->count();
+        $deviceCount = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count();
         if ($max > 0 && intval($deviceCount) >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限。'));
         $now = time(); $giftDays = 0;
         Db::startTrans();
