@@ -483,9 +483,12 @@ private fun ModernPlayer(
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
     LaunchedEffect(current.url) {
-        context.getSharedPreferences("play_history", Context.MODE_PRIVATE).edit()
-            .putString("name", current.name).putString("url", current.url)
-            .putLong("played_at", System.currentTimeMillis()).apply()
+        val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
+        val record = current.name.replace("\\t", " ") + "\\t" + current.url + "\\t" + System.currentTimeMillis()
+        val previous = history.getString("items", "").orEmpty().lineSequence()
+            .filter { it.isNotBlank() && !it.contains("\\t" + current.url + "\\t") }.toList()
+        history.edit().putString("items", (listOf(record) + previous).take(20).joinToString("\\n"))
+            .putString("name", current.name).putString("url", current.url).apply()
     }
     val player = remember(episodes, offlineOnly) {
         ExoPlayer.Builder(context.applicationContext)
@@ -822,8 +825,10 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
     val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     val user = prefs.getString("username", "").orEmpty()
-    val historyName = history.getString("name", "").orEmpty()
-    val historyUrl = history.getString("url", "").orEmpty()
+    val historyEntries = history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
+        val parts = line.split('\t')
+        if (parts.size >= 3) Triple(parts[0], parts[1], parts[2].toLongOrNull() ?: 0L) else null
+    }.toList()
     val downloads = OfflineDownloads.entries
     val completed = downloads.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
     val favoriteCount = favoritePrefs.all.values.count { it == true }
@@ -899,20 +904,26 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                 }
             }
         }
-        Text("最近观看", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        if (historyName.isNotBlank() && historyUrl.isNotBlank()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("观看历史", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            if (historyEntries.isNotEmpty()) TextButton(onClick = { history.edit().remove("items").remove("name").remove("url").apply() }) {
+                Text("清空", color = ModernMuted)
+            }
+        }
+        if (historyEntries.isEmpty()) Text("暂无观看记录", color = ModernMuted)
+        historyEntries.forEach { record ->
             Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).clickable {
-                onPlay(PlayEpisode(historyName, historyUrl), false)
-            }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                onPlay(PlayEpisode(record.first, record.second), false)
+            }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.History, null, tint = ModernAccent)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(historyName, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("继续播放上次观看内容", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    Text(record.first, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("点击继续观看", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                 }
                 Icon(Icons.Default.PlayCircleFilled, null, tint = ModernAccent)
             }
-        } else Text("暂无观看记录", color = ModernMuted)
+        }
         Text("离线下载", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         if (downloads.isEmpty()) Text("暂无下载任务", color = ModernMuted)
         downloads.forEach { entry ->
