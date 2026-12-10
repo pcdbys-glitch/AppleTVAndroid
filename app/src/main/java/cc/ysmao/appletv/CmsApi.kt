@@ -74,6 +74,22 @@ data class CmsAnnouncement(
     @SerializedName("created_at") val createdAt: Long = 0L
 )
 data class AnnouncementResponse(val code: Int = 0, val msg: String? = null, val data: List<CmsAnnouncement> = emptyList())
+data class AppConfigData(
+    @SerializedName("registration_enabled") val registrationEnabled: Int = 1,
+    @SerializedName("registration_gift_enabled") val registrationGiftEnabled: Int = 0,
+    @SerializedName("registration_gift_days") val registrationGiftDays: Int = 3,
+    @SerializedName("registration_gift_type") val registrationGiftType: String = "experience",
+    @SerializedName("max_accounts_per_device") val maxAccountsPerDevice: Int = 1,
+    @SerializedName("allow_nonmember_play") val allowNonmemberPlay: Int = 1,
+    @SerializedName("allow_nonmember_download") val allowNonmemberDownload: Int = 0,
+    @SerializedName("allow_nonmember_cast") val allowNonmemberCast: Int = 1,
+    @SerializedName("allow_experience_play") val allowExperiencePlay: Int = 1,
+    @SerializedName("allow_experience_download") val allowExperienceDownload: Int = 0,
+    @SerializedName("cms_email_registration") val cmsEmailRegistration: Int = 0,
+    @SerializedName("cms_phone_registration") val cmsPhoneRegistration: Int = 0,
+    @SerializedName("cms_registration_open") val cmsRegistrationOpen: Int = 1
+)
+data class AppConfigResponse(val code: Int = 0, val msg: String? = null, val data: AppConfigData? = null)
 data class MemberInfoData(
     @SerializedName("is_login") val isLogin: Boolean = false,
     @SerializedName("is_vip") val isVip: Boolean = false,
@@ -116,6 +132,20 @@ interface CmsApi {
 
     @GET("index.php/addons/apptvhome/api/announcements")
     suspend fun announcements(): AnnouncementResponse
+
+    @GET("index.php/addons/apptvhome/api/appConfig")
+    suspend fun appConfig(): AppConfigResponse
+
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/checkRegistration")
+    suspend fun checkRegistration(@Field("device_key") deviceKey: String): Response<CmsUserResponse>
+
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/registrationComplete")
+    suspend fun registrationComplete(
+        @Field("device_key") deviceKey: String,
+        @Field("device_name") deviceName: String
+    ): Response<CmsUserResponse>
 
     @GET("api.php/provide/vod/")
     suspend fun list(@Query("ac") action: String = "detail", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
