@@ -65,6 +65,15 @@ data class RedeemRecord(
     @SerializedName("created_at") val createdAt: Long = 0L
 )
 data class RedeemHistoryResponse(val code: Int = 0, val msg: String? = null, val data: List<RedeemRecord> = emptyList())
+data class CmsAnnouncement(
+    val id: Int = 0,
+    val title: String = "",
+    val content: String = "",
+    val type: String = "normal",
+    @SerializedName("is_top") val isTop: Int = 0,
+    @SerializedName("created_at") val createdAt: Long = 0L
+)
+data class AnnouncementResponse(val code: Int = 0, val msg: String? = null, val data: List<CmsAnnouncement> = emptyList())
 data class MemberInfoData(
     @SerializedName("is_login") val isLogin: Boolean = false,
     @SerializedName("is_vip") val isVip: Boolean = false,
@@ -102,6 +111,9 @@ interface CmsApi {
 
     @GET("index.php/addons/apptvhome/api/redeemHistory")
     suspend fun redeemHistory(): RedeemHistoryResponse
+
+    @GET("index.php/addons/apptvhome/api/announcements")
+    suspend fun announcements(): AnnouncementResponse
 
     @GET("api.php/provide/vod/")
     suspend fun list(@Query("ac") action: String = "detail", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
