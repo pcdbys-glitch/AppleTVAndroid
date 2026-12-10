@@ -10,7 +10,7 @@
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.field label{display:block;font-weight:600;margin-bottom:6px}.field input{width:100%;height:40px;border:1px solid #dce2eb;border-radius:7px;padding:0 11px;font-size:14px}.hint{font-size:12px;color:#8792a5;margin-top:5px}
 .cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.cat{padding:10px;border:1px solid #e6eaf0;border-radius:8px;display:flex;gap:8px;align-items:center}.cat input{width:16px;height:16px}
 button{border:0;border-radius:8px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:#fff;font-size:15px;font-weight:700;padding:11px 26px;cursor:pointer}.notice{padding:12px 14px;border-radius:8px;background:#eefaf5;color:#17835d;margin-bottom:14px}.api{word-break:break-all;background:#f5f7fa;padding:12px;border-radius:7px}
-.actions{display:flex;gap:10px;align-items:center;margin-top:18px}
+.actions{display:flex;gap:10px;align-items:center;margin-top:18px}.player-list{display:flex;flex-wrap:wrap;gap:8px}.player-tag{padding:6px 11px;border-radius:18px;background:#eef7ff;color:#2878d0;font-weight:600;font-size:13px}
 @media(max-width:650px){body{padding:14px}.grid,.cats{grid-template-columns:1fr}.panel{padding:16px}}
 </style>
 </head>
@@ -29,9 +29,14 @@ button{border:0;border-radius:8px;background:linear-gradient(110deg,#d799f7,#36d
    </div>
   </div>
   <div class="panel">
-   <h3>播放器线路备注</h3>
-   <p class="muted">按播放器标识配置备注，每行一条，格式为：标识=备注。比如 hnm3u8=高清线路。标识来自影片 API 的 vod_play_from 字段，多个线路之间用 $$ 分隔。</p>
-   <div class="field"><textarea name="player_remarks" rows="5" style="width:100%;border:1px solid #dce2eb;border-radius:7px;padding:10px;font:14px/1.6 inherit">{$cfg.player_remarks|htmlspecialchars}</textarea></div>
+   <h3>播放器线路（自动获取）</h3>
+   <p class="muted">系统自动扫描已启用影片的 vod_play_from 字段，无需手动填写。新增或调整影片线路后，列表会自动更新。</p>
+   <div class="player-list">
+    {volist name="player_sources" id="source"}
+      <span class="player-tag">{$source|htmlspecialchars}</span>
+    {/volist}
+    {if condition="count($player_sources) eq 0"}<span class="muted">暂未扫描到播放器线路，请先确认影片已填写播放地址。</span>{/if}
+   </div>
   </div>
   <div class="panel">
    <h3>首页分类</h3>
