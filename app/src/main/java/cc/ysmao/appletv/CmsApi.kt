@@ -123,7 +123,9 @@ object CmsClient {
                         .build()
                     chain.proceed(request)
                 }
-                .connectTimeout(25, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS)
+                .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
+                .writeTimeout(12, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
                 .build()
             apiInstance = Retrofit.Builder().baseUrl(BASE_URL).client(client)
                 .addConverterFactory(GsonConverterFactory.create()).build().create(CmsApi::class.java)
