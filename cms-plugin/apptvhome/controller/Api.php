@@ -271,7 +271,8 @@ class Api extends Controller
             'allow_experience_download'=>isset($cfg['allow_experience_download']) ? intval($cfg['allow_experience_download']) : 0,
             'cms_email_registration'=>isset($userCfg['reg_email_sms']) ? intval($userCfg['reg_email_sms']) : 0,
             'cms_phone_registration'=>isset($userCfg['reg_phone_sms']) ? intval($userCfg['reg_phone_sms']) : 0,
-            'cms_registration_open'=>isset($userCfg['reg_open']) ? intval($userCfg['reg_open']) : 1
+            'cms_registration_open'=>isset($userCfg['reg_open']) ? intval($userCfg['reg_open']) : 1,
+            'cms_user_status'=>isset($userCfg['status']) ? intval($userCfg['status']) : 1
         )));
     }
 
