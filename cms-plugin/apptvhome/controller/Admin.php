@@ -33,6 +33,8 @@ class Admin extends Controller
                 'category_ids' => implode(',', array_unique($ids)),
                 'cache_seconds' => max(0, min(86400, intval($this->request->post('cache_seconds', 600)))),
                 'player_remarks' => trim((string)$this->request->post('player_remarks', '')),
+                'splash_image' => trim((string)$this->request->post('splash_image', isset($cfg['splash_image']) ? $cfg['splash_image'] : '')),
+                'splash_duration' => max(1000, min(10000, intval($this->request->post('splash_duration', 2200)))),
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
             foreach ($schema as &$item) if (isset($values[$item['name']])) $item['value'] = $values[$item['name']];
@@ -62,7 +64,7 @@ class Admin extends Controller
         } catch (\Exception $e) { \think\Log::record('apptvhome player scan: '.$e->getMessage(), 'error'); }
 
         return $this->fetch('admin/index', array(
-            'cfg' => array_merge(array('recommend_level'=>9,'slide_limit'=>8,'category_limit'=>12,'cache_seconds'=>600), $cfg),
+            'cfg' => array_merge(array('recommend_level'=>9,'slide_limit'=>8,'category_limit'=>12,'cache_seconds'=>600,'splash_duration'=>2200,'splash_image'=>''), $cfg),
             'categories' => $tree, 'selected_ids' => $selectedIds, 'player_sources' => $playerSources,
             'message' => $message, 'api_url' => request()->domain().'/index.php/addons/apptvhome/api/index'
         ));
