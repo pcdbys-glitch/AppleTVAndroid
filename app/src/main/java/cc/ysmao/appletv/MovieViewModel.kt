@@ -95,6 +95,7 @@ class MovieViewModel : ViewModel() {
                 )
                 CmsClient.saveHomeCache(_state.value)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "分类加载失败")
             }
         }
@@ -119,7 +120,8 @@ class MovieViewModel : ViewModel() {
                 result.addAll(firstPage.list)
                 // 分类首屏先显示首批数据；不在一次加载中连续拉取几十页。
                 // 后续可按滚动位置再加载分页，避免弱网下长时间转圈。
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 // Keep the records already loaded from other categories.
             }
         }
