@@ -18,6 +18,8 @@ data class HomeState(
     val movies: List<Movie> = emptyList(),
     val featuredMovies: List<Movie> = emptyList(),
     val categoryLimit: Int = 12,
+    val splashImageUrl: String? = null,
+    val splashDuration: Int = 2200,
     val searchMovies: List<Movie> = emptyList(),
     val categories: List<MovieCategory> = emptyList(),
     val categoryMovies: Map<Int, List<Movie>> = emptyMap(),
@@ -93,6 +95,8 @@ class MovieViewModel : ViewModel() {
                         categories = pluginData.allCategories.ifEmpty { _state.value.categories },
                         featuredMovies = pluginData.featured,
                         categoryLimit = (pluginData.config?.categoryLimit ?: 12).coerceIn(1, 50),
+                        splashImageUrl = pluginData.config?.splashImage,
+                        splashDuration = (pluginData.config?.splashDuration ?: 2200).coerceIn(1000, 10000),
                         loading = false
                     )
                     _state.value = updated
