@@ -483,7 +483,6 @@ private fun ModernCategories(
 private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movie) -> Unit) {
     val state by vm.state.collectAsState()
     LaunchedEffect(Unit) { vm.clearSearchResults() }
-    val suggestions = remember(state.featuredMovies, state.movies) { (state.featuredMovies + state.movies).distinctBy { it.vodId }.take(12) }
     val context = LocalContext.current
     val historyPrefs = remember(context) { context.getSharedPreferences("search_history", Context.MODE_PRIVATE) }
     var query by remember { mutableStateOf("") }
