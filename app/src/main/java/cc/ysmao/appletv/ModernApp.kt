@@ -444,11 +444,7 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                                 if (selectMode) Checkbox(checked = ep.url in selectedDownloadUrls,
                                     onCheckedChange = { checked -> selectedDownloadUrls = if (checked) selectedDownloadUrls + ep.url else selectedDownloadUrls - ep.url },
                                     modifier = Modifier.align(Alignment.TopEnd).size(22.dp))
-                                else IconButton(onClick = { onDownload(ep) },
-                                    modifier = Modifier.align(Alignment.BottomEnd).size(28.dp)) {
-                                    Icon(Icons.Default.Download, contentDescription = "下载本集",
-                                        tint = ModernAccent, modifier = Modifier.size(17.dp))
-                                }
+
                             }
                         }
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -899,6 +895,8 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var user by remember(context) { mutableStateOf(prefs.getString("username", "").orEmpty()) }
     var historyRefresh by remember { mutableIntStateOf(0) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showDownloads by remember { mutableStateOf(false) }
     val historyEntries = remember(historyRefresh) {
         history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
             val parts = line.split('\t')
@@ -941,14 +939,29 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("退出登录") }
             }
         } else {
-            Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(18.dp)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("网站会员", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true)
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
+                focusedLabelColor = ModernAccent, unfocusedLabelColor = ModernMuted,
+                focusedBorderColor = ModernAccent, unfocusedBorderColor = Color(0xFFD8DEE8),
+                cursorColor = ModernAccent, focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White
+            )
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White))).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(if (register) "创建会员账号" else "欢迎回来", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                        Text("登录网站会员，管理你的账号", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true, colors = fieldColors)
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
-                    singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                 if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
-                    label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                 Button(onClick = {
                     if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
                     else {
@@ -969,7 +982,7 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                             loading = false
                         }
                     }
-                }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(13.dp)) {
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
@@ -987,13 +1000,19 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("观看历史", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (historyEntries.isNotEmpty()) TextButton(onClick = { history.edit().remove("items").remove("name").remove("url").apply(); historyRefresh++; message = "观看历史已清空" }) {
-                Text("清空", color = ModernMuted)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
+            .clickable { showHistory = !showHistory }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("观看历史", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("${historyEntries.size} 条记录", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
             }
+            Icon(if (showHistory) Icons.Default.ExpandLess else Icons.Default.ChevronRight, null, tint = ModernMuted)
+            if (showHistory && historyEntries.isNotEmpty()) TextButton(onClick = {
+                history.edit().remove("items").remove("name").remove("url").apply(); historyRefresh++
+            }) { Text("清空", color = ModernMuted) }
         }
-        if (historyEntries.isEmpty()) Text("暂无观看记录", color = ModernMuted)
+        if (showHistory && historyEntries.isEmpty()) Text("暂无观看记录", color = ModernMuted)
+        if (showHistory) {
         historyEntries.forEach { record ->
             val watched = context.getSharedPreferences("play_progress", Context.MODE_PRIVATE)
                 .getLong("progress_" + record.url, 0L)
@@ -1013,9 +1032,17 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                 Icon(Icons.Default.PlayCircleFilled, null, tint = ModernAccent)
             }
         }
-        Text("离线下载", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        if (downloads.isEmpty()) Text("暂无下载任务", color = ModernMuted)
-        downloads.forEach { entry ->
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
+            .clickable { showDownloads = !showDownloads }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("离线下载", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("${downloads.size} 个任务 · ${completed} 个已完成", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+            }
+            Icon(if (showDownloads) Icons.Default.ExpandLess else Icons.Default.ChevronRight, null, tint = ModernMuted)
+        }
+        if (showDownloads && downloads.isEmpty()) Text("暂无下载任务", color = ModernMuted)
+        if (showDownloads) downloads.forEach { entry ->
             val isDone = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
             Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -1032,16 +1059,6 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                 IconButton(onClick = { OfflineDownloads.remove(context, entry) }) {
                     Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted)
                 }
-            }
-        }
-        Text("应用信息", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Info, null, tint = ModernAccent)
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text("Apple TV for ysmao.cc", color = Color(0xFF20242B))
-                Text("内容由网站接口提供；离线文件仅保存在本机", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
