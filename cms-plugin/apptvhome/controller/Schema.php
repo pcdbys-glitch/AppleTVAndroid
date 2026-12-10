@@ -30,7 +30,7 @@ class Schema
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_member (
             user_id int(11) NOT NULL, member_type varchar(20) NOT NULL DEFAULT 'vip',
-            updated_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (user_id)
+            device_limit int(11) NOT NULL DEFAULT 0, updated_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (user_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_notice (
             id int(11) NOT NULL AUTO_INCREMENT, title varchar(200) NOT NULL DEFAULT '',
