@@ -1,6 +1,6 @@
 # AppleCMS V10 首页数据助手插件
 
-目录 `apptvhome` 上传到网站根目录的 `addons/` 下，后台启用插件后接口地址：
+目录 `apptvhome` 上传到网站根目录的 `addons/` 下，后台启用插件后，可在插件列表点击“进入插件”打开可视化配置页，也可直接访问后台地址：\n\n`https://你的域名/index.php/addons/apptvhome/admin/index`\n\n配置页可选择首页一级分类、设置推荐等级、幻灯片数量、每类展示数量和缓存时间。配置页需要先登录 AppleCMS 后台。\n\n客户端接口地址：
 
 `https://你的域名/index.php/addons/apptvhome/api/index`
 
