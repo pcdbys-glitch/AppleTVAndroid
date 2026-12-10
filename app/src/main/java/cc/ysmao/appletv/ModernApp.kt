@@ -637,12 +637,7 @@ private fun ModernPlayer(
     var gestureSeeking by remember { mutableStateOf(false) }
     var seekFeedbackVisible by remember { mutableStateOf(false) }
     var gestureOffsetMs by remember { mutableLongStateOf(0L) }
-    val speedPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
-    var speedOptions by remember(context) {
-        mutableStateOf(speedPrefs.getStringSet("speed_options", null)?.mapNotNull { it.toFloatOrNull() }?.distinct()?.sorted()
-            ?: listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f))
-    }
-    var customSpeedText by remember { mutableStateOf("") }
+    var temporaryBoost by remember { mutableStateOf(false) }
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
@@ -755,12 +750,16 @@ private fun ModernPlayer(
                         onTap = { controlsVisible = !controlsVisible },
                         onLongPress = {
                             boosted = true
+                            temporaryBoost = true
                             player.setPlaybackSpeed(2f)
                             controlsVisible = true
                         },
                         onPress = {
                             tryAwaitRelease()
-                            if (boosted) player.setPlaybackSpeed(speed)
+                            if (boosted) {
+                                player.setPlaybackSpeed(speed)
+                                temporaryBoost = false
+                            }
                         }
                     )
                 }
@@ -807,19 +806,19 @@ private fun ModernPlayer(
 
         if (gestureSeeking || seekFeedbackVisible) {
             Row(
-                Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xCC111820)).padding(horizontal = 22.dp, vertical = 14.dp),
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xF2FFFFFF)).padding(horizontal = 22.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     if (gestureOffsetMs >= 0) Icons.Default.FastForward else Icons.Default.FastRewind,
-                    contentDescription = null, tint = Color.White
+                    contentDescription = null, tint = Color(0xFF263248)
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     (if (gestureOffsetMs >= 0) "快进 " else "后退 ") +
                         "${(abs(gestureOffsetMs) / 1000L)} 秒",
-                    color = Color.White, fontWeight = FontWeight.SemiBold
+                    color = Color(0xFF263248), fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -827,7 +826,7 @@ private fun ModernPlayer(
         if (controlsVisible) {
             // ArtPlayer-inspired layered controls: restrained gradients, clear hierarchy and icon actions.
             Column(Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xD9000000)))
+                Brush.verticalGradient(listOf(Color(0xEFFFFFFF), Color.Transparent, Color.Transparent, Color(0xEFFFFFFF)))
             )) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
@@ -837,10 +836,10 @@ private fun ModernPlayer(
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(current.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.SemiBold)
                         Text(if (offlineOnly) "离线观看" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
-                            color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
+                            color = Color(0xFF687383), style = MaterialTheme.typography.labelSmall)
                     }
                     if (!offlineOnly) {
                         IconButton(onClick = {
@@ -851,7 +850,7 @@ private fun ModernPlayer(
                                     .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
                                 dlnaSearching = false
                             }
-                        }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White) }
+                        }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color(0xFF263248)) }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -860,14 +859,14 @@ private fun ModernPlayer(
                     IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
                         modifier = Modifier.size(64.dp)) {
                         Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
-                            contentDescription = if (isPlaying) "暂停" else "播放", tint = Color.White,
+                            contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
                             modifier = Modifier.size(58.dp))
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatPlaybackTime(position), color = Color.White,
+                        Text(formatPlaybackTime(position), color = Color(0xFF303844),
                             style = MaterialTheme.typography.labelSmall)
                         Slider(
                             value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
@@ -876,25 +875,25 @@ private fun ModernPlayer(
                             valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
                             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                             colors = SliderDefaults.colors(
-                                thumbColor = Color.White, activeTrackColor = Color(0xFF42A5F5),
-                                inactiveTrackColor = Color(0x66FFFFFF)
+                                thumbColor = ModernAccent, activeTrackColor = ModernAccent,
+                                inactiveTrackColor = Color(0x55000000)
                             )
                         )
-                        Text(formatPlaybackTime(duration), color = Color.White,
+                        Text(formatPlaybackTime(duration), color = Color(0xFF303844),
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { speedDialog = true }) {
-                            Text("${speed}x", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(if (temporaryBoost) "2.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color(0xFF303844), fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = {
                             selectedDownloadUrls = setOf(current.url)
                             downloadDialog = true
                         }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White,
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF303844),
                                 modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("下载", color = Color.White)
+                            Text("下载", color = Color(0xFF303844))
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
@@ -919,11 +918,11 @@ private fun ModernPlayer(
                                     "landscape" -> "锁定横屏"
                                     "portrait" -> "锁定竖屏"
                                     else -> "跟随视频方向"
-                                }, tint = Color.White
+                                }, tint = Color(0xFF303844)
                             )
                         }
                         IconButton(onClick = { chooseEpisode = true }) {
-                            Icon(Icons.Default.PlaylistPlay, contentDescription = "选集", tint = Color.White)
+                            Icon(Icons.Default.PlaylistPlay, contentDescription = "选集", tint = Color(0xFF303844))
                         }
                     }
                 }
@@ -959,82 +958,92 @@ private fun ModernPlayer(
         )
     }
 
-    if (speedDialog) AlertDialog(
-        onDismissRequest = { speedDialog = false },
-        title = { Text("播放速度", color = Color(0xFF20242B)) },
-        text = {
-            Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                speedOptions.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (speedDialog) androidx.compose.ui.window.Dialog(onDismissRequest = { speedDialog = false }) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
+            shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 18.dp
+        ) {
+            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("播放速度", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("长按播放画面可临时 2 倍速，松开恢复", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                val rates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+                rates.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { rate ->
-                            TextButton(onClick = { speed = rate; speedDialog = false },
-                                modifier = Modifier.weight(1f).height(34.dp), contentPadding = PaddingValues(0.dp)) {
-                                Text(if (rate == speed) "✓ ${rate}x" else "${rate}x",
-                                    color = if (rate == speed) ModernAccent else Color(0xFF303844))
+                            val selected = rate == speed
+                            Surface(
+                                modifier = Modifier.weight(1f).height(48.dp).clickable { speed = rate; speedDialog = false },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8),
+                                border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("${rate}x", color = if (selected) ModernAccent else Color(0xFF303844),
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                }
                             }
                         }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                OutlinedTextField(
-                    value = customSpeedText,
-                    onValueChange = { customSpeedText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(4) },
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 56.dp),
-                    singleLine = true,
-                    label = { Text("自定义倍速（0.25–4.0）", style = MaterialTheme.typography.labelSmall) },
-                    trailingIcon = {
-                        TextButton(onClick = {
-                            val rate = customSpeedText.toFloatOrNull()
-                            if (rate != null && rate in 0.25f..4f) {
-                                speedOptions = (speedOptions + rate).distinct().sorted()
-                                speedPrefs.edit().putStringSet("speed_options", speedOptions.map { it.toString() }.toSet()).apply()
-                                speed = rate
-                                speedDialog = false
-                                customSpeedText = ""
-                            }
-                        }) { Text("添加") }
-                    }
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { speedDialog = false }) { Text("关闭") } }
-    )
-    if (chooseEpisode) AlertDialog(
-        onDismissRequest = { chooseEpisode = false },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("选择剧集", color = Color(0xFF20242B), modifier = Modifier.weight(1f))
-                TextButton(onClick = { episodeDescending = !episodeDescending }) {
-                    Text(if (episodeDescending) "倒序 ↓" else "正序 ↑", color = ModernAccent)
+                TextButton(onClick = { speedDialog = false }, modifier = Modifier.align(Alignment.End)) {
+                    Text("完成", color = ModernAccent, fontWeight = FontWeight.SemiBold)
                 }
             }
-        },
-        text = {
-            val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
-            Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                orderedEpisodes.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        row.forEach { ep ->
-                            val i = episodes.indexOf(ep)
-                            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp))
-                                .background(if (i == index) ModernAccent.copy(alpha = 0.16f) else ModernCard)
-                                .clickable { index = i; chooseEpisode = false; controlsVisible = true },
-                                contentAlignment = Alignment.Center) {
-                                Text(if (i == index) "✓ ${ep.name}" else ep.name,
-                                    color = if (i == index) ModernAccent else Color(0xFF303844),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelSmall)
+        }
+    }
+    if (chooseEpisode) androidx.compose.ui.window.Dialog(onDismissRequest = { chooseEpisode = false }) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+            shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 18.dp
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("选集", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("共 ${episodes.size} 集 · 正在播放 ${episodes[index].name}", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                        Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
+                    }
+                }
+                val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
+                Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    orderedEpisodes.chunked(4).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            row.forEach { ep ->
+                                val episodeIndex = episodes.indexOf(ep)
+                                val selected = episodeIndex == index
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(44.dp).clickable {
+                                        index = episodeIndex
+                                        chooseEpisode = false
+                                        controlsVisible = true
+                                    },
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8),
+                                    border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(ep.name, color = if (selected) ModernAccent else Color(0xFF303844),
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
                             }
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                TextButton(onClick = { chooseEpisode = false }, modifier = Modifier.align(Alignment.End)) {
+                    Text("完成", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = { chooseEpisode = false }) { Text("关闭") } }
-    )
+        }
+    }
     if (downloadDialog && !offlineOnly) AlertDialog(
         onDismissRequest = { downloadDialog = false },
         title = {
