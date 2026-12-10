@@ -23,10 +23,10 @@ button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d
   <h3>批量调整 VIP 天数</h3>
   <form id="bulk" method="post" class="bulk">
    <input type="hidden" name="action" value="bulk_days">
-   <select name="scope"><option value="selected">仅调整勾选用户</option><option value="all">全部用户（最多5000个）</option></select>
+   <select name="scope"><option value="selected">仅调整勾选用户</option><option value="all">全部用户</option></select>
    <select name="operation"><option value="add">增加 VIP 天数</option><option value="subtract">减少 VIP 天数</option></select>
    <input type="number" name="days" min="1" max="36500" value="7" style="width:100px" required>
-   <span>天</span><button type="submit" onclick="return confirm('确定执行批量会员期限调整？全部用户操作最多处理5000个账号。')">执行批量调整</button>
+   <span>天</span><button type="submit" onclick="return confirm('确定执行批量会员期限调整？全体用户将分批处理，不限制为固定人数。')">执行批量调整</button>
   </form>
   <div class="hint">增加时，已过期或普通账号从当前时间开始计算；减少时仅调整当前 VIP，扣至过期则自动恢复普通用户。全体用户操作请谨慎。</div>
  </div>
