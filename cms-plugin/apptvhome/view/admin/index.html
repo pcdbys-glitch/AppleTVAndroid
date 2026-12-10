@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AppleTV 首页配置</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#f3f5f9;color:#263248;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{max-width:920px;margin:auto}.head{margin-bottom:20px}.head h2{margin:0 0 6px;font-size:23px}.muted{color:#788397}.panel{background:#fff;border-radius:12px;padding:22px;margin:16px 0;box-shadow:0 3px 16px rgba(30,50,80,.05)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.field label{display:block;font-weight:600;margin-bottom:6px}.field input{width:100%;height:40px;border:1px solid #dce2eb;border-radius:7px;padding:0 11px;font-size:14px}.hint{font-size:12px;color:#8792a5;margin-top:5px}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.cat{padding:10px;border:1px solid #e6eaf0;border-radius:8px;display:flex;gap:8px;align-items:center}.cat input{width:16px;height:16px}
+button{border:0;border-radius:8px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:#fff;font-size:15px;font-weight:700;padding:11px 26px;cursor:pointer}.notice{padding:12px 14px;border-radius:8px;background:#eefaf5;color:#17835d;margin-bottom:14px}.api{word-break:break-all;background:#f5f7fa;padding:12px;border-radius:7px}
+.actions{display:flex;gap:10px;align-items:center;margin-top:18px}
+@media(max-width:650px){body{padding:14px}.grid,.cats{grid-template-columns:1fr}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="head"><h2>AppleTV 首页配置</h2><div class="muted">管理 APP 首页幻灯片来源、展示数量和首页分类。只影响 AppleTV 客户端接口，不修改网站前台模板。</div></div>
+ {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
+ <form method="post">
+  <div class="panel">
+   <h3>幻灯片设置</h3>
+   <div class="grid">
+    <div class="field"><label>推荐等级</label><input type="number" name="recommend_level" min="0" max="99" value="{$cfg.recommend_level|intval}"><div class="hint">默认 9，对应影片编辑页中的推荐等级。</div></div>
+    <div class="field"><label>幻灯片数量</label><input type="number" name="slide_limit" min="1" max="30" value="{$cfg.slide_limit|intval}"><div class="hint">建议 5–10 部；优先使用影片的幻灯片封面。</div></div>
+    <div class="field"><label>每个首页分类展示数量</label><input type="number" name="category_limit" min="1" max="50" value="{$cfg.category_limit|intval}"><div class="hint">APP 首页每个分类横向展示的影片数量。</div></div>
+    <div class="field"><label>接口缓存秒数</label><input type="number" name="cache_seconds" min="0" max="86400" value="{$cfg.cache_seconds|intval}"><div class="hint">0 为关闭缓存；默认 600 秒。</div></div>
+   </div>
+  </div>
+  <div class="panel">
+   <h3>首页分类</h3>
+   <p class="muted">勾选需要显示在 APP 首页的一级分类。全部不勾选表示自动显示所有启用的一级分类；子分类会自动包含。</p>
+   <div class="cats">
+    {volist name="categories" id="cat"}
+     <label class="cat"><input type="checkbox" name="category_ids[]" value="{$cat.type_id}" {if condition="$cat.checked"}checked{/if}><span>{$cat.type_name|htmlspecialchars}</span></label>
+    {/volist}
+   </div>
+   {if condition="count($categories) eq 0"}<p class="muted">暂时没有读取到启用的一级分类，请确认 AppleCMS 分类数据表。</p>{/if}
+   <div class="actions"><button type="submit">保存首页配置</button><span class="muted">保存后 APP 下次请求接口时使用新设置。</span></div>
+  </div>
+ </form>
+ <div class="panel"><h3>客户端数据接口</h3><div class="api">{$api_url|htmlspecialchars}</div></div>
+</div>
+</body>
+</html>
