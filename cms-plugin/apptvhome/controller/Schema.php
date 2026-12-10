@@ -1,12 +1,14 @@
 <?php
 namespace addons\apptvhome\controller;
 use think\Db;
+use think\Cache;
 class Schema
 {
     public static function ensure()
     {
         static $ready = false;
         if ($ready) return;
+        if (Cache::get('apptvhome_schema_ready')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -51,6 +53,7 @@ class Schema
             detail text, created_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
             KEY idx_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Cache::set('apptvhome_schema_ready', 1, 86400);
         $ready = true;
     }
 }
