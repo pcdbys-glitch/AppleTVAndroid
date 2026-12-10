@@ -316,25 +316,29 @@ private fun ModernCategories(
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "返回") }
                 Text(selected.typeName, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge)
             }
-            if (state.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val categoryItems = state.categoryMovies[selected.typeId].orEmpty()
+            val isLoading = selected.typeId in state.loadingCategoryIds
+            val categoryError = state.categoryErrors[selected.typeId]
+            if (categoryItems.isEmpty() && isLoading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = ModernAccent)
                     Spacer(Modifier.height(12.dp))
                     Text("正在加载分类内容…", color = ModernMuted)
                 }
-            } else if (state.error != null && state.categoryMovies[selected.typeId].isNullOrEmpty()) {
+            } else if (categoryItems.isEmpty() && categoryError != null) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("分类内容加载失败", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-                    Text(state.error.orEmpty(), color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(categoryError, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { onSelect(selected) }) { Text("重新加载", color = ModernAccent) }
                 }
-            } else if (state.categoryMovies[selected.typeId].isNullOrEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("暂无影片数据", color = ModernMuted)
+            } else if (categoryItems.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无影片数据", color = ModernMuted) }
+            } else {
+                if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
                 }
-            } else LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                gridItems(state.categoryMovies[selected.typeId].orEmpty(), key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
             }
         }
     }
