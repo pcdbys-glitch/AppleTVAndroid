@@ -1221,6 +1221,21 @@ private fun ModernProfile(
     var memberGroup by remember(user) { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
     var memberExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
     var memberLoading by remember(user) { mutableStateOf(false) }
+    val devicePrefs = remember(context) { context.getSharedPreferences("app_device", Context.MODE_PRIVATE) }
+    val deviceKey = remember(context) {
+        devicePrefs.getString("device_key", null) ?: java.util.UUID.randomUUID().toString().also {
+            devicePrefs.edit().putString("device_key", it).apply()
+        }
+    }
+    var appConfig by remember { mutableStateOf<AppConfigData?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { CmsClient.api.appConfig() }.onSuccess {
+            if (it.code == 1) {
+                appConfig = it.data
+                emailRegister = it.data?.cmsEmailRegistration == 1
+            }
+        }
+    }
     LaunchedEffect(user) {
         if (user.isNotBlank() && System.currentTimeMillis() - memberPrefs.getLong("sync_$user", 0L) > 6 * 60 * 60 * 1000L) {
             memberLoading = true
@@ -1380,11 +1395,16 @@ private fun ModernProfile(
                 if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
                     label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                 if (register) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { emailRegister = !emailRegister; message = ""; emailCode = "" }) {
-                            Text(if (emailRegister) "切换普通注册" else "切换邮箱验证码注册", color = ModernAccent)
+                    if (appConfig?.cmsEmailRegistration == 1) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { emailRegister = !emailRegister; message = ""; emailCode = "" }) {
+                                Text(if (emailRegister) "切换普通注册" else "切换邮箱验证码注册", color = ModernAccent)
+                            }
+                            Text(if (emailRegister) "邮箱验证模式" else "普通注册模式", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                         }
-                        Text(if (emailRegister) "邮箱验证模式" else "普通注册模式", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    } else {
+                        emailRegister = false
+                        Text("当前网站未开启邮箱验证码注册", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (emailRegister) {
                         OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("邮箱地址") },
@@ -1423,6 +1443,12 @@ private fun ModernProfile(
                         loading = true
                         scope.launch {
                             runCatching {
+                                if (register) {
+                                    val gate = CmsClient.api.checkRegistration(deviceKey)
+                                    if (!gate.isSuccessful || gate.body()?.code != 1) {
+                                        throw IllegalStateException(gate.body()?.msg ?: "当前设备暂不能注册")
+                                    }
+                                }
                                 if (register && emailRegister) CmsClient.api.register(name.trim(), password, confirm, "email", email.trim(), emailCode.trim())
                                 else if (register) CmsClient.api.register(name.trim(), password, confirm)
                                 else CmsClient.api.login(name.trim(), password)
@@ -1434,7 +1460,11 @@ private fun ModernProfile(
                                         if (loginResult?.isSuccessful == true && loginResult.body()?.code == 1) {
                                             prefs.edit().putString("username", name.trim()).apply()
                                             user = name.trim()
-                                            message = "注册成功，已自动登录"
+                                            val complete = runCatching { CmsClient.api.registrationComplete(deviceKey, android.os.Build.MODEL) }.getOrNull()
+                                            val completeBody = complete?.body()
+                                            message = if (complete?.isSuccessful == true && completeBody?.code == 1) {
+                                                completeBody.msg ?: "注册成功，已自动登录"
+                                            } else "注册成功，已自动登录；设备或奖励信息同步失败，请重新进入会员中心"
                                             password = ""; confirm = ""; emailCode = ""
                                         } else message = "注册成功，请使用新账号登录"
                                     } else {
@@ -1452,8 +1482,12 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
-                TextButton(onClick = { register = !register; if (register) emailRegister = true; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(if (register) "已有账号？返回登录" else "没有账号？立即注册", color = ModernAccent)
+                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0) {
+                    TextButton(onClick = { register = !register; if (register) emailRegister = appConfig?.cmsEmailRegistration == 1; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(if (register) "已有账号？返回登录" else "没有账号？立即注册", color = ModernAccent)
+                    }
+                } else {
+                    Text("暂未开放注册", color = ModernMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 if (message.isNotBlank()) Text(message, color = ModernAccent)
             }
