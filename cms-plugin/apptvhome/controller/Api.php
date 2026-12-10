@@ -15,7 +15,15 @@ class Api extends Controller
         $slideLimit = isset($cfg['slide_limit']) ? max(1, min(30, intval($cfg['slide_limit']))) : 8;
         $categoryLimit = isset($cfg['category_limit']) ? max(1, min(50, intval($cfg['category_limit']))) : 12;
         $cacheSeconds = isset($cfg['cache_seconds']) ? max(0, min(86400, intval($cfg['cache_seconds']))) : 600;
-        $cacheKey = 'apptvhome_v1_' . md5(json_encode(array($level, $slideLimit, $categoryLimit, isset($cfg['category_ids']) ? $cfg['category_ids'] : '')));
+        $playerRemarks = array();
+        $rawRemarks = isset($cfg['player_remarks']) ? (string)$cfg['player_remarks'] : '';
+        foreach (preg_split('/\\r\\n|\\r|\\n/', $rawRemarks) as $line) {
+            $parts = explode('=', $line, 2);
+            $key = isset($parts[0]) ? trim($parts[0]) : '';
+            $remark = isset($parts[1]) ? trim($parts[1]) : '';
+            if ($key !== '' && $remark !== '') $playerRemarks[$key] = $remark;
+        }
+        $cacheKey = 'apptvhome_v2_' . md5(json_encode(array($level, $slideLimit, $categoryLimit, isset($cfg['category_ids']) ? $cfg['category_ids'] : '', $playerRemarks)));
 
         if ($cacheSeconds > 0) {
             $cached = Cache::get($cacheKey);
@@ -90,6 +98,7 @@ class Api extends Controller
                 'categories' => array_values($roots),
                 'all_categories' => array_values($visibleCategories),
                 'featured' => $featured,
+                'player_remarks' => $playerRemarks,
             );
             if ($cacheSeconds > 0) Cache::set($cacheKey, $payload, $cacheSeconds);
             return json($payload);
