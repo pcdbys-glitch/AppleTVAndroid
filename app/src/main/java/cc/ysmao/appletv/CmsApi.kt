@@ -52,7 +52,9 @@ data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
 
 interface CmsApi {
     @GET("api.php/provide/vod/")
-    suspend fun list(@Query("ac") action: String = "list", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
+    suspend fun list(@Query("ac") action: String = "detail", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
+    @GET("api.php/provide/vod/")
+    suspend fun categories(@Query("ac") action: String = "list"): CmsResponse
     @GET("api.php/provide/vod/")
     suspend fun category(@Query("ac") action: String = "detail", @Query("t") typeId: Int, @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
     @GET("api.php/provide/vod/")
@@ -65,6 +67,15 @@ interface CmsApi {
     @FormUrlEncoded
     @POST("index.php/user/login")
     suspend fun login(@Field("user_name") username: String, @Field("user_pwd") password: String): Response<CmsUserResponse>
+
+    @FormUrlEncoded
+    @POST("index.php/user/info")
+    suspend fun updateInfo(
+        @Field("user_nick_name") nickname: String,
+        @Field("user_pwd") oldPassword: String,
+        @Field("user_pwd1") newPassword: String,
+        @Field("user_pwd2") confirmPassword: String
+    ): Response<CmsUserResponse>
 
     @FormUrlEncoded
     @POST("index.php/user/reg")
