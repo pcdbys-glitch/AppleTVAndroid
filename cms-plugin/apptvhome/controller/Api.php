@@ -1,0 +1,81 @@
+<?php
+namespace addons\apptvhome\controller;
+
+use think\addons\Controller;
+use think\Db;
+use think\Cache;
+
+class Api extends Controller
+{
+    public function index()
+    {
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        $level = isset($cfg['recommend_level']) ? max(0, min(99, intval($cfg['recommend_level']))) : 9;
+        $slideLimit = isset($cfg['slide_limit']) ? max(1, min(30, intval($cfg['slide_limit']))) : 8;
+        $categoryLimit = isset($cfg['category_limit']) ? max(1, min(50, intval($cfg['category_limit']))) : 12;
+        $cacheSeconds = isset($cfg['cache_seconds']) ? max(0, min(86400, intval($cfg['cache_seconds']))) : 600;
+        $cacheKey = 'apptvhome_v1_' . md5(json_encode(array($level, $slideLimit, $categoryLimit, isset($cfg['category_ids']) ? $cfg['category_ids'] : '')));
+
+        if ($cacheSeconds > 0) {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) return json($cached);
+        }
+
+        try {
+            $categoryQuery = Db::name('type')->where('type_status', 1)->order('type_sort asc,type_id asc');
+            $allCategories = $categoryQuery->field('type_id,type_pid,type_name')->select();
+            $allCategories = is_array($allCategories) ? $allCategories : array();
+
+            $allowedIds = array();
+            $rawIds = isset($cfg['category_ids']) ? trim((string)$cfg['category_ids']) : '';
+            if ($rawIds !== '') {
+                foreach (preg_split('/[^0-9]+/', $rawIds) as $id) {
+                    $id = intval($id);
+                    if ($id > 0) $allowedIds[] = $id;
+                }
+                $allowedIds = array_unique($allowedIds);
+            }
+
+            $roots = array();
+            foreach ($allCategories as $cat) {
+                if (intval($cat['type_pid']) === 0 && (empty($allowedIds) || in_array(intval($cat['type_id']), $allowedIds, true))) {
+                    $roots[] = $cat;
+                }
+            }
+
+            $featuredRows = Db::name('vod')
+                ->where('vod_status', 1)
+                ->where('vod_level', $level)
+                ->order('vod_time desc,vod_id desc')
+                ->limit($slideLimit)
+                ->field('vod_id,type_id,vod_name,vod_pic,vod_pic_slide,vod_remarks,vod_blurb,vod_content,vod_year,vod_area,vod_score')
+                ->select();
+            $featured = array();
+            foreach ($featuredRows ?: array() as $row) {
+                if (empty($row['vod_pic_slide'])) $row['vod_pic_slide'] = isset($row['vod_pic']) ? $row['vod_pic'] : '';
+                $featured[] = $row;
+            }
+
+            $payload = array(
+                'code' => 1,
+                'msg' => 'ok',
+                'generated_at' => time(),
+                'config' => array(
+                    'recommend_level' => $level,
+                    'slide_limit' => $slideLimit,
+                    'category_limit' => $categoryLimit,
+                    'cache_seconds' => $cacheSeconds,
+                ),
+                'categories' => array_values($roots),
+                'all_categories' => array_values($allCategories),
+                'featured' => $featured,
+            );
+            if ($cacheSeconds > 0) Cache::set($cacheKey, $payload, $cacheSeconds);
+            return json($payload);
+        } catch (\Exception $e) {
+            \think\Log::record('apptvhome api: ' . $e->getMessage(), 'error');
+            return json(array('code' => 0, 'msg' => '首页数据暂时不可用'));
+        }
+    }
+}
