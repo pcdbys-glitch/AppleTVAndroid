@@ -498,12 +498,18 @@ private fun ModernPlayer(
     var gestureOffsetMs by remember { mutableLongStateOf(0L) }
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
+    val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
+    var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
+    var showResumeDialog by remember(current.url) { mutableStateOf(false) }
     LaunchedEffect(current.url) {
         val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
-        val record = current.name.replace("\t", " ") + "\t" + current.url + "\t" + System.currentTimeMillis()
+        val safeTitle = current.movieName.ifBlank { current.name }.replace("\t", " ")
+        val safePoster = current.poster.orEmpty().replace("\t", " ")
+        val safeEpisode = current.name.replace("\t", " ")
+        val record = listOf(safeTitle, safePoster, safeEpisode, current.url, System.currentTimeMillis().toString()).joinToString("\t")
         val previous = history.getString("items", "").orEmpty().lineSequence()
             .filter { it.isNotBlank() && !it.contains("\t" + current.url + "\t") }.toList()
-        history.edit().putString("items", (listOf(record) + previous).take(20).joinToString("\n"))
+        history.edit().putString("items", (listOf(record) + previous).take(30).joinToString("\n"))
             .putString("name", current.name).putString("url", current.url).apply()
     }
     val player = remember(episodes, offlineOnly) {
@@ -515,9 +521,28 @@ private fun ModernPlayer(
     LaunchedEffect(current.url, player) {
         player.setMediaItem(MediaItem.fromUri(current.url))
         player.prepare()
-        player.playWhenReady = true
         player.setPlaybackSpeed(speed)
+        val savedPosition = progressPrefs.getLong("progress_" + current.url, 0L)
+        pendingResumePosition = if (savedPosition > 15_000L) savedPosition else 0L
+        if (pendingResumePosition > 0L && !offlineOnly) {
+            player.playWhenReady = false
+            player.seekTo(pendingResumePosition)
+            showResumeDialog = true
+        } else {
+            player.playWhenReady = true
+            showResumeDialog = false
+        }
         controlsVisible = true
+    }
+    LaunchedEffect(player, current.url) {
+        while (true) {
+            delay(1_000L)
+            val at = player.currentPosition.coerceAtLeast(0L)
+            val total = player.duration
+            if (at > 0L && total > 0L && at < total - 30_000L) {
+                progressPrefs.edit().putLong("progress_" + current.url, at).apply()
+            }
+        }
     }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(player) {
@@ -534,7 +559,7 @@ private fun ModernPlayer(
         }
     }
 
-    DisposableEffect(activity, player) {
+    DisposableEffect(activity, player, current.url) {
         val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val controller = activity?.window?.let { WindowInsetsControllerCompat(it, it.decorView) }
@@ -553,6 +578,11 @@ private fun ModernPlayer(
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
+            val lastPosition = player.currentPosition.coerceAtLeast(0L)
+            val totalDuration = player.duration
+            if (lastPosition > 0L && totalDuration > 0L && lastPosition < totalDuration - 30_000L) {
+                progressPrefs.edit().putLong("progress_" + current.url, lastPosition).apply()
+            }
             player.release()
             activity?.requestedOrientation = oldOrientation
             controller?.show(WindowInsetsCompat.Type.systemBars())
@@ -723,6 +753,31 @@ private fun ModernPlayer(
         }
     }
 
+    if (showResumeDialog && pendingResumePosition > 0L) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("继续上次播放？") },
+            text = { Text("上次看到 ${formatPlaybackTime(pendingResumePosition)}，要从这里继续吗？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    player.seekTo(pendingResumePosition)
+                    player.play()
+                    showResumeDialog = false
+                    controlsVisible = true
+                }) { Text("继续播放") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    player.seekTo(0L)
+                    progressPrefs.edit().remove("progress_" + current.url).apply()
+                    player.play()
+                    showResumeDialog = false
+                    controlsVisible = true
+                }) { Text("从头播放") }
+            }
+        )
+    }
+
     if (speedDialog) AlertDialog(
         onDismissRequest = { speedDialog = false },
         title = { Text("播放速度") },
@@ -834,17 +889,26 @@ private fun ModernDownloads(onPlay: (PlayEpisode) -> Unit) {
     }
 }
 
+private data class WatchHistoryEntry(val title: String, val poster: String, val episode: String, val url: String, val timestamp: Long)
+
 @Composable
 private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
-    val user = prefs.getString("username", "").orEmpty()
-    val historyEntries = history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
-        val parts = line.split('\t')
-        if (parts.size >= 3) Triple(parts[0], parts[1], parts[2].toLongOrNull() ?: 0L) else null
-    }.toList()
+    var user by remember(context) { mutableStateOf(prefs.getString("username", "").orEmpty()) }
+    var historyRefresh by remember { mutableIntStateOf(0) }
+    val historyEntries = remember(historyRefresh) {
+        history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
+            val parts = line.split('\t')
+            when {
+                parts.size >= 5 -> WatchHistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLongOrNull() ?: 0L)
+                parts.size >= 3 -> WatchHistoryEntry(parts[0], "", parts[0], parts[1], parts[2].toLongOrNull() ?: 0L)
+                else -> null
+            }
+        }.toList()
+    }
     val downloads = OfflineDownloads.entries
     val completed = downloads.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
     val favoriteCount = favoritePrefs.all.values.count { it == true }
@@ -867,12 +931,14 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
         if (user.isNotBlank()) {
             Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(18.dp)).padding(18.dp)) {
                 Text(user, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("已连接网站会员账户", color = ModernMuted)
-                TextButton(onClick = {
+                Button(onClick = {
                     CmsClient.clearSession(context)
                     prefs.edit().remove("username").apply()
+                    user = ""
+                    password = ""
+                    name = ""
                     message = "已退出登录"
-                }) { Text("退出登录", color = ModernAccent) }
+                }, modifier = Modifier.fillMaxWidth()) { Text("退出登录") }
             }
         } else {
             Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(18.dp)).padding(16.dp),
@@ -895,7 +961,8 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                                 val body = response.body()
                                 if (response.isSuccessful && body?.code == 1 && !register) {
                                     prefs.edit().putString("username", name.trim()).apply()
-                                    message = "登录成功，请重新进入我的页面查看账号状态"
+                                    user = name.trim()
+                                    message = "登录成功"
                                     password = ""
                                 } else message = body?.msg ?: "请求失败，请检查网站会员配置"
                             }.onFailure { message = it.message ?: "网络请求失败" }
@@ -922,20 +989,26 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("观看历史", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (historyEntries.isNotEmpty()) TextButton(onClick = { history.edit().remove("items").remove("name").remove("url").apply(); message = "观看历史已清空" }) {
+            if (historyEntries.isNotEmpty()) TextButton(onClick = { history.edit().remove("items").remove("name").remove("url").apply(); historyRefresh++; message = "观看历史已清空" }) {
                 Text("清空", color = ModernMuted)
             }
         }
         if (historyEntries.isEmpty()) Text("暂无观看记录", color = ModernMuted)
         historyEntries.forEach { record ->
+            val watched = context.getSharedPreferences("play_progress", Context.MODE_PRIVATE)
+                .getLong("progress_" + record.url, 0L)
             Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).clickable {
-                onPlay(PlayEpisode(record.first, record.second), false)
-            }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.History, null, tint = ModernAccent)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(record.first, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("点击继续观看", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                onPlay(PlayEpisode(record.episode, record.url, record.title, record.poster, 0), false)
+            }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(posterUrl(record.poster), record.title, Modifier.size(62.dp, 86.dp).clip(RoundedCornerShape(9.dp)),
+                    contentScale = ContentScale.Crop)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(record.title, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold)
+                    Text(record.episode, color = ModernAccent, style = MaterialTheme.typography.labelMedium)
+                    Text(if (watched > 0L) "已观看 ${formatPlaybackTime(watched)} · 点击续播" else "点击继续观看",
+                        color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                 }
                 Icon(Icons.Default.PlayCircleFilled, null, tint = ModernAccent)
             }
