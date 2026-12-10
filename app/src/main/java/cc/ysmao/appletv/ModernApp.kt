@@ -140,7 +140,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies) { movie = it }
                     3 -> ModernDownloads { episode -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
-                    else -> ModernProfile()
+                    else -> ModernProfile { episode, offline ->
+                        episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline
+                    }
                 }
             }
         }
@@ -464,6 +466,11 @@ private fun ModernPlayer(
     var gestureOffsetMs by remember { mutableLongStateOf(0L) }
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
+    LaunchedEffect(current.url) {
+        context.getSharedPreferences("play_history", Context.MODE_PRIVATE).edit()
+            .putString("name", current.name).putString("url", current.url)
+            .putLong("played_at", System.currentTimeMillis()).apply()
+    }
     val player = remember(episodes, offlineOnly) {
         ExoPlayer.Builder(context.applicationContext)
             .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly))
@@ -793,10 +800,17 @@ private fun ModernDownloads(onPlay: (PlayEpisode) -> Unit) {
 }
 
 @Composable
-private fun ModernProfile() {
+private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
-    var user by remember { mutableStateOf(prefs.getString("username", "").orEmpty()) }
+    val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
+    val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
+    val user = prefs.getString("username", "").orEmpty()
+    val historyName = history.getString("name", "").orEmpty()
+    val historyUrl = history.getString("url", "").orEmpty()
+    val downloads = OfflineDownloads.entries
+    val completed = downloads.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
+    val favoriteCount = favoritePrefs.all.values.count { it == true }
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -804,53 +818,115 @@ private fun ModernProfile() {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("我的", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("个人中心", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("账号、观看记录与离线内容", color = ModernMuted)
+            }
+            Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(42.dp))
+        }
         if (user.isNotBlank()) {
-            Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(20.dp)).padding(20.dp)) {
-                Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(52.dp))
-                Text(user, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(18.dp)).padding(18.dp)) {
+                Text(user, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("已连接网站会员账户", color = ModernMuted)
-                Button(onClick = {
-                    CmsClient.clearSession(context); prefs.edit().remove("username").apply()
-                    user = ""; message = "已退出"
-                }) { Text("退出登录") }
+                TextButton(onClick = {
+                    CmsClient.clearSession(context)
+                    prefs.edit().remove("username").apply()
+                    message = "已退出登录"
+                }) { Text("退出登录", color = ModernAccent) }
             }
         } else {
-            Text("使用 ysmao.cc 会员账号登录", color = ModernMuted)
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true)
-            OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
-                singleLine = true, visualTransformation = PasswordVisualTransformation())
-            if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
-                label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-            Button(onClick = {
-                if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
-                else {
-                    loading = true
-                    scope.launch {
-                        runCatching {
-                            if (register) CmsClient.api.register(name.trim(), password, confirm)
-                            else CmsClient.api.login(name.trim(), password)
-                        }.onSuccess { response ->
-                            val body = response.body()
-                            if (response.isSuccessful && body?.code == 1 && !register) {
-                                prefs.edit().putString("username", name.trim()).apply()
-                                user = name.trim(); password = ""; message = body.msg ?: "登录成功"
-                            } else message = body?.msg ?: "请求失败，请检查网站会员配置"
-                        }.onFailure { message = it.message ?: "网络请求失败" }
-                        loading = false
+            Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(18.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("网站会员", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true)
+                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation())
+                if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
+                    label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Button(onClick = {
+                    if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
+                    else {
+                        loading = true
+                        scope.launch {
+                            runCatching {
+                                if (register) CmsClient.api.register(name.trim(), password, confirm)
+                                else CmsClient.api.login(name.trim(), password)
+                            }.onSuccess { response ->
+                                val body = response.body()
+                                if (response.isSuccessful && body?.code == 1 && !register) {
+                                    prefs.edit().putString("username", name.trim()).apply()
+                                    message = "登录成功，请重新进入我的页面查看账号状态"
+                                    password = ""
+                                } else message = body?.msg ?: "请求失败，请检查网站会员配置"
+                            }.onFailure { message = it.message ?: "网络请求失败" }
+                            loading = false
+                        }
                     }
+                }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text(if (register) "注册" else "登录")
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
-                if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text(if (register) "注册" else "登录")
+                TextButton(onClick = { register = !register; message = "" }) {
+                    Text(if (register) "返回登录" else "没有账号？立即注册", color = ModernAccent)
+                }
+                if (message.isNotBlank()) Text(message, color = ModernAccent)
             }
-            TextButton(onClick = { register = !register; message = "" }) {
-                Text(if (register) "返回登录" else "没有账号？立即注册", color = ModernAccent)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf("收藏影片" to favoriteCount.toString(), "下载完成" to completed.toString(), "下载任务" to downloads.size.toString()).forEach { item ->
+                Column(Modifier.weight(1f).background(ModernCard, RoundedCornerShape(14.dp)).padding(13.dp)) {
+                    Text(item.second, color = ModernAccent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(item.first, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                }
             }
-            if (message.isNotBlank()) Text(message, color = ModernAccent)
-            Text("若网站开启图形验证码，App 登录可能无法使用；需要在苹果CMS后台按接口要求关闭登录验证码。", color = ModernMuted,
-                style = MaterialTheme.typography.labelSmall)
+        }
+        Text("最近观看", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        if (historyName.isNotBlank() && historyUrl.isNotBlank()) {
+            Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).clickable {
+                onPlay(PlayEpisode(historyName, historyUrl), false)
+            }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.History, null, tint = ModernAccent)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(historyName, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("继续播放上次观看内容", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                Icon(Icons.Default.PlayCircleFilled, null, tint = ModernAccent)
+            }
+        } else Text("暂无观看记录", color = ModernMuted)
+        Text("离线下载", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        if (downloads.isEmpty()) Text("暂无下载任务", color = ModernMuted)
+        downloads.forEach { entry ->
+            val isDone = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
+            Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(entry.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (isDone) "已完成 · 可离线观看" else if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING) "下载中 · " + entry.percent.toInt() + "%" else "下载任务",
+                        color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                if (isDone) IconButton(onClick = { onPlay(PlayEpisode(entry.name, entry.url), true) }) {
+                    Icon(Icons.Default.PlayCircleFilled, null, tint = ModernAccent)
+                }
+                IconButton(onClick = { OfflineDownloads.remove(context, entry) }) {
+                    Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted)
+                }
+            }
+        }
+        Text("应用信息", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Info, null, tint = ModernAccent)
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("Apple TV for ysmao.cc", color = Color(0xFF20242B))
+                Text("内容由网站接口提供；离线文件仅保存在本机", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
