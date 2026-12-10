@@ -22,6 +22,6 @@
 </div><script>
 function toggleExperience(){var on=document.getElementById('cardType').value==='experience';document.querySelectorAll('.exp').forEach(function(el){el.style.display=on?'block':'none';});}
 toggleExperience();
-function copyCodes(){var text=Array.from(document.querySelectorAll('.generated')).map(function(el){return el.innerText;}).join('\\n');if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){alert('已复制');});}else{alert('请长按选中卡密复制');}}
+function copyCodes(){var text=Array.from(document.querySelectorAll('.generated')).map(function(el){return el.innerText;}).join('\n');if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){alert('已复制');});}else{alert('请长按选中卡密复制');}}
 function downloadCodes(){var text=Array.from(document.querySelectorAll('.generated')).map(function(el){return el.innerText;}).join('\n');var blob=new Blob([text],{type:'text/plain;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='AppleTV-卡密.txt';a.click();URL.revokeObjectURL(url);}
 </script></body></html>
