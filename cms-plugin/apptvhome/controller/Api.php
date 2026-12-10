@@ -38,10 +38,30 @@ class Api extends Controller
             }
 
             $roots = array();
+            $visibleIds = array();
             foreach ($allCategories as $cat) {
                 if (intval($cat['type_pid']) === 0 && (empty($allowedIds) || in_array(intval($cat['type_id']), $allowedIds, true))) {
                     $roots[] = $cat;
+                    $visibleIds[intval($cat['type_id'])] = true;
                 }
+            }
+            // Keep descendants of the selected root categories so APP category pages
+            // can still discover their complete subcategory tree.
+            $changed = true;
+            while ($changed) {
+                $changed = false;
+                foreach ($allCategories as $cat) {
+                    $parentId = intval($cat['type_pid']);
+                    $id = intval($cat['type_id']);
+                    if ($parentId > 0 && isset($visibleIds[$parentId]) && !isset($visibleIds[$id])) {
+                        $visibleIds[$id] = true;
+                        $changed = true;
+                    }
+                }
+            }
+            $visibleCategories = array();
+            foreach ($allCategories as $cat) {
+                if (isset($visibleIds[intval($cat['type_id'])])) $visibleCategories[] = $cat;
             }
 
             $featuredRows = Db::name('vod')
@@ -68,7 +88,7 @@ class Api extends Controller
                     'cache_seconds' => $cacheSeconds,
                 ),
                 'categories' => array_values($roots),
-                'all_categories' => array_values($allCategories),
+                'all_categories' => array_values($visibleCategories),
                 'featured' => $featured,
             );
             if ($cacheSeconds > 0) Cache::set($cacheKey, $payload, $cacheSeconds);
