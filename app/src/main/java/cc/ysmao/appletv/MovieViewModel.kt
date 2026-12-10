@@ -16,6 +16,7 @@ import java.io.IOException
 data class HomeState(
     val loading: Boolean = false,
     val movies: List<Movie> = emptyList(),
+    val featuredMovies: List<Movie> = emptyList(),
     val searchMovies: List<Movie> = emptyList(),
     val categories: List<MovieCategory> = emptyList(),
     val categoryMovies: Map<Int, List<Movie>> = emptyMap(),
@@ -66,23 +67,39 @@ class MovieViewModel : ViewModel() {
                 val first = requestWithRetry { CmsClient.api.list(page = 1, pageSize = 100) }
                 if (first.code != 1) throw IllegalStateException("首页接口异常：" + (first.msg ?: "code=" + first.code))
                 val cachedCategoryMovies = cached?.categoryMovies.orEmpty()
-                val latest = (first.list + cached?.movies.orEmpty() + cachedCategoryMovies.values.flatten()).distinctBy { it.vodId }
+                // Replace the old homepage list with the newest server response. Cache is only a
+                // fast first paint and must never be merged forever into fresh results.
+                val latest = first.list.distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
                         .thenByDescending { it.vodTime.orEmpty() })
                 val result = HomeState(
                     loading = false,
                     movies = latest,
                     categories = cached?.categories.orEmpty(),
+                    featuredMovies = cached?.featuredMovies.orEmpty(),
                     categoryMovies = cachedCategoryMovies
                 )
                 _state.value = result
                 CmsClient.saveHomeCache(result)
+                // AppleCMS Provide has no vod_level filter. Fetch several recent full-detail pages,
+                // then select only backend recommendation level 9 with its dedicated slide poster.
+                viewModelScope.launch {
+                    runCatching {
+                        (1..3).map { page -> async { requestWithRetry { CmsClient.api.list(page = page, pageSize = 100) }.list } }
+                            .awaitAll().flatten().filter { it.vodLevel == 9 && !it.vodPicSlide.isNullOrBlank() }
+                            .distinctBy { it.vodId }
+                    }.onSuccess { slides ->
+                        val updated = _state.value.copy(featuredMovies = slides)
+                        _state.value = updated
+                        CmsClient.saveHomeCache(updated)
+                    }
+                }
                 val catalogResult = categoriesTask.await().getOrNull()
                 if (catalogResult != null && catalogResult.code == 1 && catalogResult.categories.isNotEmpty()) {
                     val updated = _state.value.copy(categories = catalogResult.categories, loading = false)
                     _state.value = updated
                     CmsClient.saveHomeCache(updated)
-                    catalogResult.categories.filter { it.typePid == 0 }.take(4).forEach { loadCategory(it.typeId) }
+                    catalogResult.categories.filter { it.typePid == 0 }.take(4).forEach { loadCategory(it.typeId, forceRefresh = true) }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -91,9 +108,9 @@ class MovieViewModel : ViewModel() {
         }
     }
 
-    fun loadCategory(typeId: Int) {
+    fun loadCategory(typeId: Int, forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            if (typeId in _state.value.loadingCategoryIds || !_state.value.categoryMovies[typeId].isNullOrEmpty()) return@launch
+            if (typeId in _state.value.loadingCategoryIds || (!forceRefresh && !_state.value.categoryMovies[typeId].isNullOrEmpty())) return@launch
             val categories = _state.value.categories
             _state.value = _state.value.copy(
                 loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
