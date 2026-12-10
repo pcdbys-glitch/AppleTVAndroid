@@ -145,6 +145,7 @@ class Api extends Controller
                 'group_id' => $groupId,
                 'group_name' => (string)$groupName,
                 'member_type' => (string)$memberType,
+                'device_limit' => $meta && isset($meta['device_limit']) ? intval($meta['device_limit']) : 0,
                 'expires_at' => $endTime,
             ),
         ));
