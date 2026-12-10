@@ -424,10 +424,10 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
             }
         }
         when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            query.isNotBlank() && state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = ModernAccent)
             }
-            state.error != null -> Column(Modifier.fillMaxWidth().padding(24.dp),
+            query.isNotBlank() && state.error != null -> Column(Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("搜索暂时失败", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
                 Text(state.error.orEmpty(), color = ModernMuted)
@@ -1162,6 +1162,7 @@ private fun ModernProfile(
                         .putLong("expires_$user", memberExpires).putLong("sync_$user", System.currentTimeMillis()).apply()
                 }
             }
+            memberPrefs.edit().putLong("sync_$user", System.currentTimeMillis()).apply()
             memberLoading = false
         }
     }
