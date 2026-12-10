@@ -879,11 +879,14 @@ private fun ModernPlayer(
                         TextButton(onClick = { speedDialog = true }) {
                             Text("${speed}x", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
-                        IconButton(onClick = {
+                        TextButton(onClick = {
                             selectedDownloadUrls = setOf(current.url)
                             downloadDialog = true
-                        }) {
-                            Icon(Icons.Default.Download, contentDescription = "下载", tint = Color.White)
+                        }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White,
+                                modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("下载", color = Color.White)
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
