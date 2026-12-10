@@ -274,4 +274,26 @@ class Admin extends Controller
         return $this->fetch('admin/settings',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
     }
 
+
+    public function devices()
+    {
+        Schema::ensure();
+        $message = '';
+        if ($this->request->isPost()) {
+            $id = intval($this->request->post('id',0));
+            $action = $this->request->post('action','unbind');
+            if ($action === 'enable') Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>1));
+            else Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>0));
+            $message = $action === 'enable' ? '设备绑定已恢复。' : '设备已禁用/解除绑定。';
+        }
+        $rows = Db::name('apptvhome_device')->order('last_seen desc')->limit(200)->select();
+        foreach ($rows ?: array() as &$row) {
+            $user = Db::name('user')->where('user_id',intval($row['user_id']))->field('user_name,user_email')->find();
+            $row['user_name'] = $user ? $user['user_name'] : '账号不存在';
+            $row['user_email'] = $user ? $user['user_email'] : '';
+        }
+        unset($row);
+        return $this->fetch('admin/devices',array('devices'=>$rows ?: array(),'message'=>$message));
+    }
+
 }
