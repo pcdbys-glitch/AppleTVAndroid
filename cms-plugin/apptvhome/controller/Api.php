@@ -102,6 +102,8 @@ class Api extends Controller
                     'slide_limit' => $slideLimit,
                     'category_limit' => $categoryLimit,
                     'cache_seconds' => $cacheSeconds,
+                    'splash_image' => isset($cfg['splash_image']) ? (string)$cfg['splash_image'] : '',
+                    'splash_duration' => isset($cfg['splash_duration']) ? max(1000, min(10000, intval($cfg['splash_duration']))) : 2200,
                 ),
                 'categories' => array_values($roots),
                 'all_categories' => array_values($visibleCategories),
