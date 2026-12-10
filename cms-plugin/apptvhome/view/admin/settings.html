@@ -10,7 +10,7 @@
 <div class="field"><label>会员默认设备数量</label><input type="number" name="default_member_device_limit" min="0" max="100" value="{$cfg.default_member_device_limit|intval}"><small>0表示不限；可在会员列表中为单个账号设置不同上限。</small></div>
 <div class="field"><label>注册自动赠送会员</label><select name="registration_gift_enabled"><option value="1" {if condition="$cfg.registration_gift_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.registration_gift_enabled eq 0"}selected{/if}>关闭</option></select></div>
 <div class="field"><label>赠送会员类型</label><select name="registration_gift_type"><option value="experience" {if condition="$cfg.registration_gift_type eq 'experience'"}selected{/if}>体验会员</option><option value="vip" {if condition="$cfg.registration_gift_type eq 'vip'"}selected{/if}>正式 VIP</option></select></div>
-<div class="field"><label>赠送天数</label><input type="number" name="registration_gift_days" min="1" max="365" value="{$cfg.registration_gift_days|intval}"><small>每个账号仅领取一次，期限从当前会员到期时间后叠加。</small></div>
+<div class="field"><label>赠送天数</label><input type="number" name="registration_gift_days" min="1" max="365" value="{$cfg.registration_gift_days|intval}"><small>仅APP注册流程触发；每个账号仅领取一次，期限从当前会员到期时间后叠加。</small></div>
 </div></div>
 <div class="panel"><h3>非会员权限</h3><div class="grid">
 <div class="field"><label>非会员允许播放</label><select name="allow_nonmember_play"><option value="1" {if condition="$cfg.allow_nonmember_play eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_nonmember_play eq 0"}selected{/if}>仅会员</option></select></div>
