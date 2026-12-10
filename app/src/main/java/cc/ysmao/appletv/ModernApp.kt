@@ -1127,7 +1127,7 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
                 Text("账号：$username", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        OutlinedTextField(nickname, { nickname = it }, Modifier.fillMaxWidth(), label = { Text("会员昵称") }, singleLine = true)
+        OutlinedTextField(nickname, { nickname = it }, Modifier.fillMaxWidth(), label = { Text("会员昵称（可选）") }, singleLine = true)
         Text("修改密码（不修改可留空）", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
         OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码（修改资料必填）") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
@@ -1142,11 +1142,11 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
             else {
                 loading = true
                 scope.launch {
-                    runCatching { CmsClient.api.updateInfo(nickname.trim(), oldPassword, newPassword, confirmPassword) }
+                    runCatching { CmsClient.api.updateInfo(nickname.trim().takeIf { it.isNotBlank() }, oldPassword, newPassword, confirmPassword) }
                         .onSuccess { response ->
                             val body = response.body()
                             if (response.isSuccessful && body?.code == 1) {
-                                prefs.edit().putString("nickname", nickname.trim()).apply()
+                                if (nickname.isNotBlank()) prefs.edit().putString("nickname", nickname.trim()).apply()
                                 message = body.msg ?: "资料已更新"
                                 oldPassword = ""; newPassword = ""; confirmPassword = ""
                             } else message = body?.msg ?: "修改失败，请检查账号登录状态"
