@@ -202,7 +202,8 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 @Composable
 private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit) {
     val state by vm.state.collectAsState()
-    LaunchedEffect(Unit) { if (state.movies.isEmpty()) vm.loadHome() }
+    // Entering the home tab refreshes from the site; cached content remains visible meanwhile.
+    LaunchedEffect(Unit) { vm.loadHome() }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
@@ -215,13 +216,16 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                     Text("APPLE TV", color = Color(0xFF20242B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
                     Text("好内容，随时看", color = ModernMuted)
                 }
+                IconButton(onClick = { vm.loadHome() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新首页", tint = ModernAccent)
+                }
                 IconButton(onClick = onSearch) {
                     Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent)
                 }
             }
         }
-        if (state.movies.isNotEmpty()) item {
-            val featured = newestOnly(state.movies).take(6)
+        if (state.featuredMovies.isNotEmpty()) item {
+            val featured = state.featuredMovies
             val pager = rememberPagerState(pageCount = { featured.size })
             LaunchedEffect(featured.size) {
                 while (featured.size > 1) {
@@ -233,10 +237,10 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                 val hero = featured[page]
                 Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(22.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
-                    AsyncImage(posterUrl(hero.vodPic), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    AsyncImage(posterUrl(hero.vodPicSlide), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEEF6F7F9)))))
                     Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                        Text("苹果CMS · 精选", color = ModernAccent)
+                        Text("网站推荐 · 精选", color = ModernAccent)
                         Text(hero.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
                         Text("立即观看  ›", color = Color(0xFF20242B))
                     }
@@ -1086,10 +1090,13 @@ private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
                             androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> "正在下载 · ${percent.toInt()}%"
                             androidx.media3.exoplayer.offline.Download.STATE_QUEUED -> "等待下载"
                             androidx.media3.exoplayer.offline.Download.STATE_STOPPED -> "已暂停"
-                            androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败，可删除后重试"
+                            androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败：" + (entry.errorMessage ?: "网络或播放源不支持下载")
                             else -> "下载任务已创建"
                         }, color = if (completed) Color(0xFF249B69) else ModernMuted, style = MaterialTheme.typography.labelSmall)
-                        if (!completed) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        if (!completed && entry.state != androidx.media3.exoplayer.offline.Download.STATE_FAILED) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED && !entry.errorMessage.isNullOrBlank()) {
+                            Text(entry.errorMessage.orEmpty(), color = Color(0xFFB54747), style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        }
                     }
                     if (completed) IconButton(onClick = {
                         onPlay(PlayEpisode(entry.name, entry.url, entry.movieName, entry.poster, entry.episodeNumber))
