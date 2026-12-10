@@ -232,7 +232,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             onDismissRequest = { permissionMessage = "" },
             title = { Text("会员权限提示", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
             text = { Text(permissionMessage, color = Color(0xFF303846)) },
-            confirmButton = { TextButton(onClick = { permissionMessage = ""; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
+            confirmButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); movie = null; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
             dismissButton = { TextButton(onClick = { permissionMessage = "" }) { Text("稍后", color = ModernMuted) } },
             containerColor = Color.White
         )
