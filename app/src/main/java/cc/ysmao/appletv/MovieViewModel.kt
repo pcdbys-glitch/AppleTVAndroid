@@ -82,7 +82,7 @@ class MovieViewModel : ViewModel() {
                     val updated = _state.value.copy(categories = catalogResult.categories, loading = false)
                     _state.value = updated
                     CmsClient.saveHomeCache(updated)
-                    catalogResult.categories.filter { it.typePid == 0 }.take(8).forEach { loadCategory(it.typeId) }
+                    catalogResult.categories.filter { it.typePid == 0 }.take(4).forEach { loadCategory(it.typeId) }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
