@@ -1530,10 +1530,17 @@ private fun ModernProfile(
                                             password = ""; confirm = ""; emailCode = ""
                                         } else message = "注册成功，请使用新账号登录"
                                     } else {
-                                        prefs.edit().putString("username", name.trim()).apply()
-                                        user = name.trim()
-                                        message = "登录成功"
-                                        password = ""
+                                        val binding = runCatching { CmsClient.api.bindDevice(deviceKey, android.os.Build.MODEL) }.getOrNull()
+                                        val bindingBody = binding?.body()
+                                        if (binding?.isSuccessful == true && bindingBody?.code == 1) {
+                                            prefs.edit().putString("username", name.trim()).apply()
+                                            user = name.trim()
+                                            message = "登录成功"
+                                            password = ""
+                                        } else {
+                                            CmsClient.clearSession(context)
+                                            message = bindingBody?.msg ?: "账号设备数量已达到限制，无法在此设备登录。"
+                                        }
                                     }
                                 } else message = body?.msg ?: "请求失败，请检查网站会员配置"
                             }.onFailure { message = it.message ?: "网络请求失败" }
