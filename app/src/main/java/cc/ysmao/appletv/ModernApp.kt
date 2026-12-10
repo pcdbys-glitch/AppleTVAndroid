@@ -1004,13 +1004,23 @@ private fun ModernPlayer(
         },
         text = {
             val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
-            Column(Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState())) {
-                orderedEpisodes.forEach { ep ->
-                    val i = episodes.indexOf(ep)
-                    TextButton(onClick = { index = i; chooseEpisode = false; controlsVisible = true },
-                        modifier = Modifier.fillMaxWidth()) {
-                        Text(if (i == index) "✓ ${ep.name}" else ep.name,
-                            color = if (i == index) ModernAccent else Color(0xFF303844))
+            Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                orderedEpisodes.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        row.forEach { ep ->
+                            val i = episodes.indexOf(ep)
+                            Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(9.dp))
+                                .background(if (i == index) ModernAccent.copy(alpha = 0.16f) else ModernCard)
+                                .clickable { index = i; chooseEpisode = false; controlsVisible = true },
+                                contentAlignment = Alignment.Center) {
+                                Text(if (i == index) "✓ ${ep.name}" else ep.name,
+                                    color = if (i == index) ModernAccent else Color(0xFF303844),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
