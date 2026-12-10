@@ -109,11 +109,21 @@ interface CmsApi {
     ): Response<CmsUserResponse>
 
     @FormUrlEncoded
+    @POST("index.php/user/reg_msg")
+    suspend fun sendRegistrationCode(
+        @Field("ac") mode: String = "email",
+        @Field("to") email: String
+    ): Response<CmsUserResponse>
+
+    @FormUrlEncoded
     @POST("index.php/user/reg")
     suspend fun register(
         @Field("user_name") username: String,
         @Field("user_pwd") password: String,
-        @Field("user_pwd2") passwordConfirm: String
+        @Field("user_pwd2") passwordConfirm: String,
+        @Field("ac") mode: String? = null,
+        @Field("to") email: String? = null,
+        @Field("code") verificationCode: String? = null
     ): Response<CmsUserResponse>
 }
 
