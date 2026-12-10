@@ -19,7 +19,7 @@ fun parsePlaySources(movie: Movie): List<PlaySource> {
     return sourceBlocks.mapIndexedNotNull { index, sourceText ->
         val episodes = sourceText.split('#').mapIndexedNotNull { episodeIndex, item ->
             val separator = item.indexOf('$')
-            if (separator <= 0 || separator == item.lastIndex) return@mapNotNull null
+            if (separator <= 0 || separator == item.lastIndex) return@mapIndexedNotNull null
             val episodeName = item.substring(0, separator).trim().ifBlank { "第${index + 1}集" }
             val url = item.substring(separator + 1).trim().replace("&amp;", "&").trim('"')
             if (url.startsWith("http://", true) || url.startsWith("https://", true))
