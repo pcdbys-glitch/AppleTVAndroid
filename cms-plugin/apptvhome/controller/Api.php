@@ -99,6 +99,7 @@ class Api extends Controller
                 'all_categories' => array_values($visibleCategories),
                 'featured' => $featured,
                 'player_remarks' => $playerRemarks,
+                'player_sources' => array_keys($playerRemarks),
             );
             if ($cacheSeconds > 0) Cache::set($cacheKey, $payload, $cacheSeconds);
             return json($payload);
