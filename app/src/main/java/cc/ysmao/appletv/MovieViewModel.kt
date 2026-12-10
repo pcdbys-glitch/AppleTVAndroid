@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 data class HomeState(
     val loading: Boolean = false,
     val movies: List<Movie> = emptyList(),
+    val searchMovies: List<Movie> = emptyList(),
     val categories: List<MovieCategory> = emptyList(),
     val categoryMovies: Map<Int, List<Movie>> = emptyMap(),
     val error: String? = null
@@ -137,7 +138,7 @@ class MovieViewModel : ViewModel() {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             try {
-                _state.value = _state.value.copy(loading = false, movies = block().distinctBy { it.vodId }, error = null)
+                _state.value = _state.value.copy(loading = false, searchMovies = block().distinctBy { it.vodId }, error = null)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
             }
