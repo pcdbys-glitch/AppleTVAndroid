@@ -67,4 +67,17 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      - name: Package AppleCMS homepage plugin
+        run: |
+          cd cms-plugin
+          zip -r ../AppleTV-AppleCMS-Homepage-Plugin.zip apptvhome
+          cd ..
+
+      - name: Upload AppleCMS homepage plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppleTV-AppleCMS-Homepage-Plugin
+          path: AppleTV-AppleCMS-Homepage-Plugin.zip
+          if-no-files-found: error
+
 # Re-run signing verification after repository secret setup.
