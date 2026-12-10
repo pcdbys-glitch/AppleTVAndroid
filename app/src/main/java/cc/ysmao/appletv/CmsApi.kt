@@ -71,7 +71,7 @@ interface CmsApi {
     @FormUrlEncoded
     @POST("index.php/user/info")
     suspend fun updateInfo(
-        @Field("user_nick_name") nickname: String,
+        @Field("user_nick_name") nickname: String?,
         @Field("user_pwd") oldPassword: String,
         @Field("user_pwd1") newPassword: String,
         @Field("user_pwd2") confirmPassword: String
