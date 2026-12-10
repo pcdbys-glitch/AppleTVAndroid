@@ -61,7 +61,8 @@ data class HomePluginResponse(
     val msg: String? = null,
     val config: HomePluginConfig? = null,
     val featured: List<Movie> = emptyList(),
-    @SerializedName("all_categories") val allCategories: List<MovieCategory> = emptyList()
+    @SerializedName("all_categories") val allCategories: List<MovieCategory> = emptyList(),
+    @SerializedName("player_remarks") val playerRemarks: Map<String, String> = emptyMap()
 )
 
 interface CmsApi {
@@ -123,6 +124,7 @@ object CmsClient {
 
     private const val BASE_URL = "https://ysmao.cc/"
     @Volatile private var apiInstance: CmsApi? = null
+    @Volatile var playerRemarks: Map<String, String> = emptyMap()
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
