@@ -19,7 +19,9 @@ data class HomeState(
     val searchMovies: List<Movie> = emptyList(),
     val categories: List<MovieCategory> = emptyList(),
     val categoryMovies: Map<Int, List<Movie>> = emptyMap(),
-    val error: String? = null
+    val error: String? = null,
+    val loadingCategoryIds: Set<Int> = emptySet(),
+    val categoryErrors: Map<Int, String> = emptyMap()
 )
 data class DetailState(val loading: Boolean = false, val movie: Movie? = null, val error: String? = null)
 
@@ -57,7 +59,13 @@ class MovieViewModel : ViewModel() {
             try {
                 // 首页只请求一次首页列表和分类目录，不再同步遍历全部分类及分页。
                 // 旧逻辑可能触发数十/数百次连续请求，弱网时加载动画会持续很久。
-                val first = requestWithRetry { CmsClient.api.list(page = 1, pageSize = 100) }
+                val pair = coroutineScope {
+                    val categoriesTask = async { requestWithRetry { CmsClient.api.categories() } }
+                    val moviesTask = async { requestWithRetry { CmsClient.api.list(page = 1, pageSize = 100) } }
+                    Pair(categoriesTask.await(), moviesTask.await())
+                }
+                val catalog = pair.first
+                val first = pair.second
                 if (first.code != 1) throw IllegalStateException("首页接口异常：" + (first.msg ?: "code=" + first.code))
                 val cachedCategoryMovies = cached?.categoryMovies.orEmpty()
                 val latest = (first.list + cachedCategoryMovies.values.flatten()).distinctBy { it.vodId }
@@ -66,7 +74,7 @@ class MovieViewModel : ViewModel() {
                 val result = HomeState(
                     loading = false,
                     movies = latest,
-                    categories = first.categories,
+                    categories = catalog.categories.ifEmpty { first.categories },
                     categoryMovies = cachedCategoryMovies
                 )
                 _state.value = result
@@ -80,27 +88,30 @@ class MovieViewModel : ViewModel() {
 
     fun loadCategory(typeId: Int) {
         viewModelScope.launch {
-            val existing = _state.value.categoryMovies[typeId]
-            if (!existing.isNullOrEmpty()) return@launch
-            _state.value = _state.value.copy(loading = true, error = null)
+            if (typeId in _state.value.loadingCategoryIds) return@launch
+            val categories = _state.value.categories
+            _state.value = _state.value.copy(
+                loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
+                categoryErrors = _state.value.categoryErrors - typeId
+            )
             try {
-                val categories = _state.value.categories
-                val result = requestWithRetry { fetchCategoryTree(typeId, categories) }.distinctBy { it.vodId }
+                val result = fetchCategoryTree(typeId, categories).distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
                         .thenByDescending { it.vodTime.orEmpty() })
                 _state.value = _state.value.copy(
-                    loading = false,
-                    categories = _state.value.categories,
+                    loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
                     categoryMovies = _state.value.categoryMovies + (typeId to result)
                 )
                 CmsClient.saveHomeCache(_state.value)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                _state.value = _state.value.copy(loading = false, error = e.message ?: "分类加载失败")
+                _state.value = _state.value.copy(
+                    loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "分类加载失败"))
+                )
             }
         }
     }
-
 
     private suspend fun fetchCategoryTree(rootTypeId: Int, categories: List<MovieCategory>): List<Movie> {
         val childrenByParent = categories.groupBy { it.typePid }
@@ -110,22 +121,29 @@ class MovieViewModel : ViewModel() {
         while (pending.isNotEmpty()) {
             val current = pending.removeFirst()
             if (!typeIds.add(current)) continue
-            childrenByParent[current].orEmpty().forEach { child -> pending.add(child.typeId) }
+            childrenByParent[current].orEmpty().forEach { pending.add(it.typeId) }
         }
-        val result = mutableListOf<Movie>()
-        for (id in typeIds) {
-            try {
-                val firstPage = requestWithRetry { CmsClient.api.category(typeId = id, page = 1, pageSize = 100) }
-                if (firstPage.code != 1) continue
-                result.addAll(firstPage.list)
-                // 分类首屏先显示首批数据；不在一次加载中连续拉取几十页。
-                // 后续可按滚动位置再加载分页，避免弱网下长时间转圈。
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                // Keep the records already loaded from other categories.
-            }
+        val semaphore = kotlinx.coroutines.sync.Semaphore(4)
+        return coroutineScope {
+            typeIds.map { id ->
+                async {
+                    semaphore.acquire()
+                    try {
+                        withTimeout(8_500L) {
+                            val response = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
+                            if (response.code == 1) response.list else emptyList()
+                        }
+                    } catch (e: CancellationException) {
+                        if (e !is TimeoutCancellationException) throw e
+                        emptyList()
+                    } catch (_: Exception) {
+                        emptyList()
+                    } finally {
+                        semaphore.release()
+                    }
+                }
+            }.awaitAll().flatten().distinctBy { it.vodId }
         }
-        return result.distinctBy { it.vodId }
     }
 
     fun search(keyword: String) {
