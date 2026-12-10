@@ -94,12 +94,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var episodes by remember { mutableStateOf<List<PlayEpisode>>(emptyList()) }
     var episodeIndex by remember { mutableIntStateOf(0) }
     var offlinePlayback by remember { mutableStateOf(false) }
+    var profilePage by remember { mutableStateOf("main") }
     val state by vm.state.collectAsState()
-    BackHandler(episodes.isNotEmpty() || movie != null || category != null || tab == 2) {
+    BackHandler(episodes.isNotEmpty() || movie != null || category != null || tab == 2 || (tab == 4 && profilePage != "main")) {
         when {
             episodes.isNotEmpty() -> episodes = emptyList()
             movie != null -> movie = null
             category != null -> category = null
+            tab == 4 && profilePage != "main" -> profilePage = "main"
             tab == 2 -> tab = 0
         }
     }
@@ -140,9 +142,28 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies) { movie = it }
-                    3 -> ModernDownloads { episode -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
-                    else -> ModernProfile { episode, offline ->
-                        episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline
+                    3 -> ModernDownloads(onBack = { tab = 4 }) { episode -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
+                    else -> when (profilePage) {
+                        "history" -> ModernHistoryPage(onBack = { profilePage = "main" }) { episode ->
+                            episodes = listOf(episode); episodeIndex = 0; offlinePlayback = false
+                        }
+                        "downloads" -> ModernDownloads(onBack = { profilePage = "main" }) { episode ->
+                            episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true
+                        }
+                        "settings" -> ModernProfileSettings(
+                            onBack = { profilePage = "main" },
+                            onLogout = {
+                                CmsClient.clearSession(context)
+                                context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().remove("username").remove("nickname").apply()
+                                profilePage = "main"
+                            }
+                        )
+                        else -> ModernProfile(
+                            onPlay = { episode, offline -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline },
+                            onHistory = { profilePage = "history" },
+                            onDownloads = { profilePage = "downloads" },
+                            onSettings = { profilePage = "settings" }
+                        )
                     }
                 }
             }
@@ -887,26 +908,31 @@ private fun ModernDownloads(onPlay: (PlayEpisode) -> Unit) {
 
 private data class WatchHistoryEntry(val title: String, val poster: String, val episode: String, val url: String, val timestamp: Long)
 
+private fun readWatchHistory(context: Context): List<WatchHistoryEntry> {
+    val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
+    return history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
+        val parts = line.split('\t')
+        when {
+            parts.size >= 5 -> WatchHistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLongOrNull() ?: 0L)
+            parts.size >= 3 -> WatchHistoryEntry(parts[0], "", parts[0], parts[1], parts[2].toLongOrNull() ?: 0L)
+            else -> null
+        }
+    }.toList()
+}
+
 @Composable
-private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
+private fun ModernProfile(
+    onPlay: (PlayEpisode, Boolean) -> Unit,
+    onHistory: () -> Unit,
+    onDownloads: () -> Unit,
+    onSettings: () -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
-    val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var user by remember(context) { mutableStateOf(prefs.getString("username", "").orEmpty()) }
     var historyRefresh by remember { mutableIntStateOf(0) }
-    var showHistory by remember { mutableStateOf(false) }
-    var showDownloads by remember { mutableStateOf(false) }
-    val historyEntries = remember(historyRefresh) {
-        history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
-            val parts = line.split('\t')
-            when {
-                parts.size >= 5 -> WatchHistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLongOrNull() ?: 0L)
-                parts.size >= 3 -> WatchHistoryEntry(parts[0], "", parts[0], parts[1], parts[2].toLongOrNull() ?: 0L)
-                else -> null
-            }
-        }.toList()
-    }
+    val historyCount = remember(historyRefresh) { readWatchHistory(context).size }
     val downloads = OfflineDownloads.entries
     val completed = downloads.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
     val favoriteCount = favoritePrefs.all.values.count { it == true }
@@ -918,33 +944,36 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("个人中心", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("账号、观看记录与离线内容", color = ModernMuted)
+                Text("管理账号与本地观影内容", color = ModernMuted)
             }
-            Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(42.dp))
+            IconButton(onClick = onSettings, modifier = Modifier.size(54.dp)) {
+                Icon(Icons.Default.AccountCircle, "个人信息设置", tint = ModernAccent, modifier = Modifier.size(42.dp))
+            }
         }
         if (user.isNotBlank()) {
-            Column(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(18.dp)).padding(18.dp)) {
-                Text(user, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Button(onClick = {
-                    CmsClient.clearSession(context)
-                    prefs.edit().remove("username").apply()
-                    user = ""
-                    password = ""
-                    name = ""
-                    message = "已退出登录"
-                }, modifier = Modifier.fillMaxWidth()) { Text("退出登录") }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ModernCard)
+                .clickable(onClick = onSettings).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(ModernRaised), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Person, null, tint = ModernAccent, modifier = Modifier.size(34.dp))
+                }
+                Spacer(Modifier.width(15.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(prefs.getString("nickname", "").takeUnless { it.isNullOrBlank() } ?: user,
+                        color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("会员账号：$user", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
             }
         } else {
             val fieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
                 focusedLabelColor = ModernAccent, unfocusedLabelColor = ModernMuted,
                 focusedBorderColor = ModernAccent, unfocusedBorderColor = Color(0xFFD8DEE8),
-                cursorColor = ModernAccent, focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White
+                cursorColor = ModernAccent, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
             )
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White))).padding(18.dp),
@@ -986,80 +1015,198 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
-                TextButton(onClick = { register = !register; message = "" }) {
-                    Text(if (register) "返回登录" else "没有账号？立即注册", color = ModernAccent)
+                TextButton(onClick = { register = !register; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(if (register) "已有账号？返回登录" else "没有账号？立即注册", color = ModernAccent)
                 }
                 if (message.isNotBlank()) Text(message, color = ModernAccent)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("收藏影片" to favoriteCount.toString(), "下载完成" to completed.toString(), "下载任务" to downloads.size.toString()).forEach { item ->
-                Column(Modifier.weight(1f).background(ModernCard, RoundedCornerShape(14.dp)).padding(13.dp)) {
+            listOf("我的收藏" to favoriteCount.toString(), "下载完成" to completed.toString()).forEach { item ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(ModernCard).padding(14.dp)) {
                     Text(item.second, color = ModernAccent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(item.first, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
-            .clickable { showHistory = !showHistory }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("观看历史", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text("${historyEntries.size} 条记录", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-            }
-            Icon(if (showHistory) Icons.Default.ExpandLess else Icons.Default.ChevronRight, null, tint = ModernMuted)
-            if (showHistory && historyEntries.isNotEmpty()) TextButton(onClick = {
-                history.edit().remove("items").remove("name").remove("url").apply(); historyRefresh++
+        ProfileEntry(Icons.Default.History, "观看历史", "${historyCount} 条记录", onHistory)
+        ProfileEntry(Icons.Default.Download, "离线下载", "${downloads.size} 个任务 · ${completed} 个已完成", onDownloads)
+    }
+}
+
+@Composable
+private fun ProfileEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(ModernCard)
+        .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 17.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(ModernRaised), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = ModernAccent)
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+        }
+        Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
+    }
+}
+
+@Composable
+private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
+    val context = LocalContext.current
+    val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
+    val progress = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val records = remember(refresh) { readWatchHistory(context) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
+            Text("观看历史", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            if (records.isNotEmpty()) TextButton(onClick = {
+                history.edit().remove("items").remove("name").remove("url").apply()
+                refresh++
             }) { Text("清空", color = ModernMuted) }
         }
-        if (showHistory && historyEntries.isEmpty()) Text("暂无观看记录", color = ModernMuted)
-        if (showHistory) {
-        historyEntries.forEach { record ->
-            val watched = context.getSharedPreferences("play_progress", Context.MODE_PRIVATE)
-                .getLong("progress_" + record.url, 0L)
-            Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).clickable {
-                onPlay(PlayEpisode(record.episode, record.url, record.title, record.poster, record.episode.filter(Char::isDigit).toIntOrNull() ?: 0), false)
-            }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(posterUrl(record.poster), record.title, Modifier.size(62.dp, 86.dp).clip(RoundedCornerShape(9.dp)),
-                    contentScale = ContentScale.Crop)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(record.title, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold)
-                    Text(record.episode, color = ModernAccent, style = MaterialTheme.typography.labelMedium)
-                    Text(if (watched > 0L) "已观看 ${formatPlaybackTime(watched)} · 点击续播" else "点击继续观看",
-                        color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-                }
-                Icon(Icons.Default.PlayCircleFilled, null, tint = ModernAccent)
-            }
-        }
-        }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
-            .clickable { showDownloads = !showDownloads }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("离线下载", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text("${downloads.size} 个任务 · ${completed} 个已完成", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-            }
-            Icon(if (showDownloads) Icons.Default.ExpandLess else Icons.Default.ChevronRight, null, tint = ModernMuted)
-        }
-        if (showDownloads && downloads.isEmpty()) Text("暂无下载任务", color = ModernMuted)
-        if (showDownloads) downloads.forEach { entry ->
-            val isDone = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-            Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(entry.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (isDone) "已完成 · 可离线观看" else if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING) "下载中 · " + entry.percent.toInt() + "%" else "下载任务",
-                        color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-                }
-                if (isDone) IconButton(onClick = { onPlay(PlayEpisode(entry.name, entry.url), true) }) {
-                    Icon(Icons.Default.PlayCircleFilled, null, tint = ModernAccent)
-                }
-                IconButton(onClick = { OfflineDownloads.remove(context, entry) }) {
-                    Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted)
+        if (records.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("暂无观看记录", color = ModernMuted)
+        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+            items(records, key = { it.url }) { record ->
+                val watched = progress.getLong("progress_" + record.url, 0L)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
+                    .clickable { onPlay(PlayEpisode(record.episode, record.url, record.title, record.poster,
+                        record.episode.filter(Char::isDigit).toIntOrNull() ?: 0)) }.padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(posterUrl(record.poster), record.title, Modifier.size(62.dp, 86.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(record.title, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        Text(record.episode, color = ModernAccent, style = MaterialTheme.typography.labelMedium)
+                        Text(if (watched > 0L) "已观看 ${formatPlaybackTime(watched)} · 点击续播" else "点击继续观看",
+                            color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    IconButton(onClick = {
+                        val kept = records.filterNot { it.url == record.url }
+                        history.edit().putString("items", kept.joinToString("\n") {
+                            listOf(it.title, it.poster, it.episode, it.url, it.timestamp.toString()).joinToString("\t")
+                        }).apply()
+                        progress.edit().remove("progress_" + record.url).apply()
+                        refresh++
+                    }) { Icon(Icons.Default.DeleteOutline, "删除记录", tint = ModernMuted) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
+    val context = LocalContext.current
+    val entries = OfflineDownloads.entries
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
+            Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        Text("下载完成后可直接离线观看", color = ModernMuted)
+        Spacer(Modifier.height(16.dp))
+        if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("暂无下载任务", color = ModernMuted)
+        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(entries, key = { it.id }) { entry ->
+                val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
+                val percent = entry.percent.coerceIn(0f, 100f)
+                Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(listOf(entry.movieName.ifBlank { entry.name }, entry.name).distinct().joinToString(" · "),
+                            color = Color(0xFF20242B), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(when (entry.state) {
+                            androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> "下载完成 · 可离线观看"
+                            androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> "正在下载 · ${percent.toInt()}%"
+                            androidx.media3.exoplayer.offline.Download.STATE_QUEUED -> "等待下载"
+                            androidx.media3.exoplayer.offline.Download.STATE_STOPPED -> "已暂停"
+                            androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败，可删除后重试"
+                            else -> "下载任务已创建"
+                        }, color = if (completed) Color(0xFF249B69) else ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        if (!completed) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (completed) IconButton(onClick = {
+                        onPlay(PlayEpisode(entry.name, entry.url, entry.movieName, entry.poster, entry.episodeNumber))
+                    }) { Icon(Icons.Default.PlayCircleFilled, "离线播放", tint = ModernAccent) }
+                    IconButton(onClick = { OfflineDownloads.remove(context, entry) }) {
+                        Icon(Icons.Default.DeleteOutline, "删除下载文件", tint = ModernMuted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+    val username = prefs.getString("username", "").orEmpty()
+    var nickname by remember { mutableStateOf(prefs.getString("nickname", "").orEmpty()) }
+    var oldPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
+            Text("个人信息设置", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ModernCard).padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(48.dp))
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(nickname.ifBlank { username }, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text("账号：$username", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        OutlinedTextField(nickname, { nickname = it }, Modifier.fillMaxWidth(), label = { Text("会员昵称") }, singleLine = true)
+        Text("修改密码（不修改可留空）", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+        OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(newPassword, { newPassword = it }, Modifier.fillMaxWidth(), label = { Text("新密码") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(confirmPassword, { confirmPassword = it }, Modifier.fillMaxWidth(), label = { Text("确认新密码") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        Button(onClick = {
+            if (nickname.isBlank()) message = "昵称不能为空"
+            else if (newPassword.isNotBlank() && (oldPassword.isBlank() || newPassword != confirmPassword)) message = "请检查当前密码和两次新密码"
+            else {
+                loading = true
+                scope.launch {
+                    runCatching { CmsClient.api.updateInfo(nickname.trim(), oldPassword, newPassword, confirmPassword) }
+                        .onSuccess { response ->
+                            val body = response.body()
+                            if (response.isSuccessful && body?.code == 1) {
+                                prefs.edit().putString("nickname", nickname.trim()).apply()
+                                message = body.msg ?: "资料已更新"
+                                oldPassword = ""; newPassword = ""; confirmPassword = ""
+                            } else message = body?.msg ?: "修改失败，请检查账号登录状态"
+                        }.onFailure { message = it.message ?: "网络请求失败" }
+                    loading = false
+                }
+            }
+        }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(13.dp)) {
+            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("保存修改")
+        }
+        if (message.isNotBlank()) Text(message, color = ModernAccent)
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Icon(Icons.Default.Logout, null)
+            Spacer(Modifier.width(8.dp))
+            Text("退出登录")
         }
     }
 }
