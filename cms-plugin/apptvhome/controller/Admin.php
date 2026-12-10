@@ -85,28 +85,38 @@ class Admin extends Controller
                     $vip = Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->find();
                     if (!$vip) $message = '未找到启用的 VIP 会员组，请先在 AppleCMS 后台创建会员组。';
                     else {
-                        $q = Db::name('user');
-                        if ($scope === 'selected') $q->where('user_id','in',$ids);
-                        $rows = $q->field('user_id,group_id,user_end_time')->limit($scope === 'all' ? 5000 : count($ids))->select();
-                        $done = 0; Db::startTrans();
-                        try {
-                            foreach ($rows ?: array() as $row) {
-                                $end = intval($row['user_end_time']); $isVip = false;
-                                foreach (explode(',',(string)$row['group_id']) as $gid) if (intval($gid)>2) $isVip = true;
-                                if ($op === 'add') {
-                                    $newEnd = (($isVip && $end > time()) ? $end : time()) + $days*86400;
-                                    $groupId = $isVip ? (string)$row['group_id'] : (string)$vip['group_id'];
-                                } else {
-                                    if (!$isVip || $end <= 0) continue;
-                                    $newEnd = $end - $days*86400;
-                                    $groupId = $newEnd <= time() ? '2' : (string)$row['group_id'];
-                                    if ($newEnd <= time()) $newEnd = 0;
+                        $done = 0; $lastId = 0; $failed = false;
+                        do {
+                            $q = Db::name('user');
+                            if ($scope === 'selected') $q->where('user_id','in',$ids);
+                            else $q->where('user_id','>',$lastId);
+                            $rows = $q->field('user_id,group_id,user_end_time')->order('user_id asc')
+                                ->limit($scope === 'all' ? 500 : count($ids))->select();
+                            if (!$rows || count($rows) === 0) break;
+                            Db::startTrans();
+                            try {
+                                foreach ($rows as $row) {
+                                    $end = intval($row['user_end_time']); $isVip = false;
+                                    foreach (explode(',',(string)$row['group_id']) as $gid) if (intval($gid)>2) $isVip = true;
+                                    if ($op === 'add') {
+                                        $newEnd = (($isVip && $end > time()) ? $end : time()) + $days*86400;
+                                        $groupId = $isVip ? (string)$row['group_id'] : (string)$vip['group_id'];
+                                    } else {
+                                        if (!$isVip || $end <= 0) continue;
+                                        $newEnd = $end - $days*86400;
+                                        $groupId = $newEnd <= time() ? '2' : (string)$row['group_id'];
+                                        if ($newEnd <= time()) $newEnd = 0;
+                                    }
+                                    Db::name('user')->where('user_id',intval($row['user_id']))->update(array('group_id'=>$groupId,'user_end_time'=>$newEnd));
+                                    $done++;
                                 }
-                                Db::name('user')->where('user_id',intval($row['user_id']))->update(array('group_id'=>$groupId,'user_end_time'=>$newEnd));
-                                $done++;
+                                Db::commit();
+                            } catch (\Exception $e) {
+                                Db::rollback(); $failed = true; $message = '批量调整失败，已回滚当前批次：'.$e->getMessage(); break;
                             }
-                            Db::commit(); $message = '批量调整完成，成功处理 '.$done.' 个账号。';
-                        } catch (\Exception $e) { Db::rollback(); $message = '批量调整失败，已回滚：'.$e->getMessage(); }
+                            if ($scope === 'all') $lastId = intval($rows[count($rows)-1]['user_id']);
+                        } while ($scope === 'all' && count($rows) === 500 && !$failed);
+                        if (!$failed) $message = '批量调整完成，成功处理 '.$done.' 个账号。';
                     }
                 }
             } else {
