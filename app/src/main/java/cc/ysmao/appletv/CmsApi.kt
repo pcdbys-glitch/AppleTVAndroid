@@ -97,6 +97,7 @@ data class MemberInfoData(
     @SerializedName("user_name") val userName: String = "",
     @SerializedName("group_id") val groupId: Int = 1,
     @SerializedName("group_name") val groupName: String = "普通用户",
+    @SerializedName("member_type") val memberType: String = "vip",
     @SerializedName("expires_at") val expiresAt: Long = 0L
 )
 data class MemberInfoResponse(val code: Int = 0, val msg: String? = null, val data: MemberInfoData? = null)
