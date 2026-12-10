@@ -559,7 +559,7 @@ private fun ModernPlayer(
         }
     }
 
-    DisposableEffect(activity, player, current.url) {
+    DisposableEffect(activity, player) {
         val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val controller = activity?.window?.let { WindowInsetsControllerCompat(it, it.decorView) }
