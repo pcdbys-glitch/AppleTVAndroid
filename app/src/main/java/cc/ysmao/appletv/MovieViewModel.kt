@@ -88,6 +88,7 @@ class MovieViewModel : ViewModel() {
                 CmsClient.saveHomeCache(result)
                 val pluginData = pluginTask.await().getOrNull()?.takeIf { it.code == 1 }
                 if (pluginData != null) {
+                    CmsClient.playerRemarks = pluginData.playerRemarks
                     val updated = _state.value.copy(
                         categories = pluginData.allCategories.ifEmpty { _state.value.categories },
                         featuredMovies = pluginData.featured,
