@@ -208,6 +208,7 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit) {
     val state by vm.state.collectAsState()
