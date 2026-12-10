@@ -98,6 +98,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var offlinePlayback by remember { mutableStateOf(false) }
     var profilePage by remember { mutableStateOf("main") }
     val state by vm.state.collectAsState()
+    LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
     BackHandler(episodes.isNotEmpty() || movie != null || category != null || tab == 2 || (tab == 4 && profilePage != "main")) {
         when {
             episodes.isNotEmpty() -> episodes = emptyList()
@@ -212,8 +213,6 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 @Composable
 private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit) {
     val state by vm.state.collectAsState()
-    // Entering the home tab refreshes from the site; cached content remains visible meanwhile.
-    LaunchedEffect(Unit) { vm.loadHome() }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
@@ -367,6 +366,8 @@ private fun ModernCategories(
 @Composable
 private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movie) -> Unit) {
     val state by vm.state.collectAsState()
+    LaunchedEffect(Unit) { vm.clearSearchResults() }
+    val suggestions = remember(state.featuredMovies, state.movies) { (state.featuredMovies + state.movies).distinctBy { it.vodId }.take(12) }
     val context = LocalContext.current
     val historyPrefs = remember(context) { context.getSharedPreferences("search_history", Context.MODE_PRIVATE) }
     var query by remember { mutableStateOf("") }
@@ -405,7 +406,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                         modifier = Modifier.size(26.dp))
                 }
             }
-            if (history.isNotEmpty() && movies.isEmpty() && !state.loading) {
+            if (history.isNotEmpty() && query.isBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("最近搜索", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
@@ -432,7 +433,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                 Text(state.error.orEmpty(), color = ModernMuted)
                 TextButton(onClick = { submitSearch(query) }) { Text("重新搜索", color = ModernAccent) }
             }
-            movies.isNotEmpty() -> {
+            query.isNotBlank() && movies.isNotEmpty() -> {
                 Text("找到 ${movies.size} 部影片", color = Color(0xFF303844),
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
                 LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(14.dp),
@@ -440,9 +441,16 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                     gridItems(movies, key = { it.vodId }) { ModernPoster(it, 150) { onMovie(it) } }
                 }
             }
-            query.isNotBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            query.isNotBlank() && !state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("没有找到相关影片，试试其他关键词", color = Color(0xFF687383))
             }
+            query.isBlank() && suggestions.isNotEmpty() -> Column(Modifier.fillMaxSize()) {
+                Text("热门推荐", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 10.dp))
+                LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    gridItems(suggestions, key = { it.vodId }) { ModernPoster(it, 150) { onMovie(it) } }
+                }
+            }
+            query.isBlank() && suggestions.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("输入片名搜索，或稍后查看热门推荐", color = ModernMuted) }
         }
     }
 }
@@ -955,13 +963,13 @@ private fun ModernPlayer(
         onDismissRequest = { speedDialog = false },
         title = { Text("播放速度", color = Color(0xFF20242B)) },
         text = {
-            Column(Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 speedOptions.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         row.forEach { rate ->
                             TextButton(onClick = { speed = rate; speedDialog = false },
-                                modifier = Modifier.weight(1f)) {
+                                modifier = Modifier.weight(1f).height(34.dp), contentPadding = PaddingValues(0.dp)) {
                                 Text(if (rate == speed) "✓ ${rate}x" else "${rate}x",
                                     color = if (rate == speed) ModernAccent else Color(0xFF303844))
                             }
@@ -972,9 +980,9 @@ private fun ModernPlayer(
                 OutlinedTextField(
                     value = customSpeedText,
                     onValueChange = { customSpeedText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(4) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 56.dp),
                     singleLine = true,
-                    label = { Text("自定义倍速（0.25–4.0）") },
+                    label = { Text("自定义倍速（0.25–4.0）", style = MaterialTheme.typography.labelSmall) },
                     trailingIcon = {
                         TextButton(onClick = {
                             val rate = customSpeedText.toFloatOrNull()
@@ -1004,20 +1012,20 @@ private fun ModernPlayer(
         },
         text = {
             val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
-            Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 orderedEpisodes.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         row.forEach { ep ->
                             val i = episodes.indexOf(ep)
-                            Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(9.dp))
+                            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp))
                                 .background(if (i == index) ModernAccent.copy(alpha = 0.16f) else ModernCard)
                                 .clickable { index = i; chooseEpisode = false; controlsVisible = true },
                                 contentAlignment = Alignment.Center) {
                                 Text(if (i == index) "✓ ${ep.name}" else ep.name,
                                     color = if (i == index) ModernAccent else Color(0xFF303844),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelMedium)
+                                    style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1137,16 +1145,23 @@ private fun ModernProfile(
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var user by remember(context) { mutableStateOf(prefs.getString("username", "").orEmpty()) }
-    var memberInfo by remember(user) { mutableStateOf<MemberInfoData?>(null) }
+    val memberPrefs = remember(context, user) { context.getSharedPreferences("member_cache", Context.MODE_PRIVATE) }
+    var memberVip by remember(user) { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
+    var memberGroup by remember(user) { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
+    var memberExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
     var memberLoading by remember(user) { mutableStateOf(false) }
     LaunchedEffect(user) {
-        if (user.isBlank()) {
-            memberInfo = null
-        } else {
+        if (user.isNotBlank() && System.currentTimeMillis() - memberPrefs.getLong("sync_$user", 0L) > 6 * 60 * 60 * 1000L) {
             memberLoading = true
-            runCatching { CmsClient.api.memberInfo() }
-                .onSuccess { response -> memberInfo = if (response.code == 1) response.data else null }
-                .onFailure { memberInfo = null }
+            runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
+                if (response.code == 1 && response.data != null) {
+                    memberVip = response.data.isVip
+                    memberGroup = response.data.groupName.orEmpty()
+                    memberExpires = response.data.expiresAt ?: 0L
+                    memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
+                        .putLong("expires_$user", memberExpires).putLong("sync_$user", System.currentTimeMillis()).apply()
+                }
+            }
             memberLoading = false
         }
     }
@@ -1187,13 +1202,12 @@ private fun ModernProfile(
                     Text(
                         when {
                             memberLoading -> "正在同步会员状态…"
-                            memberInfo?.isVip == true -> "VIP · ${memberInfo?.groupName.orEmpty()} · 有效期至 " +
-                                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-                                    .format(java.util.Date((memberInfo?.expiresAt ?: 0L) * 1000L))
-                            memberInfo != null -> "普通会员 · ${memberInfo?.groupName.orEmpty()}"
+                            memberVip -> "VIP · $memberGroup · 有效期至 " +
+                                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
+                            memberGroup.isNotBlank() -> "普通会员 · $memberGroup""
                             else -> "会员状态暂不可用"
                         },
-                        color = if (memberInfo?.isVip == true) Color(0xFFB47A20) else ModernMuted,
+                        color = if (memberVip) Color(0xFFB47A20) else ModernMuted,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
