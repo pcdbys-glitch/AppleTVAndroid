@@ -97,8 +97,19 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var episodeIndex by remember { mutableIntStateOf(0) }
     var offlinePlayback by remember { mutableStateOf(false) }
     var profilePage by remember { mutableStateOf("main") }
+    var splashVisible by remember { mutableStateOf(true) }
     val state by vm.state.collectAsState()
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
+    LaunchedEffect(Unit) {
+        val started = System.currentTimeMillis()
+        delay(900)
+        var waited = 0
+        while (vm.state.value.loading && waited < 12000) { delay(200); waited += 200 }
+        val minDuration = vm.state.value.splashDuration.coerceIn(1000, 10000).toLong()
+        val elapsed = System.currentTimeMillis() - started
+        if (elapsed < minDuration) delay(minDuration - elapsed)
+        splashVisible = false
+    }
     BackHandler(episodes.isNotEmpty() || movie != null || category != null || tab == 2 || (tab == 4 && profilePage != "main")) {
         when {
             episodes.isNotEmpty() -> episodes = emptyList()
@@ -108,6 +119,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             tab == 2 -> tab = 0
         }
     }
+    Box(Modifier.fillMaxSize()) {
     when {
         episodes.isNotEmpty() -> ModernPlayer(
             episodes = episodes,
@@ -178,6 +190,27 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 }
             }
         }
+    }
+    if (splashVisible) {
+        Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
+            val splash = posterUrl(state.splashImageUrl)
+            if (!splash.isNullOrBlank()) {
+                AsyncImage(splash, "AppleTV 开屏图片", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xAA17202B)))))
+            } else {
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
+            }
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("APPLE TV", color = if (splash.isNullOrBlank()) Color(0xFF20242B) else Color.White,
+                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                Text("好内容，随时看", color = if (splash.isNullOrBlank()) ModernMuted else Color.White)
+                Spacer(Modifier.height(8.dp))
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp,
+                    color = if (splash.isNullOrBlank()) ModernAccent else Color.White)
+            }
+        }
+    }
     }
 }
 
