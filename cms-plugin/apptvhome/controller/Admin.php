@@ -180,4 +180,38 @@ class Admin extends Controller
         return $this->fetch('admin/cards', array('cards' => $cards ?: array(), 'generated' => $generated, 'message' => $message));
     }
 
+
+    public function announcements()
+    {
+        $message = '';
+        if ($this->request->isPost()) {
+            $action = $this->request->post('action', 'save');
+            $id = intval($this->request->post('id', 0));
+            if ($action === 'delete') {
+                Db::name('apptvhome_notice')->where('id',$id)->delete();
+                $message = '公告已删除。';
+            } else {
+                $title = trim((string)$this->request->post('title',''));
+                $content = trim((string)$this->request->post('content',''));
+                if ($title === '' || $content === '') $message = '公告标题和内容不能为空。';
+                else {
+                    $data = array(
+                        'title' => $title, 'content' => $content,
+                        'notice_type' => $this->request->post('notice_type','normal'),
+                        'audience' => $this->request->post('audience','all'),
+                        'is_top' => intval($this->request->post('is_top',0)) ? 1 : 0,
+                        'status' => intval($this->request->post('status',1)) ? 1 : 0,
+                        'start_at' => strtotime(str_replace('T',' ',(string)$this->request->post('start_at',''))) ?: 0,
+                        'end_at' => strtotime(str_replace('T',' ',(string)$this->request->post('end_at',''))) ?: 0
+                    );
+                    if ($id > 0) Db::name('apptvhome_notice')->where('id',$id)->update($data + array('created_at'=>time()));
+                    else { $data['created_at'] = time(); Db::name('apptvhome_notice')->insert($data); }
+                    $message = '公告已保存。';
+                }
+            }
+        }
+        $notices = Db::name('apptvhome_notice')->order('is_top desc,id desc')->limit(100)->select();
+        return $this->fetch('admin/announcements',array('notices'=>$notices ?: array(),'message'=>$message));
+    }
+
 }
