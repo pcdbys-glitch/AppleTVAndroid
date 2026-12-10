@@ -26,7 +26,8 @@ data class DownloadEntry(
     val poster: String? = null,
     val episodeNumber: Int = 0,
     val state: Int = Download.STATE_QUEUED,
-    val percent: Float = 0f
+    val percent: Float = 0f,
+    val errorMessage: String? = null
 )
 
 object OfflineDownloads {
@@ -38,7 +39,11 @@ object OfflineDownloads {
     private val listener = object : DownloadManager.Listener {
         override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
             val index = entries.indexOfFirst { it.id == download.request.id }
-            if (index >= 0) entries[index] = entries[index].copy(state = download.state, percent = download.percentDownloaded)
+            if (index >= 0) entries[index] = entries[index].copy(
+                state = if (finalException != null) Download.STATE_FAILED else download.state,
+                percent = download.percentDownloaded,
+                errorMessage = finalException?.message
+            )
         }
         override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
             entries.removeAll { it.id == download.request.id }
@@ -55,6 +60,8 @@ object OfflineDownloads {
             val mediaCache = SimpleCache(File(app.filesDir, "offline_media"), NoOpCacheEvictor(), database)
             cache = mediaCache
             val upstream = DefaultHttpDataSource.Factory()
+                .setUserAgent("Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+                .setDefaultRequestProperties(mapOf("Referer" to "https://ysmao.cc/", "Accept" to "*/*"))
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(20000)
                 .setReadTimeoutMs(30000)
