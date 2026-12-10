@@ -53,6 +53,7 @@ data class MovieCategory(
 data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
 data class RedeemData(
     @SerializedName("member_type") val memberType: String = "vip",
+    @SerializedName("device_limit") val deviceLimit: Int = 0,
     @SerializedName("expires_at") val expiresAt: Long = 0L,
     val days: Int = 0
 )
