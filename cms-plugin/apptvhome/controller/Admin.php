@@ -43,6 +43,7 @@ class Admin extends Controller
                 'category_limit' => $categoryLimit,
                 'category_ids' => implode(',', array_unique($ids)),
                 'cache_seconds' => $cacheSeconds,
+                'player_remarks' => trim((string)$this->request->post('player_remarks', '')),
             );
 
             // 保留 config.php 中每个字段的标题、类型和说明，仅更新 value。
