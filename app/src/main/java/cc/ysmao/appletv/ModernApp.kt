@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -511,6 +512,9 @@ private fun ModernPlayer(
     val scope = rememberCoroutineScope()
     var index by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
     var chooseEpisode by remember { mutableStateOf(false) }
+    var downloadDialog by remember { mutableStateOf(false) }
+    var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
+    var episodeDescending by remember { mutableStateOf(false) }
     var speedDialog by remember { mutableStateOf(false) }
     var orientationMode by remember { mutableStateOf("auto") }
     var dlnaDialog by remember { mutableStateOf(false) }
@@ -523,7 +527,14 @@ private fun ModernPlayer(
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(false) }
     var gestureSeeking by remember { mutableStateOf(false) }
+    var seekFeedbackVisible by remember { mutableStateOf(false) }
     var gestureOffsetMs by remember { mutableLongStateOf(0L) }
+    val speedPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
+    var speedOptions by remember(context) {
+        mutableStateOf(speedPrefs.getStringSet("speed_options", null)?.mapNotNull { it.toFloatOrNull() }?.distinct()?.sorted()
+            ?: listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f))
+    }
+    var customSpeedText by remember { mutableStateOf("") }
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
@@ -630,35 +641,63 @@ private fun ModernPlayer(
                 }
             },
             modifier = Modifier.fillMaxSize()
-                .pointerInput(controlsVisible) {
-                    detectTapGestures(onTap = { controlsVisible = !controlsVisible })
+                .pointerInput(controlsVisible, speed, player) {
+                    var boosted = false
+                    detectTapGestures(
+                        onTap = { controlsVisible = !controlsVisible },
+                        onLongPress = {
+                            boosted = true
+                            player.setPlaybackSpeed(2f)
+                            controlsVisible = true
+                        },
+                        onPress = {
+                            tryAwaitRelease()
+                            if (boosted) player.setPlaybackSpeed(speed)
+                        }
+                    )
                 }
-                .pointerInput(duration, position) {
+                .pointerInput(duration, player) {
+                    var dragStartPosition = 0L
                     var accumulated = 0L
-                    detectDragGestures(
-                        onDragStart = { accumulated = 0L; gestureOffsetMs = 0L; gestureSeeking = true },
-                        onDrag = { change, dragAmount ->
-                            if (abs(dragAmount.x) > abs(dragAmount.y)) {
-                                accumulated += (dragAmount.x * 80f).toLong()
-                                gestureOffsetMs = accumulated
-                                change.consume()
-                            }
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            dragStartPosition = player.currentPosition.coerceAtLeast(0L)
+                            accumulated = 0L
+                            gestureOffsetMs = 0L
+                            gestureSeeking = true
+                            seekFeedbackVisible = false
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            accumulated += (dragAmount * 80f).toLong()
+                            gestureOffsetMs = accumulated
+                            change.consume()
                         },
                         onDragEnd = {
+                            val target = (dragStartPosition + accumulated).coerceIn(0L, duration.coerceAtLeast(1L))
                             if (accumulated != 0L) {
-                                player.seekTo((player.currentPosition + accumulated).coerceIn(0L, duration.coerceAtLeast(1L)))
+                                player.seekTo(target)
+                                position = target
                                 controlsVisible = true
+                                seekFeedbackVisible = true
+                                scope.launch {
+                                    delay(900L)
+                                    seekFeedbackVisible = false
+                                    gestureOffsetMs = 0L
+                                }
                             }
                             gestureSeeking = false
-                            gestureOffsetMs = 0L
                         },
-                        onDragCancel = { gestureSeeking = false; gestureOffsetMs = 0L }
+                        onDragCancel = {
+                            gestureSeeking = false
+                            seekFeedbackVisible = false
+                            gestureOffsetMs = 0L
+                        }
                     )
                 },
             onRelease = { it.player = null }
         )
 
-        if (gestureSeeking) {
+        if (gestureSeeking || seekFeedbackVisible) {
             Row(
                 Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp))
                     .background(Color(0xCC111820)).padding(horizontal = 22.dp, vertical = 14.dp),
@@ -705,9 +744,6 @@ private fun ModernPlayer(
                                 dlnaSearching = false
                             }
                         }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White) }
-                        IconButton(onClick = { onDownload(current) }) {
-                            Icon(Icons.Default.Download, contentDescription = "下载", tint = Color.White)
-                        }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -742,6 +778,12 @@ private fun ModernPlayer(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { speedDialog = true }) {
                             Text("${speed}x", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        }
+                        IconButton(onClick = {
+                            selectedDownloadUrls = setOf(current.url)
+                            downloadDialog = true
+                        }) {
+                            Icon(Icons.Default.Download, contentDescription = "下载", tint = Color.White)
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
@@ -808,32 +850,121 @@ private fun ModernPlayer(
 
     if (speedDialog) AlertDialog(
         onDismissRequest = { speedDialog = false },
-        title = { Text("播放速度") },
+        title = { Text("播放速度", color = Color(0xFF20242B)) },
         text = {
-            Column {
-                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f).forEach { rate ->
-                    TextButton(onClick = { speed = rate; speedDialog = false }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (rate == speed) "✓  ${rate}x" else "${rate}x",
-                            color = if (rate == speed) ModernAccent else Color.DarkGray)
+            Column(Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                speedOptions.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { rate ->
+                            TextButton(onClick = { speed = rate; speedDialog = false },
+                                modifier = Modifier.weight(1f)) {
+                                Text(if (rate == speed) "✓ ${rate}x" else "${rate}x",
+                                    color = if (rate == speed) ModernAccent else Color(0xFF303844))
+                            }
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                OutlinedTextField(
+                    value = customSpeedText,
+                    onValueChange = { customSpeedText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(4) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("自定义倍速（0.25–4.0）") },
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            val rate = customSpeedText.toFloatOrNull()
+                            if (rate != null && rate in 0.25f..4f) {
+                                speedOptions = (speedOptions + rate).distinct().sorted()
+                                speedPrefs.edit().putStringSet("speed_options", speedOptions.map { it.toString() }.toSet()).apply()
+                                speed = rate
+                                speedDialog = false
+                                customSpeedText = ""
+                            }
+                        }) { Text("添加") }
+                    }
+                )
             }
         },
         confirmButton = { TextButton(onClick = { speedDialog = false }) { Text("关闭") } }
     )
     if (chooseEpisode) AlertDialog(
         onDismissRequest = { chooseEpisode = false },
-        title = { Text("选择剧集") },
-        text = { Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-            episodes.forEachIndexed { i, ep ->
-                TextButton(onClick = { index = i; chooseEpisode = false; controlsVisible = true },
-                    modifier = Modifier.fillMaxWidth()) {
-                    Text(if (i == index) "✓ ${ep.name}" else ep.name,
-                        color = if (i == index) ModernAccent else Color.DarkGray)
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("选择剧集", color = Color(0xFF20242B), modifier = Modifier.weight(1f))
+                TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                    Text(if (episodeDescending) "倒序 ↓" else "正序 ↑", color = ModernAccent)
                 }
             }
-        } },
+        },
+        text = {
+            val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
+            Column(Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState())) {
+                orderedEpisodes.forEach { ep ->
+                    val i = episodes.indexOf(ep)
+                    TextButton(onClick = { index = i; chooseEpisode = false; controlsVisible = true },
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(if (i == index) "✓ ${ep.name}" else ep.name,
+                            color = if (i == index) ModernAccent else Color(0xFF303844))
+                    }
+                }
+            }
+        },
         confirmButton = { TextButton(onClick = { chooseEpisode = false }) { Text("关闭") } }
+    )
+    if (downloadDialog && !offlineOnly) AlertDialog(
+        onDismissRequest = { downloadDialog = false },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("选择下载集数", color = Color(0xFF20242B), modifier = Modifier.weight(1f))
+                TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                    Text(if (episodeDescending) "倒序 ↓" else "正序 ↑", color = ModernAccent)
+                }
+            }
+        },
+        text = {
+            val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth().clickable {
+                    selectedDownloadUrls = if (selectedDownloadUrls.size == episodes.size) emptySet()
+                        else episodes.map { it.url }.toSet()
+                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = selectedDownloadUrls.size == episodes.size,
+                        onCheckedChange = {
+                            selectedDownloadUrls = if (it) episodes.map { ep -> ep.url }.toSet() else emptySet()
+                        })
+                    Text("全选（${episodes.size} 集）", color = Color(0xFF303844))
+                }
+                orderedEpisodes.forEach { ep ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        selectedDownloadUrls = if (ep.url in selectedDownloadUrls) selectedDownloadUrls - ep.url
+                            else selectedDownloadUrls + ep.url
+                    }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = ep.url in selectedDownloadUrls,
+                            onCheckedChange = { checked ->
+                                selectedDownloadUrls = if (checked) selectedDownloadUrls + ep.url else selectedDownloadUrls - ep.url
+                            })
+                        Text(ep.name, color = Color(0xFF303844), modifier = Modifier.weight(1f))
+                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) {
+                            Text("已下载", color = Color(0xFF249B69), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
+                orderedEpisodes.filter { it.url in selectedDownloadUrls }.forEach(onDownload)
+                downloadDialog = false
+                selectedDownloadUrls = emptySet()
+            }, enabled = selectedDownloadUrls.isNotEmpty()) {
+                Text("下载 ${selectedDownloadUrls.size} 集")
+            }
+        },
+        dismissButton = { TextButton(onClick = { downloadDialog = false }) { Text("取消") } }
     )
     if (dlnaDialog) AlertDialog(
         onDismissRequest = { dlnaDialog = false },
