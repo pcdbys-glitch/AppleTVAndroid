@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>公告管理</title>
+<style>*{box-sizing:border-box}body{margin:0;padding:22px;background:#f3f5f9;color:#263248;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:1100px;margin:auto}.panel{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 3px 16px rgba(30,50,80,.05)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;font-weight:600;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;border:1px solid #dce2eb;border-radius:7px;padding:9px;background:#fff}.field input,.field select{height:40px}.field textarea{min-height:120px}.muted{color:#788397}.notice{padding:10px;background:#eefaf5;color:#17835d;border-radius:8px}button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:#fff;font-weight:700;padding:9px 16px;cursor:pointer}table{width:100%;border-collapse:collapse;min-width:780px}th,td{padding:10px;border-bottom:1px solid #edf0f4;text-align:left}th{background:#fafbfd;color:#697588}.tablewrap{overflow:auto}@media(max-width:700px){body{padding:12px}.grid{grid-template-columns:1fr}}</style></head><body><div class="wrap">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>公告管理</h2><div class="muted">发布 APP 首页公告、重要通知和维护公告。</div></div><a href="/addons/apptvhome/admin/index">返回首页配置</a></div>
+{if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
+<div class="panel"><h3>发布新公告</h3><form method="post"><input type="hidden" name="action" value="save"><div class="grid">
+<div class="field"><label>公告标题</label><input name="title" required maxlength="200"></div>
+<div class="field"><label>公告类型</label><select name="notice_type"><option value="normal">普通公告</option><option value="important">重要通知</option><option value="activity">活动公告</option><option value="maintenance">维护公告</option></select></div>
+<div class="field"><label>展示对象</label><select name="audience"><option value="all">所有用户</option><option value="nonmember">非会员</option><option value="experience">体验会员</option><option value="vip">正式 VIP</option></select></div>
+<div class="field"><label>状态</label><select name="status"><option value="1">立即发布</option><option value="0">保存为草稿</option></select></div>
+<div class="field"><label>开始时间（留空立即）</label><input type="datetime-local" name="start_at"></div>
+<div class="field"><label>结束时间（留空不过期）</label><input type="datetime-local" name="end_at"></div>
+<div class="field"><label>是否置顶</label><select name="is_top"><option value="0">不置顶</option><option value="1">置顶</option></select></div>
+<div class="field" style="grid-column:1/-1"><label>公告内容</label><textarea name="content" required></textarea></div>
+</div><button type="submit" style="margin-top:14px">发布公告</button></form></div>
+<div class="panel"><h3>已发布 / 草稿</h3><div class="tablewrap"><table><thead><tr><th>ID</th><th>标题</th><th>类型</th><th>对象</th><th>状态</th><th>置顶</th><th>发布时间</th><th>操作</th></tr></thead><tbody>
+{volist name="notices" id="vo"}<tr><td>{$vo.id}</td><td>{$vo.title|htmlspecialchars}</td><td>{$vo.notice_type}</td><td>{$vo.audience}</td><td>{if condition="$vo.status eq 1"}已发布{else/}草稿{/if}</td><td>{if condition="$vo.is_top eq 1"}是{else/}否{/if}</td><td>{$vo.created_at|date="Y-m-d H:i",###}</td><td><form method="post"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{$vo.id}"><button onclick="return confirm('确定删除此公告？')">删除</button></form></td></tr>{/volist}
+{if condition="count($notices) eq 0"}<tr><td colspan="8" class="muted">暂无公告。</td></tr>{/if}
+</tbody></table></div></div>
+</div></body></html>
