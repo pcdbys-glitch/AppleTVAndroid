@@ -30,6 +30,7 @@ class MovieViewModel : ViewModel() {
     val state = _state.asStateFlow()
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
+    private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
 
     private suspend fun <T> requestWithRetry(block: suspend () -> T): T {
         var lastError: Exception? = null
@@ -81,6 +82,7 @@ class MovieViewModel : ViewModel() {
                     val updated = _state.value.copy(categories = catalogResult.categories, loading = false)
                     _state.value = updated
                     CmsClient.saveHomeCache(updated)
+                    catalogResult.categories.filter { it.typePid == 0 }.take(6).forEach { loadCategory(it.typeId) }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -91,7 +93,7 @@ class MovieViewModel : ViewModel() {
 
     fun loadCategory(typeId: Int) {
         viewModelScope.launch {
-            if (typeId in _state.value.loadingCategoryIds) return@launch
+            if (typeId in _state.value.loadingCategoryIds || !_state.value.categoryMovies[typeId].isNullOrEmpty()) return@launch
             val categories = _state.value.categories
             _state.value = _state.value.copy(
                 loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
@@ -126,11 +128,10 @@ class MovieViewModel : ViewModel() {
             if (!typeIds.add(current)) continue
             childrenByParent[current].orEmpty().forEach { pending.add(it.typeId) }
         }
-        val semaphore = kotlinx.coroutines.sync.Semaphore(4)
         return coroutineScope {
             typeIds.map { id ->
                 async {
-                    semaphore.acquire()
+                    categorySemaphore.acquire()
                     try {
                         withTimeout(8_500L) {
                             val response = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
@@ -142,7 +143,7 @@ class MovieViewModel : ViewModel() {
                     } catch (_: Exception) {
                         emptyList()
                     } finally {
-                        semaphore.release()
+                        categorySemaphore.release()
                     }
                 }
             }.awaitAll().flatten().distinctBy { it.vodId }
