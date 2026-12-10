@@ -188,7 +188,8 @@ class Api extends Controller
             $vipGroupId = $currentGroup > 2 ? $currentGroup : intval($groups[0]['group_id']);
             $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
             $oldType = $meta && isset($meta['member_type']) ? $meta['member_type'] : '';
-            $memberType = ($card['card_type'] === 'experience' && $oldType !== 'vip') ? 'experience' : 'vip';
+            $alreadyFormalVip = ($currentGroup > 2 && $oldEnd > $now) || $oldType === 'vip';
+            $memberType = ($card['card_type'] === 'experience' && !$alreadyFormalVip) ? 'experience' : 'vip';
             Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$vipGroupId,'user_end_time'=>$newEnd));
             if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update(array('member_type'=>$memberType,'updated_at'=>$now));
             else Db::name('apptvhome_member')->insert(array('user_id'=>$userId,'member_type'=>$memberType,'updated_at'=>$now));
