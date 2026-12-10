@@ -1277,8 +1277,13 @@ private fun ModernProfile(
     var memberLoading by remember(user) { mutableStateOf(false) }
     val devicePrefs = remember(context) { context.getSharedPreferences("app_device", Context.MODE_PRIVATE) }
     val deviceKey = remember(context) {
-        devicePrefs.getString("device_key", null) ?: java.util.UUID.randomUUID().toString().also {
-            devicePrefs.edit().putString("device_key", it).apply()
+        devicePrefs.getString("device_key", null) ?: run {
+            val androidId = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
+            val source = if (androidId.isNotBlank()) androidId + ":" + context.packageName else java.util.UUID.randomUUID().toString()
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(source.toByteArray())
+            val stableKey = digest.joinToString("") { byte -> "%02x".format(byte) }
+            devicePrefs.edit().putString("device_key", stableKey).apply()
+            stableKey
         }
     }
     var appConfig by remember { mutableStateOf<AppConfigData?>(null) }
