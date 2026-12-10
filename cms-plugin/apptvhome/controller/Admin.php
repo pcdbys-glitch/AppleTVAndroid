@@ -3,6 +3,8 @@ namespace addons\apptvhome\controller;
 use think\addons\Controller;
 use think\Db;
 
+require_once __DIR__ . '/Schema.php';
+
 class Admin extends Controller
 {
     protected function _initialize()
