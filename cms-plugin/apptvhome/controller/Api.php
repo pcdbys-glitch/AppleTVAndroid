@@ -5,6 +5,8 @@ use think\addons\Controller;
 use think\Db;
 use think\Cache;
 
+require_once __DIR__ . '/Schema.php';
+
 class Api extends Controller
 {
     public function index()
