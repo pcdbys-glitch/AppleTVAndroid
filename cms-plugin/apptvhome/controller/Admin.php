@@ -290,9 +290,16 @@ class Admin extends Controller
         if ($this->request->isPost()) {
             $id = intval($this->request->post('id',0));
             $action = $this->request->post('action','unbind');
-            if ($action === 'enable') Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>1));
-            else Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>0));
-            $message = $action === 'enable' ? '设备绑定已恢复。' : '设备已禁用/解除绑定。';
+            if ($action === 'unbind') {
+                Db::name('apptvhome_device')->where('id',$id)->delete();
+                $message = '设备绑定已解除，可重新登录绑定。';
+            } elseif ($action === 'enable') {
+                Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>1));
+                $message = '设备限制已解除。';
+            } else {
+                Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>0));
+                $message = '设备已加入黑名单。';
+            }
         }
         $rows = Db::name('apptvhome_device')->order('last_seen desc')->limit(200)->select();
         foreach ($rows ?: array() as &$row) {
