@@ -126,4 +126,11 @@ return array (
     'value' => 0,
     'tip' => '1允许，0限制。',
   ),
+  18 => array (
+    'name' => 'default_member_device_limit',
+    'title' => '会员默认设备数量',
+    'type' => 'number',
+    'value' => 2,
+    'tip' => '每个会员账号默认可绑定设备数；0表示不限，单个账号可在会员管理中单独设置覆盖。',
+  ),
 );
