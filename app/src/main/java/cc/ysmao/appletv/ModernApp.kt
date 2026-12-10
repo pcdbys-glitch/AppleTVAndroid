@@ -664,7 +664,7 @@ private fun ModernPlayer(
                     Column(Modifier.weight(1f)) {
                         Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.SemiBold)
-                        Text(if (offlineOnly) "离线观看" else "第 ${index + 1} / ${episodes.size} 集",
+                        Text(if (offlineOnly) "离线观看" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
                             color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                     }
                     if (!offlineOnly) {
@@ -998,7 +998,7 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
             val watched = context.getSharedPreferences("play_progress", Context.MODE_PRIVATE)
                 .getLong("progress_" + record.url, 0L)
             Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).clickable {
-                onPlay(PlayEpisode(record.episode, record.url, record.title, record.poster, 0), false)
+                onPlay(PlayEpisode(record.episode, record.url, record.title, record.poster, record.episode.filter(Char::isDigit).toIntOrNull() ?: 0), false)
             }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(posterUrl(record.poster), record.title, Modifier.size(62.dp, 86.dp).clip(RoundedCornerShape(9.dp)),
                     contentScale = ContentScale.Crop)
