@@ -132,6 +132,7 @@ class Admin extends Controller
                 if (!$user || !$group) $message = '保存失败：用户或会员组不存在。';
                 elseif ($gid > 2 && (!$end || $end <= time())) $message = 'VIP会员必须设置晚于当前时间的到期时间。';
                 elseif ($email !== '' && !filter_var($email,FILTER_VALIDATE_EMAIL)) $message = '邮箱格式不正确。';
+                elseif ($email !== '' && Db::name('user')->where('user_email',$email)->where('user_id','<>',$uid)->count() > 0) $message = '该邮箱已被其他账号使用。';
                 elseif ($newPassword !== '' && strlen($newPassword) < 6) $message = '新密码至少需要6位。';
                 else {
                     $saveData = array(
