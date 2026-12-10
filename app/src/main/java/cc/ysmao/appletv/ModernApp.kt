@@ -236,6 +236,13 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         if (state.loading && state.movies.isEmpty()) item {
             Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
         }
+        if (!state.loading && state.movies.isEmpty() && state.error != null) item {
+            Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("内容加载失败", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                Text(state.error.orEmpty(), color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { vm.loadHome() }) { Text("点击重试", color = ModernAccent) }
+            }
+        }
         item {
             ModernSection("正在热播", "热门影视")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -307,6 +314,10 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
             placeholder = { Text("输入片名或关键词") }, singleLine = true,
             trailingIcon = { IconButton(onClick = { vm.search(query) }) { Icon(Icons.Default.Search, null, tint = ModernAccent) } })
         if (state.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
+        else if (state.error != null) Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("搜索失败：" + state.error.orEmpty(), color = ModernMuted)
+            TextButton(onClick = { vm.search(query) }) { Text("重试", color = ModernAccent) }
+        }
         else LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             gridItems(movies, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
