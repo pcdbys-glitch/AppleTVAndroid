@@ -51,6 +51,20 @@ data class MovieCategory(
     @SerializedName("type_name") val typeName: String = ""
 )
 data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
+data class RedeemData(
+    @SerializedName("member_type") val memberType: String = "vip",
+    @SerializedName("expires_at") val expiresAt: Long = 0L,
+    val days: Int = 0
+)
+data class RedeemResponse(val code: Int = 0, val msg: String? = null, val data: RedeemData? = null)
+data class RedeemRecord(
+    val id: Long = 0,
+    @SerializedName("card_type") val cardType: String = "",
+    val days: Int = 0,
+    @SerializedName("expires_at") val expiresAt: Long = 0L,
+    @SerializedName("created_at") val createdAt: Long = 0L
+)
+data class RedeemHistoryResponse(val code: Int = 0, val msg: String? = null, val data: List<RedeemRecord> = emptyList())
 data class MemberInfoData(
     @SerializedName("is_login") val isLogin: Boolean = false,
     @SerializedName("is_vip") val isVip: Boolean = false,
@@ -81,6 +95,13 @@ interface CmsApi {
 
     @GET("index.php/addons/apptvhome/api/member")
     suspend fun memberInfo(): MemberInfoResponse
+
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/redeem")
+    suspend fun redeemCard(@Field("card_code") cardCode: String): Response<RedeemResponse>
+
+    @GET("index.php/addons/apptvhome/api/redeemHistory")
+    suspend fun redeemHistory(): RedeemHistoryResponse
 
     @GET("api.php/provide/vod/")
     suspend fun list(@Query("ac") action: String = "detail", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
