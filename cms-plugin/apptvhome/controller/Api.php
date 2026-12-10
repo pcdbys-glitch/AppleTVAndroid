@@ -262,6 +262,7 @@ class Api extends Controller
             'registration_gift_days'=>isset($cfg['registration_gift_days']) ? intval($cfg['registration_gift_days']) : 3,
             'registration_gift_type'=>isset($cfg['registration_gift_type']) ? (string)$cfg['registration_gift_type'] : 'experience',
             'max_accounts_per_device'=>isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1,
+            'default_member_device_limit'=>isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2,
             'allow_nonmember_play'=>isset($cfg['allow_nonmember_play']) ? intval($cfg['allow_nonmember_play']) : 1,
             'allow_nonmember_download'=>isset($cfg['allow_nonmember_download']) ? intval($cfg['allow_nonmember_download']) : 0,
             'allow_nonmember_cast'=>isset($cfg['allow_nonmember_cast']) ? intval($cfg['allow_nonmember_cast']) : 1,
