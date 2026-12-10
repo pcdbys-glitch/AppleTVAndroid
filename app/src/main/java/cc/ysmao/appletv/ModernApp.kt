@@ -95,11 +95,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var episodeIndex by remember { mutableIntStateOf(0) }
     var offlinePlayback by remember { mutableStateOf(false) }
     val state by vm.state.collectAsState()
-    BackHandler(episodes.isNotEmpty() || movie != null || category != null) {
+    BackHandler(episodes.isNotEmpty() || movie != null || category != null || tab == 2) {
         when {
             episodes.isNotEmpty() -> episodes = emptyList()
             movie != null -> movie = null
             category != null -> category = null
+            tab == 2 -> tab = 0
         }
     }
     when {
@@ -906,7 +907,7 @@ private fun ModernProfile(onPlay: (PlayEpisode, Boolean) -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("观看历史", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (historyEntries.isNotEmpty()) TextButton(onClick = { history.edit().remove("items").remove("name").remove("url").apply() }) {
+            if (historyEntries.isNotEmpty()) TextButton(onClick = { history.edit().remove("items").remove("name").remove("url").apply(); message = "观看历史已清空" }) {
                 Text("清空", color = ModernMuted)
             }
         }
