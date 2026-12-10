@@ -213,6 +213,11 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 @Composable
 private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit) {
     val state by vm.state.collectAsState()
+    var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
+    var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { CmsClient.api.announcements() }.onSuccess { if (it.code == 1) notices = it.data }
+    }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
@@ -233,6 +238,21 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                 IconButton(onClick = onSearch) {
                     Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent)
                 }
+            }
+        }
+        if (notices.isNotEmpty()) item {
+            val notice = notices.first()
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(13.dp))
+                .background(ModernCard).clickable { selectedNotice = notice }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Campaign, null, tint = ModernAccent)
+                Spacer(Modifier.width(9.dp))
+                Text(if (notice.type == "maintenance") "维护通知" else if (notice.type == "important") "重要公告" else "公告",
+                    color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.width(9.dp))
+                Text(notice.title, modifier = Modifier.weight(1f), color = Color(0xFF20242B),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
             }
         }
         if (state.featuredMovies.isNotEmpty()) item {
@@ -302,6 +322,15 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
             Text("加载失败，点击重试", color = ModernAccent, modifier = Modifier.clickable { vm.loadHome() }.padding(20.dp))
         }
         }
+    }
+    if (selectedNotice != null) {
+        AlertDialog(
+            onDismissRequest = { selectedNotice = null },
+            title = { Text(selectedNotice?.title.orEmpty(), color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+            text = { Text(selectedNotice?.content.orEmpty(), color = Color(0xFF303846)) },
+            confirmButton = { TextButton(onClick = { selectedNotice = null }) { Text("我知道了", color = ModernAccent) } },
+            containerColor = Color.White
+        )
     }
 }
 
