@@ -28,6 +28,8 @@ data class Movie(
     @SerializedName("vod_id") val vodId: Int = 0,
     @SerializedName("vod_name") val vodName: String = "",
     @SerializedName("vod_pic") val vodPic: String? = null,
+    @SerializedName("vod_pic_slide") val vodPicSlide: String? = null,
+    @SerializedName("vod_level") val vodLevel: Int = 0,
     @SerializedName("vod_remarks") val vodRemarks: String? = null,
     @SerializedName("type_id") val typeId: Int = 0,
     @SerializedName("type_name") val typeName: String? = null,
