@@ -14,7 +14,7 @@
 <div class="field exp"><label>单账号最多兑换次数</label><input type="number" name="per_user_limit" min="1" max="1000" value="1"></div>
 <div class="field"><label>卡密有效期（天，0为永久有效）</label><input type="number" name="valid_days" min="0" max="3650" value="30"></div>
 </div><div class="actions" style="margin-top:16px"><button type="submit">生成卡密</button><span class="muted">每批最多500张。生成后请及时复制保存。</span></div></form></div>
-{if condition="count($generated) gt 0"}<div class="panel"><h3>本批生成的卡密</h3><div class="generated">{volist name="generated" id="code"}{$code}<br>{/volist}</div><button type="button" onclick="copyCodes()" style="margin-top:12px">复制本批卡密</button></div>{/if}
+{if condition="count($generated) gt 0"}<div class="panel"><h3>本批生成的卡密</h3><div class="generated">{volist name="generated" id="code"}{$code}<br>{/volist}</div><button type="button" onclick="copyCodes()" style="margin-top:12px">复制本批卡密</button> <button type="button" onclick="downloadCodes()" style="margin-top:12px">导出 TXT</button></div>{/if}
 <div class="panel"><h3>最近卡密</h3><div class="tablewrap"><table><thead><tr><th>ID</th><th>批次</th><th>卡密</th><th>类型</th><th>天数</th><th>使用次数</th><th>单账号上限</th><th>状态</th><th>操作</th></tr></thead><tbody>
 {volist name="cards" id="vo"}<tr><td>{$vo.id}</td><td>{$vo.batch_no}</td><td class="code">{$vo.code}</td><td>{if condition="$vo.card_type eq 'experience'"}体验卡{else/}正式 VIP{/if}</td><td>{$vo.days}</td><td>{$vo.used_count}/{$vo.max_uses}</td><td>{$vo.per_user_limit}</td><td>{if condition="$vo.status eq 1"}可用{else/}已禁用{/if}</td><td>{if condition="$vo.status eq 1"}<form method="post"><input type="hidden" name="action" value="disable"><input type="hidden" name="id" value="{$vo.id}"><button type="submit" onclick="return confirm('确定禁用这张卡密？')">禁用</button></form>{else/}—{/if}</td></tr>{/volist}
 {if condition="count($cards) eq 0"}<tr><td colspan="9" class="muted">暂时没有卡密。</td></tr>{/if}
@@ -23,4 +23,5 @@
 function toggleExperience(){var on=document.getElementById('cardType').value==='experience';document.querySelectorAll('.exp').forEach(function(el){el.style.display=on?'block':'none';});}
 toggleExperience();
 function copyCodes(){var text=Array.from(document.querySelectorAll('.generated')).map(function(el){return el.innerText;}).join('\\n');if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){alert('已复制');});}else{alert('请长按选中卡密复制');}}
+function downloadCodes(){var text=Array.from(document.querySelectorAll('.generated')).map(function(el){return el.innerText;}).join('\n');var blob=new Blob([text],{type:'text/plain;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='AppleTV-卡密.txt';a.click();URL.revokeObjectURL(url);}
 </script></body></html>
