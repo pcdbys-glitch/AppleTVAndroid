@@ -1286,6 +1286,7 @@ private fun ModernProfile(
             stableKey
         }
     }
+    var emailRegister by remember { mutableStateOf(false) }
     var appConfig by remember { mutableStateOf<AppConfigData?>(null) }
     LaunchedEffect(Unit) {
         runCatching { CmsClient.api.appConfig() }.onSuccess {
@@ -1337,7 +1338,6 @@ private fun ModernProfile(
     var confirm by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var emailCode by remember { mutableStateOf("") }
-    var emailRegister by remember { mutableStateOf(false) }
     var register by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var sendingCode by remember { mutableStateOf(false) }
