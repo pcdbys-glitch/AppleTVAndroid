@@ -87,7 +87,9 @@ data class MemberInfoResponse(val code: Int = 0, val msg: String? = null, val da
 
 data class HomePluginConfig(
     @SerializedName("category_limit") val categoryLimit: Int = 12,
-    @SerializedName("slide_limit") val slideLimit: Int = 8
+    @SerializedName("slide_limit") val slideLimit: Int = 8,
+    @SerializedName("splash_image") val splashImage: String? = null,
+    @SerializedName("splash_duration") val splashDuration: Int = 2200
 )
 data class HomePluginResponse(
     val code: Int = 0,
