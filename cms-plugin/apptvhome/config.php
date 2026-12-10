@@ -42,4 +42,18 @@ return array (
     'value' => '',
     'tip' => '每行填写一个播放器标识=备注，例如 hnm3u8=高清线路；留空则显示默认线路名称。',
   ),
+  6 => array (
+    'name' => 'splash_image',
+    'title' => 'APP开屏图片地址',
+    'type' => 'text',
+    'value' => '',
+    'tip' => '填写可公开访问的图片URL；留空使用APP内置默认启动画面。',
+  ),
+  7 => array (
+    'name' => 'splash_duration',
+    'title' => '开屏最短展示时间（毫秒）',
+    'type' => 'number',
+    'value' => 2200,
+    'tip' => '建议2000-4000毫秒；后台请求未完成时会继续停留，避免空白首页。',
+  ),
 );
