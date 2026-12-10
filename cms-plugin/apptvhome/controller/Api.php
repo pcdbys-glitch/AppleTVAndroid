@@ -117,6 +117,7 @@ class Api extends Controller
     }
     public function member()
     {
+        Schema::ensure();
         $check = model('User')->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) {
             return json(array('code' => 1401, 'msg' => '请先登录网站会员账号。'));
@@ -141,4 +142,72 @@ class Api extends Controller
             ),
         ));
     }
+
+    public function redeem()
+    {
+        Schema::ensure();
+        $check = model('User')->checkLogin();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        $info = $check['info'];
+        $userId = intval($info['user_id']);
+        $code = strtoupper(trim((string)$this->request->post('card_code', '')));
+        if ($code === '') return json(array('code'=>0,'msg'=>'请输入卡密。'));
+
+        Db::startTrans();
+        try {
+            $card = Db::name('apptvhome_card')->where('code',$code)->lock(true)->find();
+            if (!$card || intval($card['status']) !== 1) { Db::rollback(); return json(array('code'=>0,'msg'=>'卡密不存在或已禁用。')); }
+            $now = time();
+            if (intval($card['valid_from']) > $now || (intval($card['valid_until']) > 0 && intval($card['valid_until']) < $now)) {
+                Db::rollback(); return json(array('code'=>0,'msg'=>'卡密尚未生效或已过期。'));
+            }
+            if (intval($card['used_count']) >= intval($card['max_uses'])) {
+                Db::rollback(); return json(array('code'=>0,'msg'=>'卡密兑换次数已用完。'));
+            }
+            $usedByUser = Db::name('apptvhome_redeem')->where('card_id',intval($card['id']))->where('user_id',$userId)->count();
+            if (intval($usedByUser) >= intval($card['per_user_limit'])) {
+                Db::rollback(); return json(array('code'=>0,'msg'=>'当前账号已达到此卡密的使用次数限制。'));
+            }
+            $user = Db::name('user')->where('user_id',$userId)->lock(true)->find();
+            if (!$user) { Db::rollback(); return json(array('code'=>0,'msg'=>'账号不存在。')); }
+            $groups = Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select();
+            if (!$groups) { Db::rollback(); return json(array('code'=>0,'msg'=>'网站尚未配置可用的 VIP 会员组。')); }
+            $oldEnd = intval($user['user_end_time']);
+            $base = $oldEnd > $now ? $oldEnd : $now;
+            $newEnd = $base + max(1,intval($card['days'])) * 86400;
+            $groupIds = array_map('intval',explode(',',(string)$user['group_id']));
+            $currentGroup = empty($groupIds) ? 1 : max($groupIds);
+            $vipGroupId = $currentGroup > 2 ? $currentGroup : intval($groups[0]['group_id']);
+            $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+            $oldType = $meta && isset($meta['member_type']) ? $meta['member_type'] : '';
+            $memberType = ($card['card_type'] === 'experience' && $oldType !== 'vip') ? 'experience' : 'vip';
+            Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$vipGroupId,'user_end_time'=>$newEnd));
+            if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update(array('member_type'=>$memberType,'updated_at'=>$now));
+            else Db::name('apptvhome_member')->insert(array('user_id'=>$userId,'member_type'=>$memberType,'updated_at'=>$now));
+            Db::name('apptvhome_card')->where('id',intval($card['id']))->setInc('used_count',1);
+            Db::name('apptvhome_redeem')->insert(array(
+                'card_id'=>intval($card['id']),'user_id'=>$userId,'card_code'=>$code,
+                'card_type'=>$card['card_type'],'days'=>intval($card['days']),'expires_at'=>$newEnd,'created_at'=>$now
+            ));
+            Db::commit();
+            return json(array('code'=>1,'msg'=>'兑换成功，会员期限已叠加。','data'=>array(
+                'member_type'=>$memberType,'expires_at'=>$newEnd,'days'=>intval($card['days'])
+            )));
+        } catch (\Exception $e) {
+            Db::rollback();
+            \think\Log::record('apptvhome redeem: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'兑换失败，请稍后重试。'));
+        }
+    }
+
+    public function redeemHistory()
+    {
+        Schema::ensure();
+        $check = model('User')->checkLogin();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        $userId = intval($check['info']['user_id']);
+        $rows = Db::name('apptvhome_redeem')->where('user_id',$userId)->order('id desc')->limit(100)->select();
+        return json(array('code'=>1,'msg'=>'ok','data'=>$rows ?: array()));
+    }
+
 }
