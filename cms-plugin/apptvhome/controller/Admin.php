@@ -85,12 +85,18 @@ class Admin extends Controller
             }
         }
 
-        return $this->fetch('admin/index', array(
+        // Automatically scan enabled videos for their actual player source identifiers.
+        $playerSources = array();
+        try {
+            $sourceRows = Db::name('vod')->where('vod_status', 1)->where('vod_play_from', '<>', '')->field('vod_play_from')->group('vod_play_from')->limit(500)->select();
+            foreach ($sourceRows ?: array() as $sourceRow) {
+                foreach (explode('$
             'cfg' => array_merge(array(
                 'recommend_level' => 9, 'slide_limit' => 8, 'category_limit' => 12, 'cache_seconds' => 600,
             ), $cfg),
             'categories' => $tree,
             'selected_ids' => $selectedIds,
+            'player_sources' => $playerSources,
             'message' => $message,
             'api_url' => request()->domain() . '/index.php/addons/apptvhome/api/index',
         ));
@@ -107,7 +113,8 @@ class Admin extends Controller
             if (!$user || !$group) {
                 $message = '保存失败：用户或会员组不存在，或会员组未启用。';
             } else {
-                $endTime = $groupId > 2 ? strtotime($endInput) : 0;
+                // datetime-local uses YYYY-MM-DDTHH:mm; also accept the older space-separated format.
+                $endTime = $groupId > 2 ? strtotime(str_replace('T', ' ', $endInput)) : 0;
                 if ($groupId > 2 && (!$endTime || $endTime <= time())) {
                     $message = 'VIP会员必须设置一个晚于当前时间的到期时间。';
                 } else {
@@ -138,7 +145,83 @@ class Admin extends Controller
             $user['current_group_id'] = empty($numericIds) ? 2 : max($numericIds);
             foreach ($ids as $gid) if (isset($groupMap[intval($gid)])) $names[] = $groupMap[intval($gid)];
             $user['group_name'] = implode('、', $names);
-            $user['user_end_time_input'] = intval($user['user_end_time']) > 0 ? date('Y-m-d H:i:s', intval($user['user_end_time'])) : '';
+            $user['user_end_time_input'] = intval($user['user_end_time']) > 0 ? date('Y-m-d\\TH:i', intval($user['user_end_time'])) : '';
+        }
+        unset($user);
+
+        return $this->fetch('admin/members', array(
+            'users' => $users ?: array(),
+            'groups' => $groups ?: array(),
+            'keyword' => $keyword,
+            'message' => $message,
+        ));
+    }
+}
+, (string)$sourceRow['vod_play_from']) as $source) {
+                    $source = trim($source);
+                    if ($source !== '' && !in_array($source, $playerSources, true)) $playerSources[] = $source;
+                }
+            }
+            sort($playerSources);
+        } catch (\\Exception $e) {
+            \\think\\Log::record('apptvhome player scan: '.$e->getMessage(), 'error');
+        }
+
+        return $this->fetch('admin/index', array(
+            'cfg' => array_merge(array(
+                'recommend_level' => 9, 'slide_limit' => 8, 'category_limit' => 12, 'cache_seconds' => 600,
+            ), $cfg),
+            'categories' => $tree,
+            'selected_ids' => $selectedIds,
+            'message' => $message,
+            'api_url' => request()->domain() . '/index.php/addons/apptvhome/api/index',
+        ));
+    }
+    public function members()
+    {
+        $message = '';
+        if ($this->request->isPost()) {
+            $userId = intval($this->request->post('user_id', 0));
+            $groupId = intval($this->request->post('group_id', 2));
+            $endInput = trim((string)$this->request->post('user_end_time', ''));
+            $user = Db::name('user')->where('user_id', $userId)->find();
+            $group = Db::name('group')->where('group_id', $groupId)->where('group_status', 1)->find();
+            if (!$user || !$group) {
+                $message = '保存失败：用户或会员组不存在，或会员组未启用。';
+            } else {
+                // datetime-local uses YYYY-MM-DDTHH:mm; also accept the older space-separated format.
+                $endTime = $groupId > 2 ? strtotime(str_replace('T', ' ', $endInput)) : 0;
+                if ($groupId > 2 && (!$endTime || $endTime <= time())) {
+                    $message = 'VIP会员必须设置一个晚于当前时间的到期时间。';
+                } else {
+                    $saved = Db::name('user')->where('user_id', $userId)->update(array(
+                        'group_id' => (string)$groupId,
+                        'user_end_time' => intval($endTime),
+                    ));
+                    $message = $saved === false ? '保存失败，请检查数据库字段和权限。' : '会员资料已保存。';
+                }
+            }
+        }
+
+        $keyword = trim((string)$this->request->get('wd', ''));
+        $where = array();
+        if ($keyword !== '') $where['user_name'] = array('like', '%' . $keyword . '%');
+        $users = Db::name('user')->where($where)
+            ->field('user_id,user_name,user_nick_name,group_id,user_end_time,user_status')
+            ->order('user_id desc')->limit(100)->select();
+        $groups = Db::name('group')->where('group_status', 1)->order('group_id asc')
+            ->field('group_id,group_name')->select();
+        $groupMap = array();
+        foreach ($groups ?: array() as $group) $groupMap[intval($group['group_id'])] = $group['group_name'];
+        $users = is_array($users) ? $users : array();
+        foreach ($users as &$user) {
+            $ids = explode(',', (string)$user['group_id']);
+            $names = array();
+            $numericIds = array_map('intval', $ids);
+            $user['current_group_id'] = empty($numericIds) ? 2 : max($numericIds);
+            foreach ($ids as $gid) if (isset($groupMap[intval($gid)])) $names[] = $groupMap[intval($gid)];
+            $user['group_name'] = implode('、', $names);
+            $user['user_end_time_input'] = intval($user['user_end_time']) > 0 ? date('Y-m-d\\TH:i', intval($user['user_end_time'])) : '';
         }
         unset($user);
 
