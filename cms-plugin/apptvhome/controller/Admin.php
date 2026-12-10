@@ -134,6 +134,8 @@ class Admin extends Controller
         foreach ($users as &$user) {
             $ids = explode(',', (string)$user['group_id']);
             $names = array();
+            $numericIds = array_map('intval', $ids);
+            $user['current_group_id'] = empty($numericIds) ? 2 : max($numericIds);
             foreach ($ids as $gid) if (isset($groupMap[intval($gid)])) $names[] = $groupMap[intval($gid)];
             $user['group_name'] = implode('、', $names);
             $user['user_end_time_input'] = intval($user['user_end_time']) > 0 ? date('Y-m-d H:i:s', intval($user['user_end_time'])) : '';

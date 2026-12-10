@@ -42,7 +42,7 @@ button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d
        <input type="hidden" name="user_id" value="{$vo.user_id}">
        <select name="group_id">
         {volist name="groups" id="g"}
-        <option value="{$g.group_id}" {if condition="$vo.group_id eq $g.group_id"}selected{/if}>{$g.group_name|htmlspecialchars}</option>
+        <option value="{$g.group_id}" {if condition="$vo.current_group_id eq $g.group_id"}selected{/if}>{$g.group_name|htmlspecialchars}</option>
         {/volist}
        </select>
        <input type="text" name="user_end_time" value="{$vo.user_end_time_input}" placeholder="YYYY-MM-DD HH:mm:ss">
