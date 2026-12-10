@@ -127,7 +127,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     val icons = listOf(Icons.Default.Home, Icons.Default.Explore, Icons.Default.Person)
                     labels.forEachIndexed { index, label ->
                         val destination = destinations[index]
-                        NavigationBarItem(selected = tab == destination, onClick = { tab = destination; category = null },
+                        NavigationBarItem(selected = tab == destination, onClick = { tab = destination; category = null; if (destination == 4) profilePage = "main" },
                             icon = { Icon(icons[index], contentDescription = label) }, label = { Text(label) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = ModernAccent,
                                 selectedTextColor = ModernAccent, indicatorColor = ModernRaised,
@@ -861,55 +861,6 @@ private fun ModernPlayer(
     )
 }
 
-@Composable
-private fun ModernDownloads(onPlay: (PlayEpisode) -> Unit) {
-    val context = LocalContext.current
-    val entries = OfflineDownloads.entries
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("下载完成后可直接离线观看", color = ModernMuted)
-        Spacer(Modifier.height(16.dp))
-        if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("暂无下载任务", color = ModernMuted)
-        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(entries, key = { it.id }) { entry ->
-                val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-                val percent = entry.percent.coerceIn(0f, 100f)
-                Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VideoFile, null, tint = ModernAccent)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(entry.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            when (entry.state) {
-                                androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> "下载完成 · 可离线观看"
-                                androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> "正在下载 · ${percent.toInt()}%"
-                                androidx.media3.exoplayer.offline.Download.STATE_QUEUED -> "等待下载"
-                                androidx.media3.exoplayer.offline.Download.STATE_STOPPED -> "已暂停"
-                                androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败，可删除后重试"
-                                else -> "下载任务已创建"
-                            },
-                            color = if (completed) Color(0xFF249B69) else ModernMuted,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING) {
-                            Spacer(Modifier.height(5.dp))
-                            LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                    if (completed) IconButton(onClick = { onPlay(PlayEpisode(entry.name, entry.url)) }) {
-                        Icon(Icons.Default.PlayCircleFilled, contentDescription = "离线播放", tint = ModernAccent)
-                    }
-                    IconButton(onClick = { OfflineDownloads.remove(context, entry) }) {
-                        Icon(Icons.Default.DeleteOutline, null, tint = ModernMuted)
-                    }
-                }
-            }
-        }
-    }
-}
-
 private data class WatchHistoryEntry(val title: String, val poster: String, val episode: String, val url: String, val timestamp: Long)
 
 private fun readWatchHistory(context: Context): List<WatchHistoryEntry> {
@@ -1178,7 +1129,7 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
         }
         OutlinedTextField(nickname, { nickname = it }, Modifier.fillMaxWidth(), label = { Text("会员昵称") }, singleLine = true)
         Text("修改密码（不修改可留空）", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-        OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码") },
+        OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码（修改资料必填）") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
         OutlinedTextField(newPassword, { newPassword = it }, Modifier.fillMaxWidth(), label = { Text("新密码") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
@@ -1186,7 +1137,8 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
             singleLine = true, visualTransformation = PasswordVisualTransformation())
         Button(onClick = {
             if (nickname.isBlank()) message = "昵称不能为空"
-            else if (newPassword.isNotBlank() && (oldPassword.isBlank() || newPassword != confirmPassword)) message = "请检查当前密码和两次新密码"
+            else if (oldPassword.isBlank()) message = "请输入当前密码以验证身份"
+            else if (newPassword.isNotBlank() && newPassword != confirmPassword) message = "两次新密码不一致"
             else {
                 loading = true
                 scope.launch {
