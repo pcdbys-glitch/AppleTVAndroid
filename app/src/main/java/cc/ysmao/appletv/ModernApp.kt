@@ -559,13 +559,9 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
             query.isNotBlank() && !state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("没有找到相关影片，试试其他关键词", color = Color(0xFF687383))
             }
-            query.isBlank() && suggestions.isNotEmpty() -> Column(Modifier.fillMaxSize()) {
-                Text("热门推荐", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 10.dp))
-                LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    gridItems(suggestions, key = { it.vodId }) { ModernPoster(it, 150) { onMovie(it) } }
-                }
+            query.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Text("输入影片名称或关键词开始搜索", color = ModernMuted, modifier = Modifier.padding(top = 28.dp))
             }
-            query.isBlank() && suggestions.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("输入片名搜索，或稍后查看热门推荐", color = ModernMuted) }
         }
     }
 }
