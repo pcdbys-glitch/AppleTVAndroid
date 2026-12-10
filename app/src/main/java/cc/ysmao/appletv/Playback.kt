@@ -20,6 +20,8 @@ fun parsePlaySources(movie: Movie): List<PlaySource> {
                 PlayEpisode(episodeName, url) else null
         }.distinctBy { it.url }
         if (episodes.isEmpty()) null else
-            PlaySource(names.getOrNull(index)?.trim().orEmpty().ifBlank { "线路${index + 1}" }, episodes)
+            // The public AppleCMS VOD API exposes the player key (for example hnm3u8),
+            // but not the backend player-plugin remark/display-name configuration.
+            PlaySource("线路${index + 1}", episodes)
     }
 }
