@@ -80,6 +80,7 @@ data class AppConfigData(
     @SerializedName("registration_gift_days") val registrationGiftDays: Int = 3,
     @SerializedName("registration_gift_type") val registrationGiftType: String = "experience",
     @SerializedName("max_accounts_per_device") val maxAccountsPerDevice: Int = 1,
+    @SerializedName("default_member_device_limit") val defaultMemberDeviceLimit: Int = 2,
     @SerializedName("allow_nonmember_play") val allowNonmemberPlay: Int = 1,
     @SerializedName("allow_nonmember_download") val allowNonmemberDownload: Int = 0,
     @SerializedName("allow_nonmember_cast") val allowNonmemberCast: Int = 1,
