@@ -107,16 +107,16 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val isExperience = member?.memberType == "experience"
         return when (feature) {
             "play" -> when {
-                isMember && isExperience -> cfg?.allowExperiencePlay != 0
+                isMember && isExperience -> cfg?.allowExperiencePlay == 1
                 isMember -> true
-                else -> cfg?.allowNonmemberPlay != 0
+                else -> cfg?.allowNonmemberPlay == 1
             }
             "download" -> when {
-                isMember && isExperience -> cfg?.allowExperienceDownload != 0
+                isMember && isExperience -> cfg?.allowExperienceDownload == 1
                 isMember -> true
-                else -> cfg?.allowNonmemberDownload != 0
+                else -> cfg?.allowNonmemberDownload == 1
             }
-            "cast" -> if (isMember) true else cfg?.allowNonmemberCast != 0
+            "cast" -> if (isMember) true else cfg?.allowNonmemberCast == 1
             else -> true
         }
     }
