@@ -461,7 +461,7 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     val loggedIn = remember(context) {
         context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).getString("username", "").orEmpty().isNotBlank()
     }
-    val sources = remember(data.vodPlayFrom, data.vodPlayUrl) { parsePlaySources(data) }
+    val sources = remember(data.vodPlayFrom, data.vodPlayUrl, CmsClient.playerRemarks) { parsePlaySources(data, CmsClient.playerRemarks) }
     var sourceIndex by remember(sources) { mutableIntStateOf(0) }
     var episodeDescending by remember(sources) { mutableStateOf(false) }
     var expanded by remember(sources, sourceIndex) { mutableStateOf(false) }
