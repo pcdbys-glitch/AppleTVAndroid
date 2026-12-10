@@ -29,6 +29,11 @@ button{border:0;border-radius:8px;background:linear-gradient(110deg,#d799f7,#36d
    </div>
   </div>
   <div class="panel">
+   <h3>播放器线路备注</h3>
+   <p class="muted">按播放器标识配置备注，每行一条，格式为：标识=备注。比如 hnm3u8=高清线路。标识来自影片 API 的 vod_play_from 字段，多个线路之间用 $$ 分隔。</p>
+   <div class="field"><textarea name="player_remarks" rows="5" style="width:100%;border:1px solid #dce2eb;border-radius:7px;padding:10px;font:14px/1.6 inherit">{$cfg.player_remarks|htmlspecialchars}</textarea></div>
+  </div>
+  <div class="panel">
    <h3>首页分类</h3>
    <p class="muted">勾选需要显示在 APP 首页的一级分类。全部不勾选表示自动显示所有启用的一级分类；子分类会自动包含。</p>
    <div class="cats">
