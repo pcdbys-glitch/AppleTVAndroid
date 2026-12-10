@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>卡密管理</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:22px;background:#f3f5f9;color:#263248;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:1180px;margin:auto}.panel{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 3px 16px rgba(30,50,80,.05)}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field label{display:block;font-weight:600;margin-bottom:5px}.field input,.field select{width:100%;height:40px;border:1px solid #dce2eb;border-radius:7px;padding:0 10px;background:white}.muted{color:#788397}.notice{padding:10px;background:#eefaf5;color:#17835d;border-radius:8px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:white;font-weight:700;padding:10px 18px;cursor:pointer}table{width:100%;border-collapse:collapse;min-width:850px}td,th{padding:10px;border-bottom:1px solid #edf0f4;text-align:left}th{background:#fafbfd;color:#697588}.tablewrap{overflow:auto}.code{font-family:monospace;letter-spacing:1px}.generated{background:#f7f9fc;padding:12px;border-radius:8px;word-break:break-all;line-height:2}
+@media(max-width:720px){body{padding:12px}.grid{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="actions"><div style="flex:1"><h2>AppleTV 卡密管理</h2><div class="muted">正式 VIP 卡默认一次性；体验卡支持总兑换次数和单账号使用次数。</div></div><a href="/addons/apptvhome/admin/members">会员管理</a>　<a href="/addons/apptvhome/admin/index">首页配置</a></div>
+{if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
+<div class="panel"><h3>批量生成卡密</h3><form method="post"><input type="hidden" name="action" value="generate"><div class="grid">
+<div class="field"><label>卡密类型</label><select name="card_type" id="cardType" onchange="toggleExperience()"><option value="vip">正式 VIP 卡</option><option value="experience">体验卡</option></select></div>
+<div class="field"><label>每次兑换天数</label><input type="number" name="days" min="1" max="36500" value="3" required></div>
+<div class="field"><label>生成数量</label><input type="number" name="count" min="1" max="500" value="10" required></div>
+<div class="field exp"><label>总兑换次数</label><input type="number" name="max_uses" min="1" max="100000" value="100"></div>
+<div class="field exp"><label>单账号最多兑换次数</label><input type="number" name="per_user_limit" min="1" max="1000" value="1"></div>
+<div class="field"><label>卡密有效期（天，0为永久有效）</label><input type="number" name="valid_days" min="0" max="3650" value="30"></div>
+</div><div class="actions" style="margin-top:16px"><button type="submit">生成卡密</button><span class="muted">每批最多500张。生成后请及时复制保存。</span></div></form></div>
+{if condition="count($generated) gt 0"}<div class="panel"><h3>本批生成的卡密</h3><div class="generated">{volist name="generated" id="code"}{$code}<br>{/volist}</div><button type="button" onclick="copyCodes()" style="margin-top:12px">复制本批卡密</button></div>{/if}
+<div class="panel"><h3>最近卡密</h3><div class="tablewrap"><table><thead><tr><th>ID</th><th>批次</th><th>卡密</th><th>类型</th><th>天数</th><th>使用次数</th><th>单账号上限</th><th>状态</th><th>操作</th></tr></thead><tbody>
+{volist name="cards" id="vo"}<tr><td>{$vo.id}</td><td>{$vo.batch_no}</td><td class="code">{$vo.code}</td><td>{if condition="$vo.card_type eq 'experience'"}体验卡{else/}正式 VIP{/if}</td><td>{$vo.days}</td><td>{$vo.used_count}/{$vo.max_uses}</td><td>{$vo.per_user_limit}</td><td>{if condition="$vo.status eq 1"}可用{else/}已禁用{/if}</td><td>{if condition="$vo.status eq 1"}<form method="post"><input type="hidden" name="action" value="disable"><input type="hidden" name="id" value="{$vo.id}"><button type="submit" onclick="return confirm('确定禁用这张卡密？')">禁用</button></form>{else/}—{/if}</td></tr>{/volist}
+{if condition="count($cards) eq 0"}<tr><td colspan="9" class="muted">暂时没有卡密。</td></tr>{/if}
+</tbody></table></div></div>
+</div><script>
+function toggleExperience(){var on=document.getElementById('cardType').value==='experience';document.querySelectorAll('.exp').forEach(function(el){el.style.display=on?'block':'none';});}
+toggleExperience();
+function copyCodes(){var text=Array.from(document.querySelectorAll('.generated')).map(function(el){return el.innerText;}).join('\\n');if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){alert('已复制');});}else{alert('请长按选中卡密复制');}}
+</script></body></html>
