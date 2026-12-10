@@ -130,7 +130,8 @@ class Admin extends Controller
             ->field('group_id,group_name')->select();
         $groupMap = array();
         foreach ($groups ?: array() as $group) $groupMap[intval($group['group_id'])] = $group['group_name'];
-        foreach ($users ?: array() as &$user) {
+        $users = is_array($users) ? $users : array();
+        foreach ($users as &$user) {
             $ids = explode(',', (string)$user['group_id']);
             $names = array();
             foreach ($ids as $gid) if (isset($groupMap[intval($gid)])) $names[] = $groupMap[intval($gid)];
