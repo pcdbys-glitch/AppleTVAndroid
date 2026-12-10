@@ -186,10 +186,19 @@ class MovieViewModel : ViewModel() {
         }
     }
 
+    private var lastSearchKeyword: String = ""
+
+    fun clearSearchResults() {
+        _state.value = _state.value.copy(searchMovies = emptyList(), error = null)
+    }
+
     fun search(keyword: String) {
-        if (keyword.isBlank()) return
+        val normalized = keyword.trim()
+        if (normalized.isBlank()) return
+        if (normalized.equals(lastSearchKeyword, true) && _state.value.searchMovies.isNotEmpty()) return
+        lastSearchKeyword = normalized
         request {
-            val response = requestWithRetry { CmsClient.api.search(keyword = keyword.trim()) }
+            val response = requestWithRetry { CmsClient.api.search(keyword = normalized) }
             if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
             response.list
         }
