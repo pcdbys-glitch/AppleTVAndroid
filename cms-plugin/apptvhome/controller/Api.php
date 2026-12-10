@@ -316,6 +316,15 @@ class Api extends Controller
         try {
             $user = Db::name('user')->where('user_id',$userId)->lock(true)->find();
             if (!$user) { Db::rollback(); return json(array('code'=>0,'msg'=>'用户不存在。')); }
+            $memberMeta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+            $accountLimit = ($memberMeta && intval($memberMeta['device_limit']) > 0)
+                ? intval($memberMeta['device_limit'])
+                : (isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2);
+            $existingDevice = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
+            $accountDeviceCount = Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count();
+            if (!$existingDevice && $accountLimit > 0 && intval($accountDeviceCount) >= $accountLimit) {
+                Db::rollback(); return json(array('code'=>0,'msg'=>'此账号已达到允许绑定的设备数量上限。'));
+            }
             $giftEnabled = isset($cfg['registration_gift_enabled']) && intval($cfg['registration_gift_enabled']) === 1;
             $giftDays = $giftEnabled ? max(0,min(365,intval(isset($cfg['registration_gift_days']) ? $cfg['registration_gift_days'] : 3))) : 0;
             if ($giftDays > 0) {
@@ -346,6 +355,31 @@ class Api extends Controller
             \think\Log::record('apptvhome registrationComplete: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'注册资料处理失败，请重新登录后重试。'));
         }
+    }
+
+
+    public function bindDevice()
+    {
+        Schema::ensure();
+        $check = model('User')->checkLogin();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        $userId = intval($check['info']['user_id']);
+        $deviceKey = trim((string)$this->request->post('device_key',''));
+        $deviceName = trim((string)$this->request->post('device_name',''));
+        if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效。'));
+        $cfg = get_addon_config('apptvhome'); $cfg = is_array($cfg) ? $cfg : array();
+        $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+        $limit = ($meta && intval($meta['device_limit']) > 0) ? intval($meta['device_limit'])
+            : (isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2);
+        $existing = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
+        $count = Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count();
+        if (!$existing && $limit > 0 && intval($count) >= $limit) {
+            return json(array('code'=>0,'msg'=>'此账号已达到允许绑定的设备数量上限，请先在会员中心或联系管理员解除旧设备。'));
+        }
+        $now = time();
+        if ($existing) Db::name('apptvhome_device')->where('id',intval($existing['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'status'=>1));
+        else Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now));
+        return json(array('code'=>1,'msg'=>'设备验证成功。','data'=>array('device_count'=>intval($count) + ($existing ? 0 : 1),'device_limit'=>$limit)));
     }
 
 }
