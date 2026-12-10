@@ -256,7 +256,8 @@ class Admin extends Controller
                 'allow_nonmember_download' => intval($this->request->post('allow_nonmember_download',0)) ? 1 : 0,
                 'allow_nonmember_cast' => intval($this->request->post('allow_nonmember_cast',0)) ? 1 : 0,
                 'allow_experience_play' => intval($this->request->post('allow_experience_play',0)) ? 1 : 0,
-                'allow_experience_download' => intval($this->request->post('allow_experience_download',0)) ? 1 : 0
+                'allow_experience_download' => intval($this->request->post('allow_experience_download',0)) ? 1 : 0,
+                'default_member_device_limit' => max(0,min(100,intval($this->request->post('default_member_device_limit',2))))
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
             foreach ($schema as &$item) if (isset($values[$item['name']])) $item['value'] = $values[$item['name']];
@@ -269,7 +270,7 @@ class Admin extends Controller
             'app_registration_enabled'=>1,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
             'registration_gift_type'=>'experience','max_accounts_per_device'=>1,
             'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
-            'allow_experience_play'=>1,'allow_experience_download'=>0
+            'allow_experience_play'=>1,'allow_experience_download'=>0,'default_member_device_limit'=>2
         );
         return $this->fetch('admin/settings',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
     }
