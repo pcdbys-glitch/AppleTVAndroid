@@ -937,7 +937,7 @@ private fun ModernPlayer(
         if (controlsVisible) {
             // ArtPlayer-inspired layered controls: restrained gradients, clear hierarchy and icon actions.
             Column(Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xEFFFFFFF), Color.Transparent, Color.Transparent, Color(0xEFFFFFFF)))
+                Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xC9000000)))
             )) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
@@ -947,10 +947,10 @@ private fun ModernPlayer(
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(current.name, color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.SemiBold)
                         Text(if (offlineOnly) "离线观看" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
-                            color = Color(0xFF687383), style = MaterialTheme.typography.labelSmall)
+                            color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
                     }
                     if (!offlineOnly) {
                         IconButton(onClick = {
@@ -968,7 +968,7 @@ private fun ModernPlayer(
                                     dlnaSearching = false
                                 }
                             }
-                        }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color(0xFF263248)) }
+                        }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White) }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -984,7 +984,7 @@ private fun ModernPlayer(
                 Spacer(Modifier.weight(1f))
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatPlaybackTime(position), color = Color(0xFF303844),
+                        Text(formatPlaybackTime(position), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
                         Slider(
                             value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
@@ -997,21 +997,21 @@ private fun ModernPlayer(
                                 inactiveTrackColor = Color(0x55000000)
                             )
                         )
-                        Text(formatPlaybackTime(duration), color = Color(0xFF303844),
+                        Text(formatPlaybackTime(duration), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { speedDialog = true }) {
-                            Text(if (temporaryBoost) "2.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color(0xFF303844), fontWeight = FontWeight.SemiBold)
+                            Text(if (temporaryBoost) "2.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = {
                             selectedDownloadUrls = setOf(current.url)
                             downloadDialog = true
                         }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF303844),
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White,
                                 modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("下载", color = Color(0xFF303844))
+                            Text("下载", color = Color.White)
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
