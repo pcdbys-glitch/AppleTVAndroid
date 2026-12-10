@@ -127,6 +127,8 @@ class Api extends Controller
         $groupId = empty($groupIds) ? 1 : max($groupIds);
         $endTime = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
         $groupName = isset($info['group']['group_name']) ? $info['group']['group_name'] : '普通用户';
+        $meta = Db::name('apptvhome_member')->where('user_id', intval($info['user_id']))->find();
+        $memberType = $meta && isset($meta['member_type']) ? $meta['member_type'] : 'vip';
         $isVip = $groupId > 2 && $endTime > time();
         return json(array(
             'code' => 1,
@@ -138,6 +140,7 @@ class Api extends Controller
                 'user_name' => (string)$info['user_name'],
                 'group_id' => $groupId,
                 'group_name' => (string)$groupName,
+                'member_type' => (string)$memberType,
                 'expires_at' => $endTime,
             ),
         ));
