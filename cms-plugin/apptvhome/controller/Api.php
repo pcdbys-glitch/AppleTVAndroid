@@ -287,6 +287,8 @@ class Api extends Controller
         }
         $deviceKey = trim((string)$this->request->post('device_key',''));
         if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效，请重启APP后重试。'));
+        $blocked = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
+        if (intval($blocked) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
         $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
         if ($max <= 0) return json(array('code'=>1,'msg'=>'ok'));
         $count = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count();
@@ -304,6 +306,8 @@ class Api extends Controller
         $deviceName = trim((string)$this->request->post('device_name',''));
         if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效。'));
         $cfg = get_addon_config('apptvhome'); $cfg = is_array($cfg) ? $cfg : array();
+        $blocked = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
+        if (intval($blocked) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员禁用。'));
         $existing = Db::name('apptvhome_registration')->where('user_id',$userId)->find();
         if ($existing) {
             Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)
@@ -374,6 +378,9 @@ class Api extends Controller
         $limit = ($meta && intval($meta['device_limit']) > 0) ? intval($meta['device_limit'])
             : (isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2);
         $existing = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
+        if ($existing && intval($existing['status']) !== 1) return json(array('code'=>0,'msg'=>'此设备已被管理员禁用。'));
+        $blocked = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
+        if (intval($blocked) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员禁用。'));
         $count = Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count();
         if (!$existing && $limit > 0 && intval($count) >= $limit) {
             return json(array('code'=>0,'msg'=>'此账号已达到允许绑定的设备数量上限，请先在会员中心或联系管理员解除旧设备。'));
