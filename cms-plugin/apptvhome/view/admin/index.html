@@ -39,6 +39,11 @@ button{border:0;border-radius:8px;background:linear-gradient(110deg,#d799f7,#36d
     {/volist}
     {if condition="count($player_sources) eq 0"}<span class="muted">暂未扫描到播放器线路，请先确认影片已填写播放地址。</span>{/if}
    </div>
+   <div class="field" style="margin-top:16px">
+    <label>线路显示名称（每行一条）</label>
+    <textarea name="player_remarks" rows="6" style="width:100%;border:1px solid #dce2eb;border-radius:8px;padding:10px;font:14px/1.7 monospace" placeholder="hnm3u8=线路一&#10;jsm3u8=线路二&#10;wjm3u8=备用线路">{$cfg.player_remarks|htmlspecialchars}</textarea>
+    <div class="hint">左侧填写数据库中的原始线路标识，等号右侧填写 APP 显示名称。未配置的线路会显示原始名称；新增线路扫描后可继续补充备注。</div>
+   </div>
   </div>
   <div class="panel">
    <h3>首页分类</h3>
