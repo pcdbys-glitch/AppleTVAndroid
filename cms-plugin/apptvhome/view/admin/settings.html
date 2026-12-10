@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>注册与功能权限</title>
+<style>*{box-sizing:border-box}body{margin:0;padding:22px;background:#f3f5f9;color:#263248;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:1000px;margin:auto}.panel{background:#fff;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 3px 16px rgba(30,50,80,.05)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{padding:12px;border:1px solid #edf0f4;border-radius:9px}.field label{display:block;font-weight:600;margin-bottom:5px}.field small{color:#788397;display:block}.field input,.field select{height:38px;border:1px solid #dce2eb;border-radius:7px;padding:0 10px;max-width:220px;width:100%}.notice{padding:10px;background:#eefaf5;color:#17835d;border-radius:8px}button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:#fff;font-weight:700;padding:10px 20px;cursor:pointer}.muted{color:#788397}@media(max-width:700px){body{padding:12px}.grid{grid-template-columns:1fr}}</style></head><body><div class="wrap">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>注册与功能权限</h2><div class="muted">APP端注册、注册奖励、设备注册数量和功能开关。</div></div><a href="/addons/apptvhome/admin/index">返回首页配置</a></div>
+{if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
+<form method="post">
+<div class="panel"><h3>注册设置</h3><div class="grid">
+<div class="field"><label>APP开放注册</label><select name="app_registration_enabled"><option value="1" {if condition="$cfg.app_registration_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.app_registration_enabled eq 0"}selected{/if}>关闭</option></select><small>关闭后APP不显示注册入口；网站注册仍由AppleCMS原生设置决定。</small></div>
+<div class="field"><label>同设备最多注册账号数</label><input type="number" name="max_accounts_per_device" min="0" max="100" value="{$cfg.max_accounts_per_device|intval}"><small>0表示不限制；设备标识由APP本地生成，不采集IMEI。</small></div>
+<div class="field"><label>注册自动赠送会员</label><select name="registration_gift_enabled"><option value="1" {if condition="$cfg.registration_gift_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.registration_gift_enabled eq 0"}selected{/if}>关闭</option></select></div>
+<div class="field"><label>赠送会员类型</label><select name="registration_gift_type"><option value="experience" {if condition="$cfg.registration_gift_type eq 'experience'"}selected{/if}>体验会员</option><option value="vip" {if condition="$cfg.registration_gift_type eq 'vip'"}selected{/if}>正式 VIP</option></select></div>
+<div class="field"><label>赠送天数</label><input type="number" name="registration_gift_days" min="1" max="365" value="{$cfg.registration_gift_days|intval}"><small>每个账号仅领取一次，期限从当前会员到期时间后叠加。</small></div>
+</div></div>
+<div class="panel"><h3>非会员权限</h3><div class="grid">
+<div class="field"><label>非会员允许播放</label><select name="allow_nonmember_play"><option value="1" {if condition="$cfg.allow_nonmember_play eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_nonmember_play eq 0"}selected{/if}>仅会员</option></select></div>
+<div class="field"><label>非会员允许下载</label><select name="allow_nonmember_download"><option value="1" {if condition="$cfg.allow_nonmember_download eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_nonmember_download eq 0"}selected{/if}>仅会员</option></select></div>
+<div class="field"><label>非会员允许投屏</label><select name="allow_nonmember_cast"><option value="1" {if condition="$cfg.allow_nonmember_cast eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_nonmember_cast eq 0"}selected{/if}>仅会员</option></select></div>
+</div></div>
+<div class="panel"><h3>体验会员权限</h3><div class="grid">
+<div class="field"><label>体验会员允许播放</label><select name="allow_experience_play"><option value="1" {if condition="$cfg.allow_experience_play eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_play eq 0"}selected{/if}>禁止</option></select></div>
+<div class="field"><label>体验会员允许下载</label><select name="allow_experience_download"><option value="1" {if condition="$cfg.allow_experience_download eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_download eq 0"}selected{/if}>禁止</option></select></div>
+</div><p class="muted">提示：这些规则由APP接口读取并控制界面与操作；若要防止绕过客户端直接访问原始播放接口，还需在网站播放链路上做服务端鉴权。</p></div>
+<button type="submit">保存设置</button>
+</form></div></body></html>
