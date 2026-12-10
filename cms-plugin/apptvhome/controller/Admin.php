@@ -163,8 +163,8 @@ class Admin extends Controller
                 }
             }
             sort($playerSources);
-        } catch (\\Exception $e) {
-            \\think\\Log::record('apptvhome player scan: '.$e->getMessage(), 'error');
+        } catch (\Exception $e) {
+            \think\Log::record('apptvhome player scan: '.$e->getMessage(), 'error');
         }
 
         return $this->fetch('admin/index', array(
