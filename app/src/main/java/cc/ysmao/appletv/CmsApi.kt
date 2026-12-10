@@ -51,6 +51,16 @@ data class MovieCategory(
     @SerializedName("type_name") val typeName: String = ""
 )
 data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
+data class MemberInfoData(
+    @SerializedName("is_login") val isLogin: Boolean = false,
+    @SerializedName("is_vip") val isVip: Boolean = false,
+    @SerializedName("user_id") val userId: Int = 0,
+    @SerializedName("user_name") val userName: String = "",
+    @SerializedName("group_id") val groupId: Int = 1,
+    @SerializedName("group_name") val groupName: String = "普通用户",
+    @SerializedName("expires_at") val expiresAt: Long = 0L
+)
+data class MemberInfoResponse(val code: Int = 0, val msg: String? = null, val data: MemberInfoData? = null)
 
 data class HomePluginConfig(
     @SerializedName("category_limit") val categoryLimit: Int = 12,
@@ -68,6 +78,9 @@ data class HomePluginResponse(
 interface CmsApi {
     @GET("index.php/addons/apptvhome/api/index")
     suspend fun homePlugin(): HomePluginResponse
+
+    @GET("index.php/addons/apptvhome/api/member")
+    suspend fun memberInfo(): MemberInfoResponse
 
     @GET("api.php/provide/vod/")
     suspend fun list(@Query("ac") action: String = "detail", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse

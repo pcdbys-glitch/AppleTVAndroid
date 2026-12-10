@@ -1119,6 +1119,19 @@ private fun ModernProfile(
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var user by remember(context) { mutableStateOf(prefs.getString("username", "").orEmpty()) }
+    var memberInfo by remember(user) { mutableStateOf<MemberInfoData?>(null) }
+    var memberLoading by remember(user) { mutableStateOf(false) }
+    LaunchedEffect(user) {
+        if (user.isBlank()) {
+            memberInfo = null
+        } else {
+            memberLoading = true
+            runCatching { CmsClient.api.memberInfo() }
+                .onSuccess { response -> memberInfo = if (response.code == 1) response.data else null }
+                .onFailure { memberInfo = null }
+            memberLoading = false
+        }
+    }
     var historyRefresh by remember { mutableIntStateOf(0) }
     val historyCount = remember(historyRefresh) { readWatchHistory(context).size }
     val downloads = OfflineDownloads.entries
@@ -1153,6 +1166,18 @@ private fun ModernProfile(
                     Text(prefs.getString("nickname", "").takeUnless { it.isNullOrBlank() } ?: user,
                         color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("会员账号：$user", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        when {
+                            memberLoading -> "正在同步会员状态…"
+                            memberInfo?.isVip == true -> "VIP · ${memberInfo?.groupName.orEmpty()} · 有效期至 " +
+                                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                                    .format(java.util.Date((memberInfo?.expiresAt ?: 0L) * 1000L))
+                            memberInfo != null -> "普通会员 · ${memberInfo?.groupName.orEmpty()}"
+                            else -> "会员状态暂不可用"
+                        },
+                        color = if (memberInfo?.isVip == true) Color(0xFFB47A20) else ModernMuted,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
             }

@@ -107,4 +107,30 @@ class Api extends Controller
             return json(array('code' => 0, 'msg' => '首页数据暂时不可用'));
         }
     }
+    public function member()
+    {
+        $check = model('User')->checkLogin();
+        if (!is_array($check) || intval($check['code']) !== 1) {
+            return json(array('code' => 1401, 'msg' => '请先登录网站会员账号。'));
+        }
+        $info = $check['info'];
+        $groupIds = array_map('intval', explode(',', (string)(isset($info['group_id']) ? $info['group_id'] : '1')));
+        $groupId = empty($groupIds) ? 1 : max($groupIds);
+        $endTime = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
+        $groupName = isset($info['group']['group_name']) ? $info['group']['group_name'] : '普通用户';
+        $isVip = $groupId > 2 && $endTime > time();
+        return json(array(
+            'code' => 1,
+            'msg' => 'ok',
+            'data' => array(
+                'is_login' => true,
+                'is_vip' => $isVip,
+                'user_id' => intval($info['user_id']),
+                'user_name' => (string)$info['user_name'],
+                'group_id' => $groupId,
+                'group_name' => (string)$groupName,
+                'expires_at' => $endTime,
+            ),
+        ));
+    }
 }

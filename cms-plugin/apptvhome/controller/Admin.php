@@ -95,4 +95,55 @@ class Admin extends Controller
             'api_url' => request()->domain() . '/index.php/addons/apptvhome/api/index',
         ));
     }
+    public function members()
+    {
+        $message = '';
+        if ($this->request->isPost()) {
+            $userId = intval($this->request->post('user_id', 0));
+            $groupId = intval($this->request->post('group_id', 2));
+            $endInput = trim((string)$this->request->post('user_end_time', ''));
+            $user = Db::name('user')->where('user_id', $userId)->find();
+            $group = Db::name('group')->where('group_id', $groupId)->where('group_status', 1)->find();
+            if (!$user || !$group) {
+                $message = '保存失败：用户或会员组不存在，或会员组未启用。';
+            } else {
+                $endTime = $groupId > 2 ? strtotime($endInput) : 0;
+                if ($groupId > 2 && (!$endTime || $endTime <= time())) {
+                    $message = 'VIP会员必须设置一个晚于当前时间的到期时间。';
+                } else {
+                    $saved = Db::name('user')->where('user_id', $userId)->update(array(
+                        'group_id' => (string)$groupId,
+                        'user_end_time' => intval($endTime),
+                    ));
+                    $message = $saved === false ? '保存失败，请检查数据库字段和权限。' : '会员资料已保存。';
+                }
+            }
+        }
+
+        $keyword = trim((string)$this->request->get('wd', ''));
+        $where = array();
+        if ($keyword !== '') $where['user_name'] = array('like', '%' . $keyword . '%');
+        $users = Db::name('user')->where($where)
+            ->field('user_id,user_name,user_nick_name,group_id,user_end_time,user_status')
+            ->order('user_id desc')->limit(100)->select();
+        $groups = Db::name('group')->where('group_status', 1)->order('group_id asc')
+            ->field('group_id,group_name')->select();
+        $groupMap = array();
+        foreach ($groups ?: array() as $group) $groupMap[intval($group['group_id'])] = $group['group_name'];
+        foreach ($users ?: array() as &$user) {
+            $ids = explode(',', (string)$user['group_id']);
+            $names = array();
+            foreach ($ids as $gid) if (isset($groupMap[intval($gid)])) $names[] = $groupMap[intval($gid)];
+            $user['group_name'] = implode('、', $names);
+            $user['user_end_time_input'] = intval($user['user_end_time']) > 0 ? date('Y-m-d H:i:s', intval($user['user_end_time'])) : '';
+        }
+        unset($user);
+
+        return $this->fetch('admin/members', array(
+            'users' => $users ?: array(),
+            'groups' => $groups ?: array(),
+            'keyword' => $keyword,
+            'message' => $message,
+        ));
+    }
 }
