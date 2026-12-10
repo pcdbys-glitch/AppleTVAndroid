@@ -17,6 +17,7 @@ data class HomeState(
     val loading: Boolean = false,
     val movies: List<Movie> = emptyList(),
     val featuredMovies: List<Movie> = emptyList(),
+    val categoryLimit: Int = 12,
     val searchMovies: List<Movie> = emptyList(),
     val categories: List<MovieCategory> = emptyList(),
     val categoryMovies: Map<Int, List<Movie>> = emptyMap(),
@@ -61,6 +62,9 @@ class MovieViewModel : ViewModel() {
             try {
                 // 首页只请求一次首页列表和分类目录，不再同步遍历全部分类及分页。
                 // 旧逻辑可能触发数十/数百次连续请求，弱网时加载动画会持续很久。
+                val pluginTask = viewModelScope.async {
+                    runCatching { requestWithRetry { CmsClient.api.homePlugin() } }
+                }
                 val categoriesTask = viewModelScope.async {
                     runCatching { requestWithRetry { CmsClient.api.categories() } }
                 }
@@ -77,29 +81,43 @@ class MovieViewModel : ViewModel() {
                     movies = latest,
                     categories = cached?.categories.orEmpty(),
                     featuredMovies = cached?.featuredMovies.orEmpty(),
+                    categoryLimit = cached?.categoryLimit ?: 12,
                     categoryMovies = cachedCategoryMovies
                 )
                 _state.value = result
                 CmsClient.saveHomeCache(result)
-                // AppleCMS Provide has no vod_level filter. Fetch several recent full-detail pages,
-                // then select only backend recommendation level 9 with its dedicated slide poster.
-                viewModelScope.launch {
-                    runCatching {
-                        (1..3).map { page -> async { requestWithRetry { CmsClient.api.list(page = page, pageSize = 100) }.list } }
-                            .awaitAll().flatten().filter { it.vodLevel == 9 && !it.vodPicSlide.isNullOrBlank() }
-                            .distinctBy { it.vodId }
-                    }.onSuccess { slides ->
-                        val updated = _state.value.copy(featuredMovies = slides)
-                        _state.value = updated
-                        CmsClient.saveHomeCache(updated)
-                    }
-                }
-                val catalogResult = categoriesTask.await().getOrNull()
-                if (catalogResult != null && catalogResult.code == 1 && catalogResult.categories.isNotEmpty()) {
-                    val updated = _state.value.copy(categories = catalogResult.categories, loading = false)
+                val pluginData = pluginTask.await().getOrNull()?.takeIf { it.code == 1 }
+                if (pluginData != null) {
+                    val updated = _state.value.copy(
+                        categories = pluginData.allCategories.ifEmpty { _state.value.categories },
+                        featuredMovies = pluginData.featured,
+                        categoryLimit = (pluginData.config?.categoryLimit ?: 12).coerceIn(1, 50),
+                        loading = false
+                    )
                     _state.value = updated
                     CmsClient.saveHomeCache(updated)
-                    catalogResult.categories.filter { it.typePid == 0 }.take(4).forEach { loadCategory(it.typeId, forceRefresh = true) }
+                } else {
+                    // 兼容：插件尚未安装或接口不可用时，继续使用 AppleCMS 默认 API。
+                    viewModelScope.launch {
+                        runCatching {
+                            (1..3).map { page -> async { requestWithRetry { CmsClient.api.list(page = page, pageSize = 100) }.list } }
+                                .awaitAll().flatten().filter { it.vodLevel == 9 && !it.vodPicSlide.isNullOrBlank() }
+                                .distinctBy { it.vodId }
+                        }.onSuccess { slides ->
+                            val updated = _state.value.copy(featuredMovies = slides)
+                            _state.value = updated
+                            CmsClient.saveHomeCache(updated)
+                        }
+                    }
+                }
+                val pluginCategories = pluginData?.allCategories.orEmpty()
+                val fallbackCatalog = if (pluginCategories.isEmpty()) categoriesTask.await().getOrNull() else null
+                val catalog = pluginCategories.ifEmpty { fallbackCatalog?.categories.orEmpty() }
+                if (catalog.isNotEmpty()) {
+                    val updated = _state.value.copy(categories = catalog, loading = false)
+                    _state.value = updated
+                    CmsClient.saveHomeCache(updated)
+                    catalog.filter { it.typePid == 0 }.forEach { loadCategory(it.typeId, forceRefresh = true) }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
