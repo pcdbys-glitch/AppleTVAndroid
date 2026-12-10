@@ -115,15 +115,25 @@ class Admin extends Controller
                 $endInput = trim((string)$this->request->post('user_end_time',''));
                 $nickname = trim((string)$this->request->post('user_nick_name',''));
                 $email = trim((string)$this->request->post('user_email',''));
+                $newPassword = trim((string)$this->request->post('new_password',''));
                 $user = Db::name('user')->where('user_id',$uid)->find();
                 $group = Db::name('group')->where('group_id',$gid)->where('group_status',1)->find();
                 $end = $gid > 2 ? strtotime(str_replace('T',' ',$endInput)) : 0;
                 if (!$user || !$group) $message = '保存失败：用户或会员组不存在。';
                 elseif ($gid > 2 && (!$end || $end <= time())) $message = 'VIP会员必须设置晚于当前时间的到期时间。';
                 elseif ($email !== '' && !filter_var($email,FILTER_VALIDATE_EMAIL)) $message = '邮箱格式不正确。';
+                elseif ($newPassword !== '' && strlen($newPassword) < 6) $message = '新密码至少需要6位。';
                 else {
-                    $saved = Db::name('user')->where('user_id',$uid)->update(array('group_id'=>(string)$gid,'user_end_time'=>intval($end),'user_nick_name'=>$nickname,'user_email'=>$email));
-                    $message = $saved === false ? '保存失败，请检查数据库字段。' : '会员资料已保存。';
+                    $saveData = array(
+                        'user_id' => $uid, 'user_name' => $user['user_name'],
+                        'group_id' => (string)$gid, 'user_end_time' => intval($end),
+                        'user_nick_name' => $nickname, 'user_email' => $email
+                    );
+                    if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
+                    $saved = model('User')->saveData($saveData);
+                    $message = is_array($saved) && intval($saved['code']) === 1
+                        ? '会员资料已保存'.($newPassword !== '' ? '，登录密码已重置。' : '。')
+                        : (is_array($saved) && isset($saved['msg']) ? '保存失败：'.$saved['msg'] : '保存失败，请检查 AppleCMS 用户模型。');
                 }
             }
         }
