@@ -273,4 +273,78 @@ class Api extends Controller
         )));
     }
 
+
+    public function checkRegistration()
+    {
+        Schema::ensure();
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        if (isset($cfg['app_registration_enabled']) && intval($cfg['app_registration_enabled']) !== 1) {
+            return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
+        }
+        $deviceKey = trim((string)$this->request->post('device_key',''));
+        if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效，请重启APP后重试。'));
+        $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
+        if ($max <= 0) return json(array('code'=>1,'msg'=>'ok'));
+        $count = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->group('user_id')->count();
+        if (intval($count) >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
+        return json(array('code'=>1,'msg'=>'ok'));
+    }
+
+    public function registrationComplete()
+    {
+        Schema::ensure();
+        $check = model('User')->checkLogin();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        $info = $check['info']; $userId = intval($info['user_id']);
+        $deviceKey = trim((string)$this->request->post('device_key',''));
+        $deviceName = trim((string)$this->request->post('device_name',''));
+        if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效。'));
+        $cfg = get_addon_config('apptvhome'); $cfg = is_array($cfg) ? $cfg : array();
+        $existing = Db::name('apptvhome_registration')->where('user_id',$userId)->find();
+        if ($existing) {
+            Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)
+                ->update(array('device_name'=>$deviceName,'last_seen'=>time(),'status'=>1));
+            return json(array('code'=>1,'msg'=>'账号设备信息已更新。','data'=>array('gift_days'=>intval($existing['gift_days']))));
+        }
+        $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
+        $deviceCount = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->group('user_id')->count();
+        if ($max > 0 && intval($deviceCount) >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限。'));
+        $now = time(); $giftDays = 0;
+        Db::startTrans();
+        try {
+            $user = Db::name('user')->where('user_id',$userId)->lock(true)->find();
+            if (!$user) { Db::rollback(); return json(array('code'=>0,'msg'=>'用户不存在。')); }
+            $giftEnabled = isset($cfg['registration_gift_enabled']) && intval($cfg['registration_gift_enabled']) === 1;
+            $giftDays = $giftEnabled ? max(0,min(365,intval(isset($cfg['registration_gift_days']) ? $cfg['registration_gift_days'] : 3))) : 0;
+            if ($giftDays > 0) {
+                $groups = Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select();
+                if (!$groups) { Db::rollback(); return json(array('code'=>0,'msg'=>'未配置可用的会员组，无法发放注册奖励。')); }
+                $end = intval($user['user_end_time']);
+                $newEnd = (($end > $now) ? $end : $now) + $giftDays * 86400;
+                $gids = array_map('intval',explode(',',(string)$user['group_id']));
+                $groupId = (!empty($gids) && max($gids)>2) ? max($gids) : intval($groups[0]['group_id']);
+                $memberType = (isset($cfg['registration_gift_type']) && $cfg['registration_gift_type'] === 'vip') ? 'vip' : 'experience';
+                $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+                if ($meta && $meta['member_type'] === 'vip') $memberType = 'vip';
+                Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$groupId,'user_end_time'=>$newEnd));
+                if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update(array('member_type'=>$memberType,'updated_at'=>$now));
+                else Db::name('apptvhome_member')->insert(array('user_id'=>$userId,'member_type'=>$memberType,'updated_at'=>$now));
+            }
+            Db::name('apptvhome_registration')->insert(array(
+                'user_id'=>$userId,'device_key'=>$deviceKey,'created_at'=>$now,'gift_days'=>$giftDays,
+                'register_ip'=>request()->ip()
+            ));
+            $device = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
+            if ($device) Db::name('apptvhome_device')->where('id',intval($device['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'status'=>1));
+            else Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now));
+            Db::commit();
+            return json(array('code'=>1,'msg'=>$giftDays > 0 ? '注册完成，已发放会员奖励。' : '注册完成。','data'=>array('gift_days'=>$giftDays)));
+        } catch (\Exception $e) {
+            Db::rollback();
+            \think\Log::record('apptvhome registrationComplete: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'注册资料处理失败，请重新登录后重试。'));
+        }
+    }
+
 }
