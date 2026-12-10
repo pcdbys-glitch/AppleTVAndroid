@@ -45,7 +45,13 @@ class Schema
             device_key varchar(128) NOT NULL, device_name varchar(120) NOT NULL DEFAULT '',
             status tinyint(1) NOT NULL DEFAULT 1, first_seen int(11) NOT NULL DEFAULT 0,
             last_seen int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
-            UNIQUE KEY uk_device (device_key), KEY idx_user (user_id)
+            UNIQUE KEY uk_user_device (user_id,device_key), KEY idx_device (device_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_registration (
+            user_id int(11) NOT NULL, device_key varchar(128) NOT NULL DEFAULT '',
+            created_at int(11) NOT NULL DEFAULT 0, gift_days int(11) NOT NULL DEFAULT 0,
+            register_ip varchar(64) NOT NULL DEFAULT '', PRIMARY KEY (user_id),
+            KEY idx_device (device_key)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_log (
             id bigint(20) NOT NULL AUTO_INCREMENT, admin_id int(11) NOT NULL DEFAULT 0,
