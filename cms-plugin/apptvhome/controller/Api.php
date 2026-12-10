@@ -22,7 +22,23 @@ class Api extends Controller
         try {
             $sourceRows = Db::name('vod')->where('vod_status', 1)->where('vod_play_from', '<>', '')->field('vod_play_from')->group('vod_play_from')->limit(500)->select();
             foreach ($sourceRows ?: array() as $sourceRow) {
-                foreach (explode('$
+                foreach (explode('$' . '$' . '$', (string)$sourceRow['vod_play_from']) as $source) {
+                    $source = trim($source);
+                    if ($source !== '' && !isset($playerRemarks[$source])) $playerRemarks[$source] = $source;
+                }
+            }
+            $mappingText = isset($cfg['player_remarks']) ? (string)$cfg['player_remarks'] : '';
+            foreach (preg_split('/\r?\n/', $mappingText) as $line) {
+                $parts = explode('=', trim($line), 2);
+                if (count($parts) === 2) {
+                    $source = trim($parts[0]); $remark = trim($parts[1]);
+                    if ($source !== '' && $remark !== '' && isset($playerRemarks[$source])) $playerRemarks[$source] = $remark;
+                }
+            }
+            ksort($playerRemarks);
+        } catch (\Exception $e) {
+            \think\Log::record('apptvhome api player scan: '.$e->getMessage(), 'error');
+        }
         $cacheKey = 'apptvhome_v2_' . md5(json_encode(array($level, $slideLimit, $categoryLimit, isset($cfg['category_ids']) ? $cfg['category_ids'] : '', $playerRemarks)));
 
         if ($cacheSeconds > 0) {
