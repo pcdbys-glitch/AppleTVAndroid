@@ -24,7 +24,7 @@ return array (
   3 => array (
     'name' => 'category_ids',
     'title' => '首页显示分类ID',
-    'type' => 'textarea',
+    'type' => 'text',
     'value' => '',
     'tip' => '留空表示自动显示全部启用的一级分类；如需指定，填写分类ID，英文逗号分隔。',
   ),
