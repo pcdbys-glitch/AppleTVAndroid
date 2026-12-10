@@ -208,6 +208,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         "downloads" -> ModernDownloads(onBack = { profilePage = "main" }) { episode ->
                             episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true
                         }
+                        "announcements" -> ModernAnnouncementsPage(onBack = { profilePage = "main" })
                         "settings" -> ModernProfileSettings(
                             onBack = { profilePage = "main" },
                             onLogout = {
@@ -220,7 +221,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             onPlay = { episode, offline -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline },
                             onHistory = { profilePage = "history" },
                             onDownloads = { profilePage = "downloads" },
-                            onSettings = { profilePage = "settings" }
+                            onSettings = { profilePage = "settings" },
+                            onAnnouncements = { profilePage = "announcements" }
                         )
                     }
                 }
@@ -1263,7 +1265,8 @@ private fun ModernProfile(
     onPlay: (PlayEpisode, Boolean) -> Unit,
     onHistory: () -> Unit,
     onDownloads: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    onAnnouncements: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
@@ -1357,6 +1360,14 @@ private fun ModernProfile(
             IconButton(onClick = onSettings, modifier = Modifier.size(54.dp)) {
                 Icon(Icons.Default.AccountCircle, "个人信息设置", tint = ModernAccent, modifier = Modifier.size(42.dp))
             }
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
+            .clickable(onClick = onAnnouncements).padding(horizontal = 15.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Campaign, null, tint = ModernAccent)
+            Spacer(Modifier.width(10.dp))
+            Text("公告中心", color = Color(0xFF20242B), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
         }
         if (user.isNotBlank()) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ModernCard)
@@ -1699,6 +1710,57 @@ private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
             }
         }
     }
+}
+
+
+@Composable
+private fun ModernAnnouncementsPage(onBack: () -> Unit) {
+    var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<CmsAnnouncement?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { CmsClient.api.announcements() }.onSuccess {
+            if (it.code == 1) notices = it.data else error = it.msg ?: "公告读取失败"
+        }.onFailure { error = it.message ?: "网络请求失败" }
+        loading = false
+    }
+    Column(Modifier.fillMaxSize().background(ModernBg)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF20242B)) }
+            Text("公告中心", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        }
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
+            notices.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(error.ifBlank { "暂无公告" }, color = ModernMuted)
+            }
+            else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(notices, key = { it.id }) { notice ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White)
+                        .clickable { selected = notice }.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(when (notice.type) { "important" -> "重要"; "maintenance" -> "维护"; "activity" -> "活动"; else -> "公告" },
+                                color = ModernAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(notice.createdAt * 1000L)),
+                                color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(notice.title, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                        Text(notice.content, color = ModernMuted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+    if (selected != null) AlertDialog(
+        onDismissRequest = { selected = null },
+        title = { Text(selected?.title.orEmpty(), color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+        text = { Text(selected?.content.orEmpty(), color = Color(0xFF303846)) },
+        confirmButton = { TextButton(onClick = { selected = null }) { Text("我知道了", color = ModernAccent) } },
+        containerColor = Color.White
+    )
 }
 
 @Composable
