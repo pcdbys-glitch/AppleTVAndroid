@@ -283,7 +283,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
             if (group.isNotEmpty()) item {
                 ModernSection(cat.typeName, "为你挑选", { onCategory(cat) })
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(group.take(12), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
+                    items(group.take(state.categoryLimit), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
                 }
             }
         }
