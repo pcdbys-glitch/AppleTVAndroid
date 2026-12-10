@@ -17,7 +17,7 @@ class Api extends Controller
         $cacheSeconds = isset($cfg['cache_seconds']) ? max(0, min(86400, intval($cfg['cache_seconds']))) : 600;
         $playerRemarks = array();
         $rawRemarks = isset($cfg['player_remarks']) ? (string)$cfg['player_remarks'] : '';
-        foreach (preg_split('/\\r\\n|\\r|\\n/', $rawRemarks) as $line) {
+        foreach (preg_split('/\r\n|\r|\n/', $rawRemarks) as $line) {
             $parts = explode('=', $line, 2);
             $key = isset($parts[0]) ? trim($parts[0]) : '';
             $remark = isset($parts[1]) ? trim($parts[1]) : '';
