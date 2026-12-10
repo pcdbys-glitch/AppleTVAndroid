@@ -65,10 +65,13 @@ private fun newestOnly(items: List<Movie>): List<Movie> {
     val years = items.mapNotNull { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() }
     if (years.isEmpty()) return items
     val newest = years.maxOrNull() ?: return items
-    return items.filter { movie ->
+    // Keep records with missing/invalid year; otherwise one dated item can hide
+    // hundreds of valid records whose CMS year field is blank.
+    val filtered = items.filter { movie ->
         val year = movie.vodYear?.filter(Char::isDigit)?.toIntOrNull()
-        year != null && year >= newest - 3
+        year == null || year >= newest - 3
     }.sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+    return filtered.ifEmpty { items }
 }
 
 private fun posterUrl(raw: String?): String? {
