@@ -94,13 +94,13 @@ object CmsClient {
 
     fun cachedHome(): HomeState? = runCatching {
         val raw = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)?.getString(CACHE_KEY, null)
-        if (raw.isNullOrBlank()) null else gson.fromJson(raw, HomeState::class.java)
+        if (raw.isNullOrBlank()) null else gson.fromJson(raw, HomeState::class.java).copy(loading = false, loadingCategoryIds = emptySet(), categoryErrors = emptyMap())
     }.getOrNull()
 
     fun saveHomeCache(state: HomeState) {
         runCatching {
             appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)?.edit()
-                ?.putString(CACHE_KEY, gson.toJson(state.copy(loading = false, error = null)))?.apply()
+                ?.putString(CACHE_KEY, gson.toJson(state.copy(loading = false, error = null, loadingCategoryIds = emptySet(), categoryErrors = emptyMap())))?.apply()
         }
     }
 
