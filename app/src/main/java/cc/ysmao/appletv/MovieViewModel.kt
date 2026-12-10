@@ -32,6 +32,7 @@ class MovieViewModel : ViewModel() {
             else _state.value = _state.value.copy(loading = true, error = null)
             try {
                 val first = CmsClient.api.list(page = 1, pageSize = 100)
+                if (first.code != 1) throw IllegalStateException("首页接口异常：" + (first.msg ?: "code=" + first.code))
                 val rootCategories = first.categories.filter { it.typePid == 0 }
                     .ifEmpty { first.categories }
                 // Load every root branch, including nested subcategories such as short dramas.
@@ -101,11 +102,12 @@ class MovieViewModel : ViewModel() {
             typeIds.toList().map { id ->
                 async {
                     val firstPage = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
+                    if (firstPage.code != 1) throw IllegalStateException("分类接口异常：" + (firstPage.msg ?: "code=" + firstPage.code))
                     val all = firstPage.list.toMutableList()
                     val lastPage = firstPage.pagecount.coerceIn(1, 30)
                     for (page in 2..lastPage) {
                         val next = CmsClient.api.category(typeId = id, page = page, pageSize = 100)
-                        if (next.list.isEmpty()) break
+                        if (next.code != 1 || next.list.isEmpty()) break
                         all.addAll(next.list)
                     }
                     all
@@ -116,7 +118,11 @@ class MovieViewModel : ViewModel() {
 
     fun search(keyword: String) {
         if (keyword.isBlank()) return
-        request { CmsClient.api.search(keyword = keyword.trim()).list }
+        request {
+            val response = CmsClient.api.search(keyword = keyword.trim())
+            if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
+            response.list
+        }
     }
 
     fun loadDetail(id: Int, name: String) {
