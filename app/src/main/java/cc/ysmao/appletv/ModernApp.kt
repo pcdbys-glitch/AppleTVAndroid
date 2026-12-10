@@ -206,6 +206,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
+    val topCategories = categories.filter { it.typePid == 0 }.ifEmpty { categories }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
@@ -245,7 +246,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         item {
             ModernSection("内容分类", "按类型探索")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(categories) { item ->
+                items(topCategories) { item ->
                     Column(Modifier.width(112.dp).height(84.dp).clip(RoundedCornerShape(15.dp))
                         .background(ModernRaised).clickable { onCategory(item) }.padding(12.dp),
                         verticalArrangement = Arrangement.SpaceBetween) {
@@ -271,8 +272,10 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                 items(newestOnly(state.movies).take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
         }
-        categories.take(8).forEach { cat ->
-            val group = newestOnly(state.categoryMovies[cat.typeId].orEmpty())
+        topCategories.take(8).forEach { cat ->
+            val childIds = categories.filter { it.typePid == cat.typeId }.map { it.typeId }.toSet() + cat.typeId
+            val cachedGroup = state.categoryMovies[cat.typeId].orEmpty()
+            val group = newestOnly(cachedGroup.ifEmpty { state.movies.filter { it.typeId in childIds } })
             if (group.isNotEmpty()) item {
                 ModernSection(cat.typeName, "为你挑选", { onCategory(cat) })
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
