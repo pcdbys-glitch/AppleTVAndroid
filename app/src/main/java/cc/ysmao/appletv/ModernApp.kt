@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -52,6 +53,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 private val ModernBg = Color(0xFFF6F7F9)
 private val ModernCard = Color(0xFFFFFFFF)
@@ -131,7 +133,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     0 -> ModernHome(vm, { movie = it }) { category = it; vm.loadCategory(it.typeId); tab = 1 }
                     1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
-                    2 -> ModernSearch(vm, state.movies) { movie = it }
+                    2 -> ModernSearch(vm, state.searchMovies) { movie = it }
                     3 -> ModernDownloads { episode -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
                     else -> ModernProfile()
                 }
@@ -450,6 +452,8 @@ private fun ModernPlayer(
     var duration by remember { mutableLongStateOf(1L) }
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(false) }
+    var gestureSeeking by remember { mutableStateOf(false) }
+    var gestureOffsetMs by remember { mutableLongStateOf(0L) }
     val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
     val player = remember(episodes, offlineOnly) {
@@ -517,11 +521,53 @@ private fun ModernPlayer(
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 }
             },
-            modifier = Modifier.fillMaxSize().pointerInput(controlsVisible) {
-                detectTapGestures(onTap = { controlsVisible = !controlsVisible })
-            },
+            modifier = Modifier.fillMaxSize()
+                .pointerInput(controlsVisible) {
+                    detectTapGestures(onTap = { controlsVisible = !controlsVisible })
+                }
+                .pointerInput(duration, position) {
+                    var accumulated = 0L
+                    detectDragGestures(
+                        onDragStart = { accumulated = 0L; gestureOffsetMs = 0L; gestureSeeking = true },
+                        onDrag = { change, dragAmount ->
+                            if (abs(dragAmount.x) > abs(dragAmount.y)) {
+                                accumulated += (dragAmount.x * 80f).toLong()
+                                gestureOffsetMs = accumulated
+                                change.consume()
+                            }
+                        },
+                        onDragEnd = {
+                            if (accumulated != 0L) {
+                                player.seekTo((player.currentPosition + accumulated).coerceIn(0L, duration.coerceAtLeast(1L)))
+                                controlsVisible = true
+                            }
+                            gestureSeeking = false
+                            gestureOffsetMs = 0L
+                        },
+                        onDragCancel = { gestureSeeking = false; gestureOffsetMs = 0L }
+                    )
+                },
             onRelease = { it.player = null }
         )
+
+        if (gestureSeeking) {
+            Row(
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xCC111820)).padding(horizontal = 22.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    if (gestureOffsetMs >= 0) Icons.Default.FastForward else Icons.Default.FastRewind,
+                    contentDescription = null, tint = Color.White
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    (if (gestureOffsetMs >= 0) "快进 " else "后退 ") +
+                        "${(abs(gestureOffsetMs) / 1000L)} 秒",
+                    color = Color.White, fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
 
         if (controlsVisible) {
             // ArtPlayer-inspired layered controls: restrained gradients, clear hierarchy and icon actions.
