@@ -36,14 +36,13 @@ class MovieViewModel : ViewModel() {
                 val rootCategories = first.categories.filter { it.typePid == 0 }
                     .ifEmpty { first.categories }
                 // Load every root branch, including nested subcategories such as short dramas.
-                val categoryData = coroutineScope {
-                    rootCategories.map { category ->
-                        async {
-                            category.typeId to runCatching {
-                                fetchCategoryTree(category.typeId, first.categories)
-                            }.getOrDefault(emptyList())
-                        }
-                    }.awaitAll().toMap()
+                // Avoid firing hundreds of category/page requests at once; many AppleCMS
+                // hosts rate-limit bursts and then every screen appears empty.
+                val categoryData = linkedMapOf<Int, List<Movie>>()
+                for (category in rootCategories) {
+                    categoryData[category.typeId] = runCatching {
+                        fetchCategoryTree(category.typeId, first.categories)
+                    }.getOrDefault(emptyList())
                 }
                 val latest = (first.list + categoryData.values.flatten()).distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
@@ -98,22 +97,23 @@ class MovieViewModel : ViewModel() {
             if (!typeIds.add(current)) continue
             childrenByParent[current].orEmpty().forEach { child -> pending.add(child.typeId) }
         }
-        return coroutineScope {
-            typeIds.toList().map { id ->
-                async {
-                    val firstPage = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
-                    if (firstPage.code != 1) throw IllegalStateException("分类接口异常：" + (firstPage.msg ?: "code=" + firstPage.code))
-                    val all = firstPage.list.toMutableList()
-                    val lastPage = firstPage.pagecount.coerceIn(1, 30)
-                    for (page in 2..lastPage) {
-                        val next = CmsClient.api.category(typeId = id, page = page, pageSize = 100)
-                        if (next.code != 1 || next.list.isEmpty()) break
-                        all.addAll(next.list)
-                    }
-                    all
+        val result = mutableListOf<Movie>()
+        for (id in typeIds) {
+            try {
+                val firstPage = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
+                if (firstPage.code != 1) continue
+                result.addAll(firstPage.list)
+                val lastPage = firstPage.pagecount.coerceIn(1, 30)
+                for (page in 2..lastPage) {
+                    val next = CmsClient.api.category(typeId = id, page = page, pageSize = 100)
+                    if (next.code != 1 || next.list.isEmpty()) break
+                    result.addAll(next.list)
                 }
-            }.awaitAll().flatten().distinctBy { it.vodId }
+            } catch (_: Exception) {
+                // Keep the records already loaded from other categories.
+            }
         }
+        return result.distinctBy { it.vodId }
     }
 
     fun search(keyword: String) {
