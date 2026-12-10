@@ -98,6 +98,28 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var offlinePlayback by remember { mutableStateOf(false) }
     var profilePage by remember { mutableStateOf("main") }
     var splashVisible by remember { mutableStateOf(true) }
+    var permissionMessage by remember { mutableStateOf("") }
+    val permissionScope = rememberCoroutineScope()
+    suspend fun checkFeaturePermission(feature: String): Boolean {
+        val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
+        val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
+        val isMember = member?.isVip == true
+        val isExperience = member?.memberType == "experience"
+        return when (feature) {
+            "play" -> when {
+                isMember && isExperience -> cfg?.allowExperiencePlay != 0
+                isMember -> true
+                else -> cfg?.allowNonmemberPlay != 0
+            }
+            "download" -> when {
+                isMember && isExperience -> cfg?.allowExperienceDownload != 0
+                isMember -> true
+                else -> cfg?.allowNonmemberDownload != 0
+            }
+            "cast" -> if (isMember) true else cfg?.allowNonmemberCast != 0
+            else -> true
+        }
+    }
     val state by vm.state.collectAsState()
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
     LaunchedEffect(Unit) {
@@ -125,7 +147,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             episodes = episodes,
             initialIndex = episodeIndex,
             onBack = { episodes = emptyList(); offlinePlayback = false },
-            onDownload = { OfflineDownloads.enqueue(context, it) },
+            onDownload = { episode ->
+                permissionScope.launch {
+                    if (checkFeaturePermission("download")) OfflineDownloads.enqueue(context, episode)
+                    else permissionMessage = "下载功能当前仅对会员开放。"
+                }
+            },
             offlineOnly = offlinePlayback
         )
         movie != null -> ModernDetail(
@@ -133,11 +160,20 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             vm = vm,
             onBack = { movie = null },
             onPlay = { list, index ->
-                episodes = list
-                episodeIndex = index
-                offlinePlayback = false
+                permissionScope.launch {
+                    if (checkFeaturePermission("play")) {
+                        episodes = list
+                        episodeIndex = index
+                        offlinePlayback = false
+                    } else permissionMessage = "在线播放仅对会员开放，请前往会员中心兑换体验卡或 VIP 卡。"
+                }
             },
-            onDownload = { OfflineDownloads.enqueue(context, it) },
+            onDownload = { episode ->
+                permissionScope.launch {
+                    if (checkFeaturePermission("download")) OfflineDownloads.enqueue(context, episode)
+                    else permissionMessage = "下载功能当前仅对会员开放。"
+                }
+            },
             onLogin = { movie = null; tab = 4 }
         )
         else -> Scaffold(
@@ -190,6 +226,16 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 }
             }
         }
+    }
+    if (permissionMessage.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { permissionMessage = "" },
+            title = { Text("会员权限提示", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+            text = { Text(permissionMessage, color = Color(0xFF303846)) },
+            confirmButton = { TextButton(onClick = { permissionMessage = ""; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
+            dismissButton = { TextButton(onClick = { permissionMessage = "" }) { Text("稍后", color = ModernMuted) } },
+            containerColor = Color.White
+        )
     }
     if (splashVisible) {
         Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
