@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -209,16 +210,18 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
     val topCategories = categories.filter { it.typePid == 0 }.ifEmpty { categories }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)) {
+    PullToRefreshBox(
+        isRefreshing = state.loading,
+        onRefresh = { vm.loadHome() },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("APPLE TV", color = Color(0xFF20242B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
                     Text("好内容，随时看", color = ModernMuted)
-                }
-                IconButton(onClick = { vm.loadHome() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新首页", tint = ModernAccent)
                 }
                 IconButton(onClick = onSearch) {
                     Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent)
@@ -291,6 +294,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         if (state.error != null && state.movies.isEmpty()) item {
             Text("加载失败，点击重试", color = ModernAccent, modifier = Modifier.clickable { vm.loadHome() }.padding(20.dp))
         }
+        }
     }
 }
 
@@ -355,21 +359,82 @@ private fun ModernCategories(
 @Composable
 private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movie) -> Unit) {
     val state by vm.state.collectAsState()
+    val context = LocalContext.current
+    val historyPrefs = remember(context) { context.getSharedPreferences("search_history", Context.MODE_PRIVATE) }
     var query by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize()) {
-        Text("搜索影片", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            placeholder = { Text("输入片名或关键词") }, singleLine = true,
-            trailingIcon = { IconButton(onClick = { vm.search(query) }) { Icon(Icons.Default.Search, null, tint = ModernAccent) } })
-        if (state.loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
-        else if (state.error != null) Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("搜索失败：" + state.error.orEmpty(), color = ModernMuted)
-            TextButton(onClick = { vm.search(query) }) { Text("重试", color = ModernAccent) }
+    var history by remember {
+        mutableStateOf(historyPrefs.getString("items", "").orEmpty().split("\n").filter { it.isNotBlank() }.take(10))
+    }
+    fun submitSearch(value: String) {
+        val keyword = value.trim()
+        if (keyword.isBlank()) return
+        query = keyword
+        history = (listOf(keyword) + history.filterNot { it.equals(keyword, true) }).take(10)
+        historyPrefs.edit().putString("items", history.joinToString("\n")).apply()
+        vm.search(keyword)
+    }
+    Column(Modifier.fillMaxSize().background(ModernBg)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("搜索", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(5.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("搜索电影、电视剧或关键词", color = Color(0xFF8993A2)) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
+                        focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
+                        cursorColor = ModernAccent, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
+                    )
+                )
+                IconButton(onClick = { submitSearch(query) }) {
+                    Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent,
+                        modifier = Modifier.size(26.dp))
+                }
+            }
+            if (history.isNotEmpty() && movies.isEmpty() && !state.loading) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("最近搜索", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = {
+                        history = emptyList()
+                        historyPrefs.edit().remove("items").apply()
+                    }) { Text("清空", color = ModernMuted) }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(history) { item ->
+                        SuggestionChip(onClick = { submitSearch(item) },
+                            label = { Text(item, color = Color(0xFF303844)) })
+                    }
+                }
+            }
         }
-        else LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            gridItems(movies, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
+        when {
+            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = ModernAccent)
+            }
+            state.error != null -> Column(Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("搜索暂时失败", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                Text(state.error.orEmpty(), color = ModernMuted)
+                TextButton(onClick = { submitSearch(query) }) { Text("重新搜索", color = ModernAccent) }
+            }
+            movies.isNotEmpty() -> {
+                Text("找到 ${movies.size} 部影片", color = Color(0xFF303844),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+                LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    gridItems(movies, key = { it.vodId }) { ModernPoster(it, 150) { onMovie(it) } }
+                }
+            }
+            query.isNotBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("没有找到相关影片，试试其他关键词", color = Color(0xFF687383))
+            }
         }
     }
 }
