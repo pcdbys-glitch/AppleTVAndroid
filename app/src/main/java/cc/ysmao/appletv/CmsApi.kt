@@ -149,6 +149,13 @@ interface CmsApi {
         @Field("device_name") deviceName: String
     ): Response<CmsUserResponse>
 
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/bindDevice")
+    suspend fun bindDevice(
+        @Field("device_key") deviceKey: String,
+        @Field("device_name") deviceName: String
+    ): Response<CmsUserResponse>
+
     @GET("api.php/provide/vod/")
     suspend fun list(@Query("ac") action: String = "detail", @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
     @GET("api.php/provide/vod/")
