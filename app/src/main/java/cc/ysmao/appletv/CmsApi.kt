@@ -89,7 +89,8 @@ data class AppConfigData(
     @SerializedName("allow_experience_download") val allowExperienceDownload: Int = 0,
     @SerializedName("cms_email_registration") val cmsEmailRegistration: Int = 0,
     @SerializedName("cms_phone_registration") val cmsPhoneRegistration: Int = 0,
-    @SerializedName("cms_registration_open") val cmsRegistrationOpen: Int = 1
+    @SerializedName("cms_registration_open") val cmsRegistrationOpen: Int = 1,
+    @SerializedName("cms_user_status") val cmsUserStatus: Int = 1
 )
 data class AppConfigResponse(val code: Int = 0, val msg: String? = null, val data: AppConfigData? = null)
 data class MemberInfoData(
