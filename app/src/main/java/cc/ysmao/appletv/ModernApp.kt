@@ -484,10 +484,10 @@ private fun ModernPlayer(
     val current = episodes[index]
     LaunchedEffect(current.url) {
         val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
-        val record = current.name.replace("\\t", " ") + "\\t" + current.url + "\\t" + System.currentTimeMillis()
+        val record = current.name.replace("\t", " ") + "\t" + current.url + "\t" + System.currentTimeMillis()
         val previous = history.getString("items", "").orEmpty().lineSequence()
-            .filter { it.isNotBlank() && !it.contains("\\t" + current.url + "\\t") }.toList()
-        history.edit().putString("items", (listOf(record) + previous).take(20).joinToString("\\n"))
+            .filter { it.isNotBlank() && !it.contains("\t" + current.url + "\t") }.toList()
+        history.edit().putString("items", (listOf(record) + previous).take(20).joinToString("\n"))
             .putString("name", current.name).putString("url", current.url).apply()
     }
     val player = remember(episodes, offlineOnly) {
