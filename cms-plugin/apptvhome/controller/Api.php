@@ -213,4 +213,37 @@ class Api extends Controller
         return json(array('code'=>1,'msg'=>'ok','data'=>$rows ?: array()));
     }
 
+
+    public function announcements()
+    {
+        Schema::ensure();
+        $audience = 'nonmember';
+        $check = model('User')->checkLogin();
+        if (is_array($check) && intval($check['code']) === 1) {
+            $info = $check['info'];
+            $meta = Db::name('apptvhome_member')->where('user_id',intval($info['user_id']))->find();
+            $end = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
+            $groups = array_map('intval',explode(',',(string)(isset($info['group_id']) ? $info['group_id'] : '1')));
+            $groupId = empty($groups) ? 1 : max($groups);
+            if ($end > time() && $groupId > 2) {
+                $audience = ($meta && $meta['member_type'] === 'experience') ? 'experience' : 'vip';
+            }
+        }
+        $now = time();
+        $rows = Db::name('apptvhome_notice')->where('status',1)->order('is_top desc,id desc')->limit(100)->select();
+        $items = array();
+        foreach ($rows ?: array() as $row) {
+            if (intval($row['start_at']) > 0 && intval($row['start_at']) > $now) continue;
+            if (intval($row['end_at']) > 0 && intval($row['end_at']) < $now) continue;
+            $target = isset($row['audience']) ? $row['audience'] : 'all';
+            if ($target !== 'all' && $target !== $audience) continue;
+            $items[] = array(
+                'id'=>intval($row['id']),'title'=>(string)$row['title'],'content'=>(string)$row['content'],
+                'type'=>(string)$row['notice_type'],'is_top'=>intval($row['is_top']),
+                'created_at'=>intval($row['created_at'])
+            );
+        }
+        return json(array('code'=>1,'msg'=>'ok','data'=>$items));
+    }
+
 }
