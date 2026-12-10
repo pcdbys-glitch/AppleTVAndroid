@@ -119,10 +119,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             containerColor = ModernBg,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    val labels = listOf("首页", "分类", "搜索", "下载", "我的")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.Explore, Icons.Default.Search, Icons.Default.Download, Icons.Default.Person)
+                    val destinations = listOf(0, 1, 4)
+                    val labels = listOf("首页", "分类", "我的")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Explore, Icons.Default.Person)
                     labels.forEachIndexed { index, label ->
-                        NavigationBarItem(selected = tab == index, onClick = { tab = index; category = null },
+                        val destination = destinations[index]
+                        NavigationBarItem(selected = tab == destination, onClick = { tab = destination; category = null },
                             icon = { Icon(icons[index], contentDescription = label) }, label = { Text(label) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = ModernAccent,
                                 selectedTextColor = ModernAccent, indicatorColor = ModernRaised,
@@ -133,7 +135,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
-                    0 -> ModernHome(vm, { movie = it }) { category = it; vm.loadCategory(it.typeId); tab = 1 }
+                    0 -> ModernHome(vm, { movie = it }, { category = it; vm.loadCategory(it.typeId); tab = 1 }, { tab = 2 })
                     1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies) { movie = it }
@@ -174,7 +176,7 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 }
 
 @Composable
-private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit) {
+private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit) {
     val state by vm.state.collectAsState()
     LaunchedEffect(Unit) { if (state.movies.isEmpty()) vm.loadHome() }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
@@ -187,6 +189,9 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                 Column(Modifier.weight(1f)) {
                     Text("APPLE TV", color = Color(0xFF20242B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
                     Text("好内容，随时看", color = ModernMuted)
+                }
+                IconButton(onClick = onSearch) {
+                    Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent)
                 }
             }
         }
