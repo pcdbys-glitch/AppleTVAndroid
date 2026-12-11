@@ -566,15 +566,6 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("按类型发现", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge)
-                    Text("找到你喜欢的内容", color = ModernMuted, style = MaterialTheme.typography.labelMedium)
-                }
-                Text("全部分类  ›", color = ModernAccent, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { topCategories.firstOrNull()?.let(onCategory) })
-            }
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(topCategories.take(8)) { item ->
                     val categoryIcon = when {
@@ -1021,6 +1012,16 @@ private fun ModernPlaybackPage(
     var selectedIndex by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
     var fullScreen by remember { mutableStateOf(false) }
     val current = episodes[selectedIndex.coerceIn(0, episodes.lastIndex)]
+    // Keep one ExoPlayer instance alive while the playback page moves between
+    // embedded and landscape layouts.
+    val player = remember(episodes, offlineOnly) {
+        ExoPlayer.Builder(context.applicationContext)
+            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly))
+            .build()
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
 
     BackHandler(fullScreen) { fullScreen = false }
     DisposableEffect(activity, fullScreen) {
@@ -1033,7 +1034,7 @@ private fun ModernPlaybackPage(
     if (fullScreen) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             ModernPlayer(
-                episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex,
+                episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                 onEpisodeSelected = { selectedIndex = it }, onBack = { fullScreen = false },
                 onDownload = onDownload, offlineOnly = offlineOnly,
                 permissionGranted = permissionGranted, embedded = false,
@@ -1066,7 +1067,7 @@ private fun ModernPlaybackPage(
                 item {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                         ModernPlayer(
-                            episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex,
+                            episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                             onEpisodeSelected = { selectedIndex = it }, onBack = onBack,
                             onDownload = onDownload, offlineOnly = offlineOnly,
                             permissionGranted = permissionGranted, embedded = true,
@@ -1144,6 +1145,7 @@ private fun ModernPlaybackPage(
 private fun ModernPlayer(
     episodes: List<PlayEpisode>,
     initialIndex: Int,
+    player: ExoPlayer,
     onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit,
     offlineOnly: Boolean = false,
@@ -1193,16 +1195,13 @@ private fun ModernPlayer(
         history.edit().putString("items", (listOf(record) + previous).take(30).joinToString("\n"))
             .putString("name", current.name).putString("url", current.url).apply()
     }
-    val player = remember(episodes, offlineOnly) {
-        ExoPlayer.Builder(context.applicationContext)
-            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly))
-            .build()
-    }
-
     LaunchedEffect(current.url, player, permissionGranted) {
         playbackError = ""
-        player.setMediaItem(MediaItem.fromUri(current.url))
-        player.prepare()
+        val loadedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (loadedUri != current.url) {
+            player.setMediaItem(MediaItem.fromUri(current.url))
+            player.prepare()
+        }
         player.setPlaybackSpeed(speed)
         player.playWhenReady = permissionGranted == true
         val savedPosition = progressPrefs.getLong("progress_" + current.url, 0L)
@@ -1244,7 +1243,6 @@ private fun ModernPlayer(
     }
 
     DisposableEffect(activity, player) {
-        val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
@@ -1261,8 +1259,6 @@ private fun ModernPlayer(
             if (lastPosition > 0L && totalDuration > 0L && lastPosition < totalDuration - 30_000L) {
                 progressPrefs.edit().putLong("progress_" + current.url, lastPosition).apply()
             }
-            player.release()
-            activity?.requestedOrientation = oldOrientation
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
@@ -1478,11 +1474,11 @@ private fun ModernPlayer(
                             Icon(
                                 if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
                                 contentDescription = if (embedded) "进入全屏" else "退出全屏",
-                                tint = Color(0xFF303844)
+                                tint = Color.White
                             )
                         }
                         IconButton(onClick = { chooseEpisode = true }) {
-                            Icon(Icons.Default.PlaylistPlay, contentDescription = "选集", tint = Color(0xFF303844))
+                            Icon(Icons.Default.PlaylistPlay, contentDescription = "选集", tint = Color.White)
                         }
                     }
                 }
