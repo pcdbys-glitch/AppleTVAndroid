@@ -284,15 +284,30 @@ object CmsClient {
             if (apiInstance != null) return
             val prefs = context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
             val cookieJar = object : CookieJar {
-                override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                    prefs.edit().putString("cookies", cookies.joinToString("\n") { it.toString() }).apply()
-                }
-                override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                private val lock = Any()
+                private fun readCookies(): MutableList<Cookie> {
                     val raw = prefs.getString("cookies", "").orEmpty()
-                    if (raw.isBlank()) return emptyList()
+                    if (raw.isBlank()) return mutableListOf()
                     val builder = Headers.Builder()
                     raw.lineSequence().filter { it.isNotBlank() }.forEach { builder.add("Set-Cookie", it) }
-                    return Cookie.parseAll(url, builder.build())
+                    return Cookie.parseAll(HttpUrl.get(BASE_URL), builder.build()).filterNot { it.expiresAt <= System.currentTimeMillis() }.toMutableList()
+                }
+                override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                    if (cookies.isEmpty()) return
+                    synchronized(lock) {
+                        val merged = readCookies()
+                        cookies.forEach { incoming ->
+                            merged.removeAll { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
+                            if (incoming.expiresAt > System.currentTimeMillis()) merged.add(incoming)
+                        }
+                        prefs.edit().putString("cookies", merged.joinToString("\n") { it.toString() }).apply()
+                    }
+                }
+                override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                    synchronized(lock) {
+                        val valid = readCookies().filter { it.matches(url) }
+                        return valid
+                    }
                 }
             }
             val client = OkHttpClient.Builder().cookieJar(cookieJar)
