@@ -133,4 +133,25 @@ return array (
     'value' => 2,
     'tip' => '每个会员账号默认可绑定设备数；0表示不限，单个账号可在会员管理中单独设置覆盖。',
   ),
+  19 => array (
+    'name' => 'registration_email_enabled',
+    'title' => '允许邮箱注册',
+    'type' => 'number',
+    'value' => 1,
+    'tip' => '1开启，0关闭；使用AppleCMS后台已配置的邮件服务。',
+  ),
+  20 => array (
+    'name' => 'registration_username_enabled',
+    'title' => '允许原账号注册',
+    'type' => 'number',
+    'value' => 0,
+    'tip' => '1开启，0关闭；默认关闭，避免与邮箱注册入口混淆。',
+  ),
+  21 => array (
+    'name' => 'email_send_interval',
+    'title' => '邮箱验证码发送间隔（秒）',
+    'type' => 'number',
+    'value' => 60,
+    'tip' => 'APP端发送按钮冷却时间，建议60秒；CMS原生邮件发送安全限制仍然生效。',
+  ),
 );
