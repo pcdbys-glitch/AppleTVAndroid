@@ -91,6 +91,7 @@ jobs:
           cd ..
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
             cp app/build/outputs/apk/release/app-release.apk AppleTV.apk
+            sha256sum AppleTV.apk AppleTV-AppleCMS-Homepage-Plugin.zip > SHA256SUMS.txt
           fi
 
       - name: Upload AppleCMS homepage plugin
@@ -112,5 +113,6 @@ jobs:
           files: |
             AppleTV.apk
             AppleTV-AppleCMS-Homepage-Plugin.zip
+            SHA256SUMS.txt
 
 # Re-run signing verification after repository secret setup.
