@@ -1188,7 +1188,9 @@ private fun ModernPlayer(
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
     var dlnaMessage by remember { mutableStateOf("") }
-    var speed by remember { mutableFloatStateOf(1f) }
+    var speed by remember(context) {
+        mutableFloatStateOf(context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).getFloat("speed", 1f))
+    }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(1L) }
     var controlsVisible by remember { mutableStateOf(true) }
@@ -1216,21 +1218,22 @@ private fun ModernPlayer(
         playbackError = ""
         val loadedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
         val sameMediaAlreadyLoaded = loadedUri == current.url
+        player.setPlaybackSpeed(speed)
         if (!sameMediaAlreadyLoaded) {
             player.setMediaItem(MediaItem.fromUri(current.url))
             player.prepare()
-        }
-        player.setPlaybackSpeed(speed)
-        player.playWhenReady = permissionGranted == true
-        val savedPosition = if (sameMediaAlreadyLoaded) 0L
-            else progressPrefs.getLong("progress_" + current.url, 0L)
-        pendingResumePosition = if (savedPosition > 15_000L) savedPosition else 0L
-        if (pendingResumePosition > 0L && !offlineOnly && permissionGranted == true) {
-            player.playWhenReady = false
-            player.seekTo(pendingResumePosition)
-            showResumeDialog = true
+            val savedPosition = progressPrefs.getLong("progress_" + current.url, 0L)
+            pendingResumePosition = if (savedPosition > 15_000L) savedPosition else 0L
+            if (pendingResumePosition > 0L && !offlineOnly && permissionGranted == true) {
+                player.playWhenReady = false
+                player.seekTo(pendingResumePosition)
+                showResumeDialog = true
+            } else {
+                player.playWhenReady = permissionGranted == true
+                showResumeDialog = false
+            }
         } else {
-            player.playWhenReady = permissionGranted == true
+            pendingResumePosition = 0L
             showResumeDialog = false
         }
         controlsVisible = true
@@ -1541,7 +1544,11 @@ private fun ModernPlayer(
                         row.forEach { rate ->
                             val selected = rate == speed
                             Surface(
-                                modifier = Modifier.weight(1f).height(48.dp).clickable { speed = rate; speedDialog = false },
+                                modifier = Modifier.weight(1f).height(48.dp).clickable {
+                                    speed = rate
+                                    context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).edit().putFloat("speed", rate).apply()
+                                    speedDialog = false
+                                },
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8),
                                 border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
@@ -2625,18 +2632,7 @@ private fun ModernDetail(
                     }
                 }
             }
-            item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("剧情简介", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    val synopsis = data.vodContent.orEmpty().ifBlank { "暂无剧情简介" }
-                    Text(synopsis, color = ModernMuted, maxLines = if (synopsisExpanded) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    if (synopsis.length > 80) TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
-                        Text(if (synopsisExpanded) "收起简介" else "展开简介", color = ModernAccent)
-                    }
-                }
-            }
+
             if (sources.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
@@ -2686,6 +2682,18 @@ private fun ModernDetail(
                         if (eps.size > 15) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (expanded) "收起集数" else "查看全部 " + eps.size + " 集", color = ModernAccent)
                         }
+                    }
+                }
+            }
+            item {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("剧情简介", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    val synopsis = data.vodContent.orEmpty().ifBlank { "暂无剧情简介" }
+                    Text(synopsis, color = ModernMuted, maxLines = if (synopsisExpanded) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    if (synopsis.length > 80) TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
+                        Text(if (synopsisExpanded) "收起简介" else "展开简介", color = ModernAccent)
                     }
                 }
             } else {
