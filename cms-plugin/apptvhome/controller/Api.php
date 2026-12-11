@@ -267,6 +267,9 @@ class Api extends Controller
         $userCfg = isset($GLOBALS['config']['user']) && is_array($GLOBALS['config']['user']) ? $GLOBALS['config']['user'] : array();
         return json(array('code'=>1,'msg'=>'ok','data'=>array(
             'registration_enabled'=>isset($cfg['app_registration_enabled']) ? intval($cfg['app_registration_enabled']) : 1,
+            'registration_email_enabled'=>isset($cfg['registration_email_enabled']) ? intval($cfg['registration_email_enabled']) : 1,
+            'registration_username_enabled'=>isset($cfg['registration_username_enabled']) ? intval($cfg['registration_username_enabled']) : 0,
+            'email_send_interval'=>isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60,
             'registration_gift_enabled'=>isset($cfg['registration_gift_enabled']) ? intval($cfg['registration_gift_enabled']) : 0,
             'registration_gift_days'=>isset($cfg['registration_gift_days']) ? intval($cfg['registration_gift_days']) : 3,
             'registration_gift_type'=>isset($cfg['registration_gift_type']) ? (string)$cfg['registration_gift_type'] : 'experience',
