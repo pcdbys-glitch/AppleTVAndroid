@@ -148,7 +148,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     Box(Modifier.fillMaxSize()) {
     when {
-        episodes.isNotEmpty() -> ModernPlayer(
+        episodes.isNotEmpty() -> ModernPlaybackPage(
             episodes = episodes,
             initialIndex = episodeIndex,
             onBack = { episodes = emptyList(); offlinePlayback = false; playbackPermission = true },
@@ -835,8 +835,9 @@ private fun formatPlaybackTime(value: Long): String {
     return "%02d:%02d".format(total / 60L, total % 60L)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModernPlayer(
+private fun ModernPlaybackPage(
     episodes: List<PlayEpisode>,
     initialIndex: Int,
     onBack: () -> Unit,
@@ -847,14 +848,153 @@ private fun ModernPlayer(
     if (episodes.isEmpty()) return
     val context = LocalContext.current
     val activity = context as? android.app.Activity
+    var selectedIndex by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
+    var fullScreen by remember { mutableStateOf(false) }
+    val current = episodes[selectedIndex.coerceIn(0, episodes.lastIndex)]
+
+    BackHandler(fullScreen) { fullScreen = false }
+    DisposableEffect(activity, fullScreen) {
+        val previous = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (fullScreen) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose { activity?.requestedOrientation = previous }
+    }
+
+    if (fullScreen) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            ModernPlayer(
+                episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex,
+                onEpisodeSelected = { selectedIndex = it }, onBack = { fullScreen = false },
+                onDownload = onDownload, offlineOnly = offlineOnly,
+                permissionGranted = permissionGranted, embedded = false,
+                onToggleFullscreen = { fullScreen = false }
+            )
+        }
+    } else {
+        Scaffold(
+            containerColor = ModernBg,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(current.movieName.ifBlank { current.name }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (offlineOnly) "离线观看" else "正在播放 · " + current.name,
+                                style = MaterialTheme.typography.labelSmall, color = ModernMuted)
+                        }
+                    },
+                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") } },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White,
+                        titleContentColor = Color(0xFF20242B))
+                )
+            }
+        ) { padding ->
+            LazyColumn(
+                Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+                        ModernPlayer(
+                            episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex,
+                            onEpisodeSelected = { selectedIndex = it }, onBack = onBack,
+                            onDownload = onDownload, offlineOnly = offlineOnly,
+                            permissionGranted = permissionGranted, embedded = true,
+                            onToggleFullscreen = { fullScreen = true }
+                        )
+                    }
+                }
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(current.movieName.ifBlank { "正在播放" }, color = Color(0xFF20242B),
+                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                        Text("当前播放：" + current.name + "    ·    共 " + episodes.size + " 集",
+                            color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = { if (selectedIndex > 0) selectedIndex-- },
+                                enabled = selectedIndex > 0, modifier = Modifier.weight(1f)
+                            ) { Icon(Icons.Default.SkipPrevious, null); Spacer(Modifier.width(4.dp)); Text("上一集") }
+                            Button(
+                                onClick = { onDownload(current) },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)
+                            ) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(4.dp)); Text("下载本集") }
+                            OutlinedButton(
+                                onClick = { if (selectedIndex < episodes.lastIndex) selectedIndex++ },
+                                enabled = selectedIndex < episodes.lastIndex, modifier = Modifier.weight(1f)
+                            ) { Text("下一集"); Spacer(Modifier.width(4.dp)); Icon(Icons.Default.SkipNext, null) }
+                        }
+                        Text("倍速、投屏、全屏和选集等播放控制，可在视频画面控制栏中使用。",
+                            color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("选集", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.weight(1f))
+                        Text("共 " + episodes.size + " 集", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                items(episodes.chunked(4)) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { ep ->
+                            val idx = episodes.indexOf(ep)
+                            val active = idx == selectedIndex
+                            Surface(
+                                modifier = Modifier.weight(1f).height(46.dp).clickable { selectedIndex = idx },
+                                shape = RoundedCornerShape(11.dp),
+                                color = if (active) Color(0xFFEAF3FF) else Color.White,
+                                border = if (active) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(ep.name, color = if (active) ModernAccent else Color(0xFF303844),
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernPlayer(
+    episodes: List<PlayEpisode>,
+    initialIndex: Int,
+    onBack: () -> Unit,
+    onDownload: (PlayEpisode) -> Unit,
+    offlineOnly: Boolean = false,
+    permissionGranted: Boolean? = true,
+    selectedIndex: Int = initialIndex,
+    onEpisodeSelected: (Int) -> Unit = {},
+    embedded: Boolean = false,
+    onToggleFullscreen: () -> Unit = {}
+) {
+    if (episodes.isEmpty()) return
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
     val scope = rememberCoroutineScope()
-    var index by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
+    var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
     var chooseEpisode by remember { mutableStateOf(false) }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
     var speedDialog by remember { mutableStateOf(false) }
-    var orientationMode by remember { mutableStateOf("portrait") }
+    var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
+    var playbackError by remember { mutableStateOf("") }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
@@ -890,6 +1030,7 @@ private fun ModernPlayer(
     }
 
     LaunchedEffect(current.url, player, permissionGranted) {
+        playbackError = ""
         player.setMediaItem(MediaItem.fromUri(current.url))
         player.prepare()
         player.setPlaybackSpeed(speed)
@@ -916,6 +1057,7 @@ private fun ModernPlayer(
             }
         }
     }
+    LaunchedEffect(index) { onEpisodeSelected(index) }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(player) {
         while (true) {
@@ -934,11 +1076,12 @@ private fun ModernPlayer(
     DisposableEffect(activity, player) {
         val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val controller = activity?.window?.let { WindowInsetsControllerCompat(it, it.decorView) }
-        controller?.hide(WindowInsetsCompat.Type.systemBars())
-        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onPlaybackStateChanged(state: Int) { playbackState = state }
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.message ?: "视频加载失败，请重试或返回详情页更换线路。"
+            }
         }
         player.addListener(listener)
         onDispose {
@@ -950,7 +1093,6 @@ private fun ModernPlayer(
             }
             player.release()
             activity?.requestedOrientation = oldOrientation
-            controller?.show(WindowInsetsCompat.Type.systemBars())
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
@@ -1027,7 +1169,22 @@ private fun ModernPlayer(
             onRelease = { it.player = null }
         )
 
-        if (permissionGranted == null) {
+        if (playbackError.isNotBlank()) {
+            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp))
+                .background(Color(0xE6222933)).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.ErrorOutline, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                Text("视频加载失败", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(playbackError, color = Color(0xFFE3E8EF), style = MaterialTheme.typography.bodySmall,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                TextButton(onClick = {
+                    playbackError = ""
+                    player.prepare()
+                    player.playWhenReady = permissionGranted == true
+                }) { Text("重试", color = Color.White) }
+            }
+        } else if (permissionGranted == null) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD9222933)).padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1037,6 +1194,14 @@ private fun ModernPlayer(
         } else if (permissionGranted == false) {
             Text("当前账号暂无播放权限", Modifier.align(Alignment.Center)
                 .clip(RoundedCornerShape(14.dp)).background(Color(0xD9222933)).padding(18.dp), color = Color.White)
+        } else if (permissionGranted == true && playbackState != Player.STATE_READY && playbackState != Player.STATE_ENDED) {
+            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
+                .background(Color(0xC9222933)).padding(horizontal = 22.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(25.dp), color = Color.White, strokeWidth = 2.dp)
+                Text("正在加载视频…", color = Color.White, style = MaterialTheme.typography.bodySmall)
+            }
         }
         if (gestureSeeking || seekFeedbackVisible) {
             Row(
@@ -1138,14 +1303,11 @@ private fun ModernPlayer(
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
-                            orientationMode = if (orientationMode == "landscape") "portrait" else "landscape"
-                            activity?.requestedOrientation = if (orientationMode == "landscape")
-                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                            onToggleFullscreen()
                         }) {
                             Icon(
-                                if (orientationMode == "landscape") Icons.Default.StayCurrentLandscape else Icons.Default.StayCurrentPortrait,
-                                contentDescription = if (orientationMode == "landscape") "切换竖屏" else "切换横屏",
+                                if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+                                contentDescription = if (embedded) "进入全屏" else "退出全屏",
                                 tint = Color(0xFF303844)
                             )
                         }
@@ -1247,6 +1409,7 @@ private fun ModernPlayer(
                                 Surface(
                                     modifier = Modifier.weight(1f).height(44.dp).clickable {
                                         index = episodeIndex
+                                        onEpisodeSelected(episodeIndex)
                                         chooseEpisode = false
                                         controlsVisible = true
                                     },
