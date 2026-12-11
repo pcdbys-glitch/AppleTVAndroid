@@ -1705,7 +1705,6 @@ private fun ModernProfile(
             }
         }
     }
-}
 
 @Composable
 private fun ProfileEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
