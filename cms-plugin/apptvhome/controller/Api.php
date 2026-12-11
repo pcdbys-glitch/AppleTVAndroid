@@ -530,6 +530,25 @@ class Api extends Controller
     /**
      * Public release metadata consumed by the Android app.
      */
+    private function releaseChecksum($release, $assetName)
+    {
+        $url = '';
+        foreach ($release['assets'] as $item) if (!empty($item['name']) && $item['name'] === 'SHA256SUMS.txt') $url = isset($item['browser_download_url']) ? $item['browser_download_url'] : '';
+        if ($url === '') return '';
+        $body = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch,array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>10,CURLOPT_USERAGENT=>'YSMao-AppleTV-Updater'));
+            $body = curl_exec($ch); $status = intval(curl_getinfo($ch,CURLINFO_HTTP_CODE)); curl_close($ch);
+            if ($status < 200 || $status >= 300) $body = false;
+        } else {
+            $body = @file_get_contents($url,false,stream_context_create(array('http'=>array('timeout'=>10))));
+        }
+        if (!is_string($body)) return '';
+        $pattern = '/^([a-f0-9]{64})\\s+\\*?' . preg_quote($assetName,'/') . '\\s*$/mi';
+        return preg_match($pattern,$body,$match) ? strtolower($match[1]) : '';
+    }
+
     public function appUpdate()
     {
         $release = Cache::get('apptvhome_latest_release');
@@ -564,13 +583,15 @@ class Api extends Controller
             if (!empty($asset['name']) && !empty($asset['browser_download_url'])) $assets[$asset['name']] = $asset;
         }
         if (empty($assets['AppleTV.apk'])) return json(array('code'=>0,'msg'=>'最新版本尚未发布完整安装包。'));
-        $apkDigest = isset($assets['AppleTV.apk']['digest']) ? (string)$assets['AppleTV.apk']['digest'] : '';
-        $pluginDigest = isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest']) ? (string)$assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest'] : '';
+        $apkDigest = isset($assets['AppleTV.apk']['digest']) ? preg_replace('/^sha256:/i','',(string)$assets['AppleTV.apk']['digest']) : '';
+        $pluginDigest = isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest']) ? preg_replace('/^sha256:/i','',(string)$assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest']) : '';
+        if ($apkDigest === '') $apkDigest = $this->releaseChecksum($release,'AppleTV.apk');
+        if ($pluginDigest === '' && isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip'])) $pluginDigest = $this->releaseChecksum($release,'AppleTV-AppleCMS-Homepage-Plugin.zip');
         return json(array('code'=>1,'msg'=>'ok','data'=>array(
             'version_name'=>$version,'version_code'=>$versionCode,'apk_url'=>$assets['AppleTV.apk']['browser_download_url'],
-            'apk_sha256'=>preg_replace('/^sha256:/i','',$apkDigest),
+            'apk_sha256'=>$apkDigest,
             'plugin_url'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']) ? $assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['browser_download_url'] : '',
-            'plugin_sha256'=>preg_replace('/^sha256:/i','',$pluginDigest),
+            'plugin_sha256'=>$pluginDigest,
             'release_notes'=>isset($release['body']) ? (string)$release['body'] : '',
             'published_at'=>isset($release['published_at']) ? $release['published_at'] : '',
             'release_url'=>isset($release['html_url']) ? $release['html_url'] : '',
