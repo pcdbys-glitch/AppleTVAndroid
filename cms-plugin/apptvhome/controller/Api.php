@@ -561,12 +561,16 @@ class Api extends Controller
         $versionCode = intval(end($parts));
         $assets = array();
         foreach ($release['assets'] as $asset) {
-            if (!empty($asset['name']) && !empty($asset['browser_download_url'])) $assets[$asset['name']] = $asset['browser_download_url'];
+            if (!empty($asset['name']) && !empty($asset['browser_download_url'])) $assets[$asset['name']] = $asset;
         }
         if (empty($assets['AppleTV.apk'])) return json(array('code'=>0,'msg'=>'最新版本尚未发布完整安装包。'));
+        $apkDigest = isset($assets['AppleTV.apk']['digest']) ? (string)$assets['AppleTV.apk']['digest'] : '';
+        $pluginDigest = isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest']) ? (string)$assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest'] : '';
         return json(array('code'=>1,'msg'=>'ok','data'=>array(
-            'version_name'=>$version,'version_code'=>$versionCode,'apk_url'=>$assets['AppleTV.apk'],
-            'plugin_url'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']) ? $assets['AppleTV-AppleCMS-Homepage-Plugin.zip'] : '',
+            'version_name'=>$version,'version_code'=>$versionCode,'apk_url'=>$assets['AppleTV.apk']['browser_download_url'],
+            'apk_sha256'=>preg_replace('/^sha256:/i','',$apkDigest),
+            'plugin_url'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']) ? $assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['browser_download_url'] : '',
+            'plugin_sha256'=>preg_replace('/^sha256:/i','',$pluginDigest),
             'release_notes'=>isset($release['body']) ? (string)$release['body'] : '',
             'published_at'=>isset($release['published_at']) ? $release['published_at'] : '',
             'release_url'=>isset($release['html_url']) ? $release['html_url'] : '',
