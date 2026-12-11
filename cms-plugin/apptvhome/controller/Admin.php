@@ -44,6 +44,15 @@ class Admin extends Controller
             } else $message = '保存失败，请检查 addons 目录写入权限。';
         }
 
+        $stats = array('users'=>0,'vip'=>0,'cards'=>0,'devices'=>0,'notices'=>0);
+        try {
+            $stats['users'] = intval(Db::name('user')->count());
+            $stats['vip'] = intval(Db::name('user')->where('user_end_time','>',time())->where('group_id','>',2)->count());
+            $stats['cards'] = intval(Db::name('apptvhome_card')->count());
+            $stats['devices'] = intval(Db::name('apptvhome_device')->where('status',1)->count());
+            $stats['notices'] = intval(Db::name('apptvhome_notice')->where('status',1)->count());
+        } catch (\\Exception $e) { \\think\\Log::record('apptvhome dashboard stats: '.$e->getMessage(), 'error'); }
+
         $categories = array();
         try { $categories = Db::name('type')->where('type_status', 1)->order('type_sort asc,type_id asc')->field('type_id,type_pid,type_name')->select(); }
         catch (\Exception $e) { \think\Log::record('apptvhome categories: '.$e->getMessage(), 'error'); }
@@ -66,7 +75,7 @@ class Admin extends Controller
         return $this->fetch('admin/index', array(
             'cfg' => array_merge(array('recommend_level'=>9,'slide_limit'=>8,'category_limit'=>12,'cache_seconds'=>600,'splash_duration'=>2200,'splash_image'=>''), $cfg),
             'categories' => $tree, 'selected_ids' => $selectedIds, 'player_sources' => $playerSources,
-            'message' => $message, 'api_url' => request()->domain().'/index.php/addons/apptvhome/api/index'
+            'message' => $message, 'api_url' => request()->domain().'/index.php/addons/apptvhome/api/index', 'stats' => $stats
         ));
     }
 
