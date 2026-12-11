@@ -80,6 +80,7 @@ data class AppConfigData(
     @SerializedName("registration_email_enabled") val registrationEmailEnabled: Int = 1,
     @SerializedName("registration_username_enabled") val registrationUsernameEnabled: Int = 0,
     @SerializedName("email_send_interval") val emailSendInterval: Int = 60,
+    @SerializedName("password_change_verify_mode") val passwordChangeVerifyMode: String = "old",
     @SerializedName("registration_gift_enabled") val registrationGiftEnabled: Int = 0,
     @SerializedName("registration_gift_days") val registrationGiftDays: Int = 3,
     @SerializedName("registration_gift_type") val registrationGiftType: String = "experience",
@@ -130,6 +131,20 @@ interface CmsApi {
 
     @GET("index.php/addons/apptvhome/api/member")
     suspend fun memberInfo(): MemberInfoResponse
+
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/sendPasswordCode")
+    suspend fun sendPasswordCode(): Response<CmsUserResponse>
+
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/changePassword")
+    suspend fun changePassword(
+        @Field("verify_mode") mode: String,
+        @Field("old_password") oldPassword: String = "",
+        @Field("email_code") emailCode: String = "",
+        @Field("new_password") newPassword: String,
+        @Field("confirm_password") confirmPassword: String
+    ): Response<CmsUserResponse>
 
     @FormUrlEncoded
     @POST("index.php/addons/apptvhome/api/redeem")

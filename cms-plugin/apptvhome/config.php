@@ -154,4 +154,11 @@ return array (
     'value' => 60,
     'tip' => 'APP端发送按钮冷却时间，建议60秒；CMS原生邮件发送安全限制仍然生效。',
   ),
+  22 => array (
+    'name' => 'password_change_verify_mode',
+    'title' => '修改密码验证方式',
+    'type' => 'text',
+    'value' => 'old',
+    'tip' => 'old表示旧密码验证，email表示绑定邮箱验证码验证。',
+  ),
 );

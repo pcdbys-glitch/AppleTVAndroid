@@ -126,6 +126,55 @@ class Api extends Controller
             return json(array('code' => 0, 'msg' => '首页数据暂时不可用'));
         }
     }
+    public function sendPasswordCode()
+    {
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        if (!isset($cfg['password_change_verify_mode']) || $cfg['password_change_verify_mode'] !== 'email') {
+            return json(array('code'=>0,'msg'=>'后台当前设置为旧密码验证。'));
+        }
+        $check = model('User')->checkLogin();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        $email = trim((string)(isset($check['info']['user_email']) ? $check['info']['user_email'] : ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
+        }
+        return json(model('User')->findpass_msg(array('ac'=>'email','to'=>$email)));
+    }
+
+    public function changePassword()
+    {
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        $mode = isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old';
+        $check = model('User')->checkLogin();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        $info = $check['info'];
+        $newPassword = trim((string)$this->request->post('new_password',''));
+        $confirmPassword = trim((string)$this->request->post('confirm_password',''));
+        if (strlen($newPassword) < 6) return json(array('code'=>0,'msg'=>'新密码至少需要6位。'));
+        if ($newPassword !== $confirmPassword) return json(array('code'=>0,'msg'=>'两次输入的新密码不一致。'));
+        if ($mode === 'email') {
+            $email = trim((string)(isset($info['user_email']) ? $info['user_email'] : ''));
+            if ($email === '') return json(array('code'=>0,'msg'=>'当前账号未绑定邮箱。'));
+            $owner = Db::name('user')->where('user_email',$email)->field('user_id')->find();
+            if (!$owner || intval($owner['user_id']) !== intval($info['user_id'])) {
+                return json(array('code'=>0,'msg'=>'绑定邮箱与当前账号不匹配，请联系管理员。'));
+            }
+            $res = model('User')->findpass_reset(array(
+                'ac'=>'email','to'=>$email,
+                'code'=>trim((string)$this->request->post('email_code','')),
+                'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
+            ));
+            return json($res);
+        }
+        $oldPassword = trim((string)$this->request->post('old_password',''));
+        if ($oldPassword === '') return json(array('code'=>0,'msg'=>'请输入当前密码。'));
+        return json(model('User')->info(array(
+            'user_pwd'=>$oldPassword,'user_pwd1'=>$newPassword,'user_pwd2'=>$confirmPassword
+        )));
+    }
+
     public function member()
     {
         Schema::ensure();
@@ -139,8 +188,10 @@ class Api extends Controller
         $endTime = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
         $groupName = isset($info['group']['group_name']) ? $info['group']['group_name'] : '普通用户';
         $meta = Db::name('apptvhome_member')->where('user_id', intval($info['user_id']))->find();
-        $memberType = $meta && isset($meta['member_type']) ? $meta['member_type'] : 'vip';
         $isVip = $groupId > 2 && $endTime > time();
+        $storedType = $meta && isset($meta['member_type']) ? (string)$meta['member_type'] : '';
+        $memberType = $isVip ? ($storedType === 'experience' ? 'experience' : 'vip')
+            : (($groupId > 2 && $endTime > 0) ? 'expired' : 'none');
         return json(array(
             'code' => 1,
             'msg' => 'ok',
@@ -196,7 +247,7 @@ class Api extends Controller
             $vipGroupId = $currentGroup > 2 ? $currentGroup : intval($groups[0]['group_id']);
             $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
             $oldType = $meta && isset($meta['member_type']) ? $meta['member_type'] : '';
-            $alreadyFormalVip = ($currentGroup > 2 && $oldEnd > $now) || $oldType === 'vip';
+            $alreadyFormalVip = ($currentGroup > 2 && $oldEnd > $now && $oldType !== 'experience');
             $memberType = ($card['card_type'] === 'experience' && !$alreadyFormalVip) ? 'experience' : 'vip';
             Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$vipGroupId,'user_end_time'=>$newEnd));
             if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update(array('member_type'=>$memberType,'updated_at'=>$now));
@@ -271,6 +322,7 @@ class Api extends Controller
             'registration_email_enabled'=>isset($cfg['registration_email_enabled']) ? intval($cfg['registration_email_enabled']) : 1,
             'registration_username_enabled'=>isset($cfg['registration_username_enabled']) ? intval($cfg['registration_username_enabled']) : 0,
             'email_send_interval'=>isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60,
+            'password_change_verify_mode'=>isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old',
             'registration_gift_enabled'=>isset($cfg['registration_gift_enabled']) ? intval($cfg['registration_gift_enabled']) : 0,
             'registration_gift_days'=>isset($cfg['registration_gift_days']) ? intval($cfg['registration_gift_days']) : 3,
             'registration_gift_type'=>isset($cfg['registration_gift_type']) ? (string)$cfg['registration_gift_type'] : 'experience',
