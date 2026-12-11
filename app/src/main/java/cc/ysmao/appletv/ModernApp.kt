@@ -1734,8 +1734,8 @@ private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit)
     val progress = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var refresh by remember { mutableIntStateOf(0) }
     val records = remember(refresh) { readWatchHistory(context) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(ModernBg).padding(horizontal = 18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
             Text("观看历史", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -1749,9 +1749,9 @@ private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit)
         } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(records, key = { it.url }) { record ->
                 val watched = progress.getLong("progress_" + record.url, 0L)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
                     .clickable { onPlay(PlayEpisode(record.episode, record.url, record.title, record.poster,
-                        record.episode.filter(Char::isDigit).toIntOrNull() ?: 0)) }.padding(11.dp),
+                        record.episode.filter(Char::isDigit).toIntOrNull() ?: 0)) }.padding(13.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(posterUrl(record.poster), record.title, Modifier.size(62.dp, 86.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
                     Spacer(Modifier.width(12.dp))
@@ -1779,7 +1779,7 @@ private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit)
 private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
+    Column(Modifier.fillMaxSize().background(ModernBg).padding(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
             Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1792,7 +1792,7 @@ private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
             items(entries, key = { it.id }) { entry ->
                 val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
                 val percent = entry.percent.coerceIn(0f, 100f)
-                Row(Modifier.fillMaxWidth().background(ModernCard, RoundedCornerShape(14.dp)).padding(14.dp),
+                Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(15.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(posterUrl(entry.poster), entry.movieName.ifBlank { entry.name },
                         Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
