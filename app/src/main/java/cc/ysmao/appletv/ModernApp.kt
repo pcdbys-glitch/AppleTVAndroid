@@ -2705,6 +2705,7 @@ private fun ModernDetail(
                 }
         }
     }
+    }
     if (showDownloads) AlertDialog(
         onDismissRequest = { showDownloads = false },
         title = { Text("选择下载的视频") },
