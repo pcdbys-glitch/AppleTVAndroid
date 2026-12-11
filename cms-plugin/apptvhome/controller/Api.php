@@ -297,6 +297,13 @@ class Api extends Controller
         if (isset($cfg['app_registration_enabled']) && intval($cfg['app_registration_enabled']) !== 1) {
             return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
         }
+        $registrationMode = strtolower(trim((string)$this->request->post('registration_mode','email')));
+        if ($registrationMode === 'email' && (!isset($cfg['registration_email_enabled']) || intval($cfg['registration_email_enabled']) !== 1)) {
+            return json(array('code'=>0,'msg'=>'后台尚未开放邮箱注册。'));
+        }
+        if ($registrationMode !== 'email' && (!isset($cfg['registration_username_enabled']) || intval($cfg['registration_username_enabled']) !== 1)) {
+            return json(array('code'=>0,'msg'=>'后台尚未开放原账号注册。'));
+        }
         $deviceKey = trim((string)$this->request->post('device_key',''));
         if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效，请重启APP后重试。'));
         $blocked = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
