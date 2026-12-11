@@ -184,8 +184,16 @@ class Admin extends Controller
                     if (is_string($bytes) && strlen($bytes) > 1024) $downloaded = file_put_contents($zipPath,$bytes) !== false;
                 }
 
+                $expectedDigest = isset($asset['digest']) ? preg_replace('/^sha256:/i','',(string)$asset['digest']) : '';
+                if ($downloaded && $expectedDigest !== '') {
+                    $actualDigest = hash_file('sha256',$zipPath);
+                    if (!$actualDigest || !hash_equals(strtolower($expectedDigest),strtolower($actualDigest))) {
+                        $downloaded = false;
+                        $message = '插件包 SHA256 校验失败，已拒绝安装。';
+                    }
+                }
                 if (!$downloaded) {
-                    $message = '插件包下载失败，请检查服务器网络或稍后重试。';
+                    if ($message === '') $message = '插件包下载失败，请检查服务器网络或稍后重试。';
                 } else {
                     $tempRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'apptv_stage_' . uniqid();
                     $stagePlugin = $tempRoot . DIRECTORY_SEPARATOR . 'apptvhome';
@@ -218,7 +226,7 @@ class Admin extends Controller
                             if (!is_dir($backupRoot)) @mkdir($backupRoot,0755,true);
                             $targetPlugin = ADDON_PATH . 'apptvhome';
                             $backupPath = $backupRoot . DS . 'apptvhome-' . date('Ymd-His');
-                            if (!is_dir($backupRoot) || !is_writable(dirname($targetPlugin)) || !is_writable(dirname($backupRoot))) {
+                            if (!is_dir($backupRoot) || !is_writable(dirname($targetPlugin)) || !is_writable($backupRoot)) {
                                 $message = '插件目录或备份目录不可写，请检查 addons 与 runtime 目录权限。';
                             } elseif (!@rename($targetPlugin,$backupPath)) {
                                 $message = '无法备份当前插件，更新已取消。';
