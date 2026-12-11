@@ -2586,24 +2586,24 @@ private fun ModernDetail(
                             Text(data.vodName, color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = ModernMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Star, null, tint = Color(0xFF666666), modifier = Modifier.size(16.dp))
                                 Text(data.vodScore?.takeIf { it.isNotBlank() } ?: "暂无评分", color = Color(0xFF666666),
                                     fontWeight = FontWeight.SemiBold)
                             }
                             Text(data.vodRemarks?.takeIf { it.isNotBlank() } ?: if (eps.isNotEmpty()) "共 " + eps.size + " 集" else "暂无播放信息",
-                                color = ModernMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Divider(color = Color(0xFFEBEBE8))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("导演", color = ModernMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(42.dp))
+                        Text("导演", color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(42.dp))
                         Text(data.vodDirector?.takeIf { it.isNotBlank() } ?: "暂无", color = Color(0xFF414141),
                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("主演", color = ModernMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(42.dp))
+                        Text("主演", color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(42.dp))
                         Text(data.vodActor?.takeIf { it.isNotBlank() } ?: "暂无", color = Color(0xFF414141),
                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -2643,7 +2643,7 @@ private fun ModernDetail(
                             Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.weight(1f))
-                            Text(eps.size.toString() + " 集", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                            Text(eps.size.toString() + " 集", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             sources.forEachIndexed { idx, src ->
@@ -2685,7 +2685,7 @@ private fun ModernDetail(
                             }
                         }
                         if (eps.size > 15) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (expanded) "收起集数" else "查看全部 " + eps.size + " 集", color = Color(0xFF202020))
+                            Text(if (expanded) "收起集数" else "查看全部 " + eps.size + " 集", color = Color(0xFF1D1D1F))
                         }
                     }
                 }
@@ -2693,7 +2693,7 @@ private fun ModernDetail(
                 item {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(22.dp),
                         contentAlignment = Alignment.Center) {
-                        Text(if (detail.loading) "正在加载播放线路…" else "暂无可播放内容", color = ModernMuted)
+                        Text(if (detail.loading) "正在加载播放线路…" else "暂无可播放内容", color = Color(0xFF858585))
                     }
                 }
             }
@@ -2702,10 +2702,10 @@ private fun ModernDetail(
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("剧情简介", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     val synopsis = data.vodContent.orEmpty().ifBlank { "暂无剧情简介" }
-                    Text(synopsis, color = ModernMuted, maxLines = if (synopsisExpanded) Int.MAX_VALUE else 3,
+                    Text(synopsis, color = Color(0xFF858585), maxLines = if (synopsisExpanded) Int.MAX_VALUE else 3,
                         overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     if (synopsis.length > 80) TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
-                        Text(if (synopsisExpanded) "收起简介" else "展开简介", color = Color(0xFF202020))
+                        Text(if (synopsisExpanded) "收起简介" else "展开简介", color = Color(0xFF1D1D1F))
                     }
                 }
         }
@@ -2730,7 +2730,7 @@ private fun ModernDetail(
                             downloadSelection = if (it) downloadSelection + ep.url else downloadSelection - ep.url
                         })
                         Text(ep.name, modifier = Modifier.weight(1f))
-                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) Text("已下载", color = Color(0xFF26976B))
+                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) Text("已下载", color = Color(0xFF777777))
                     }
                 }
             }
@@ -2808,7 +2808,7 @@ private fun ModernPlaybackPage(
                 title = { Column {
                     Text(current.movieName.ifBlank { current.name }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (offlineOnly) "离线观看" else "正在播放 · " + current.name,
-                        color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                 } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3), titleContentColor = Color(0xFF1D1D1F))
@@ -2837,13 +2837,13 @@ private fun ModernPlaybackPage(
                             Icon(Icons.Default.SkipPrevious, null); Spacer(Modifier.width(3.dp)); Text("上一集")
                         }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(current.name, color = Color(0xFF202020), fontWeight = FontWeight.Bold, maxLines = 1,
+                            Text(current.name, color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
-                            Text("正在播放", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                            Text("正在播放", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                         }
                         Button(onClick = { if (selectedIndex < activeEpisodes.lastIndex) selectedIndex++ },
                             enabled = selectedIndex < activeEpisodes.lastIndex, modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF202020))) {
+                            shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D1D1F))) {
                             Text("下一集"); Spacer(Modifier.width(3.dp)); Icon(Icons.Default.SkipNext, null)
                         }
                     }
@@ -2855,7 +2855,7 @@ private fun ModernPlaybackPage(
                             Column(Modifier.weight(1f)) {
                                 Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleMedium)
-                                Text("共 " + activeEpisodes.size + " 集", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                                Text("共 " + activeEpisodes.size + " 集", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                             }
                         if (availableSources.size > 1) {
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -2867,7 +2867,7 @@ private fun ModernPlaybackPage(
                                         descending = false
                                         expanded = false
                                     }, colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Color(0xFF202020), selectedLabelColor = Color.White,
+                                        selectedContainerColor = Color(0xFF1D1D1F), selectedLabelColor = Color.White,
                                         containerColor = Color(0xFFF1F1EF), labelColor = Color(0xFF414141)
                                     ), label = { Text(src.name, maxLines = 1) })
                                 }
@@ -2893,7 +2893,7 @@ private fun ModernPlaybackPage(
                                     Surface(
                                         modifier = Modifier.weight(1f).height(44.dp).clickable { selectedIndex = index },
                                         shape = RoundedCornerShape(11.dp),
-                                        color = if (active) Color(0xFF202020) else Color(0xFFF1F1EF),
+                                        color = if (active) Color(0xFF1D1D1F) else Color(0xFFF1F1EF),
                                         border = null
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -2908,7 +2908,7 @@ private fun ModernPlaybackPage(
                             }
                         }
                         if (activeEpisodes.size > 15) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (expanded) "收起集数" else "查看全部 " + activeEpisodes.size + " 集", color = Color(0xFF202020))
+                            Text(if (expanded) "收起集数" else "查看全部 " + activeEpisodes.size + " 集", color = Color(0xFF1D1D1F))
                         }
                     }
                 }
@@ -2933,7 +2933,7 @@ private fun ModernPlaybackPage(
                             selectedDownloads = if (it) selectedDownloads + ep.url else selectedDownloads - ep.url
                         })
                         Text(ep.name, modifier = Modifier.weight(1f))
-                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) Text("已下载", color = Color(0xFF26976B))
+                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) Text("已下载", color = Color(0xFF777777))
                     }
                 }
             }
