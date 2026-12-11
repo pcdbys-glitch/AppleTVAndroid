@@ -257,6 +257,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AsyncImage(model = R.drawable.ic_ysmao_launcher, contentDescription = "影视猫图标",
+                    modifier = Modifier.size(88.dp))
                 Text("影视猫", color = if (splash.isNullOrBlank()) Color(0xFF20242B) else Color.White,
                     style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
                 Text("好内容，随时看", color = if (splash.isNullOrBlank()) ModernMuted else Color.White)
@@ -319,6 +321,9 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
             verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(model = R.drawable.ic_ysmao_launcher, contentDescription = "影视猫图标",
+                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("影视猫", color = Color(0xFF20242B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
                     Text("好内容，随时看", color = ModernMuted)
