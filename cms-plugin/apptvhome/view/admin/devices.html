@@ -53,7 +53,41 @@ a{color:#2878d0}
  .apptv-admin-nav a:before{display:none!important}
  .panel{padding:14px!important}
 }
-</style></head><body><div class="wrap">
+</style><style id="apptv-premium-admin">
+body{background:#f4f6fa!important;color:#202b3c!important;padding:28px 30px 40px 268px!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif!important}
+.wrap{width:auto!important;max-width:1420px!important;margin:0 auto!important}
+.apptv-admin-nav{position:fixed!important;left:22px!important;top:22px!important;bottom:22px!important;width:218px!important;height:auto!important;z-index:20!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;padding:20px 13px!important;background:#fff!important;border:1px solid #e9edf3!important;border-radius:22px!important;box-shadow:0 12px 34px rgba(35,55,85,.055)!important;overflow-y:auto!important}
+.apptv-admin-nav:before{content:"影视猫管理中心";display:block;padding:7px 10px 22px;color:#182437;font-size:18px;font-weight:800;letter-spacing:.2px}
+.apptv-admin-nav:after{content:"APPLECMS CONTROL PANEL";display:block;margin-top:auto;padding:22px 10px 5px;color:#a0a9b7;font-size:9px;font-weight:800;letter-spacing:1.2px}
+.apptv-admin-nav a{display:flex!important;align-items:center!important;width:100%!important;min-height:44px!important;padding:0 13px!important;border-radius:12px!important;color:#647187!important;font-size:13px!important;font-weight:650!important;text-decoration:none!important;transition:background .15s,color .15s!important}
+.apptv-admin-nav a.active{background:#edf4ff!important;color:#246ed0!important}
+.apptv-admin-nav a:hover{background:#f3f6fb!important;color:#246ed0!important}
+h2{font-size:25px!important;letter-spacing:-.5px!important;color:#182437!important;font-weight:800!important}
+h3{font-size:16px!important;color:#25344a!important;font-weight:750!important;margin:0 0 18px!important}
+.muted,small{color:#8994a5!important}
+.panel{background:#fff!important;border:1px solid #edf0f5!important;border-radius:18px!important;padding:23px!important;margin:18px 0!important;box-shadow:0 7px 24px rgba(30,50,80,.035)!important}
+.field{gap:8px!important}
+label{font-weight:700!important;color:#35445a!important}
+input,select,textarea{min-height:42px!important;border:1px solid #e4e9f0!important;border-radius:10px!important;background:#fbfcfe!important;padding:9px 12px!important;color:#26364b!important;outline:none!important;box-shadow:none!important}
+input:focus,select:focus,textarea:focus{border-color:#8db8f0!important;background:#fff!important}
+button,.btn{min-height:42px!important;padding:0 20px!important;border:0!important;border-radius:11px!important;background:linear-gradient(110deg,#397fdb,#2868c7)!important;color:#fff!important;font-weight:700!important;box-shadow:none!important}
+table{border-collapse:separate!important;border-spacing:0!important;border-radius:13px!important;overflow:hidden!important}
+th{background:#f5f8fc!important;color:#66758b!important;font-size:12px!important;text-transform:none!important}
+td,th{padding:13px 12px!important;border-bottom:1px solid #edf1f6!important}
+.notice{border-radius:12px!important;padding:13px 16px!important;background:#edf7f1!important;color:#24764c!important}
+.grid{gap:16px!important}
+@media(max-width:900px){
+ body{padding:12px!important}
+ .wrap{width:100%!important;margin:0!important}
+ .apptv-admin-nav{position:relative!important;left:auto!important;top:auto!important;bottom:auto!important;width:100%!important;height:auto!important;flex-direction:row!important;align-items:center!important;gap:5px!important;padding:10px!important;margin:0 0 18px!important;border-radius:15px!important;white-space:nowrap!important;overflow-x:auto!important}
+ .apptv-admin-nav:before{content:"影视猫";padding:0 10px!important;font-size:14px!important;white-space:nowrap}
+ .apptv-admin-nav:after{display:none!important}
+ .apptv-admin-nav a{width:auto!important;min-height:38px!important;padding:0 12px!important;font-size:12px!important;flex:0 0 auto!important}
+ .panel{padding:16px!important;margin:13px 0!important;border-radius:15px!important}
+ h2{font-size:21px!important}
+}
+</style>
+</head><body><div class="wrap">
 <nav class="apptv-admin-nav"><a class="" href="/addons/apptvhome/admin/index">首页配置</a><a class="" href="/addons/apptvhome/admin/members">会员管理</a><a class="" href="/addons/apptvhome/admin/cards">卡密管理</a><a class="" href="/addons/apptvhome/admin/announcements">公告管理</a><a class="active" href="/addons/apptvhome/admin/devices">设备管理</a><a class="" href="/addons/apptvhome/admin/settings">注册设置</a></nav>
 
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>设备管理</h2><div class="muted">查看账号绑定设备，解除绑定或禁用设备。</div></div><a href="/addons/apptvhome/admin/settings">注册与权限设置</a></div>
