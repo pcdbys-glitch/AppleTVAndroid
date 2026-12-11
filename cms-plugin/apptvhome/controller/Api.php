@@ -449,12 +449,36 @@ class Api extends Controller
             $result = $this->userModel()->register($param);
         } catch (\Throwable $e) {
             $diagnosticId = 'REG-' . date('YmdHis') . '-' . mt_rand(1000,9999);
-            \think\Log::record(
-                'apptvhome email registration ['.$diagnosticId.']: '.get_class($e).' '.$e->getMessage()
-                .' in '.$e->getFile().':'.$e->getLine().' trace='.$e->getTraceAsString(),
-                'error'
-            );
-            $result = array('code'=>0,'msg'=>'注册处理异常，编号 '.$diagnosticId.'。请管理员查看 AppleCMS 运行日志。');
+            $diagnosticText = '['.date('Y-m-d H:i:s').'] apptvhome email registration ['.$diagnosticId.']'
+                .' type='.get_class($e).' message='.$e->getMessage()
+                .' file='.$e->getFile().':'.$e->getLine()
+                .' trace='.$e->getTraceAsString().PHP_EOL.PHP_EOL;
+            // Write directly to the site's existing runtime/temp directory so this
+            // diagnostic does not depend on AppleCMS logging configuration.
+            $runtimeDir = defined('RUNTIME_PATH')
+                ? rtrim(RUNTIME_PATH, '/\\\\')
+                : dirname(dirname(dirname(__DIR__))).DIRECTORY_SEPARATOR.'runtime'.DIRECTORY_SEPARATOR;
+            $diagnosticDir = rtrim($runtimeDir, '/\\\\').DIRECTORY_SEPARATOR.'temp';
+            $diagnosticSaved = false;
+            try {
+                if (!is_dir($diagnosticDir)) @mkdir($diagnosticDir, 0755, true);
+                if (is_dir($diagnosticDir) && is_writable($diagnosticDir)) {
+                    $written = @file_put_contents(
+                        $diagnosticDir.DIRECTORY_SEPARATOR.'apptvhome-registration-errors.log',
+                        $diagnosticText,
+                        FILE_APPEND | LOCK_EX
+                    );
+                    $diagnosticSaved = ($written !== false);
+                }
+            } catch (\\Throwable $writeError) {
+                $diagnosticSaved = false;
+            }
+            try {
+                \\think\\Log::record($diagnosticText, 'error');
+            } catch (\\Throwable $logError) {
+                // The direct runtime/temp log above is the primary diagnostic.
+            }
+            $result = array('code'=>0,'msg'=>'注册处理异常，编号 '.$diagnosticId.'。'.($diagnosticSaved ? '详细原因已写入网站 runtime/temp/apptvhome-registration-errors.log。' : '日志文件写入失败，请检查网站目录权限。'));
         } finally {
             config('maccms.user.reg_verify', $oldVerify);
         }
