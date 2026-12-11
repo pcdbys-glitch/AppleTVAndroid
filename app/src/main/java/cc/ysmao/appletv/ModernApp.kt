@@ -1584,14 +1584,23 @@ private fun ModernProfile(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf("我的收藏" to favoriteCount.toString(), "下载完成" to completed.toString()).forEach { item ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(ModernCard).padding(14.dp)) {
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(ModernCard)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Text(item.second, color = ModernAccent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(item.first, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
-        ProfileEntry(Icons.Default.History, "观看历史", "${historyCount} 条记录", onHistory)
-        ProfileEntry(Icons.Default.Download, "离线下载", "${downloads.size} 个任务 · ${completed} 个已完成", onDownloads)
+        Text("常用功能", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 2.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProfileQuickAction(Icons.Default.History, "观看历史", "${historyCount} 条记录", onHistory, Modifier.weight(1f))
+            ProfileQuickAction(Icons.Default.Download, "离线下载", "${downloads.size} 个任务", onDownloads, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProfileQuickAction(Icons.Default.Campaign, "公告中心", "站点通知", onAnnouncements, Modifier.weight(1f))
+            ProfileQuickAction(Icons.Default.Settings, "账号设置", "资料与密码", onSettings, Modifier.weight(1f))
+        }
     }
 }
 
@@ -1609,6 +1618,34 @@ private fun ProfileEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, 
             Text(subtitle, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
         }
         Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
+    }
+}
+
+
+@Composable
+private fun ProfileQuickAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+            .clickable(onClick = onClick).padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEAF3FF)),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = ModernAccent, modifier = Modifier.size(21.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            Text(subtitle, color = ModernMuted, style = MaterialTheme.typography.labelSmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
