@@ -180,9 +180,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             containerColor = ModernBg,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    val destinations = listOf(0, 1, 4)
-                    val labels = listOf("首页", "分类", "我的")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.Explore, Icons.Default.Person)
+                    // Four tabs as shown in the approved UI reference.
+                    val destinations = listOf(0, 1, 2, 4)
+                    val labels = listOf("首页", "分类", "搜索", "我的")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.GridView, Icons.Default.Search, Icons.Default.Person)
                     labels.forEachIndexed { index, label ->
                         val destination = destinations[index]
                         NavigationBarItem(selected = tab == destination, onClick = { tab = destination; category = null; if (destination == 4) profilePage = "main" },
@@ -356,11 +357,12 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                 Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(22.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
                     AsyncImage(posterUrl(hero.vodPicSlide), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEEF6F7F9)))))
+                    // Cinematic lower gradient and white title copy, matching the approved reference.
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xCC101923)))))
                     Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                        Text("网站推荐 · 精选", color = ModernAccent)
-                        Text(hero.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                        Text("立即观看  ›", color = Color(0xFF20242B))
+                        Text("精选推荐", color = Color(0xFFBBD8FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(hero.vodName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                        Text("立即观看  ›", color = Color.White)
                     }
                 }
             }
@@ -368,12 +370,25 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         item {
             ModernSection("内容分类", "按类型探索")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(topCategories) { item ->
-                    Column(Modifier.width(112.dp).height(84.dp).clip(RoundedCornerShape(15.dp))
-                        .background(ModernRaised).clickable { onCategory(item) }.padding(12.dp),
-                        verticalArrangement = Arrangement.SpaceBetween) {
-                        Icon(Icons.Default.Movie, contentDescription = null, tint = ModernAccent)
-                        Text(item.typeName, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                items(topCategories.take(8)) { item ->
+                    val categoryIcon = when {
+                        item.typeName.contains("电影") -> Icons.Default.Movie
+                        item.typeName.contains("电视") || item.typeName.contains("剧") -> Icons.Default.LiveTv
+                        item.typeName.contains("综艺") -> Icons.Default.EmojiEvents
+                        item.typeName.contains("动漫") -> Icons.Default.ChildCare
+                        item.typeName.contains("纪录") -> Icons.Default.VideoLibrary
+                        else -> Icons.Default.PlayCircle
+                    }
+                    Column(Modifier.width(70.dp).clip(RoundedCornerShape(14.dp))
+                        .clickable { onCategory(item) }.padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFEAF2FF)), contentAlignment = Alignment.Center) {
+                            Icon(categoryIcon, contentDescription = null, tint = ModernAccent, modifier = Modifier.size(25.dp))
+                        }
+                        Text(item.typeName, color = Color(0xFF303846), fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
