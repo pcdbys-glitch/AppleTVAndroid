@@ -1,6 +1,12 @@
 package cc.ysmao.appletv
 
 import android.content.Context
+import android.app.DownloadManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.WindowManager
@@ -102,7 +108,76 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var splashVisible by remember { mutableStateOf(true) }
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(true) }
+    var updateInfo by remember { mutableStateOf<AppUpdateData?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("") }
+    var downloadId by remember { mutableStateOf<Long?>(null) }
+    var downloadProgress by remember { mutableIntStateOf(0) }
+    var downloadComplete by remember { mutableStateOf(false) }
     val permissionScope = rememberCoroutineScope()
+    val updateScope = rememberCoroutineScope()
+
+    suspend fun checkAppUpdate(showLatestMessage: Boolean) {
+        updateChecking = true
+        updateStatus = ""
+        runCatching {
+            val response = CmsClient.api.appUpdate()
+            if (response.code != 1 || response.data == null) throw IllegalStateException(response.msg ?: "获取更新信息失败")
+            val info = response.data
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
+            if (info.versionCode > installedCode) {
+                updateInfo = info
+                showUpdateDialog = true
+            } else if (showLatestMessage) {
+                updateInfo = info
+                updateStatus = "当前已经是最新版本（${packageInfo.versionName}）。"
+                showUpdateDialog = true
+            }
+        }.onFailure {
+            if (showLatestMessage) {
+                updateStatus = it.message ?: "检查更新失败，请稍后重试。"
+                showUpdateDialog = true
+            }
+        }
+        updateChecking = false
+    }
+
+    fun startApkDownload() {
+        val info = updateInfo ?: return
+        if (info.apkUrl.isBlank()) { updateStatus = "安装包地址暂不可用。"; return }
+        runCatching {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(info.apkUrl))
+                .setTitle("影视猫 ${info.versionName}")
+                .setDescription("正在下载新版本安装包")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "YSMao-${info.versionName}.apk")
+            downloadId = manager.enqueue(request)
+            downloadProgress = 0
+            downloadComplete = false
+            updateStatus = "正在下载…"
+        }.onFailure { updateStatus = it.message ?: "无法开始下载。" }
+    }
+
+    fun installDownloadedApk() {
+        val id = downloadId ?: return
+        runCatching {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val uri = manager.getUriForDownloadedFile(id) ?: throw IllegalStateException("安装包文件不存在，请重新下载。")
+            if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                updateStatus = "请允许安装此来源的应用，然后返回这里点击安装。"
+            } else {
+                val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }
+        }.onFailure { updateStatus = it.message ?: "启动安装程序失败。" }
+    }
     suspend fun checkFeaturePermission(feature: String): Boolean = coroutineScope {
         val cfgTask = async { runCatching { CmsClient.api.appConfig().data }.getOrNull() }
         val memberTask = async { runCatching { CmsClient.api.memberInfo().data }.getOrNull() }
@@ -127,6 +202,38 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     val state by vm.state.collectAsState()
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
+    LaunchedEffect(splashVisible) {
+        if (!splashVisible) {
+            delay(700)
+            checkAppUpdate(false)
+        }
+    }
+    LaunchedEffect(downloadId) {
+        val id = downloadId ?: return@LaunchedEffect
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        while (true) {
+            val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+            var finished = false
+            if (cursor != null && cursor.moveToFirst()) {
+                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                if (total > 0L) downloadProgress = ((done * 100L) / total).toInt().coerceIn(0, 100)
+                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                    downloadProgress = 100
+                    downloadComplete = true
+                    updateStatus = "下载完成，可以安装。"
+                    finished = true
+                } else if (status == DownloadManager.STATUS_FAILED) {
+                    updateStatus = "下载失败，请检查网络后重新下载。"
+                    finished = true
+                }
+            }
+            cursor?.close()
+            if (finished) break
+            delay(500)
+        }
+    }
     LaunchedEffect(Unit) {
         val started = System.currentTimeMillis()
         delay(900)
@@ -220,6 +327,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         "announcements" -> ModernAnnouncementsPage(onBack = { profilePage = "main" })
                         "settings" -> ModernProfileSettings(
                             onBack = { profilePage = "main" },
+                            onCheckUpdates = { updateScope.launch { checkAppUpdate(true) } },
                             onLogout = {
                                 CmsClient.clearSession(context)
                                 context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().remove("username").remove("nickname").apply()
@@ -251,6 +359,38 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             text = { Text(permissionMessage, color = Color(0xFF303846)) },
             confirmButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); movie = null; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
             dismissButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); playbackPermission = true }) { Text("稍后", color = ModernMuted) } },
+            containerColor = Color.White
+        )
+    }
+    if (showUpdateDialog) {
+        AlertDialog(
+            onDismissRequest = { showUpdateDialog = false },
+            title = { Text(if (updateInfo != null) "发现新版本" else "检查更新", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    if (updateInfo != null) {
+                        Text("影视猫 v${updateInfo!!.versionName}", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                        if (updateInfo!!.releaseNotes.isNotBlank()) Text(updateInfo!!.releaseNotes.take(1200),
+                            color = Color(0xFF566273), style = MaterialTheme.typography.bodySmall, maxLines = 9, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (downloadId != null && !downloadComplete) {
+                        LinearProgressIndicator(progress = { downloadProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = ModernAccent)
+                        Text("下载进度：$downloadProgress%", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (updateStatus.isNotBlank()) Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                when {
+                    downloadComplete -> TextButton(onClick = { installDownloadedApk() }) { Text("安装更新", color = ModernAccent) }
+                    updateInfo != null && downloadId == null -> TextButton(onClick = { startApkDownload() }) { Text("下载更新", color = ModernAccent) }
+                    updateChecking -> TextButton(onClick = {}, enabled = false) { Text("检查中…") }
+                    else -> TextButton(onClick = { showUpdateDialog = false }) { Text("知道了", color = ModernAccent) }
+                }
+            },
+            dismissButton = {
+                if (updateInfo != null || updateChecking) TextButton(onClick = { showUpdateDialog = false }) { Text("稍后", color = ModernMuted) }
+            },
             containerColor = Color.White
         )
     }
@@ -2126,7 +2266,7 @@ private fun ModernAnnouncementsPage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
+private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit, onCheckUpdates: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val username = prefs.getString("username", "").orEmpty()
@@ -2168,6 +2308,9 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
                 Text(nickname.ifBlank { username }, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                 Text("账号：$username", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
             }
+        }
+        OutlinedButton(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Update, null); Spacer(Modifier.width(8.dp)); Text("检查应用更新")
         }
         OutlinedTextField(nickname, { nickname = it }, Modifier.fillMaxWidth(), label = { Text("会员昵称（可选）") }, singleLine = true)
         Text("邮箱绑定", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
