@@ -1542,7 +1542,14 @@ private fun ModernProfile(
                     Text(when { memberLoading -> "会员状态同步中"; memberVip -> (if (memberType == "experience") "体验会员" else "VIP 会员") + " · " + memberGroup; memberType == "expired" -> "会员已过期"; else -> "当前为普通用户" },
                         color = Color(0xFF34465C), fontWeight = FontWeight.SemiBold)
                     if (memberVip && memberExpires > 0L) Text("有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L)), color = ModernMuted)
-                    OutlinedTextField(cardCode, { cardCode = it.uppercase() }, Modifier.fillMaxWidth(), label = { Text("会员卡密 / 体验卡密") }, singleLine = true)
+                    OutlinedTextField(cardCode, { cardCode = it.uppercase() }, Modifier.fillMaxWidth(),
+                        label = { Text("会员卡密 / 体验卡密") }, singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
+                            focusedLabelColor = ModernAccent, unfocusedLabelColor = ModernMuted,
+                            focusedBorderColor = ModernAccent, unfocusedBorderColor = Color(0xFFD8DEE8),
+                            cursorColor = ModernAccent, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
+                        ))
                     if (redeemMessage.isNotBlank()) Text(redeemMessage, color = ModernAccent, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { scope.launch {
                         runCatching { CmsClient.api.redeemHistory() }.onSuccess { redeemRecords = it.data; showRedeemHistory = true }
@@ -1582,7 +1589,12 @@ private fun ModernProfile(
                         redeemLoading = false
                     }
                 }
-            }, enabled = !redeemLoading) { if (redeemLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("立即兑换") } },
+            }, enabled = !redeemLoading,
+                colors = ButtonDefaults.buttonColors(containerColor = ModernAccent, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp)) {
+                if (redeemLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                else Text("立即兑换")
+            } },
             dismissButton = { TextButton(onClick = { showMemberCenter = false }) { Text("关闭") } })
     }
     } else {
