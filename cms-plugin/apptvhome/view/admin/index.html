@@ -12,10 +12,34 @@
 button{border:0;border-radius:8px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:#fff;font-size:15px;font-weight:700;padding:11px 26px;cursor:pointer}.notice{padding:12px 14px;border-radius:8px;background:#eefaf5;color:#17835d;margin-bottom:14px}.api{word-break:break-all;background:#f5f7fa;padding:12px;border-radius:7px}
 .actions{display:flex;gap:10px;align-items:center;margin-top:18px}.player-list{display:flex;flex-wrap:wrap;gap:8px}.player-tag{padding:6px 11px;border-radius:18px;background:#eef7ff;color:#2878d0;font-weight:600;font-size:13px}
 @media(max-width:650px){body{padding:14px}.grid,.cats{grid-template-columns:1fr}.panel{padding:16px}}
+
+/* AppleTV unified admin workspace */
+body{background:#f6f7f9!important;color:#202a38!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif!important}
+.wrap{max-width:1320px!important;margin:0 auto!important}
+h2{font-size:23px!important;line-height:1.35!important;letter-spacing:-.2px}
+h3{font-size:16px!important;color:#202a38!important;margin:0 0 14px!important}
+.muted,.hint{color:#7b8797!important}
+.panel{border:1px solid #edf0f4!important;border-radius:16px!important;box-shadow:0 5px 22px rgba(28,45,70,.045)!important;padding:20px!important;background:#fff!important}
+.apptv-admin-nav{display:flex;gap:7px;align-items:center;overflow-x:auto;white-space:nowrap;padding:7px;margin:0 0 20px;background:#fff;border:1px solid #edf0f4;border-radius:14px;scrollbar-width:none}
+.apptv-admin-nav::-webkit-scrollbar{display:none}
+.apptv-admin-nav a{display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border-radius:9px;color:#667386;text-decoration:none;font-weight:600;font-size:13px;flex:0 0 auto}
+.apptv-admin-nav a.active{background:#eaf3ff;color:#2878d0}
+.field input,.field select,.field textarea,.search input,.bulk input,.bulk select,td input,td select{border:1px solid #dfe5ed!important;border-radius:9px!important;background:#fff!important;color:#263248!important;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus,.search input:focus,.bulk input:focus,.bulk select:focus{border-color:#8bb9ed!important;box-shadow:0 0 0 3px rgba(40,120,208,.09)}
+table{border-collapse:separate!important;border-spacing:0!important}
+th{background:#f7f9fc!important;color:#687589!important;font-weight:650!important}
+td,th{padding:12px 10px!important;border-bottom:1px solid #edf0f4!important}
+.notice{border-radius:10px!important;padding:12px 15px!important}
+button{border-radius:10px!important;min-height:38px}
+.tablewrap{border:1px solid #edf0f4;border-radius:12px}
+@media(max-width:720px){body{padding:12px!important}.panel{padding:15px!important}.apptv-admin-nav{margin-bottom:14px}.head h2,h2{font-size:20px!important}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
+<nav class="apptv-admin-nav"><a class="active" href="/addons/apptvhome/admin/index">首页配置</a><a class="" href="/addons/apptvhome/admin/members">会员管理</a><a class="" href="/addons/apptvhome/admin/cards">卡密管理</a><a class="" href="/addons/apptvhome/admin/announcements">公告管理</a><a class="" href="/addons/apptvhome/admin/devices">设备管理</a><a class="" href="/addons/apptvhome/admin/settings">注册设置</a></nav>
+
  <div class="head"><h2>AppleTV 首页配置</h2><div class="muted">管理 APP 首页幻灯片来源、展示数量和首页分类。只影响 AppleTV 客户端接口，不修改网站前台模板。</div><p><a href="/addons/apptvhome/admin/members" style="color:#2878d0;font-weight:700">会员管理 →</a>　<a href="/addons/apptvhome/admin/cards" style="color:#2878d0;font-weight:700">卡密管理 →</a>　<a href="/addons/apptvhome/admin/announcements" style="color:#2878d0;font-weight:700">公告管理 →</a>　<a href="/addons/apptvhome/admin/settings" style="color:#2878d0;font-weight:700">注册与权限 →</a>　<a href="/addons/apptvhome/admin/devices" style="color:#2878d0;font-weight:700">设备管理 →</a></p></div>
  {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
  <form method="post">
