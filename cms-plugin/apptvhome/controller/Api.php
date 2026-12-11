@@ -9,6 +9,11 @@ require_once __DIR__ . '/Schema.php';
 
 class Api extends Controller
 {
+    private function userModel()
+    {
+        return new \app\common\model\User();
+    }
+
     public function index()
     {
         $cfg = get_addon_config('apptvhome');
@@ -133,13 +138,13 @@ class Api extends Controller
         if (!isset($cfg['password_change_verify_mode']) || $cfg['password_change_verify_mode'] !== 'email') {
             return json(array('code'=>0,'msg'=>'后台当前设置为旧密码验证。'));
         }
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $email = trim((string)(isset($check['info']['user_email']) ? $check['info']['user_email'] : ''));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
-        return json(model('User')->findpass_msg(array('ac'=>'email','to'=>$email)));
+        return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
     }
 
     public function changePassword()
@@ -147,7 +152,7 @@ class Api extends Controller
         $cfg = get_addon_config('apptvhome');
         $cfg = is_array($cfg) ? $cfg : array();
         $mode = isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old';
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $info = $check['info'];
         $newPassword = trim((string)$this->request->post('new_password',''));
@@ -161,7 +166,7 @@ class Api extends Controller
             if (!$owner || intval($owner['user_id']) !== intval($info['user_id'])) {
                 return json(array('code'=>0,'msg'=>'绑定邮箱与当前账号不匹配，请联系管理员。'));
             }
-            $res = model('User')->findpass_reset(array(
+            $res = $this->userModel()->findpass_reset(array(
                 'ac'=>'email','to'=>$email,
                 'code'=>trim((string)$this->request->post('email_code','')),
                 'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
@@ -170,7 +175,7 @@ class Api extends Controller
         }
         $oldPassword = trim((string)$this->request->post('old_password',''));
         if ($oldPassword === '') return json(array('code'=>0,'msg'=>'请输入当前密码。'));
-        return json(model('User')->info(array(
+        return json($this->userModel()->info(array(
             'user_pwd'=>$oldPassword,'user_pwd1'=>$newPassword,'user_pwd2'=>$confirmPassword
         )));
     }
@@ -178,7 +183,7 @@ class Api extends Controller
     public function member()
     {
         Schema::ensure();
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) {
             return json(array('code' => 1401, 'msg' => '请先登录网站会员账号。'));
         }
@@ -213,7 +218,7 @@ class Api extends Controller
     public function redeem()
     {
         Schema::ensure();
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $info = $check['info'];
         $userId = intval($info['user_id']);
@@ -271,7 +276,7 @@ class Api extends Controller
     public function redeemHistory()
     {
         Schema::ensure();
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $userId = intval($check['info']['user_id']);
         $rows = Db::name('apptvhome_redeem')->where('user_id',$userId)->order('id desc')->limit(100)->select();
@@ -283,7 +288,7 @@ class Api extends Controller
     {
         Schema::ensure();
         $audience = 'nonmember';
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (is_array($check) && intval($check['code']) === 1) {
             $info = $check['info'];
             $meta = Db::name('apptvhome_member')->where('user_id',intval($info['user_id']))->find();
@@ -367,10 +372,46 @@ class Api extends Controller
         return json(array('code'=>1,'msg'=>'ok'));
     }
 
+    /**
+     * Email OTP is the app's verification challenge. Skip only the CMS image
+     * captcha (not the email OTP); all native AppleCMS registration checks remain.
+     */
+    public function registerByEmail()
+    {
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        if (isset($cfg['app_registration_enabled']) && intval($cfg['app_registration_enabled']) !== 1) return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
+        if (!isset($cfg['registration_email_enabled']) || intval($cfg['registration_email_enabled']) !== 1) return json(array('code'=>0,'msg'=>'后台尚未开放邮箱注册。'));
+        $cms = config('maccms');
+        $userCfg = isset($cms['user']) && is_array($cms['user']) ? $cms['user'] : array();
+        if (empty($userCfg['status']) || empty($userCfg['reg_open'])) return json(array('code'=>0,'msg'=>'网站暂未开放会员注册。'));
+        if (empty($userCfg['reg_email_sms']) || !empty($userCfg['reg_phone_sms'])) return json(array('code'=>0,'msg'=>'请在 AppleCMS 后台启用邮箱验证码注册，并关闭手机验证码注册。'));
+        $param = array(
+            'user_name'=>trim((string)$this->request->post('user_name','')),
+            'user_pwd'=>(string)$this->request->post('user_pwd',''),
+            'user_pwd2'=>(string)$this->request->post('user_pwd2',''),
+            'verify'=>'', 'uid'=>0, 'user_openid_qq'=>'', 'user_openid_weixin'=>'',
+            'ac'=>'email', 'to'=>trim((string)$this->request->post('email','')),
+            'code'=>trim((string)$this->request->post('code',''))
+        );
+        if ($param['to'] === '' || !filter_var($param['to'], FILTER_VALIDATE_EMAIL) || $param['code'] === '') return json(array('code'=>0,'msg'=>'邮箱地址或验证码格式不正确。'));
+        $oldVerify = isset($userCfg['reg_verify']) ? intval($userCfg['reg_verify']) : 0;
+        try {
+            config('maccms.user.reg_verify', 0);
+            $result = $this->userModel()->register($param);
+        } catch (\Exception $e) {
+            \think\Log::record('apptvhome email registration: '.$e->getMessage(), 'error');
+            $result = array('code'=>0,'msg'=>'注册处理失败，请稍后重试。');
+        } finally {
+            config('maccms.user.reg_verify', $oldVerify);
+        }
+        return json($result);
+    }
+
     public function registrationComplete()
     {
         Schema::ensure();
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $info = $check['info']; $userId = intval($info['user_id']);
         $deviceKey = trim((string)$this->request->post('device_key',''));
@@ -440,7 +481,7 @@ class Api extends Controller
     public function bindDevice()
     {
         // 兼容旧版 APP：设备数量限制已停用，登录不再受设备绑定数量影响。
-        $check = model('User')->checkLogin();
+        $check = $this->userModel()->checkLogin();
         if (!is_array($check) || intval($check['code']) !== 1) {
             return json(array('code'=>1401,'msg'=>'请先登录。'));
         }
