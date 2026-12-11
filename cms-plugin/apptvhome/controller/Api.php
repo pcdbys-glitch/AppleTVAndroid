@@ -389,20 +389,63 @@ class Api extends Controller
         $deviceKey = trim((string)$this->request->post('device_key',''));
         $deviceName = trim((string)$this->request->post('device_name',''));
         if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效。'));
-        $cfg = get_addon_config('apptvhome'); $cfg = is_array($cfg) ? $cfg : array();
+
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
         $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
-        $limit = ($meta && intval($meta['device_limit']) > 0) ? intval($meta['device_limit'])
+        $limit = ($meta && intval($meta['device_limit']) > 0)
+            ? intval($meta['device_limit'])
             : (isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2);
+
+        // 兼容设备限制功能上线前创建的 AppleCMS 老账号：
+        // 老账号没有 apptvhome_registration 记录，首次登录只做一次历史账号迁移，
+        // 不套用新设备绑定上限；迁移后再登录/新增设备时恢复正常限制。
+        $registration = Db::name('apptvhome_registration')->where('user_id',$userId)->find();
+        $isLegacyAccount = !$registration;
         $existing = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
-        if ($existing && intval($existing['status']) !== 1) return json(array('code'=>0,'msg'=>'此设备已被管理员禁用。'));
-        $count = Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count();
-        if (!$existing && $limit > 0 && intval($count) >= $limit) {
-            return json(array('code'=>0,'msg'=>'此账号已达到允许绑定的设备数量上限，请先在会员中心或联系管理员解除旧设备。'));
+        if ($existing && intval($existing['status']) !== 1) {
+            return json(array('code'=>0,'msg'=>'此账号的当前设备绑定已被管理员禁用。'));
         }
+
+        $count = intval(Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count());
+        if (!$existing && !$isLegacyAccount && $limit > 0 && $count >= $limit) {
+            return json(array('code'=>0,'msg'=>'此账号已达到允许绑定的设备数量上限。请在后台解除旧设备绑定后重试。'));
+        }
+
         $now = time();
-        if ($existing) Db::name('apptvhome_device')->where('id',intval($existing['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'status'=>1));
-        else Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now));
-        return json(array('code'=>1,'msg'=>'设备验证成功。','data'=>array('device_count'=>intval($count) + ($existing ? 0 : 1),'device_limit'=>$limit)));
+        Db::startTrans();
+        try {
+            if ($isLegacyAccount) {
+                Db::name('apptvhome_registration')->insert(array(
+                    'user_id'=>$userId,
+                    'device_key'=>$deviceKey,
+                    'created_at'=>$now,
+                    'gift_days'=>0,
+                    'register_ip'=>request()->ip()
+                ));
+            }
+            if ($existing) {
+                Db::name('apptvhome_device')->where('id',intval($existing['id']))->update(array(
+                    'device_name'=>$deviceName,'last_seen'=>$now,'status'=>1
+                ));
+            } else {
+                Db::name('apptvhome_device')->insert(array(
+                    'user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,
+                    'status'=>1,'first_seen'=>$now,'last_seen'=>$now
+                ));
+                $count++;
+            }
+            Db::commit();
+            return json(array(
+                'code'=>1,
+                'msg'=>$isLegacyAccount ? '旧账号兼容登记成功，已允许此设备登录。' : '设备验证成功。',
+                'data'=>array('device_count'=>$count,'device_limit'=>$limit,'legacy_migrated'=>$isLegacyAccount)
+            ));
+        } catch (\\Exception $e) {
+            Db::rollback();
+            \\think\\Log::record('apptvhome bindDevice: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'设备信息保存失败，请稍后重试。'));
+        }
     }
 
 }
