@@ -1353,6 +1353,7 @@ private fun ModernProfile(
     var memberType by remember(user) { mutableStateOf(memberPrefs.getString("type_$user", "vip").orEmpty()) }
     var memberExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
     var memberLoading by remember(user) { mutableStateOf(false) }
+    var noticeCount by remember { mutableIntStateOf(0) }
     val devicePrefs = remember(context) { context.getSharedPreferences("app_device", Context.MODE_PRIVATE) }
     val deviceKey = remember(context) {
         devicePrefs.getString("device_key", null) ?: run {
@@ -1375,6 +1376,7 @@ private fun ModernProfile(
         }
     }
     LaunchedEffect(user) {
+        noticeCount = runCatching { CmsClient.api.announcements().data.size }.getOrDefault(0)
         if (user.isNotBlank()) {
             memberLoading = true
             runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
@@ -1521,7 +1523,7 @@ private fun ModernProfile(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 7.dp)) {
             Text("其他功能", color = Color(0xFF202B39), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 2.dp, top = 10.dp, bottom = 7.dp))
-            ProfileSettingRow(Icons.Default.Campaign, "公告中心", "查看站点公告", onAnnouncements)
+            ProfileSettingRow(Icons.Default.Campaign, "公告中心", if (noticeCount > 0) "有 $noticeCount 条可查看公告" else "查看站点公告", onAnnouncements)
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Security, "账号与安全", "个人资料、密码与登录管理", onSettings)
             Divider(color = Color(0xFFF0F2F5))
@@ -1531,6 +1533,9 @@ private fun ModernProfile(
     }
     if (showMemberCenter) {
         AlertDialog(onDismissRequest = { showMemberCenter = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
             title = { Text("会员中心", color = Color(0xFF202B39), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1640,9 +1645,15 @@ private fun ModernProfile(
                                         }
                                     }
                                 },
-                                enabled = !sendingCode && codeCooldown == 0 && !loading
+                                enabled = !sendingCode && codeCooldown == 0 && !loading,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = Color(0xFF315E8A),
+                                    disabledContentColor = Color(0xFF52647A),
+                                    containerColor = Color(0xFFEAF1FA)
+                                )
                             ) {
-                                Text(when { sendingCode -> "发送中"; codeCooldown > 0 -> "${codeCooldown}s"; else -> "获取验证码" })
+                                Text(when { sendingCode -> "发送中"; codeCooldown > 0 -> "${codeCooldown}s"; else -> "获取验证码" },
+                                    color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1660,7 +1671,7 @@ private fun ModernProfile(
                                         throw IllegalStateException(gate.body()?.msg ?: "当前设备暂不能注册")
                                     }
                                 }
-                                if (register && emailRegister) CmsClient.api.register(name.trim(), password, confirm, "email", email.trim(), emailCode.trim())
+                                if (register && emailRegister) CmsClient.api.registerByEmail(name.trim(), password, confirm, email.trim(), emailCode.trim())
                                 else if (register) CmsClient.api.register(name.trim(), password, confirm)
                                 else CmsClient.api.login(name.trim(), password)
                             }.onSuccess { response ->
