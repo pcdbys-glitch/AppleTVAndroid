@@ -395,6 +395,11 @@ class Api extends Controller
             'code'=>trim((string)$this->request->post('code',''))
         );
         if ($param['to'] === '' || !filter_var($param['to'], FILTER_VALIDATE_EMAIL) || $param['code'] === '') return json(array('code'=>0,'msg'=>'邮箱地址或验证码格式不正确。'));
+        // Core registration verification reads the current visitor from this global.
+        // Plugin controllers do not run the normal index Base::label_user() hook.
+        $login = $this->userModel()->checkLogin();
+        $GLOBALS['user'] = (is_array($login) && intval($login['code']) === 1)
+            ? $login['info'] : array('user_id'=>0,'user_name'=>'游客');
         $oldVerify = isset($userCfg['reg_verify']) ? intval($userCfg['reg_verify']) : 0;
         try {
             config('maccms.user.reg_verify', 0);
