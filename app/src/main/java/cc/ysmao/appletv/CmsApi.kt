@@ -77,6 +77,9 @@ data class CmsAnnouncement(
 data class AnnouncementResponse(val code: Int = 0, val msg: String? = null, val data: List<CmsAnnouncement> = emptyList())
 data class AppConfigData(
     @SerializedName("registration_enabled") val registrationEnabled: Int = 1,
+    @SerializedName("registration_email_enabled") val registrationEmailEnabled: Int = 1,
+    @SerializedName("registration_username_enabled") val registrationUsernameEnabled: Int = 0,
+    @SerializedName("email_send_interval") val emailSendInterval: Int = 60,
     @SerializedName("registration_gift_enabled") val registrationGiftEnabled: Int = 0,
     @SerializedName("registration_gift_days") val registrationGiftDays: Int = 3,
     @SerializedName("registration_gift_type") val registrationGiftType: String = "experience",
