@@ -471,16 +471,57 @@ private fun ModernCategories(
     val categories = if (state.categories.isNotEmpty()) state.categories.filter { it.typePid == 0 }
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
     if (selected == null) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("全部分类", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        LazyColumn(Modifier.fillMaxSize().background(ModernBg),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            item {
+                Text("探索分类", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(5.dp))
+                Text("按喜好挑选内容，发现下一部精彩作品", color = ModernMuted,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            item {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+                    .clickable { categories.firstOrNull()?.let(onSelect) }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFFEAF2FF)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Explore, null, tint = ModernAccent, modifier = Modifier.size(25.dp))
+                    }
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("全部影视分类", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                        Text("${categories.size} 个内容分类", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
+                }
+            }
             items(categories.chunked(2)) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { cat ->
-                        Column(Modifier.weight(1f).height(105.dp).clip(RoundedCornerShape(18.dp))
-                            .background(ModernCard).clickable { onSelect(cat) }.padding(16.dp),
+                    pair.forEachIndexed { index, cat ->
+                        val icon = when {
+                            cat.typeName.contains("电影") -> Icons.Default.Movie
+                            cat.typeName.contains("电视剧") || cat.typeName.contains("剧") -> Icons.Default.LiveTv
+                            cat.typeName.contains("综艺") -> Icons.Default.EmojiEvents
+                            cat.typeName.contains("动漫") -> Icons.Default.ChildCare
+                            cat.typeName.contains("短剧") -> Icons.Default.VideoLibrary
+                            else -> Icons.Default.Theaters
+                        }
+                        val tint = listOf(Color(0xFF3979D6), Color(0xFF8A65C7), Color(0xFFDB8A42), Color(0xFF319B88))[index % 4]
+                        Column(Modifier.weight(1f).height(132.dp).clip(RoundedCornerShape(20.dp))
+                            .background(Color.White).clickable { onSelect(cat) }.padding(16.dp),
                             verticalArrangement = Arrangement.SpaceBetween) {
-                            Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = ModernAccent)
-                            Text(cat.typeName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                            Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp))
+                                .background(tint.copy(alpha = 0.11f)), contentAlignment = Alignment.Center) {
+                                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(cat.typeName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF9AA3AF),
+                                    modifier = Modifier.size(17.dp))
+                            }
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
