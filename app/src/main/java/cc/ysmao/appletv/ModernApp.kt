@@ -250,14 +250,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
             val splash = posterUrl(state.splashImageUrl)
             if (!splash.isNullOrBlank()) {
-                AsyncImage(splash, "AppleTV 开屏图片", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(splash, "影视猫开屏图片", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xAA17202B)))))
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("APPLE TV", color = if (splash.isNullOrBlank()) Color(0xFF20242B) else Color.White,
+                Text("影视猫", color = if (splash.isNullOrBlank()) Color(0xFF20242B) else Color.White,
                     style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
                 Text("好内容，随时看", color = if (splash.isNullOrBlank()) ModernMuted else Color.White)
                 Spacer(Modifier.height(8.dp))
