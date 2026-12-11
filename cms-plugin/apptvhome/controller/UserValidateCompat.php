@@ -1,11 +1,11 @@
 <?php
-namespace app\common\validate;
+namespace app\validate;
 
 use think\Validate;
 
 /**
- * Compatibility validator for AppleCMS installations where the standard
- * application/common/validate/User.php file is missing.
+ * Compatibility validator for AppleCMS installations where the validator
+ * requested by ThinkPHP Loader (app\\validate\\User) is missing.
  * Rules match the upstream AppleCMS V10 User validator.
  */
 if (!class_exists(__NAMESPACE__ . '\\User', false)) {
