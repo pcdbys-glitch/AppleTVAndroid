@@ -22,6 +22,38 @@ button{border-radius:10px!important;min-height:38px}
 .tablewrap{border:1px solid #edf0f4;border-radius:12px}
 @media(max-width:720px){body{padding:12px!important}.panel{padding:15px!important}.apptv-admin-nav{margin-bottom:14px}.head h2,h2{font-size:20px!important}}
 
+
+/* Reference-matched AppleTV admin shell: fixed dark sidebar + light workspace */
+body{margin:0!important;padding:28px 34px 40px 258px!important;background:#f4f6fa!important;color:#263247!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif!important;min-height:100vh}
+.wrap{width:100%!important;max-width:1480px!important;margin:0 auto!important}
+.apptv-admin-nav{position:fixed!important;z-index:30!important;left:0!important;top:0!important;bottom:0!important;width:224px!important;height:100vh!important;overflow-y:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;padding:22px 14px!important;margin:0!important;border:0!important;border-radius:0!important;background:#18263d!important;box-shadow:4px 0 20px rgba(22,38,61,.10)!important;white-space:normal!important}
+.apptv-admin-nav:before{content:"AppleTV 管理后台";display:block;color:#fff;font-size:19px;font-weight:800;letter-spacing:.2px;padding:8px 12px 28px}
+.apptv-admin-nav:after{content:"内容与会员管理";display:block;order:2;color:#8090a8;font-size:11px;letter-spacing:1px;padding:22px 12px 6px}
+.apptv-admin-nav a{display:flex!important;align-items:center!important;gap:11px!important;flex:0 0 auto!important;width:100%!important;min-height:44px!important;padding:0 13px!important;border-radius:9px!important;color:#c5d0df!important;font-size:14px!important;font-weight:550!important;text-decoration:none!important;background:transparent!important}
+.apptv-admin-nav a:before{display:inline-flex;width:19px;justify-content:center;font-size:16px;opacity:.9}
+.apptv-admin-nav a[href*="/admin/index"]:before{content:"⌂"}
+.apptv-admin-nav a[href*="/admin/members"]:before{content:"♙"}
+.apptv-admin-nav a[href*="/admin/cards"]:before{content:"▣"}
+.apptv-admin-nav a[href*="/admin/announcements"]:before{content:"▤"}
+.apptv-admin-nav a[href*="/admin/devices"]:before{content:"▦"}
+.apptv-admin-nav a[href*="/admin/settings"]:before{content:"⚙"}
+.apptv-admin-nav a.active{background:#2878d0!important;color:#fff!important;box-shadow:0 5px 14px rgba(40,120,208,.22)!important}
+.head,h2{color:#202b3b}
+.panel{border:1px solid #e8edf4!important;border-radius:14px!important;background:#fff!important;box-shadow:0 4px 18px rgba(29,48,76,.045)!important;padding:21px!important}
+table{border-collapse:separate!important;border-spacing:0!important}
+th{background:#f5f7fb!important;color:#65748a!important;font-weight:650!important}
+td,th{border-bottom:1px solid #edf1f6!important;padding:12px 10px!important}
+button{background:#2878d0!important;border-radius:8px!important;box-shadow:none!important}
+a{color:#2878d0}
+@media(max-width:760px){
+ body{padding:12px!important}
+ .wrap{width:100%!important;margin:0!important}
+ .apptv-admin-nav{position:relative!important;left:auto!important;top:auto!important;bottom:auto!important;width:100%!important;height:auto!important;flex-direction:row!important;align-items:center!important;gap:5px!important;padding:9px!important;margin:0 0 16px!important;border-radius:12px!important;white-space:nowrap!important;overflow-x:auto!important}
+ .apptv-admin-nav:before,.apptv-admin-nav:after{display:none!important}
+ .apptv-admin-nav a{width:auto!important;min-height:38px!important;padding:0 11px!important;font-size:12px!important}
+ .apptv-admin-nav a:before{display:none!important}
+ .panel{padding:14px!important}
+}
 </style></head><body><div class="wrap">
 <nav class="apptv-admin-nav"><a class="" href="/addons/apptvhome/admin/index">首页配置</a><a class="" href="/addons/apptvhome/admin/members">会员管理</a><a class="" href="/addons/apptvhome/admin/cards">卡密管理</a><a class="" href="/addons/apptvhome/admin/announcements">公告管理</a><a class="" href="/addons/apptvhome/admin/devices">设备管理</a><a class="active" href="/addons/apptvhome/admin/settings">注册设置</a></nav>
 
@@ -30,8 +62,8 @@ button{border-radius:10px!important;min-height:38px}
 <form method="post">
 <div class="panel"><h3>注册设置</h3><div class="grid">
 <div class="field"><label>APP开放注册</label><select name="app_registration_enabled"><option value="1" {if condition="$cfg.app_registration_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.app_registration_enabled eq 0"}selected{/if}>关闭</option></select><small>关闭后APP不显示注册入口；网站注册仍由AppleCMS原生设置决定。</small></div>
-<div class="field"><label>同设备最多注册账号数</label><input type="number" name="max_accounts_per_device" min="0" max="100" value="{$cfg.max_accounts_per_device|intval}"><small>0表示不限制；设备标识由APP本地生成，不采集IMEI。</small></div>
-<div class="field"><label>会员默认设备数量</label><input type="number" name="default_member_device_limit" min="0" max="100" value="{$cfg.default_member_device_limit|intval}"><small>0表示不限；可在会员列表中为单个账号设置不同上限。</small></div>
+<div class="field"><label>同设备最多注册账号数</label><input type="number" name="max_accounts_per_device" min="0" max="100" value="{$cfg.max_accounts_per_device|intval}"><small>只限制同一设备注册新账号的数量，不限制已有账号登录；0表示不限。设备标识由APP本地生成。</small></div>
+<div class="field"><label>会员默认设备数量</label><input type="number" name="default_member_device_limit" min="0" max="100" value="{$cfg.default_member_device_limit|intval}"><small>限制同一账号可绑定的设备数量；0表示不限。功能上线前的老账号首次登录新版会自动兼容迁移，不受此项误拦截。</small></div>
 <div class="field"><label>注册自动赠送会员</label><select name="registration_gift_enabled"><option value="1" {if condition="$cfg.registration_gift_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.registration_gift_enabled eq 0"}selected{/if}>关闭</option></select></div>
 <div class="field"><label>赠送会员类型</label><select name="registration_gift_type"><option value="experience" {if condition="$cfg.registration_gift_type eq 'experience'"}selected{/if}>体验会员</option><option value="vip" {if condition="$cfg.registration_gift_type eq 'vip'"}selected{/if}>正式 VIP</option></select></div>
 <div class="field"><label>赠送天数</label><input type="number" name="registration_gift_days" min="1" max="365" value="{$cfg.registration_gift_days|intval}"><small>仅APP注册流程触发；每个账号仅领取一次，期限从当前会员到期时间后叠加。</small></div>
