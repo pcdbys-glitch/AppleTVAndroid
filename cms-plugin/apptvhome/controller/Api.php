@@ -470,12 +470,12 @@ class Api extends Controller
                     );
                     $diagnosticSaved = ($written !== false);
                 }
-            } catch (\\Throwable $writeError) {
+            } catch (\Throwable $writeError) {
                 $diagnosticSaved = false;
             }
             try {
-                \\think\\Log::record($diagnosticText, 'error');
-            } catch (\\Throwable $logError) {
+                \think\Log::record($diagnosticText, 'error');
+            } catch (\Throwable $logError) {
                 // The direct runtime/temp log above is the primary diagnostic.
             }
             $result = array('code'=>0,'msg'=>'注册处理异常，编号 '.$diagnosticId.'。'.($diagnosticSaved ? '详细原因已写入网站 runtime/temp/apptvhome-registration-errors.log。' : '日志文件写入失败，请检查网站目录权限。'));
