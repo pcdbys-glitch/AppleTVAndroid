@@ -6,6 +6,7 @@ import com.google.gson.Gson
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import retrofit2.Response
@@ -290,7 +291,7 @@ object CmsClient {
                     if (raw.isBlank()) return mutableListOf()
                     val builder = Headers.Builder()
                     raw.lineSequence().filter { it.isNotBlank() }.forEach { builder.add("Set-Cookie", it) }
-                    return Cookie.parseAll(HttpUrl.get(BASE_URL), builder.build()).filterNot { it.expiresAt <= System.currentTimeMillis() }.toMutableList()
+                    return Cookie.parseAll(BASE_URL.toHttpUrl(), builder.build()).filterNot { it.expiresAt <= System.currentTimeMillis() }.toMutableList()
                 }
                 override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
                     if (cookies.isEmpty()) return
