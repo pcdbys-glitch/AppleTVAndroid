@@ -1419,7 +1419,7 @@ private fun ModernProfile(
         .padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("我的影视猫", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                Text("个人中心", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                 Text("账号、会员与观影记录", color = ModernMuted, style = MaterialTheme.typography.bodyMedium)
             }
             IconButton(onClick = onSettings, modifier = Modifier.size(54.dp)) {
@@ -1459,11 +1459,29 @@ private fun ModernProfile(
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
             }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ModernCard).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("会员中心", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text(if (memberVip) "会员有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L)) else "兑换卡密即可获得会员体验或 VIP 权益",
-                    color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(ModernCard).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF24364D), Color(0xFF435B78))))
+                    .padding(17.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Star, null, tint = Color(0xFFE8C37A), modifier = Modifier.size(21.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("会员中心", color = Color.White, fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text(if (memberVip) "权益生效中" else "尚未开通",
+                                color = Color(0xFFE8D5A7), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(if (memberVip) (if (memberType == "experience") "体验会员" else "VIP 会员") + " · " + memberGroup
+                            else "兑换体验卡或 VIP 卡，解锁对应会员权益",
+                            color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(if (memberVip) "有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
+                            else if (memberLoading) "正在同步会员状态…" else "会员状态以网站后台数据为准",
+                            color = Color(0xFFC7D3E1), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text("卡密兑换", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(cardCode, { cardCode = it.uppercase() }, Modifier.fillMaxWidth(),
                     label = { Text("输入会员卡密 / 体验卡密") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
