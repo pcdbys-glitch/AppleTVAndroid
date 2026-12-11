@@ -1416,6 +1416,7 @@ private fun ModernProfile(
         if (codeCooldown > 0) { delay(1000); codeCooldown-- }
     }
     var showMemberCenter by remember { mutableStateOf(false) }
+    if (user.isNotBlank()) {
     val recentWatch = remember(historyRefresh) { readWatchHistory(context).firstOrNull() }
     val recentProgress = remember(recentWatch, historyRefresh) { recentWatch?.let { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE).getLong("progress_" + it.url, 0L) } ?: 0L }
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F7FA)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 18.dp),
@@ -1429,7 +1430,7 @@ private fun ModernProfile(
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).clickable(onClick = onSettings).padding(18.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(62.dp).clip(CircleShape).background(Color(0xFFEAF1FA)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(62.dp).clip(RoundedCornerShape(50)).background(Color(0xFFEAF1FA)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Person, null, tint = Color(0xFF52749D), modifier = Modifier.size(34.dp))
             }
             Spacer(Modifier.width(14.dp))
@@ -1438,7 +1439,7 @@ private fun ModernProfile(
                     color = Color(0xFF1D2735), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(if (user.isNotBlank()) "账号：" + user else "登录后同步会员权益与观影记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (user.isNotBlank()) Color(0xFF35A879) else Color(0xFF9AA5B3)))
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (user.isNotBlank()) Color(0xFF35A879) else Color(0xFF9AA5B3)))
                     Text(if (user.isNotBlank()) "已登录" else "未登录", color = if (user.isNotBlank()) Color(0xFF278A64) else ModernMuted, style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -1510,7 +1511,7 @@ private fun ModernProfile(
                         Text(recentWatch.title, color = Color(0xFF202B39), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("看到：" + recentWatch.episode, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                         LinearProgressIndicator(progress = { (recentProgress.toFloat() / 3600000f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Color(0xFF6C91BA), trackColor = Color(0xFFE9EEF4))
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)), color = Color(0xFF6C91BA), trackColor = Color(0xFFE9EEF4))
                         Text("点击继续播放", color = Color(0xFF6684A8), style = MaterialTheme.typography.labelSmall)
                     }
                     Icon(Icons.Default.PlayCircle, null, tint = Color(0xFF6684A8), modifier = Modifier.size(28.dp))
@@ -1579,7 +1580,7 @@ private fun ModernProfile(
             }, enabled = !redeemLoading) { if (redeemLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("立即兑换") } },
             dismissButton = { TextButton(onClick = { showMemberCenter = false }) { Text("关闭") } })
     }
-        } else {
+    } else {
             val fieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
                 focusedLabelColor = ModernAccent, unfocusedLabelColor = ModernMuted,
