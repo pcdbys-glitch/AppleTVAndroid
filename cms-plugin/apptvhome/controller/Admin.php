@@ -156,13 +156,33 @@ class Admin extends Controller
                         'user_nick_name' => $nickname, 'user_email' => $email
                     );
                     if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
-                    $saved = $this->userModel()->saveData($saveData);
-                    if (is_array($saved) && intval($saved['code']) === 1) {
+                    // Write through the CMS user table directly. This avoids depending on
+                    // the legacy model('User') resolver in addon controller requests.
+                    if ($newPassword !== '') $saveData['user_pwd'] = mac_hash_password_for_column($newPassword, 'user', 'user_pwd');
+                    Db::startTrans();
+                    try {
+                        $updated = Db::name('user')->where('user_id',$uid)->update($saveData);
+                        if ($updated === false) throw new \Exception('用户资料写入失败。');
                         $meta = Db::name('apptvhome_member')->where('user_id',$uid)->find();
-                        if ($meta) Db::name('apptvhome_member')->where('user_id',$uid)->update(array('device_limit'=>$deviceLimit,'updated_at'=>time()));
-                        else Db::name('apptvhome_member')->insert(array('user_id'=>$uid,'member_type'=>$gid > 2 ? 'vip' : 'none','device_limit'=>$deviceLimit,'updated_at'=>time()));
+                        if ($meta) {
+                            Db::name('apptvhome_member')->where('user_id',$uid)->update(array(
+                                'device_limit'=>$deviceLimit,
+                                'member_type'=>$gid > 2 ? (isset($meta['member_type']) && $meta['member_type'] === 'experience' ? 'experience' : 'vip') : 'none',
+                                'updated_at'=>time()
+                            ));
+                        } else {
+                            Db::name('apptvhome_member')->insert(array(
+                                'user_id'=>$uid,'member_type'=>$gid > 2 ? 'vip' : 'none',
+                                'device_limit'=>$deviceLimit,'updated_at'=>time()
+                            ));
+                        }
+                        Db::commit();
                         $message = '会员资料已保存'.($newPassword !== '' ? '，登录密码已重置。' : '。');
-                    } else $message = is_array($saved) && isset($saved['msg']) ? '保存失败：'.$saved['msg'] : '保存失败，请检查 AppleCMS 用户模型。';
+                    } catch (\Exception $e) {
+                        Db::rollback();
+                        \think\Log::record('apptvhome admin member save: '.$e->getMessage(), 'error');
+                        $message = '保存失败：'.$e->getMessage();
+                    }
                 }
             }
         }
