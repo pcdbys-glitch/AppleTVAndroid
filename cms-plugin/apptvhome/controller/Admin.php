@@ -7,11 +7,6 @@ require_once __DIR__ . '/Schema.php';
 
 class Admin extends Controller
 {
-    private function userModel()
-    {
-        return new \app\common\model\User();
-    }
-
     protected function _initialize()
     {
         parent::_initialize();
@@ -243,7 +238,17 @@ class Admin extends Controller
             }
         }
         $cards = Db::name('apptvhome_card')->order('id desc')->limit(100)->select();
-        return $this->fetch('admin/cards', array('cards' => $cards ?: array(), 'generated' => $generated, 'message' => $message));
+        $redeems = Db::name('apptvhome_redeem')->order('id desc')->limit(100)->select();
+        foreach ($redeems ?: array() as &$redeem) {
+            $user = Db::name('user')->where('user_id',intval($redeem['user_id']))->field('user_name,user_email')->find();
+            $redeem['user_name'] = $user ? $user['user_name'] : '账号不存在';
+            $redeem['user_email'] = $user ? $user['user_email'] : '';
+        }
+        unset($redeem);
+        return $this->fetch('admin/cards', array(
+            'cards' => $cards ?: array(), 'redeems' => $redeems ?: array(),
+            'generated' => $generated, 'message' => $message
+        ));
     }
 
 
