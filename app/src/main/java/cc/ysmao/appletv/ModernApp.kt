@@ -1026,9 +1026,20 @@ private fun ModernPlaybackPage(
     BackHandler(fullScreen) { fullScreen = false }
     DisposableEffect(activity, fullScreen) {
         val previous = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        if (fullScreen) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        else activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        onDispose { activity?.requestedOrientation = previous }
+        val window = activity?.window
+        val insets = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
+        if (fullScreen) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insets?.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            insets?.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            insets?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = previous
+        }
     }
 
     if (fullScreen) {
@@ -1198,13 +1209,15 @@ private fun ModernPlayer(
     LaunchedEffect(current.url, player, permissionGranted) {
         playbackError = ""
         val loadedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
-        if (loadedUri != current.url) {
+        val sameMediaAlreadyLoaded = loadedUri == current.url
+        if (!sameMediaAlreadyLoaded) {
             player.setMediaItem(MediaItem.fromUri(current.url))
             player.prepare()
         }
         player.setPlaybackSpeed(speed)
         player.playWhenReady = permissionGranted == true
-        val savedPosition = progressPrefs.getLong("progress_" + current.url, 0L)
+        val savedPosition = if (sameMediaAlreadyLoaded) 0L
+            else progressPrefs.getLong("progress_" + current.url, 0L)
         pendingResumePosition = if (savedPosition > 15_000L) savedPosition else 0L
         if (pendingResumePosition > 0L && !offlineOnly && permissionGranted == true) {
             player.playWhenReady = false
@@ -1426,17 +1439,17 @@ private fun ModernPlayer(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = if (embedded) 2.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(64.dp)) {
+                        modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
                         Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
                             contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
-                            modifier = Modifier.size(58.dp))
+                            modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = if (embedded) 10.dp else 18.dp, vertical = if (embedded) 3.dp else 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(formatPlaybackTime(position), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
@@ -1455,29 +1468,33 @@ private fun ModernPlayer(
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { speedDialog = true }) {
-                            Text(if (temporaryBoost) "2.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = {
-                            selectedDownloadUrls = setOf(current.url)
-                            downloadDialog = true
-                        }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White,
-                                modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("下载", color = Color.White)
+                        if (!embedded) {
+                            TextButton(onClick = { speedDialog = true }) {
+                                Text(if (temporaryBoost) "2.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                            }
+                            TextButton(onClick = {
+                                selectedDownloadUrls = setOf(current.url)
+                                downloadDialog = true
+                            }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Icon(Icons.Default.Download, contentDescription = null, tint = Color.White,
+                                    modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("下载", color = Color.White)
+                            }
+                        } else {
+                            TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Text("${speed}x", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                         Spacer(Modifier.weight(1f))
-                        IconButton(onClick = {
-                            onToggleFullscreen()
-                        }) {
+                        IconButton(onClick = { onToggleFullscreen() }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
                             Icon(
                                 if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
                                 contentDescription = if (embedded) "进入全屏" else "退出全屏",
                                 tint = Color.White
                             )
                         }
-                        IconButton(onClick = { chooseEpisode = true }) {
+                        IconButton(onClick = { chooseEpisode = true }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
                             Icon(Icons.Default.PlaylistPlay, contentDescription = "选集", tint = Color.White)
                         }
                     }
