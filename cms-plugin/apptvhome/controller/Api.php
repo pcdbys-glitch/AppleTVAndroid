@@ -14,6 +14,49 @@ class Api extends Controller
         return new \app\common\model\User();
     }
 
+    /**
+     * Authenticate the CMS cookie directly against the user table.
+     * This avoids the legacy model('User') / model('Group') loader path in
+     * plugin requests while retaining AppleCMS' native user_check signature.
+     */
+    private function currentUser()
+    {
+        $userId = intval(cookie('user_id'));
+        $userName = htmlspecialchars(urldecode(trim((string)cookie('user_name'))));
+        $userCheck = htmlspecialchars(urldecode(trim((string)cookie('user_check'))));
+        if ($userId < 1 || $userName === '' || $userCheck === '') {
+            $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+            return array('code'=>1001,'msg'=>'请先登录。');
+        }
+
+        $info = Db::name('user')->where(array(
+            'user_id'=>$userId, 'user_name'=>$userName, 'user_status'=>1
+        ))->find();
+        if (!$info) {
+            $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+            return array('code'=>1002,'msg'=>'登录状态已失效，请重新登录。');
+        }
+        if (is_object($info) && method_exists($info, 'toArray')) $info = $info->toArray();
+        $expected = md5((string)$info['user_random'].'-'.(string)$info['user_name'].'-'.intval($info['user_id']).'-');
+        if (!hash_equals($expected, $userCheck)) {
+            $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+            return array('code'=>1003,'msg'=>'登录状态校验失败，请重新登录。');
+        }
+
+        $groupIds = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)$info['group_id'])))));
+        $groups = $groupIds ? Db::name('group')->where('group_id','in',$groupIds)->select() : array();
+        $groupMap = array();
+        foreach ($groups ?: array() as $group) {
+            $group = is_object($group) && method_exists($group, 'toArray') ? $group->toArray() : $group;
+            $groupMap[intval($group['group_id'])] = $group;
+        }
+        $info['groups'] = array_values($groupMap);
+        $firstGroupId = $groupIds ? $groupIds[0] : 1;
+        $info['group'] = isset($groupMap[$firstGroupId]) ? $groupMap[$firstGroupId] : array('group_id'=>$firstGroupId,'group_name'=>'普通用户');
+        $GLOBALS['user'] = $info;
+        return array('code'=>1,'msg'=>'ok','info'=>$info);
+    }
+
     public function index()
     {
         $cfg = get_addon_config('apptvhome');
