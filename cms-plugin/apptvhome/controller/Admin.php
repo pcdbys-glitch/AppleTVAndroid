@@ -7,6 +7,11 @@ require_once __DIR__ . '/Schema.php';
 
 class Admin extends Controller
 {
+    private function userModel()
+    {
+        return new \app\common\model\User();
+    }
+
     protected function _initialize()
     {
         parent::_initialize();
@@ -151,7 +156,7 @@ class Admin extends Controller
                         'user_nick_name' => $nickname, 'user_email' => $email
                     );
                     if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
-                    $saved = model('User')->saveData($saveData);
+                    $saved = $this->userModel()->saveData($saveData);
                     if (is_array($saved) && intval($saved['code']) === 1) {
                         $meta = Db::name('apptvhome_member')->where('user_id',$uid)->find();
                         if ($meta) Db::name('apptvhome_member')->where('user_id',$uid)->update(array('device_limit'=>$deviceLimit,'updated_at'=>time()));
