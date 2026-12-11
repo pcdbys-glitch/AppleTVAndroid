@@ -671,30 +671,66 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 26.dp)) {
             item {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(286.dp)
-                    .clip(RoundedCornerShape(26.dp)).background(ModernRaised)) {
-                    AsyncImage(posterUrl(data.vodPic), data.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x08000000), Color(0xDD101827)))))
-                    Row(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalAlignment = Alignment.Bottom) {
-                        Column(Modifier.weight(1f)) {
-                            Text(data.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                            Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).joinToString(" · "), color = Color(0xFF20242B))
-                            Text("评分 " + (data.vodScore ?: "暂无"), color = ModernAccent)
-                        }
-                        IconButton(enabled = !favoriteChecking, onClick = {
-                            favoriteScope.launch {
-                                favoriteChecking = true
-                                val session = runCatching { CmsClient.api.memberInfo() }.getOrNull()
-                                if (session?.code == 1 && session.data?.isLogin == true) {
-                                    favorite = !favorite
-                                    fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
-                                } else {
-                                    showLoginPrompt = true
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(20.dp)).background(Color.White).padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.width(112.dp).height(164.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(ModernRaised),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AsyncImage(
+                            model = posterUrl(data.vodPic),
+                            contentDescription = data.vodName,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            data.vodName,
+                            color = Color(0xFF20242B),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            listOfNotNull(data.vodYear, data.vodArea, data.typeName)
+                                .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影视作品" },
+                            color = ModernMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text("评分 " + (data.vodScore ?: "暂无"), color = ModernAccent,
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("影片海报", color = ModernMuted, style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.weight(1f))
+                            IconButton(enabled = !favoriteChecking, onClick = {
+                                favoriteScope.launch {
+                                    favoriteChecking = true
+                                    val session = runCatching { CmsClient.api.memberInfo() }.getOrNull()
+                                    if (session?.code == 1 && session.data?.isLogin == true) {
+                                        favorite = !favorite
+                                        fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
+                                    } else {
+                                        showLoginPrompt = true
+                                    }
+                                    favoriteChecking = false
                                 }
-                                favoriteChecking = false
+                            }) {
+                                Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
+                                    tint = if (favorite) Color(0xFFFF7085) else Color(0xFF687383))
                             }
-                        }) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
-                            tint = if (favorite) Color(0xFFFF7085) else Color(0xFF20242B)) }
+                        }
                     }
                 }
             }
