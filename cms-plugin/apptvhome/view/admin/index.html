@@ -116,7 +116,16 @@ td,th{padding:13px 12px!important;border-bottom:1px solid #edf1f6!important}
 
  <div class="head"><h2>AppleTV 首页配置</h2><div class="muted">管理 APP 首页幻灯片来源、展示数量和首页分类。只影响 AppleTV 客户端接口，不修改网站前台模板。</div><p><a href="/addons/apptvhome/admin/members" style="color:#2878d0;font-weight:700">会员管理 →</a>　<a href="/addons/apptvhome/admin/cards" style="color:#2878d0;font-weight:700">卡密管理 →</a>　<a href="/addons/apptvhome/admin/announcements" style="color:#2878d0;font-weight:700">公告管理 →</a>　<a href="/addons/apptvhome/admin/settings" style="color:#2878d0;font-weight:700">注册与权限 →</a>　<a href="/addons/apptvhome/admin/devices" style="color:#2878d0;font-weight:700">设备管理 →</a></p></div>
  {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
- <form method="post">
+ <div class="panel" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+   <div style="flex:1;min-width:220px"><h3 style="margin-bottom:5px">版本更新中心</h3>
+    <div class="muted">当前插件：{$current_plugin_version|htmlspecialchars}　最新版本：{$latest_plugin_version|default='暂不可用'|htmlspecialchars}</div>
+    {if condition="$plugin_update_available"}<div style="color:#17835d;font-weight:700;margin-top:5px">发现新版本，可一键更新</div>
+    {elseif condition="$latest_plugin_version neq ''"}<div class="muted" style="margin-top:5px">当前已是最新版本</div>
+    {else/}<div class="muted" style="margin-top:5px">暂时无法连接更新服务器</div>{/if}
+   </div>
+   <a href="/addons/apptvhome/admin/updates" style="display:inline-block;padding:10px 18px;border-radius:10px;background:#2878d0;color:#fff;text-decoration:none;font-weight:700">进入更新中心</a>
+  </div>
+  <form method="post">
   <div class="panel">
    <h3>幻灯片设置</h3>
    <div class="grid">
