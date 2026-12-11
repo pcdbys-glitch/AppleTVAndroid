@@ -1810,12 +1810,21 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val username = prefs.getString("username", "").orEmpty()
     var nickname by remember { mutableStateOf(prefs.getString("nickname", "").orEmpty()) }
+    var currentEmail by remember { mutableStateOf("") }
+    var newEmail by remember { mutableStateOf("") }
+    var emailVerifyCode by remember { mutableStateOf("") }
+    var emailCooldown by remember { mutableIntStateOf(0) }
+    var sendingEmailCode by remember { mutableStateOf(false) }
     var oldPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        runCatching { CmsClient.api.memberInfo() }.onSuccess { if (it.code == 1) currentEmail = it.data?.userEmail.orEmpty() }
+    }
+    LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1832,6 +1841,49 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
             }
         }
         OutlinedTextField(nickname, { nickname = it }, Modifier.fillMaxWidth(), label = { Text("会员昵称（可选）") }, singleLine = true)
+        Text("邮箱绑定", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+        Text(if (currentEmail.isBlank()) "当前尚未绑定邮箱" else "当前邮箱：${currentEmail.take(1)}****${currentEmail.substringAfter("@", "")}",
+            color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(newEmail, { newEmail = it }, Modifier.fillMaxWidth(), label = { Text("新邮箱地址") }, singleLine = true)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(emailVerifyCode, { emailVerifyCode = it }, Modifier.weight(1f), label = { Text("邮箱验证码") }, singleLine = true)
+            OutlinedButton(onClick = {
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches()) message = "请输入正确的新邮箱"
+                else {
+                    sendingEmailCode = true
+                    scope.launch {
+                        runCatching { CmsClient.api.sendBindEmailCode("email", newEmail.trim()) }.onSuccess { response ->
+                            val body = response.body()
+                            message = body?.msg ?: "验证码发送失败"
+                            if (response.isSuccessful && body?.code == 1) {
+                                val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
+                                emailCooldown = wait.coerceIn(30, 600)
+                            }
+                        }.onFailure { message = it.message ?: "验证码发送失败" }
+                        sendingEmailCode = false
+                    }
+                }
+            }, enabled = !sendingEmailCode && emailCooldown == 0 && !loading) {
+                Text(when { sendingEmailCode -> "发送中"; emailCooldown > 0 -> "${emailCooldown}s"; else -> "获取验证码" })
+            }
+        }
+        Button(onClick = {
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches() || emailVerifyCode.isBlank()) message = "请填写正确的新邮箱和验证码"
+            else {
+                loading = true
+                scope.launch {
+                    runCatching { CmsClient.api.bindEmail("email", newEmail.trim(), emailVerifyCode.trim()) }.onSuccess { response ->
+                        val body = response.body()
+                        if (response.isSuccessful && body?.code == 1) {
+                            currentEmail = newEmail.trim()
+                            newEmail = ""; emailVerifyCode = ""
+                            message = body.msg ?: "邮箱更换成功"
+                        } else message = body?.msg ?: "邮箱更换失败"
+                    }.onFailure { message = it.message ?: "网络请求失败" }
+                    loading = false
+                }
+            }
+        }, modifier = Modifier.fillMaxWidth(), enabled = !loading && newEmail.isNotBlank() && emailVerifyCode.isNotBlank()) { Text("验证并更换邮箱") }
         Text("修改密码（不修改可留空）", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
         OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码（修改资料必填）") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
