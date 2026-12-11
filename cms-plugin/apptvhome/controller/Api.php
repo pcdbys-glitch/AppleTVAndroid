@@ -547,7 +547,7 @@ class Api extends Controller
                 if ($status < 200 || $status >= 300) $raw = false;
             } else {
                 $context = stream_context_create(array('http'=>array('timeout'=>10,
-                    'header'=>"Accept: application/vnd.github+json\\r\\nUser-Agent: YSMao-AppleTV-Updater\\r\\n")));
+                    'header'=>"Accept: application/vnd.github+json\r\nUser-Agent: YSMao-AppleTV-Updater\r\n")));
                 $raw = @file_get_contents($url, false, $context);
             }
             $release = is_string($raw) ? json_decode($raw, true) : null;
