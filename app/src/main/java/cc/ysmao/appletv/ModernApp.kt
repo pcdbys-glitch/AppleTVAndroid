@@ -1541,7 +1541,7 @@ private fun ModernProfile(
                         scope.launch {
                             runCatching {
                                 if (register) {
-                                    val gate = CmsClient.api.checkRegistration(deviceKey)
+                                    val gate = CmsClient.api.checkRegistration(deviceKey, if (emailRegister) "email" else "username")
                                     if (!gate.isSuccessful || gate.body()?.code != 1) {
                                         throw IllegalStateException(gate.body()?.msg ?: "当前设备暂不能注册")
                                     }
