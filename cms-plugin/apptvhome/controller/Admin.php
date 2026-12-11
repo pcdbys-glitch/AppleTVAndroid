@@ -114,6 +114,25 @@ class Admin extends Controller
         return false;
     }
 
+    private function releaseChecksum($release, $assetName)
+    {
+        $url = '';
+        foreach ($release['assets'] as $item) if (!empty($item['name']) && $item['name'] === 'SHA256SUMS.txt') $url = isset($item['browser_download_url']) ? $item['browser_download_url'] : '';
+        if ($url === '') return '';
+        $body = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch,array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>10,CURLOPT_USERAGENT=>'YSMao-CMS-Updater'));
+            $body = curl_exec($ch); $status = intval(curl_getinfo($ch,CURLINFO_HTTP_CODE)); curl_close($ch);
+            if ($status < 200 || $status >= 300) $body = false;
+        } else {
+            $body = @file_get_contents($url,false,stream_context_create(array('http'=>array('timeout'=>10))));
+        }
+        if (!is_string($body)) return '';
+        $pattern = '/^([a-f0-9]{64})\\s+\\*?' . preg_quote($assetName,'/') . '\\s*$/mi';
+        return preg_match($pattern,$body,$match) ? strtolower($match[1]) : '';
+    }
+
     private function currentPluginVersion()
     {
         $file = ADDON_PATH . 'apptvhome' . DS . 'version.php';
@@ -186,6 +205,7 @@ class Admin extends Controller
                 }
 
                 $expectedDigest = isset($asset['digest']) ? preg_replace('/^sha256:/i','',(string)$asset['digest']) : '';
+                if ($expectedDigest === '') $expectedDigest = $this->releaseChecksum($release,'AppleTV-AppleCMS-Homepage-Plugin.zip');
                 if ($downloaded && $expectedDigest !== '') {
                     $actualDigest = hash_file('sha256',$zipPath);
                     if (!$actualDigest || !hash_equals(strtolower($expectedDigest),strtolower($actualDigest))) {
