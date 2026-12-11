@@ -79,6 +79,163 @@ class Admin extends Controller
         ));
     }
 
+
+    private function latestGithubRelease()
+    {
+        $url = 'https://api.github.com/repos/pcdbys-glitch/AppleTVAndroid/releases/latest';
+        $raw = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>true,
+                CURLOPT_CONNECTTIMEOUT=>6,CURLOPT_TIMEOUT=>15,
+                CURLOPT_HTTPHEADER=>array('Accept: application/vnd.github+json','User-Agent: YSMao-CMS-Updater')));
+            $raw = curl_exec($ch);
+            $status = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+            curl_close($ch);
+            if ($status < 200 || $status >= 300) $raw = false;
+        } else {
+            $ctx = stream_context_create(array('http'=>array('timeout'=>15,
+                'header'=>"Accept: application/vnd.github+json\r\nUser-Agent: YSMao-CMS-Updater\r\n")));
+            $raw = @file_get_contents($url, false, $ctx);
+        }
+        $data = is_string($raw) ? json_decode($raw, true) : null;
+        return is_array($data) && !empty($data['tag_name']) && !empty($data['assets']) ? $data : false;
+    }
+
+    private function currentPluginVersion()
+    {
+        $file = ADDON_PATH . 'apptvhome' . DS . 'version.php';
+        if (!is_file($file)) return '1.0.0';
+        $version = include $file;
+        return is_string($version) ? $version : '1.0.0';
+    }
+
+    private function removeUpdateDirectory($dir)
+    {
+        if (!is_dir($dir)) return;
+        $items = scandir($dir);
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') continue;
+            $path = $dir . DIRECTORY_SEPARATOR . $item;
+            if (is_dir($path) && !is_link($path)) $this->removeUpdateDirectory($path);
+            else @unlink($path);
+        }
+        @rmdir($dir);
+    }
+
+    public function updates()
+    {
+        $release = $this->latestGithubRelease();
+        $current = $this->currentPluginVersion();
+        $latest = $release ? ltrim((string)$release['tag_name'], 'vV') : '';
+        $assets = array();
+        if ($release) foreach ($release['assets'] as $asset) {
+            if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
+        }
+        $hasPackage = isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']);
+        return $this->fetch('admin/updates', array(
+            'current_version'=>$current, 'latest_version'=>$latest,
+            'release'=>$release, 'has_package'=>$hasPackage,
+            'update_available'=>$latest !== '' && version_compare($latest,$current,'>'),
+            'message'=>isset($this->paramMessage) ? $this->paramMessage : ''
+        ));
+    }
+
+    public function installUpdate()
+    {
+        $message = '';
+        $release = $this->latestGithubRelease();
+        if (!$release) {
+            $message = '无法连接更新服务器，请检查服务器是否允许访问 api.github.com。';
+        } else {
+            $asset = null;
+            foreach ($release['assets'] as $item) if (isset($item['name']) && $item['name'] === 'AppleTV-AppleCMS-Homepage-Plugin.zip') $asset = $item;
+            if (!$asset || empty($asset['browser_download_url'])) {
+                $message = '最新版本没有可用的 CMS 插件安装包。';
+            } elseif (!class_exists('ZipArchive')) {
+                $message = '服务器未启用 PHP ZipArchive 扩展，无法安全解压更新包。';
+            } else {
+                $zipPath = tempnam(sys_get_temp_dir(), 'apptv_plugin_');
+                $downloaded = false;
+                if (function_exists('curl_init')) {
+                    $ch = curl_init($asset['browser_download_url']);
+                    $fp = fopen($zipPath, 'wb');
+                    curl_setopt_array($ch, array(CURLOPT_FILE=>$fp,CURLOPT_FOLLOWLOCATION=>true,
+                        CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_TIMEOUT=>120,
+                        CURLOPT_USERAGENT=>'YSMao-CMS-Updater'));
+                    $ok = curl_exec($ch);
+                    $status = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+                    curl_close($ch); fclose($fp);
+                    $downloaded = $ok && $status >= 200 && $status < 300 && filesize($zipPath) > 1024;
+                } else {
+                    $bytes = @file_get_contents($asset['browser_download_url']);
+                    if (is_string($bytes) && strlen($bytes) > 1024) $downloaded = file_put_contents($zipPath,$bytes) !== false;
+                }
+
+                if (!$downloaded) {
+                    $message = '插件包下载失败，请检查服务器网络或稍后重试。';
+                } else {
+                    $tempRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'apptv_stage_' . uniqid();
+                    $stagePlugin = $tempRoot . DIRECTORY_SEPARATOR . 'apptvhome';
+                    @mkdir($stagePlugin, 0755, true);
+                    $zip = new \ZipArchive();
+                    if ($zip->open($zipPath) !== true) {
+                        $message = '更新包损坏，无法打开 ZIP 文件。';
+                    } else {
+                        $safe = true;
+                        for ($i=0; $i<$zip->numFiles; $i++) {
+                            $name = str_replace('\\','/',$zip->getNameIndex($i));
+                            if (strpos($name,'apptvhome/') !== 0 || strpos($name,'../') !== false || strpos($name,'/..') !== false || substr($name,0,1) === '/') {
+                                $safe = false; break;
+                            }
+                            if (substr($name,-1) === '/') { @mkdir($tempRoot . DIRECTORY_SEPARATOR . rtrim($name,'/'),0755,true); continue; }
+                            $target = $tempRoot . DIRECTORY_SEPARATOR . $name;
+                            @mkdir(dirname($target),0755,true);
+                            $in = $zip->getStream($zip->getNameIndex($i));
+                            if (!$in) { $safe = false; break; }
+                            $out = fopen($target,'wb');
+                            if (!$out) { fclose($in); $safe = false; break; }
+                            stream_copy_to_stream($in,$out); fclose($in); fclose($out);
+                        }
+                        $zip->close();
+                        if (!$safe || !is_file($stagePlugin . DIRECTORY_SEPARATOR . 'version.php') ||
+                            !is_file($stagePlugin . DIRECTORY_SEPARATOR . 'controller' . DIRECTORY_SEPARATOR . 'Api.php')) {
+                            $message = '更新包目录结构或完整性校验失败，原插件未修改。';
+                        } else {
+                            $backupRoot = ROOT_PATH . 'runtime' . DS . 'apptvhome-backups';
+                            if (!is_dir($backupRoot)) @mkdir($backupRoot,0755,true);
+                            $targetPlugin = ADDON_PATH . 'apptvhome';
+                            $backupPath = $backupRoot . DS . 'apptvhome-' . date('Ymd-His');
+                            if (!is_dir($backupRoot) || !is_writable(dirname($targetPlugin)) || !is_writable(dirname($backupRoot))) {
+                                $message = '插件目录或备份目录不可写，请检查 addons 与 runtime 目录权限。';
+                            } elseif (!@rename($targetPlugin,$backupPath)) {
+                                $message = '无法备份当前插件，更新已取消。';
+                            } elseif (!@rename($stagePlugin,$targetPlugin)) {
+                                @rename($backupPath,$targetPlugin);
+                                $message = '新版本安装失败，已尝试自动恢复旧版本。';
+                            } else {
+                                $message = '插件已更新至 ' . htmlspecialchars(ltrim((string)$release['tag_name'],'vV'),ENT_QUOTES,'UTF-8') . '。旧版本备份位于 runtime/apptvhome-backups。';
+                            }
+                        }
+                    }
+                    $this->removeUpdateDirectory($tempRoot);
+                }
+                @unlink($zipPath);
+            }
+        }
+        $release = $this->latestGithubRelease();
+        $current = $this->currentPluginVersion();
+        $latest = $release ? ltrim((string)$release['tag_name'],'vV') : '';
+        $assets = array();
+        if ($release) foreach ($release['assets'] as $asset) if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
+        return $this->fetch('admin/updates',array(
+            'current_version'=>$current,'latest_version'=>$latest,'release'=>$release,
+            'has_package'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']),
+            'update_available'=>$latest !== '' && version_compare($latest,$current,'>'),
+            'message'=>$message
+        ));
+    }
+
     public function members()
     {
         $message = '';
