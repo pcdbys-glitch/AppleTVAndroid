@@ -2684,7 +2684,6 @@ private fun ModernDetail(
                         }
                     }
                 }
-            }
             } else {
                 item {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(22.dp),
