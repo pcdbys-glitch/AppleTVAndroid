@@ -237,7 +237,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                     digest.update(buffer, 0, count)
                                 }
                             }
-                            digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, true)
+                            digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }.equals(expected, true)
                         }.getOrDefault(false)
                     }
                     if (digestValid) {
@@ -252,6 +252,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     finished = true
                 } else if (status == DownloadManager.STATUS_FAILED) {
                     updateStatus = "下载失败，请检查网络后重新下载。"
+                    downloadId = null
                     finished = true
                 }
             }
@@ -400,7 +401,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             color = Color(0xFF566273), style = MaterialTheme.typography.bodySmall, maxLines = 9, overflow = TextOverflow.Ellipsis)
                     }
                     if (downloadId != null && !downloadComplete) {
-                        LinearProgressIndicator(progress = { downloadProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = ModernAccent)
+                        LinearProgressIndicator(progress = downloadProgress / 100f, modifier = Modifier.fillMaxWidth(), color = ModernAccent)
                         Text("下载进度：$downloadProgress%", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (updateStatus.isNotBlank()) Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
