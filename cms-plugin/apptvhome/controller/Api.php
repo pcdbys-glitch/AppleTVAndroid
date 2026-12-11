@@ -526,6 +526,50 @@ class Api extends Controller
     }
 
 
+
+    /**
+     * Public release metadata consumed by the Android app.
+     */
+    public function appUpdate()
+    {
+        $url = 'https://api.github.com/repos/pcdbys-glitch/AppleTVAndroid/releases/latest';
+        $raw = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>true,
+                CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>10,
+                CURLOPT_HTTPHEADER=>array('Accept: application/vnd.github+json','User-Agent: YSMao-AppleTV-Updater')));
+            $raw = curl_exec($ch);
+            $status = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+            curl_close($ch);
+            if ($status < 200 || $status >= 300) $raw = false;
+        } else {
+            $context = stream_context_create(array('http'=>array('timeout'=>10,
+                'header'=>"Accept: application/vnd.github+json\r\nUser-Agent: YSMao-AppleTV-Updater\r\n")));
+            $raw = @file_get_contents($url, false, $context);
+        }
+        $release = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($release) || empty($release['tag_name']) || empty($release['assets'])) {
+            return json(array('code'=>0,'msg'=>'暂时无法获取更新信息，请稍后重试。'));
+        }
+        $version = ltrim((string)$release['tag_name'], 'vV');
+        $parts = explode('.', $version);
+        $versionCode = intval(end($parts));
+        $assets = array();
+        foreach ($release['assets'] as $asset) {
+            if (!empty($asset['name']) && !empty($asset['browser_download_url'])) $assets[$asset['name']] = $asset['browser_download_url'];
+        }
+        if (empty($assets['AppleTV.apk'])) return json(array('code'=>0,'msg'=>'最新版本尚未发布完整安装包。'));
+        return json(array('code'=>1,'msg'=>'ok','data'=>array(
+            'version_name'=>$version,'version_code'=>$versionCode,'apk_url'=>$assets['AppleTV.apk'],
+            'plugin_url'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']) ? $assets['AppleTV-AppleCMS-Homepage-Plugin.zip'] : '',
+            'release_notes'=>isset($release['body']) ? (string)$release['body'] : '',
+            'published_at'=>isset($release['published_at']) ? $release['published_at'] : '',
+            'release_url'=>isset($release['html_url']) ? $release['html_url'] : '',
+            'force_update'=>false
+        )));
+    }
+
     public function bindDevice()
     {
         // 兼容旧版 APP：设备数量限制已停用，登录不再受设备绑定数量影响。
