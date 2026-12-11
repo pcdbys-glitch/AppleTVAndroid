@@ -146,7 +146,7 @@ interface CmsApi {
 
     @FormUrlEncoded
     @POST("index.php/addons/apptvhome/api/checkRegistration")
-    suspend fun checkRegistration(@Field("device_key") deviceKey: String): Response<CmsUserResponse>
+    suspend fun checkRegistration(@Field("device_key") deviceKey: String, @Field("registration_mode") mode: String = "email"): Response<CmsUserResponse>
 
     @FormUrlEncoded
     @POST("index.php/addons/apptvhome/api/registrationComplete")
