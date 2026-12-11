@@ -441,9 +441,9 @@ class Api extends Controller
                 'msg'=>$isLegacyAccount ? '旧账号兼容登记成功，已允许此设备登录。' : '设备验证成功。',
                 'data'=>array('device_count'=>$count,'device_limit'=>$limit,'legacy_migrated'=>$isLegacyAccount)
             ));
-        } catch (\\Exception $e) {
+        } catch (\Exception $e) {
             Db::rollback();
-            \\think\\Log::record('apptvhome bindDevice: '.$e->getMessage(),'error');
+            \think\Log::record('apptvhome bindDevice: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'设备信息保存失败，请稍后重试。'));
         }
     }
