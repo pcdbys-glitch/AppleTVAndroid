@@ -85,7 +85,7 @@ jobs:
       - name: Package AppleCMS homepage plugin
         run: |
           VERSION="1.0.${GITHUB_RUN_NUMBER}"
-          printf "<?php\\nreturn '%s';\\n" "$VERSION" > cms-plugin/apptvhome/version.php
+          printf "<?php\nreturn '%s';\n" "$VERSION" > cms-plugin/apptvhome/version.php
           cd cms-plugin
           zip -r ../AppleTV-AppleCMS-Homepage-Plugin.zip apptvhome
           cd ..
