@@ -216,7 +216,9 @@ class Admin extends Controller
                 if (!$downloaded) {
                     if ($message === '') $message = '插件包下载失败，请检查服务器网络或稍后重试。';
                 } else {
-                    $tempRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'apptv_stage_' . uniqid();
+                    // Stage beside the addon so final rename stays on the same filesystem.
+                    $addonRoot = dirname(ADDON_PATH . 'apptvhome');
+                    $tempRoot = $addonRoot . DIRECTORY_SEPARATOR . '.apptv_stage_' . uniqid();
                     $stagePlugin = $tempRoot . DIRECTORY_SEPARATOR . 'apptvhome';
                     @mkdir($stagePlugin, 0755, true);
                     $zip = new \ZipArchive();
@@ -243,19 +245,19 @@ class Admin extends Controller
                             !is_file($stagePlugin . DIRECTORY_SEPARATOR . 'controller' . DIRECTORY_SEPARATOR . 'Api.php')) {
                             $message = '更新包目录结构或完整性校验失败，原插件未修改。';
                         } else {
-                            $backupRoot = ROOT_PATH . 'runtime' . DS . 'apptvhome-backups';
-                            if (!is_dir($backupRoot)) @mkdir($backupRoot,0755,true);
                             $targetPlugin = ADDON_PATH . 'apptvhome';
+                            $backupRoot = dirname($targetPlugin) . DS . '.apptvhome-backups';
+                            if (!is_dir($backupRoot)) @mkdir($backupRoot,0755,true);
                             $backupPath = $backupRoot . DS . 'apptvhome-' . date('Ymd-His');
                             if (!is_dir($backupRoot) || !is_writable(dirname($targetPlugin)) || !is_writable($backupRoot)) {
-                                $message = '插件目录或备份目录不可写，请检查 addons 与 runtime 目录权限。';
+                                $message = '插件目录或备份目录不可写，请检查 addons 目录权限。';
                             } elseif (!@rename($targetPlugin,$backupPath)) {
                                 $message = '无法备份当前插件，更新已取消。';
                             } elseif (!@rename($stagePlugin,$targetPlugin)) {
                                 @rename($backupPath,$targetPlugin);
                                 $message = '新版本安装失败，已尝试自动恢复旧版本。';
                             } else {
-                                $message = '插件已更新至 ' . htmlspecialchars(ltrim((string)$release['tag_name'],'vV'),ENT_QUOTES,'UTF-8') . '。旧版本备份位于 runtime/apptvhome-backups。';
+                                $message = '插件已更新至 ' . htmlspecialchars(ltrim((string)$release['tag_name'],'vV'),ENT_QUOTES,'UTF-8') . '。旧版本备份位于 addons/.apptvhome-backups。';
                             }
                         }
                     }
