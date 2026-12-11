@@ -447,9 +447,14 @@ class Api extends Controller
         try {
             config('maccms.user.reg_verify', 0);
             $result = $this->userModel()->register($param);
-        } catch (\Exception $e) {
-            \think\Log::record('apptvhome email registration: '.$e->getMessage(), 'error');
-            $result = array('code'=>0,'msg'=>'注册处理失败，请稍后重试。');
+        } catch (\Throwable $e) {
+            $diagnosticId = 'REG-' . date('YmdHis') . '-' . mt_rand(1000,9999);
+            \think\Log::record(
+                'apptvhome email registration ['.$diagnosticId.']: '.get_class($e).' '.$e->getMessage()
+                .' in '.$e->getFile().':'.$e->getLine().' trace='.$e->getTraceAsString(),
+                'error'
+            );
+            $result = array('code'=>0,'msg'=>'注册处理异常，编号 '.$diagnosticId.'。请管理员查看 AppleCMS 运行日志。');
         } finally {
             config('maccms.user.reg_verify', $oldVerify);
         }
