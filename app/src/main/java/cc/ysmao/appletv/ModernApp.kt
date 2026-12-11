@@ -1472,15 +1472,6 @@ private fun ModernPlayer(
                             TextButton(onClick = { speedDialog = true }) {
                                 Text(if (temporaryBoost) "2.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
                             }
-                            TextButton(onClick = {
-                                selectedDownloadUrls = setOf(current.url)
-                                downloadDialog = true
-                            }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                Icon(Icons.Default.Download, contentDescription = null, tint = Color.White,
-                                    modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("下载", color = Color.White)
-                            }
                         } else {
                             TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
                                 Text("${speed}x", color = Color.White, style = MaterialTheme.typography.labelSmall)
@@ -1493,9 +1484,6 @@ private fun ModernPlayer(
                                 contentDescription = if (embedded) "进入全屏" else "退出全屏",
                                 tint = Color.White
                             )
-                        }
-                        IconButton(onClick = { chooseEpisode = true }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
-                            Icon(Icons.Default.PlaylistPlay, contentDescription = "选集", tint = Color.White)
                         }
                     }
                 }
