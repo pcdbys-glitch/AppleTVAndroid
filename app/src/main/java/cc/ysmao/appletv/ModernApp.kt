@@ -320,16 +320,30 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(model = R.drawable.ic_ysmao_launcher, contentDescription = "影视猫图标",
-                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("影视猫", color = Color(0xFF20242B), fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
-                    Text("好内容，随时看", color = ModernMuted)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(model = R.drawable.ic_ysmao_launcher, contentDescription = "影视猫图标",
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)))
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("影视猫", color = Color(0xFF17202D), fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.headlineSmall)
+                        Text("发现好片 · 享受每一刻", color = Color(0xFF8993A2),
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                    IconButton(onClick = { vm.loadHome() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "刷新首页", tint = ModernMuted)
+                    }
                 }
-                IconButton(onClick = onSearch) {
-                    Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+                    .clickable(onClick = onSearch).padding(horizontal = 15.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8993A2))
+                    Spacer(Modifier.width(10.dp))
+                    Text("搜索电影、电视剧、综艺…", color = Color(0xFF9AA3AF),
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text("搜索", color = ModernAccent, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -357,23 +371,31 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                     pager.animateScrollToPage((pager.currentPage + 1) % featured.size)
                 }
             }
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(220.dp)) { page ->
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(258.dp)) { page ->
                 val hero = featured[page]
                 Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(22.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
+                    .clip(RoundedCornerShape(26.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
                     AsyncImage(posterUrl(hero.vodPicSlide), hero.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     // Cinematic lower gradient and white title copy, matching the approved reference.
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xCC101923)))))
-                    Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                        Text("精选推荐", color = Color(0xFFBBD8FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("影视猫 · 今日精选", color = Color(0xFFBBD8FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         Text(hero.vodName, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                        Text("立即观看  ›", color = Color.White)
+                        Text("立即观看  →", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
         item {
-            ModernSection("内容分类", "按类型探索")
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("按类型发现", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge)
+                    Text("找到你喜欢的内容", color = ModernMuted, style = MaterialTheme.typography.labelMedium)
+                }
+                Text("全部分类  ›", color = ModernAccent, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { topCategories.firstOrNull()?.let(onCategory) })
+            }
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(topCategories.take(8)) { item ->
                     val categoryIcon = when {
