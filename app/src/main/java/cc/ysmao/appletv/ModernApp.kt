@@ -105,6 +105,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var category by remember { mutableStateOf<MovieCategory?>(null) }
     var episodes by remember { mutableStateOf<List<PlayEpisode>>(emptyList()) }
     var episodeIndex by remember { mutableIntStateOf(0) }
+    var playbackSources by remember { mutableStateOf<List<PlaySource>>(emptyList()) }
+    var playbackSourceIndex by remember { mutableIntStateOf(0) }
     var offlinePlayback by remember { mutableStateOf(false) }
     var profilePage by remember { mutableStateOf("main") }
     var splashVisible by remember { mutableStateOf(true) }
@@ -288,7 +290,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         episodes.isNotEmpty() -> ModernPlaybackPage(
             episodes = episodes,
             initialIndex = episodeIndex,
-            onBack = { episodes = emptyList(); offlinePlayback = false; playbackPermission = true },
+            sourceOptions = playbackSources,
+            initialSourceIndex = playbackSourceIndex,
+            onBack = { episodes = emptyList(); playbackSources = emptyList(); playbackSourceIndex = 0; offlinePlayback = false; playbackPermission = true },
             onDownload = { episode ->
                 permissionScope.launch {
                     if (checkFeaturePermission("download")) OfflineDownloads.enqueue(context, episode)
@@ -302,8 +306,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             movie = movie!!,
             vm = vm,
             onBack = { movie = null },
-            onPlay = { list, index ->
-                episodes = list
+            onPlay = { sources, sourceIndex, index ->
+                playbackSources = sources
+                playbackSourceIndex = sourceIndex
+                episodes = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
                 episodeIndex = index
                 offlinePlayback = false
                 playbackPermission = null
@@ -2523,7 +2529,7 @@ private fun ProfileSettingRow(icon: androidx.compose.ui.graphics.vector.ImageVec
 @Composable
 private fun ModernDetail(
     movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
-    onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
+    onPlay: (List<PlaySource>, Int, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
     onLogin: () -> Unit
 ) {
     val detail by vm.detail.collectAsState()
@@ -2596,7 +2602,7 @@ private fun ModernDetail(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = { if (ordered.isNotEmpty()) onPlay(ordered, 0) },
+                            onClick = { if (ordered.isNotEmpty()) onPlay(sources, sourceIndex, 0) },
                             enabled = ordered.isNotEmpty(),
                             modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(14.dp),
@@ -2665,7 +2671,7 @@ private fun ModernDetail(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { ep ->
                                     Surface(
-                                        modifier = Modifier.weight(1f).height(44.dp).clickable { onPlay(ordered, ordered.indexOf(ep)) },
+                                        modifier = Modifier.weight(1f).height(44.dp).clickable { onPlay(sources, sourceIndex, ordered.indexOf(ep)) },
                                         shape = RoundedCornerShape(11.dp), color = Color(0xFFF3F4F7)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -2735,19 +2741,26 @@ private fun ModernDetail(
 private fun ModernPlaybackPage(
     episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit, offlineOnly: Boolean = false,
-    permissionGranted: Boolean? = true
+    permissionGranted: Boolean? = true,
+    sourceOptions: List<PlaySource> = emptyList(),
+    initialSourceIndex: Int = 0
 ) {
     if (episodes.isEmpty()) return
     val context = LocalContext.current
     val activity = context as? android.app.Activity
-    var selectedIndex by remember(episodes) { mutableIntStateOf(initialIndex.coerceIn(0, episodes.lastIndex)) }
+    val availableSources = remember(sourceOptions, episodes) {
+        sourceOptions.ifEmpty { listOf(PlaySource("当前线路", episodes)) }
+    }
+    var activeSourceIndex by remember(availableSources) { mutableIntStateOf(initialSourceIndex.coerceIn(0, availableSources.lastIndex)) }
+    val activeEpisodes = availableSources[activeSourceIndex].episodes.ifEmpty { episodes }
+    var selectedIndex by remember(activeEpisodes) { mutableIntStateOf(initialIndex.coerceIn(0, activeEpisodes.lastIndex)) }
     var fullScreen by remember { mutableStateOf(false) }
     var descending by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     var selectedDownloads by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
-    val current = episodes[selectedIndex.coerceIn(0, episodes.lastIndex)]
-    val player = remember(episodes, offlineOnly) {
+    val current = activeEpisodes[selectedIndex.coerceIn(0, activeEpisodes.lastIndex)]
+    val player = remember(activeEpisodes, offlineOnly) {
         ExoPlayer.Builder(context.applicationContext)
             .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly)).build()
     }
@@ -2770,7 +2783,7 @@ private fun ModernPlaybackPage(
     if (fullScreen) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             ModernPlayer(
-                episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
+                episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                 onEpisodeSelected = { selectedIndex = it }, onBack = { fullScreen = false },
                 onDownload = onDownload, offlineOnly = offlineOnly, permissionGranted = permissionGranted,
                 embedded = false, onToggleFullscreen = { fullScreen = false }
@@ -2795,7 +2808,7 @@ private fun ModernPlaybackPage(
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                             ModernPlayer(
-                                episodes = episodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
+                                episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                                 onEpisodeSelected = { selectedIndex = it }, onBack = onBack, onDownload = onDownload,
                                 offlineOnly = offlineOnly, permissionGranted = permissionGranted,
                                 embedded = true, onToggleFullscreen = { fullScreen = true }
@@ -2815,8 +2828,8 @@ private fun ModernPlaybackPage(
                                 overflow = TextOverflow.Ellipsis)
                             Text("正在播放", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                         }
-                        Button(onClick = { if (selectedIndex < episodes.lastIndex) selectedIndex++ },
-                            enabled = selectedIndex < episodes.lastIndex, modifier = Modifier.weight(1f),
+                        Button(onClick = { if (selectedIndex < activeEpisodes.lastIndex) selectedIndex++ },
+                            enabled = selectedIndex < activeEpisodes.lastIndex, modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)) {
                             Text("下一集"); Spacer(Modifier.width(3.dp)); Icon(Icons.Default.SkipNext, null)
                         }
@@ -2829,8 +2842,20 @@ private fun ModernPlaybackPage(
                             Column(Modifier.weight(1f)) {
                                 Text("选集播放", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleMedium)
-                                Text("共 " + episodes.size + " 集", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                                Text("共 " + activeEpisodes.size + " 集", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                             }
+                        if (availableSources.size > 1) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                availableSources.forEachIndexed { idx, src ->
+                                    FilterChip(selected = idx == activeSourceIndex, onClick = {
+                                        activeSourceIndex = idx
+                                        selectedIndex = 0
+                                        descending = false
+                                        expanded = false
+                                    }, label = { Text(src.name, maxLines = 1) })
+                                }
+                            }
+                        }
                             TextButton(onClick = { descending = !descending }) {
                                 Icon(Icons.Default.SwapVert, null, modifier = Modifier.size(17.dp))
                                 Text(if (descending) "倒序" else "正序")
@@ -2841,7 +2866,7 @@ private fun ModernPlaybackPage(
                                 Icon(Icons.Default.Download, null, modifier = Modifier.size(17.dp)); Text("下载")
                             }
                         }
-                        val ordered = if (descending) episodes.asReversed() else episodes
+                        val ordered = if (descending) activeEpisodes.asReversed() else activeEpisodes
                         val shown = if (expanded) ordered else ordered.take(15)
                         shown.chunked(5).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2865,8 +2890,8 @@ private fun ModernPlaybackPage(
                                 repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                        if (episodes.size > 15) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (expanded) "收起集数" else "查看全部 " + episodes.size + " 集", color = ModernAccent)
+                        if (activeEpisodes.size > 15) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (expanded) "收起集数" else "查看全部 " + activeEpisodes.size + " 集", color = ModernAccent)
                         }
                     }
                 }
@@ -2878,12 +2903,12 @@ private fun ModernPlaybackPage(
         text = {
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = selectedDownloads.size == episodes.size, onCheckedChange = {
-                        selectedDownloads = if (it) episodes.map { ep -> ep.url }.toSet() else emptySet()
+                    Checkbox(checked = selectedDownloads.size == activeEpisodes.size, onCheckedChange = {
+                        selectedDownloads = if (it) activeEpisodes.map { ep -> ep.url }.toSet() else emptySet()
                     })
                     Text("全选（" + episodes.size + " 集）")
                 }
-                (if (descending) episodes.asReversed() else episodes).forEach { ep ->
+                (if (descending) activeEpisodes.asReversed() else activeEpisodes).forEach { ep ->
                     Row(Modifier.fillMaxWidth().clickable {
                         selectedDownloads = if (ep.url in selectedDownloads) selectedDownloads - ep.url else selectedDownloads + ep.url
                     }, verticalAlignment = Alignment.CenterVertically) {
@@ -2897,7 +2922,7 @@ private fun ModernPlaybackPage(
             }
         },
         confirmButton = { TextButton(enabled = selectedDownloads.isNotEmpty(), onClick = {
-            episodes.filter { it.url in selectedDownloads }.forEach(onDownload)
+            activeEpisodes.filter { it.url in selectedDownloads }.forEach(onDownload)
             showDownloads = false; selectedDownloads = emptySet()
         }) { Text("加入下载 " + selectedDownloads.size + " 集") } },
         dismissButton = { TextButton(onClick = { showDownloads = false }) { Text("取消") } }
