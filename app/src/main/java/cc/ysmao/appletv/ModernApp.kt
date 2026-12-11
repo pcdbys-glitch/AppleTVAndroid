@@ -1889,13 +1889,21 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
     var oldPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var passwordVerifyMode by remember { mutableStateOf("old") }
+    var passwordEmailCode by remember { mutableStateOf("") }
+    var passwordCodeCooldown by remember { mutableIntStateOf(0) }
+    var sendingPasswordCode by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         runCatching { CmsClient.api.memberInfo() }.onSuccess { if (it.code == 1) currentEmail = it.data?.userEmail.orEmpty() }
+        runCatching { CmsClient.api.appConfig() }.onSuccess {
+            if (it.code == 1) passwordVerifyMode = it.data?.passwordChangeVerifyMode ?: "old"
+        }
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
+    LaunchedEffect(passwordCodeCooldown) { if (passwordCodeCooldown > 0) { delay(1000); passwordCodeCooldown-- } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1955,34 +1963,77 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
                 }
             }
         }, modifier = Modifier.fillMaxWidth(), enabled = !loading && newEmail.isNotBlank() && emailVerifyCode.isNotBlank()) { Text("验证并更换邮箱") }
-        Text("修改密码（不修改可留空）", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-        OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码（修改资料必填）") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        OutlinedTextField(newPassword, { newPassword = it }, Modifier.fillMaxWidth(), label = { Text("新密码") },
+        Text("修改密码", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+        Text(if (passwordVerifyMode == "email") "验证方式由后台设置：绑定邮箱验证码" else "验证方式由后台设置：旧密码",
+            color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+        if (passwordVerifyMode == "old") {
+            OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码") },
+                singleLine = true, visualTransformation = PasswordVisualTransformation())
+        } else {
+            Text(if (currentEmail.isBlank()) "账号尚未绑定邮箱，请先完成邮箱绑定。" else "验证码将发送至：${currentEmail.take(1)}****${currentEmail.substringAfter("@", "")}",
+                color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(passwordEmailCode, { passwordEmailCode = it }, Modifier.weight(1f),
+                    label = { Text("邮箱验证码") }, singleLine = true)
+                OutlinedButton(onClick = {
+                    if (currentEmail.isBlank()) message = "请先绑定邮箱"
+                    else {
+                        sendingPasswordCode = true
+                        scope.launch {
+                            runCatching { CmsClient.api.sendPasswordCode() }.onSuccess { response ->
+                                val body = response.body()
+                                message = body?.msg ?: "验证码发送失败"
+                                if (response.isSuccessful && body?.code == 1) {
+                                    val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
+                                    passwordCodeCooldown = wait.coerceIn(30, 600)
+                                }
+                            }.onFailure { message = it.message ?: "验证码发送失败" }
+                            sendingPasswordCode = false
+                        }
+                    }
+                }, enabled = !sendingPasswordCode && passwordCodeCooldown == 0 && !loading) {
+                    Text(when { sendingPasswordCode -> "发送中"; passwordCodeCooldown > 0 -> "${passwordCodeCooldown}s"; else -> "获取验证码" })
+                }
+            }
+        }
+        OutlinedTextField(newPassword, { newPassword = it }, Modifier.fillMaxWidth(), label = { Text("新密码（至少6位）") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
         OutlinedTextField(confirmPassword, { confirmPassword = it }, Modifier.fillMaxWidth(), label = { Text("确认新密码") },
             singleLine = true, visualTransformation = PasswordVisualTransformation())
         Button(onClick = {
             if (nickname.isBlank()) message = "昵称不能为空"
-            else if (oldPassword.isBlank()) message = "请输入当前密码以验证身份"
+            else if (newPassword.isNotBlank() && newPassword.length < 6) message = "新密码至少需要6位"
             else if (newPassword.isNotBlank() && newPassword != confirmPassword) message = "两次新密码不一致"
+            else if (newPassword.isNotBlank() && passwordVerifyMode == "old" && oldPassword.isBlank()) message = "请输入当前密码"
+            else if (newPassword.isNotBlank() && passwordVerifyMode == "email" && passwordEmailCode.isBlank()) message = "请输入邮箱验证码"
             else {
                 loading = true
                 scope.launch {
-                    runCatching { CmsClient.api.updateInfo(nickname.trim().takeIf { it.isNotBlank() }, oldPassword, newPassword, confirmPassword) }
-                        .onSuccess { response ->
+                    try {
+                        if (newPassword.isNotBlank()) {
+                            val response = CmsClient.api.changePassword(
+                                passwordVerifyMode, oldPassword, passwordEmailCode, newPassword, confirmPassword
+                            )
                             val body = response.body()
                             if (response.isSuccessful && body?.code == 1) {
-                                if (nickname.isNotBlank()) prefs.edit().putString("nickname", nickname.trim()).apply()
-                                message = body.msg ?: "资料已更新"
-                                oldPassword = ""; newPassword = ""; confirmPassword = ""
-                            } else message = body?.msg ?: "修改失败，请检查账号登录状态"
-                        }.onFailure { message = it.message ?: "网络请求失败" }
+                                message = body.msg ?: "密码修改成功"
+                                oldPassword = ""; passwordEmailCode = ""; newPassword = ""; confirmPassword = ""
+                            } else message = body?.msg ?: "密码修改失败"
+                        }
+                        val profileResponse = CmsClient.api.updateInfo(nickname.trim().takeIf { it.isNotBlank() }, "", "", "")
+                        val profileBody = profileResponse.body()
+                        if (profileResponse.isSuccessful && profileBody?.code == 1) {
+                            if (nickname.isNotBlank()) prefs.edit().putString("nickname", nickname.trim()).apply()
+                            if (newPassword.isBlank()) message = profileBody.msg ?: "资料已更新"
+                        } else if (newPassword.isBlank()) message = profileBody?.msg ?: "资料保存失败"
+                    } catch (e: Exception) {
+                        message = e.message ?: "网络请求失败"
+                    }
                     loading = false
                 }
             }
         }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(13.dp)) {
-            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("保存修改")
+            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("保存资料与密码")
         }
         if (message.isNotBlank()) Text(message, color = ModernAccent)
         Spacer(Modifier.height(8.dp))

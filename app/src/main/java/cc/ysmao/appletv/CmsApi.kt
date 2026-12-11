@@ -132,7 +132,6 @@ interface CmsApi {
     @GET("index.php/addons/apptvhome/api/member")
     suspend fun memberInfo(): MemberInfoResponse
 
-    @FormUrlEncoded
     @POST("index.php/addons/apptvhome/api/sendPasswordCode")
     suspend fun sendPasswordCode(): Response<CmsUserResponse>
 
