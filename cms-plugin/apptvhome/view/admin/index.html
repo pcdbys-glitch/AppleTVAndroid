@@ -34,6 +34,14 @@ button{border-radius:10px!important;min-height:38px}
 .tablewrap{border:1px solid #edf0f4;border-radius:12px}
 @media(max-width:720px){body{padding:12px!important}.panel{padding:15px!important}.apptv-admin-nav{margin-bottom:14px}.head h2,h2{font-size:20px!important}}
 
+.stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 20px}.stat-card{background:#fff;border:1px solid #edf0f4;border-radius:14px;padding:15px 16px;min-width:0}.stat-card .num{font-size:25px;line-height:1.25;font-weight:750;color:#202a38;letter-spacing:-.5px}.stat-card .label{font-size:12px;color:#7b8797;margin-top:5px}.stat-card .dot{display:inline-block;width:7px;height:7px;border-radius:50%;backgroun<div class="stat-grid">
+ <div class="stat-card"><div class="num">{$stats.users|default=0}</div><div class="label"><span class="dot"></span>网站账号总数</div></div>
+ <div class="stat-card"><div class="num">{$stats.vip|default=0}</div><div class="label"><span class="dot"></span>有效 VIP 账号</div></div>
+ <div class="stat-card"><div class="num">{$stats.cards|default=0}</div><div class="label"><span class="dot"></span>已生成卡密</div></div>
+ <div class="stat-card"><div class="num">{$stats.devices|default=0}</div><div class="label"><span class="dot"></span>有效设备绑定</div></div>
+ <div class="stat-card"><div class="num">{$stats.notices|default=0}</div><div class="label"><span class="dot"></span>启用中的公告</div></div>
+</div>
+d:#2878d0;margin-right:7px;vertical-align:middle}@media(max-width:850px){.stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:520px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
