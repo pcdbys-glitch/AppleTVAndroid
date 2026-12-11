@@ -55,6 +55,8 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.abs
 
 private val ModernBg = Color(0xFFF6F7F9)
@@ -99,10 +101,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var profilePage by remember { mutableStateOf("main") }
     var splashVisible by remember { mutableStateOf(true) }
     var permissionMessage by remember { mutableStateOf("") }
+    var playbackPermission by remember { mutableStateOf<Boolean?>(true) }
     val permissionScope = rememberCoroutineScope()
-    suspend fun checkFeaturePermission(feature: String): Boolean {
-        val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
-        val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
+    suspend fun checkFeaturePermission(feature: String): Boolean = coroutineScope {
+        val cfgTask = async { runCatching { CmsClient.api.appConfig().data }.getOrNull() }
+        val memberTask = async { runCatching { CmsClient.api.memberInfo().data }.getOrNull() }
+        val cfg = cfgTask.await()
+        val member = memberTask.await()
         val isMember = member?.isVip == true
         val isExperience = member?.memberType == "experience"
         return when (feature) {
@@ -146,26 +151,29 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         episodes.isNotEmpty() -> ModernPlayer(
             episodes = episodes,
             initialIndex = episodeIndex,
-            onBack = { episodes = emptyList(); offlinePlayback = false },
+            onBack = { episodes = emptyList(); offlinePlayback = false; playbackPermission = true },
             onDownload = { episode ->
                 permissionScope.launch {
                     if (checkFeaturePermission("download")) OfflineDownloads.enqueue(context, episode)
                     else permissionMessage = "下载功能当前仅对会员开放。"
                 }
             },
-            offlineOnly = offlinePlayback
+            offlineOnly = offlinePlayback,
+            permissionGranted = playbackPermission
         )
         movie != null -> ModernDetail(
             movie = movie!!,
             vm = vm,
             onBack = { movie = null },
             onPlay = { list, index ->
+                episodes = list
+                episodeIndex = index
+                offlinePlayback = false
+                playbackPermission = null
                 permissionScope.launch {
-                    if (checkFeaturePermission("play")) {
-                        episodes = list
-                        episodeIndex = index
-                        offlinePlayback = false
-                    } else permissionMessage = "在线播放仅对会员开放，请前往会员中心兑换体验卡或 VIP 卡。"
+                    val allowed = checkFeaturePermission("play")
+                    playbackPermission = allowed
+                    if (!allowed) permissionMessage = "在线播放权限验证未通过，请前往会员中心查看会员状态或兑换会员卡。"
                 }
             },
             onDownload = { episode ->
@@ -238,11 +246,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     if (permissionMessage.isNotBlank()) {
         AlertDialog(
-            onDismissRequest = { permissionMessage = "" },
+            onDismissRequest = { permissionMessage = ""; episodes = emptyList(); playbackPermission = true },
             title = { Text("会员权限提示", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
             text = { Text(permissionMessage, color = Color(0xFF303846)) },
             confirmButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); movie = null; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
-            dismissButton = { TextButton(onClick = { permissionMessage = "" }) { Text("稍后", color = ModernMuted) } },
+            dismissButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); playbackPermission = true }) { Text("稍后", color = ModernMuted) } },
             containerColor = Color.White
         )
     }
@@ -283,6 +291,7 @@ private fun ModernPoster(movie: Movie, width: Int = 116, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
         }
         Text(movie.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Medium,
+            modifier = Modifier.fillMaxWidth().height(40.dp),
             maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         Text(movie.vodYear.orEmpty(), color = ModernMuted, style = MaterialTheme.typography.labelSmall)
     }
@@ -480,22 +489,6 @@ private fun ModernCategories(
                 Spacer(Modifier.height(5.dp))
                 Text("按喜好挑选内容，发现下一部精彩作品", color = ModernMuted,
                     style = MaterialTheme.typography.bodyMedium)
-            }
-            item {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
-                    .clickable { categories.firstOrNull()?.let(onSelect) }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFFEAF2FF)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Explore, null, tint = ModernAccent, modifier = Modifier.size(25.dp))
-                    }
-                    Spacer(Modifier.width(13.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("全部影视分类", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-                        Text("${categories.size} 个内容分类", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-                    }
-                    Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
-                }
             }
             items(categories.chunked(2)) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -812,7 +805,8 @@ private fun ModernPlayer(
     initialIndex: Int,
     onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit,
-    offlineOnly: Boolean = false
+    offlineOnly: Boolean = false,
+    permissionGranted: Boolean? = true
 ) {
     if (episodes.isEmpty()) return
     val context = LocalContext.current
@@ -824,7 +818,6 @@ private fun ModernPlayer(
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
     var speedDialog by remember { mutableStateOf(false) }
-    var orientationMode by remember { mutableStateOf("auto") }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
@@ -838,7 +831,6 @@ private fun ModernPlayer(
     var seekFeedbackVisible by remember { mutableStateOf(false) }
     var gestureOffsetMs by remember { mutableLongStateOf(0L) }
     var temporaryBoost by remember { mutableStateOf(false) }
-    val modeState by rememberUpdatedState(orientationMode)
     val current = episodes[index]
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
@@ -860,18 +852,19 @@ private fun ModernPlayer(
             .build()
     }
 
-    LaunchedEffect(current.url, player) {
+    LaunchedEffect(current.url, player, permissionGranted) {
         player.setMediaItem(MediaItem.fromUri(current.url))
         player.prepare()
         player.setPlaybackSpeed(speed)
+        player.playWhenReady = permissionGranted == true
         val savedPosition = progressPrefs.getLong("progress_" + current.url, 0L)
         pendingResumePosition = if (savedPosition > 15_000L) savedPosition else 0L
-        if (pendingResumePosition > 0L && !offlineOnly) {
+        if (pendingResumePosition > 0L && !offlineOnly && permissionGranted == true) {
             player.playWhenReady = false
             player.seekTo(pendingResumePosition)
             showResumeDialog = true
         } else {
-            player.playWhenReady = true
+            player.playWhenReady = permissionGranted == true
             showResumeDialog = false
         }
         controlsVisible = true
@@ -908,13 +901,6 @@ private fun ModernPlayer(
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         val listener = object : Player.Listener {
-            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
-                if (modeState == "auto" && videoSize.width > 0 && videoSize.height > 0) {
-                    activity?.requestedOrientation = if (videoSize.width > videoSize.height)
-                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                }
-            }
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
         }
         player.addListener(listener)
@@ -1004,6 +990,17 @@ private fun ModernPlayer(
             onRelease = { it.player = null }
         )
 
+        if (permissionGranted == null) {
+            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
+                .background(Color(0xD9222933)).padding(horizontal = 24.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.dp)
+                Text("正在验证播放权限并加载视频…", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            }
+        } else if (permissionGranted == false) {
+            Text("当前账号暂无播放权限", Modifier.align(Alignment.Center)
+                .clip(RoundedCornerShape(14.dp)).background(Color(0xD9222933)).padding(18.dp), color = Color.White)
+        }
         if (gestureSeeking || seekFeedbackVisible) {
             Row(
                 Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
@@ -1390,7 +1387,7 @@ private fun ModernProfile(
         }
     }
     LaunchedEffect(user) {
-        if (user.isNotBlank() && System.currentTimeMillis() - memberPrefs.getLong("sync_$user", 0L) > 6 * 60 * 60 * 1000L) {
+        if (user.isNotBlank()) {
             memberLoading = true
             runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
                 if (response.code == 1 && response.data != null) {
@@ -1403,7 +1400,6 @@ private fun ModernProfile(
                         .putLong("sync_$user", System.currentTimeMillis()).apply()
                 }
             }
-            memberPrefs.edit().putLong("sync_$user", System.currentTimeMillis()).apply()
             memberLoading = false
         }
     }
