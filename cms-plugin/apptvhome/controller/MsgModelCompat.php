@@ -7,7 +7,7 @@ namespace app\model;
  * app\common\model\Msg.
  */
 if (!class_exists(__NAMESPACE__ . '\\Msg', false)) {
-    class Msg extends \\app\\common\\model\\Msg
+    class Msg extends \app\common\model\Msg
     {
     }
 }
