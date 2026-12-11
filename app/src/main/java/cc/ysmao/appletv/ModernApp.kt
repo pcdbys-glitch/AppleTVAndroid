@@ -63,6 +63,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 private val ModernBg = Color(0xFFF6F7F9)
@@ -221,8 +223,32 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 if (total > 0L) downloadProgress = ((done * 100L) / total).toInt().coerceIn(0, 100)
                 if (status == DownloadManager.STATUS_SUCCESSFUL) {
                     downloadProgress = 100
-                    downloadComplete = true
-                    updateStatus = "下载完成，可以安装。"
+                    val expected = updateInfo?.apkSha256.orEmpty()
+                    val digestValid = if (expected.isBlank()) true else withContext(Dispatchers.IO) {
+                        runCatching {
+                            val uri = manager.getUriForDownloadedFile(id) ?: return@runCatching false
+                            val input = context.contentResolver.openInputStream(uri) ?: return@runCatching false
+                            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                            input.use { stream ->
+                                val buffer = ByteArray(16384)
+                                while (true) {
+                                    val count = stream.read(buffer)
+                                    if (count < 0) break
+                                    digest.update(buffer, 0, count)
+                                }
+                            }
+                            digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, true)
+                        }.getOrDefault(false)
+                    }
+                    if (digestValid) {
+                        downloadComplete = true
+                        updateStatus = if (expected.isBlank()) "下载完成，可以安装。" else "下载完成，SHA256 校验通过。"
+                    } else {
+                        manager.remove(id)
+                        downloadId = null
+                        downloadComplete = false
+                        updateStatus = "安装包完整性校验失败，已删除文件，请重新检查更新。"
+                    }
                     finished = true
                 } else if (status == DownloadManager.STATUS_FAILED) {
                     updateStatus = "下载失败，请检查网络后重新下载。"
