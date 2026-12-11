@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>影视猫版本更新</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:28px;background:#f4f6fa;color:#263247;font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+.wrap{max-width:1080px;margin:auto}.nav{display:flex;gap:7px;overflow-x:auto;padding:10px;background:#fff;border:1px solid #e9edf3;border-radius:14px;margin-bottom:20px;white-space:nowrap}
+.nav a{padding:8px 13px;border-radius:9px;text-decoration:none;color:#647187;font-weight:650}.nav a.active{background:#edf4ff;color:#246ed0}
+.panel{background:#fff;border:1px solid #edf0f5;border-radius:18px;padding:24px;margin:16px 0;box-shadow:0 7px 24px rgba(30,50,80,.035)}
+h2{margin:0 0 6px;font-size:24px;color:#182437}.muted{color:#8994a5}.versions{display:grid;grid-template-columns:1fr 1fr;gap:14px}.version{background:#f7f9fc;border-radius:13px;padding:18px}.version b{display:block;font-size:23px;margin-top:5px;color:#202c40}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 20px;border:0;border-radius:11px;background:linear-gradient(110deg,#397fdb,#2868c7);color:#fff;font-weight:700;text-decoration:none;cursor:pointer}
+.notice{padding:13px 16px;border-radius:11px;background:#edf8f2;color:#187a55;margin:14px 0}.warn{background:#fff6e8;color:#99621b}.notes{white-space:pre-wrap;background:#f7f9fc;border-radius:12px;padding:16px;color:#4e5c70;word-break:break-word}
+@media(max-width:650px){body{padding:12px}.panel{padding:16px}.versions{grid-template-columns:1fr}h2{font-size:21px}}
+</style></head><body><div class="wrap">
+<nav class="nav">
+<a href="/addons/apptvhome/admin/index">首页配置</a><a href="/addons/apptvhome/admin/members">会员管理</a><a href="/addons/apptvhome/admin/cards">卡密管理</a><a href="/addons/apptvhome/admin/announcements">公告管理</a><a href="/addons/apptvhome/admin/devices">设备管理</a><a href="/addons/apptvhome/admin/settings">注册设置</a><a class="active" href="/addons/apptvhome/admin/updates">版本更新</a>
+</nav>
+<div><h2>版本更新中心</h2><div class="muted">自动检查 GitHub 正式发布版本；更新前备份当前插件，安装失败时尝试回滚。</div></div>
+{if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
+<div class="panel"><div class="versions">
+<div class="version"><span class="muted">当前插件版本</span><b>{$current_version|htmlspecialchars}</b></div>
+<div class="version"><span class="muted">最新正式版本</span><b>{$latest_version|default='暂不可用'|htmlspecialchars}</b></div>
+</div>
+{if condition="$update_available"}
+<div class="notice" style="margin-top:18px">发现新版本，可以一键更新。更新过程中请不要关闭页面。</div>
+{elseif condition="$latest_version neq ''"}
+<div class="notice" style="margin-top:18px">当前插件已是最新版本。</div>
+{else/}
+<div class="notice warn" style="margin-top:18px">暂时无法获取版本信息。请确认服务器能够访问 api.github.com，并且仓库已有正式 Release。</div>
+{/if}
+{if condition="$update_available and $has_package"}
+<form method="post" action="/addons/apptvhome/admin/installUpdate" onsubmit="return confirm('更新前会备份当前插件。确定立即更新吗？')">
+<button type="submit">下载并一键更新插件</button>
+</form>
+{elseif condition="$update_available"}
+<p class="muted">该版本暂未上传插件包，请稍后再试。</p>
+{/if}
+<p class="muted" style="margin-top:16px">备份目录：runtime/apptvhome-backups。请确保网站 runtime 与 addons 目录可写，并已启用 PHP ZipArchive 扩展。</p>
+</div>
+<div class="panel"><h3>本次更新说明</h3>
+{if condition="$release"}
+<div class="notes">{$release.body|default='此版本未填写更新说明。'|htmlspecialchars}</div>
+<p class="muted">发布时间：{$release.published_at|default='—'|htmlspecialchars}</p>
+{else/}<p class="muted">暂无更新说明。</p>{/if}
+</div>
+</div></body></html>
