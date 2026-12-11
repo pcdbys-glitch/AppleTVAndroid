@@ -583,9 +583,11 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
     Column(Modifier.fillMaxSize().background(ModernBg)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("搜索", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(5.dp),
+            Text("发现好内容", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black)
+            Text("搜索你想看的电影、剧集与综艺", color = ModernMuted, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+                .padding(horizontal = 7.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = query,
@@ -676,10 +678,11 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 26.dp)) {
             item {
-                Box(Modifier.fillMaxWidth().height(228.dp).background(ModernRaised)) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(286.dp)
+                    .clip(RoundedCornerShape(26.dp)).background(ModernRaised)) {
                     AsyncImage(posterUrl(data.vodPic), data.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11FFFFFF), ModernBg))))
-                    Row(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalAlignment = Alignment.Bottom) {
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x08000000), Color(0xDD101827)))))
+                    Row(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f)) {
                             Text(data.vodName, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
                             Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).joinToString(" · "), color = Color(0xFF20242B))
@@ -703,8 +706,11 @@ private fun ModernDetail(movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
                 }
             }
             item {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("影片简介", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("影片信息", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium)
                     Text("导演：" + (data.vodDirector ?: "未知"), color = ModernMuted)
                     Text("主演：" + (data.vodActor ?: "未知"), color = ModernMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     var synopsisExpanded by remember(data.vodId) { mutableStateOf(false) }
@@ -1425,19 +1431,19 @@ private fun ModernProfile(
     LaunchedEffect(codeCooldown) {
         if (codeCooldown > 0) { delay(1000); codeCooldown-- }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().background(ModernBg).verticalScroll(rememberScrollState())
+        .padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("个人中心", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("管理账号与本地观影内容", color = ModernMuted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("我的影视猫", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                Text("账号、会员与观影记录", color = ModernMuted, style = MaterialTheme.typography.bodyMedium)
             }
             IconButton(onClick = onSettings, modifier = Modifier.size(54.dp)) {
                 Icon(Icons.Default.AccountCircle, "个人信息设置", tint = ModernAccent, modifier = Modifier.size(42.dp))
             }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
-            .clickable(onClick = onAnnouncements).padding(horizontal = 15.dp, vertical = 13.dp),
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+            .clickable(onClick = onAnnouncements).padding(horizontal = 17.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Campaign, null, tint = ModernAccent)
             Spacer(Modifier.width(10.dp))
@@ -1445,8 +1451,9 @@ private fun ModernProfile(
             Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
         }
         if (user.isNotBlank()) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ModernCard)
-                .clickable(onClick = onSettings).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF8FAFF))))
+                .clickable(onClick = onSettings).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(ModernRaised), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Person, null, tint = ModernAccent, modifier = Modifier.size(34.dp))
                 }
