@@ -1316,15 +1316,6 @@ private fun ModernProfile(
         }
     }
     LaunchedEffect(user) {
-        if (user.isNotBlank()) {
-            val binding = runCatching { CmsClient.api.bindDevice(deviceKey, android.os.Build.MODEL) }.getOrNull()
-            if (binding?.isSuccessful == true && binding.body()?.code != 1) {
-                CmsClient.clearSession(context)
-                prefs.edit().remove("username").apply()
-                user = ""
-                return@LaunchedEffect
-            }
-        }
         if (user.isNotBlank() && System.currentTimeMillis() - memberPrefs.getLong("sync_$user", 0L) > 6 * 60 * 60 * 1000L) {
             memberLoading = true
             runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
@@ -1566,17 +1557,11 @@ private fun ModernProfile(
                                             password = ""; confirm = ""; emailCode = ""
                                         } else message = "注册成功，请使用新账号登录"
                                     } else {
-                                        val binding = runCatching { CmsClient.api.bindDevice(deviceKey, android.os.Build.MODEL) }.getOrNull()
-                                        val bindingBody = binding?.body()
-                                        if (binding?.isSuccessful == true && bindingBody?.code == 1) {
-                                            prefs.edit().putString("username", name.trim()).apply()
-                                            user = name.trim()
-                                            message = "登录成功"
-                                            password = ""
-                                        } else {
-                                            CmsClient.clearSession(context)
-                                            message = bindingBody?.msg ?: "账号设备数量已达到限制，无法在此设备登录。"
-                                        }
+                                        // 账号设备数量限制已停用：密码验证成功后直接登录，不再依赖设备绑定接口。
+                                        prefs.edit().putString("username", name.trim()).apply()
+                                        user = name.trim()
+                                        message = "登录成功"
+                                        password = ""
                                     }
                                 } else message = body?.msg ?: "请求失败，请检查网站会员配置"
                             }.onFailure { message = it.message ?: "网络请求失败" }
