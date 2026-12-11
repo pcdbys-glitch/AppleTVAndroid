@@ -149,6 +149,7 @@ class Api extends Controller
                 'is_vip' => $isVip,
                 'user_id' => intval($info['user_id']),
                 'user_name' => (string)$info['user_name'],
+                'user_email' => isset($info['user_email']) ? (string)$info['user_email'] : '',
                 'group_id' => $groupId,
                 'group_name' => (string)$groupName,
                 'member_type' => (string)$memberType,
