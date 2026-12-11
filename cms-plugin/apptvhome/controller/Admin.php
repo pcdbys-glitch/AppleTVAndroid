@@ -72,10 +72,15 @@ class Admin extends Controller
             sort($playerSources);
         } catch (\Exception $e) { \think\Log::record('apptvhome player scan: '.$e->getMessage(), 'error'); }
 
+        $updateRelease = $this->latestGithubRelease();
+        $currentPluginVersion = $this->currentPluginVersion();
+        $latestPluginVersion = $updateRelease ? ltrim((string)$updateRelease['tag_name'],'vV') : '';
         return $this->fetch('admin/index', array(
             'cfg' => array_merge(array('recommend_level'=>9,'slide_limit'=>8,'category_limit'=>12,'cache_seconds'=>600,'splash_duration'=>2200,'splash_image'=>''), $cfg),
             'categories' => $tree, 'selected_ids' => $selectedIds, 'player_sources' => $playerSources,
-            'message' => $message, 'api_url' => request()->domain().'/index.php/addons/apptvhome/api/index', 'stats' => $stats
+            'message' => $message, 'api_url' => request()->domain().'/index.php/addons/apptvhome/api/index', 'stats' => $stats,
+            'current_plugin_version'=>$currentPluginVersion, 'latest_plugin_version'=>$latestPluginVersion,
+            'plugin_update_available'=>$latestPluginVersion !== '' && version_compare($latestPluginVersion,$currentPluginVersion,'>')
         ));
     }
 
