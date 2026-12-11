@@ -278,7 +278,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     BackHandler(episodes.isNotEmpty() || movie != null || category != null || tab == 2 || (tab == 4 && profilePage != "main")) {
         when {
-            episodes.isNotEmpty() -> episodes = emptyList()
+            episodes.isNotEmpty() -> { episodes = emptyList(); playbackSources = emptyList(); playbackSourceIndex = 0 }
             movie != null -> movie = null
             category != null -> category = null
             tab == 4 && profilePage != "main" -> profilePage = "main"
@@ -352,10 +352,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies) { movie = it }
-                    3 -> ModernDownloads(onBack = { tab = 4 }) { episode -> episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
+                    3 -> ModernDownloads(onBack = { tab = 4 }) { episode -> playbackSources = emptyList(); playbackSourceIndex = 0; episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
                     else -> when (profilePage) {
                         "history" -> ModernHistoryPage(onBack = { profilePage = "main" }) { episode ->
-                            episodes = listOf(episode); episodeIndex = 0; offlinePlayback = false
+                            playbackSources = emptyList(); playbackSourceIndex = 0; episodes = listOf(episode); episodeIndex = 0; offlinePlayback = false
                         }
                         "downloads" -> ModernDownloads(onBack = { profilePage = "main" }) { episode ->
                             episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true
@@ -2758,7 +2758,7 @@ private fun ModernPlaybackPage(
     var descending by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
-    var selectedDownloads by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
+    var selectedDownloads by remember(activeEpisodes) { mutableStateOf(setOf(activeEpisodes.getOrNull(initialIndex.coerceIn(0, activeEpisodes.lastIndex))?.url.orEmpty())) }
     val current = activeEpisodes[selectedIndex.coerceIn(0, activeEpisodes.lastIndex)]
     val player = remember(activeEpisodes, offlineOnly) {
         ExoPlayer.Builder(context.applicationContext)
@@ -2850,6 +2850,7 @@ private fun ModernPlaybackPage(
                                     FilterChip(selected = idx == activeSourceIndex, onClick = {
                                         activeSourceIndex = idx
                                         selectedIndex = 0
+                                        selectedDownloads = setOf(availableSources[idx].episodes.firstOrNull()?.url.orEmpty())
                                         descending = false
                                         expanded = false
                                     }, label = { Text(src.name, maxLines = 1) })
@@ -2871,7 +2872,7 @@ private fun ModernPlaybackPage(
                         shown.chunked(5).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { ep ->
-                                    val index = episodes.indexOf(ep)
+                                    val index = activeEpisodes.indexOf(ep)
                                     val active = index == selectedIndex
                                     Surface(
                                         modifier = Modifier.weight(1f).height(44.dp).clickable { selectedIndex = index },
@@ -2906,7 +2907,7 @@ private fun ModernPlaybackPage(
                     Checkbox(checked = selectedDownloads.size == activeEpisodes.size, onCheckedChange = {
                         selectedDownloads = if (it) activeEpisodes.map { ep -> ep.url }.toSet() else emptySet()
                     })
-                    Text("全选（" + episodes.size + " 集）")
+                    Text("全选（" + activeEpisodes.size + " 集）")
                 }
                 (if (descending) activeEpisodes.asReversed() else activeEpisodes).forEach { ep ->
                     Row(Modifier.fillMaxWidth().clickable {
