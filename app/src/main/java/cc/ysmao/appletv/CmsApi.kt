@@ -218,6 +218,15 @@ interface CmsApi {
     suspend fun bindEmail(@Field("ac") mode: String = "email", @Field("to") email: String, @Field("code") code: String): Response<CmsUserResponse>
 
     @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/registerByEmail")
+    suspend fun registerByEmail(
+        @Field("user_name") username: String,
+        @Field("user_pwd") password: String,
+        @Field("user_pwd2") passwordConfirm: String,
+        @Field("email") email: String,
+        @Field("code") verificationCode: String
+    ): Response<CmsUserResponse>
+    @FormUrlEncoded
     @POST("index.php/user/reg")
     suspend fun register(
         @Field("user_name") username: String,
