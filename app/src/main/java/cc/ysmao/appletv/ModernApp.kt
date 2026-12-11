@@ -2685,6 +2685,14 @@ private fun ModernDetail(
                     }
                 }
             }
+            } else {
+                item {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(22.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(if (detail.loading) "正在加载播放线路…" else "暂无可播放内容", color = ModernMuted)
+                    }
+                }
+            }
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2696,14 +2704,6 @@ private fun ModernDetail(
                         Text(if (synopsisExpanded) "收起简介" else "展开简介", color = ModernAccent)
                     }
                 }
-            } else {
-                item {
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(22.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(if (detail.loading) "正在加载播放线路…" else "暂无可播放内容", color = ModernMuted)
-                    }
-                }
-            }
         }
     }
     if (showDownloads) AlertDialog(
