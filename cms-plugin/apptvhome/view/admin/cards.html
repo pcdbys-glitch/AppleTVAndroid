@@ -109,6 +109,12 @@ td,th{padding:13px 12px!important;border-bottom:1px solid #edf1f6!important}
 {volist name="cards" id="vo"}<tr><td>{$vo.id}</td><td>{$vo.batch_no}</td><td class="code">{$vo.code}</td><td>{if condition="$vo.card_type eq 'experience'"}体验卡{else/}正式 VIP{/if}</td><td>{$vo.days}</td><td>{$vo.used_count}/{$vo.max_uses}</td><td>{$vo.per_user_limit}</td><td>{if condition="$vo.status eq 1"}可用{else/}已禁用{/if}</td><td>{if condition="$vo.status eq 1"}<form method="post"><input type="hidden" name="action" value="disable"><input type="hidden" name="id" value="{$vo.id}"><button type="submit" onclick="return confirm('确定禁用这张卡密？')">禁用</button></form>{else/}—{/if}</td></tr>{/volist}
 {if condition="count($cards) eq 0"}<tr><td colspan="9" class="muted">暂时没有卡密。</td></tr>{/if}
 </tbody></table></div></div>
+
+<div class="panel"><div class="actions"><div style="flex:1"><h3>最近兑换记录</h3><div class="muted">显示最近100条成功兑换记录，可核对账号、卡密类型和会员期限。</div></div><a href="/addons/apptvhome/admin/cards">刷新记录</a></div>
+<div class="tablewrap"><table><thead><tr><th>ID</th><th>账号</th><th>邮箱</th><th>卡密</th><th>类型</th><th>天数</th><th>兑换后到期时间</th><th>兑换时间</th></tr></thead><tbody>
+{volist name="redeems" id="item"}<tr><td>{$item.id}</td><td>{$item.user_name|htmlspecialchars}</td><td>{$item.user_email|htmlspecialchars}</td><td class="code">{$item.card_code|htmlspecialchars}</td><td>{if condition="$item.card_type eq 'experience'"}体验会员{else/}正式 VIP{/if}</td><td>{$item.days}</td><td>{if condition="$item.expires_at gt 0"}{$item.expires_at|date="Y-m-d H:i",###}{else/}—{/if}</td><td>{$item.created_at|date="Y-m-d H:i",###}</td></tr>{/volist}
+{if condition="count($redeems) eq 0"}<tr><td colspan="8" class="muted">暂无兑换记录。</td></tr>{/if}
+</tbody></table></div></div>
 </div><script>
 function toggleExperience(){var on=document.getElementById('cardType').value==='experience';document.querySelectorAll('.exp').forEach(function(el){el.style.display=on?'block':'none';});}
 toggleExperience();
