@@ -110,7 +110,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val member = memberTask.await()
         val isMember = member?.isVip == true
         val isExperience = member?.memberType == "experience"
-        return when (feature) {
+        when (feature) {
             "play" -> when {
                 isMember && isExperience -> cfg?.allowExperiencePlay == 1
                 isMember -> true
@@ -818,6 +818,7 @@ private fun ModernPlayer(
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
     var speedDialog by remember { mutableStateOf(false) }
+    var orientationMode by remember { mutableStateOf("portrait") }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
@@ -1101,28 +1102,15 @@ private fun ModernPlayer(
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = {
-                            orientationMode = when (orientationMode) {
-                                "auto" -> "landscape"
-                                "landscape" -> "portrait"
-                                else -> "auto"
-                            }
-                            activity?.requestedOrientation = when (orientationMode) {
-                                "auto" -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                            }
+                            orientationMode = if (orientationMode == "landscape") "portrait" else "landscape"
+                            activity?.requestedOrientation = if (orientationMode == "landscape")
+                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                         }) {
                             Icon(
-                                when (orientationMode) {
-                                    "landscape" -> Icons.Default.StayCurrentLandscape
-                                    "portrait" -> Icons.Default.StayCurrentPortrait
-                                    else -> Icons.Default.ScreenRotation
-                                },
-                                contentDescription = when (orientationMode) {
-                                    "landscape" -> "锁定横屏"
-                                    "portrait" -> "锁定竖屏"
-                                    else -> "跟随视频方向"
-                                }, tint = Color(0xFF303844)
+                                if (orientationMode == "landscape") Icons.Default.StayCurrentLandscape else Icons.Default.StayCurrentPortrait,
+                                contentDescription = if (orientationMode == "landscape") "切换竖屏" else "切换横屏",
+                                tint = Color(0xFF303844)
                             )
                         }
                         IconButton(onClick = { chooseEpisode = true }) {
