@@ -111,6 +111,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(true) }
     var updateInfo by remember { mutableStateOf<AppUpdateData?>(null) }
+    var updateAvailable by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("") }
@@ -129,16 +130,18 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val info = response.data
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
-            if (info.versionCode > installedCode) {
-                updateInfo = info
+            updateInfo = info
+            updateAvailable = info.versionCode > installedCode
+            if (updateAvailable) {
                 showUpdateDialog = true
             } else if (showLatestMessage) {
-                updateInfo = info
                 updateStatus = "当前已经是最新版本（${packageInfo.versionName}）。"
                 showUpdateDialog = true
             }
         }.onFailure {
             if (showLatestMessage) {
+                updateInfo = null
+                updateAvailable = false
                 updateStatus = it.message ?: "检查更新失败，请稍后重试。"
                 showUpdateDialog = true
             }
@@ -392,7 +395,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     if (showUpdateDialog) {
         AlertDialog(
             onDismissRequest = { showUpdateDialog = false },
-            title = { Text(if (updateInfo != null) "发现新版本" else "检查更新", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+            title = { Text(if (updateAvailable) "发现新版本" else "检查更新", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     if (updateInfo != null) {
@@ -410,7 +413,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             confirmButton = {
                 when {
                     downloadComplete -> TextButton(onClick = { installDownloadedApk() }) { Text("安装更新", color = ModernAccent) }
-                    updateInfo != null && downloadId == null -> TextButton(onClick = { startApkDownload() }) { Text("下载更新", color = ModernAccent) }
+                    updateAvailable && updateInfo != null && downloadId == null -> TextButton(onClick = { startApkDownload() }) { Text("下载更新", color = ModernAccent) }
                     updateChecking -> TextButton(onClick = {}, enabled = false) { Text("检查中…") }
                     else -> TextButton(onClick = { showUpdateDialog = false }) { Text("知道了", color = ModernAccent) }
                 }
