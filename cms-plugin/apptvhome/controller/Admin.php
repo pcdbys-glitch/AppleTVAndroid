@@ -264,6 +264,9 @@ class Admin extends Controller
         if ($this->request->isPost()) {
             $values = array(
                 'app_registration_enabled' => intval($this->request->post('app_registration_enabled',0)) ? 1 : 0,
+                'registration_email_enabled' => intval($this->request->post('registration_email_enabled',1)) ? 1 : 0,
+                'registration_username_enabled' => intval($this->request->post('registration_username_enabled',0)) ? 1 : 0,
+                'email_send_interval' => max(30,min(600,intval($this->request->post('email_send_interval',60)))),
                 'registration_gift_enabled' => intval($this->request->post('registration_gift_enabled',0)) ? 1 : 0,
                 'registration_gift_days' => max(1,min(365,intval($this->request->post('registration_gift_days',3)))),
                 'registration_gift_type' => $this->request->post('registration_gift_type','experience') === 'vip' ? 'vip' : 'experience',
@@ -283,7 +286,7 @@ class Admin extends Controller
             } else $message = '保存失败，请检查插件配置写入权限。';
         }
         $defaults = array(
-            'app_registration_enabled'=>1,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
+            'app_registration_enabled'=>1,'registration_email_enabled'=>1,'registration_username_enabled'=>0,'email_send_interval'=>60,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
             'registration_gift_type'=>'experience','max_accounts_per_device'=>1,
             'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
             'allow_experience_play'=>1,'allow_experience_download'=>0,'default_member_device_limit'=>2
