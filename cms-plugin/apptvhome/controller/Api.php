@@ -181,7 +181,7 @@ class Api extends Controller
         if (!isset($cfg['password_change_verify_mode']) || $cfg['password_change_verify_mode'] !== 'email') {
             return json(array('code'=>0,'msg'=>'后台当前设置为旧密码验证。'));
         }
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $email = trim((string)(isset($check['info']['user_email']) ? $check['info']['user_email'] : ''));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -195,7 +195,7 @@ class Api extends Controller
         $cfg = get_addon_config('apptvhome');
         $cfg = is_array($cfg) ? $cfg : array();
         $mode = isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old';
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $info = $check['info'];
         $newPassword = trim((string)$this->request->post('new_password',''));
@@ -226,7 +226,7 @@ class Api extends Controller
     public function member()
     {
         Schema::ensure();
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) {
             return json(array('code' => 1401, 'msg' => '请先登录网站会员账号。'));
         }
@@ -261,7 +261,7 @@ class Api extends Controller
     public function redeem()
     {
         Schema::ensure();
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $info = $check['info'];
         $userId = intval($info['user_id']);
@@ -319,7 +319,7 @@ class Api extends Controller
     public function redeemHistory()
     {
         Schema::ensure();
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $userId = intval($check['info']['user_id']);
         $rows = Db::name('apptvhome_redeem')->where('user_id',$userId)->order('id desc')->limit(100)->select();
@@ -331,7 +331,7 @@ class Api extends Controller
     {
         Schema::ensure();
         $audience = 'nonmember';
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (is_array($check) && intval($check['code']) === 1) {
             $info = $check['info'];
             $meta = Db::name('apptvhome_member')->where('user_id',intval($info['user_id']))->find();
@@ -440,7 +440,7 @@ class Api extends Controller
         if ($param['to'] === '' || !filter_var($param['to'], FILTER_VALIDATE_EMAIL) || $param['code'] === '') return json(array('code'=>0,'msg'=>'邮箱地址或验证码格式不正确。'));
         // Core registration verification reads the current visitor from this global.
         // Plugin controllers do not run the normal index Base::label_user() hook.
-        $login = $this->userModel()->checkLogin();
+        $login = $this->currentUser();
         $GLOBALS['user'] = (is_array($login) && intval($login['code']) === 1)
             ? $login['info'] : array('user_id'=>0,'user_name'=>'游客');
         $oldVerify = isset($userCfg['reg_verify']) ? intval($userCfg['reg_verify']) : 0;
@@ -459,7 +459,7 @@ class Api extends Controller
     public function registrationComplete()
     {
         Schema::ensure();
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $info = $check['info']; $userId = intval($info['user_id']);
         $deviceKey = trim((string)$this->request->post('device_key',''));
@@ -529,7 +529,7 @@ class Api extends Controller
     public function bindDevice()
     {
         // 兼容旧版 APP：设备数量限制已停用，登录不再受设备绑定数量影响。
-        $check = $this->userModel()->checkLogin();
+        $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) {
             return json(array('code'=>1401,'msg'=>'请先登录。'));
         }
