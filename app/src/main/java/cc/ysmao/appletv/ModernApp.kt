@@ -1305,13 +1305,13 @@ private fun ModernProfile(
             stableKey
         }
     }
-    var emailRegister by remember { mutableStateOf(false) }
+    var emailRegister by remember { mutableStateOf(true) }
     var appConfig by remember { mutableStateOf<AppConfigData?>(null) }
     LaunchedEffect(Unit) {
         runCatching { CmsClient.api.appConfig() }.onSuccess {
             if (it.code == 1) {
                 appConfig = it.data
-                emailRegister = it.data?.cmsEmailRegistration == 1 && it.data?.cmsPhoneRegistration != 1
+                emailRegister = it.data?.registrationEmailEnabled == 1 && it.data?.cmsEmailRegistration == 1 && it.data?.cmsPhoneRegistration != 1
             }
         }
     }
@@ -1485,17 +1485,20 @@ private fun ModernProfile(
                 if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
                     label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
                 if (register) {
-                    if (appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1) {
+                    if (appConfig?.registrationEmailEnabled == 1 && appConfig?.registrationUsernameEnabled == 1 && appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { emailRegister = !emailRegister; message = ""; emailCode = "" }) {
                                 Text(if (emailRegister) "切换普通注册" else "切换邮箱验证码注册", color = ModernAccent)
                             }
                             Text(if (emailRegister) "邮箱验证模式" else "普通注册模式", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                         }
-                    } else {
-                        Text("当前网站未启用邮箱验证码注册，或优先启用了手机验证", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    } else if (appConfig?.registrationEmailEnabled != 1 && appConfig?.registrationUsernameEnabled == 1) {
+                        emailRegister = false
+                        Text("当前仅开放原账号注册", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    } else if (appConfig?.registrationEmailEnabled == 1 && appConfig?.cmsEmailRegistration != 1) {
+                        Text("请先在 AppleCMS 后台启用邮箱验证码注册", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
-                    if (emailRegister) {
+                    if (emailRegister && appConfig?.registrationEmailEnabled == 1) {
                         OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("邮箱地址") },
                             singleLine = true, colors = fieldColors)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1511,7 +1514,7 @@ private fun ModernProfile(
                                                 .onSuccess { response ->
                                                     val body = response.body()
                                                     message = body?.msg ?: "验证码发送请求失败"
-                                                    if (response.isSuccessful && body?.code == 1) codeCooldown = 60
+                                                    if (response.isSuccessful && body?.code == 1) codeCooldown = (appConfig?.emailSendInterval ?: 60).coerceIn(30, 600)
                                                 }
                                                 .onFailure { message = it.message ?: "验证码发送失败" }
                                             sendingCode = false
@@ -1572,8 +1575,8 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
-                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0 && appConfig?.cmsUserStatus != 0) {
-                    TextButton(onClick = { register = !register; if (register) emailRegister = appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0 && appConfig?.cmsUserStatus != 0 && (appConfig?.registrationEmailEnabled == 1 || appConfig?.registrationUsernameEnabled == 1)) {
+                    TextButton(onClick = { register = !register; if (register) emailRegister = appConfig?.registrationEmailEnabled == 1 && appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(if (register) "已有账号？返回登录" else "没有账号？立即注册", color = ModernAccent)
                     }
                 } else {
