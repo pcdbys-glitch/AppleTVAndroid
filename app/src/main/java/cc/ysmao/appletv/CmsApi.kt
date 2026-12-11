@@ -110,6 +110,18 @@ data class MemberInfoData(
 )
 data class MemberInfoResponse(val code: Int = 0, val msg: String? = null, val data: MemberInfoData? = null)
 
+data class AppUpdateData(
+    @SerializedName("version_name") val versionName: String = "",
+    @SerializedName("version_code") val versionCode: Long = 0L,
+    @SerializedName("apk_url") val apkUrl: String = "",
+    @SerializedName("plugin_url") val pluginUrl: String = "",
+    @SerializedName("release_notes") val releaseNotes: String = "",
+    @SerializedName("published_at") val publishedAt: String = "",
+    @SerializedName("release_url") val releaseUrl: String = "",
+    @SerializedName("force_update") val forceUpdate: Boolean = false
+)
+data class AppUpdateResponse(val code: Int = 0, val msg: String? = null, val data: AppUpdateData? = null)
+
 data class HomePluginConfig(
     @SerializedName("category_limit") val categoryLimit: Int = 12,
     @SerializedName("slide_limit") val slideLimit: Int = 8,
@@ -126,6 +138,9 @@ data class HomePluginResponse(
 )
 
 interface CmsApi {
+    @GET("index.php/addons/apptvhome/api/appUpdate")
+    suspend fun appUpdate(): AppUpdateResponse
+
     @GET("index.php/addons/apptvhome/api/index")
     suspend fun homePlugin(): HomePluginResponse
 
