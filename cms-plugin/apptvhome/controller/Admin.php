@@ -2,6 +2,7 @@
 namespace addons\apptvhome\controller;
 use think\addons\Controller;
 use think\Db;
+use think\Cache;
 
 require_once __DIR__ . '/Schema.php';
 
@@ -87,6 +88,8 @@ class Admin extends Controller
 
     private function latestGithubRelease()
     {
+        $cached = Cache::get('apptvhome_latest_release');
+        if (is_array($cached) && !empty($cached['tag_name']) && !empty($cached['assets'])) return $cached;
         $url = 'https://api.github.com/repos/pcdbys-glitch/AppleTVAndroid/releases/latest';
         $raw = false;
         if (function_exists('curl_init')) {
@@ -104,7 +107,11 @@ class Admin extends Controller
             $raw = @file_get_contents($url, false, $ctx);
         }
         $data = is_string($raw) ? json_decode($raw, true) : null;
-        return is_array($data) && !empty($data['tag_name']) && !empty($data['assets']) ? $data : false;
+        if (is_array($data) && !empty($data['tag_name']) && !empty($data['assets'])) {
+            Cache::set('apptvhome_latest_release',$data,900);
+            return $data;
+        }
+        return false;
     }
 
     private function currentPluginVersion()
