@@ -1452,6 +1452,7 @@ private fun ModernProfile(
                         Text(when {
                             memberLoading -> "会员状态更新中"
                             memberVip -> (if (memberType == "experience") "体验会员" else "VIP") + " · $memberGroup · 有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
+                            memberType == "expired" -> "会员已过期"
                             memberGroup.isNotBlank() -> "普通会员 · $memberGroup"
                             else -> "会员状态暂不可用"
                         }, color = if (memberVip) Color(0xFFB47A20) else ModernMuted, style = MaterialTheme.typography.labelSmall)
@@ -1470,7 +1471,7 @@ private fun ModernProfile(
                             Spacer(Modifier.width(8.dp))
                             Text("会员中心", color = Color.White, fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Text(if (memberVip) "权益生效中" else "尚未开通",
+                            Text(if (memberVip) "权益生效中" else if (memberType == "expired") "会员已过期" else "尚未开通",
                                 color = Color(0xFFE8D5A7), style = MaterialTheme.typography.labelSmall)
                         }
                         Text(if (memberVip) (if (memberType == "experience") "体验会员" else "VIP 会员") + " · " + memberGroup
