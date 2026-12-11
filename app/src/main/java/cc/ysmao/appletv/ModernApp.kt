@@ -2251,16 +2251,21 @@ private fun ModernAnnouncementsPage(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CmsAnnouncement?>(null) }
-    LaunchedEffect(Unit) {
+    var refreshKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refreshKey) {
+        loading = true
+        error = ""
         runCatching { CmsClient.api.announcements() }.onSuccess {
-            if (it.code == 1) notices = it.data else error = it.msg ?: "公告读取失败"
-        }.onFailure { error = it.message ?: "网络请求失败" }
+            if (it.code == 1) notices = it.data else { notices = emptyList(); error = it.msg ?: "公告读取失败" }
+        }.onFailure { notices = emptyList(); error = it.message ?: "网络请求失败" }
         loading = false
     }
     Column(Modifier.fillMaxSize().background(ModernBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF20242B)) }
             Text("公告中心", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { refreshKey++ }, enabled = !loading) { Text("刷新", color = ModernAccent) }
         }
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ModernAccent) }
