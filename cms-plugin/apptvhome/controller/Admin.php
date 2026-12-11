@@ -51,7 +51,7 @@ class Admin extends Controller
             $stats['cards'] = intval(Db::name('apptvhome_card')->count());
             $stats['devices'] = intval(Db::name('apptvhome_device')->where('status',1)->count());
             $stats['notices'] = intval(Db::name('apptvhome_notice')->where('status',1)->count());
-        } catch (\\Exception $e) { \\think\\Log::record('apptvhome dashboard stats: '.$e->getMessage(), 'error'); }
+        } catch (\Exception $e) { \think\Log::record('apptvhome dashboard stats: '.$e->getMessage(), 'error'); }
 
         $categories = array();
         try { $categories = Db::name('type')->where('type_status', 1)->order('type_sort asc,type_id asc')->field('type_id,type_pid,type_name')->select(); }
