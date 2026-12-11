@@ -1704,7 +1704,8 @@ private fun ModernProfile(
                 if (message.isNotBlank()) Text(message, color = ModernAccent)
             }
         }
-
+    }
+}
 
 @Composable
 private fun ProfileEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
