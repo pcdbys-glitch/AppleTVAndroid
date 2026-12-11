@@ -337,14 +337,8 @@ class Api extends Controller
             $user = Db::name('user')->where('user_id',$userId)->lock(true)->find();
             if (!$user) { Db::rollback(); return json(array('code'=>0,'msg'=>'用户不存在。')); }
             $memberMeta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
-            $accountLimit = ($memberMeta && intval($memberMeta['device_limit']) > 0)
-                ? intval($memberMeta['device_limit'])
-                : (isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2);
+            // 账号设备数量限制已停用，不再因设备绑定数量阻止注册完成。
             $existingDevice = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
-            $accountDeviceCount = Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count();
-            if (!$existingDevice && $accountLimit > 0 && intval($accountDeviceCount) >= $accountLimit) {
-                Db::rollback(); return json(array('code'=>0,'msg'=>'此账号已达到允许绑定的设备数量上限。'));
-            }
             $giftEnabled = isset($cfg['registration_gift_enabled']) && intval($cfg['registration_gift_enabled']) === 1;
             $giftDays = $giftEnabled ? max(0,min(365,intval(isset($cfg['registration_gift_days']) ? $cfg['registration_gift_days'] : 3))) : 0;
             if ($giftDays > 0) {
@@ -382,70 +376,16 @@ class Api extends Controller
 
     public function bindDevice()
     {
-        Schema::ensure();
+        // 兼容旧版 APP：设备数量限制已停用，登录不再受设备绑定数量影响。
         $check = model('User')->checkLogin();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
-        $userId = intval($check['info']['user_id']);
-        $deviceKey = trim((string)$this->request->post('device_key',''));
-        $deviceName = trim((string)$this->request->post('device_name',''));
-        if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效。'));
-
-        $cfg = get_addon_config('apptvhome');
-        $cfg = is_array($cfg) ? $cfg : array();
-        $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
-        $limit = ($meta && intval($meta['device_limit']) > 0)
-            ? intval($meta['device_limit'])
-            : (isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2);
-
-        // 兼容设备限制功能上线前创建的 AppleCMS 老账号：
-        // 老账号没有 apptvhome_registration 记录，首次登录只做一次历史账号迁移，
-        // 不套用新设备绑定上限；迁移后再登录/新增设备时恢复正常限制。
-        $registration = Db::name('apptvhome_registration')->where('user_id',$userId)->find();
-        $isLegacyAccount = !$registration;
-        $existing = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
-        if ($existing && intval($existing['status']) !== 1) {
-            return json(array('code'=>0,'msg'=>'此账号的当前设备绑定已被管理员禁用。'));
+        if (!is_array($check) || intval($check['code']) !== 1) {
+            return json(array('code'=>1401,'msg'=>'请先登录。'));
         }
-
-        $count = intval(Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count());
-        if (!$existing && !$isLegacyAccount && $limit > 0 && $count >= $limit) {
-            return json(array('code'=>0,'msg'=>'此账号已达到允许绑定的设备数量上限。请在后台解除旧设备绑定后重试。'));
-        }
-
-        $now = time();
-        Db::startTrans();
-        try {
-            if ($isLegacyAccount) {
-                Db::name('apptvhome_registration')->insert(array(
-                    'user_id'=>$userId,
-                    'device_key'=>$deviceKey,
-                    'created_at'=>$now,
-                    'gift_days'=>0,
-                    'register_ip'=>request()->ip()
-                ));
-            }
-            if ($existing) {
-                Db::name('apptvhome_device')->where('id',intval($existing['id']))->update(array(
-                    'device_name'=>$deviceName,'last_seen'=>$now,'status'=>1
-                ));
-            } else {
-                Db::name('apptvhome_device')->insert(array(
-                    'user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,
-                    'status'=>1,'first_seen'=>$now,'last_seen'=>$now
-                ));
-                $count++;
-            }
-            Db::commit();
-            return json(array(
-                'code'=>1,
-                'msg'=>$isLegacyAccount ? '旧账号兼容登记成功，已允许此设备登录。' : '设备验证成功。',
-                'data'=>array('device_count'=>$count,'device_limit'=>$limit,'legacy_migrated'=>$isLegacyAccount)
-            ));
-        } catch (\Exception $e) {
-            Db::rollback();
-            \think\Log::record('apptvhome bindDevice: '.$e->getMessage(),'error');
-            return json(array('code'=>0,'msg'=>'设备信息保存失败，请稍后重试。'));
-        }
+        return json(array(
+            'code'=>1,
+            'msg'=>'设备数量限制已停用。',
+            'data'=>array('device_limit'=>0,'unlimited'=>1)
+        ));
     }
 
 }
