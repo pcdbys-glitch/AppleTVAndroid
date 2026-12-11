@@ -36,7 +36,8 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;min-he
 {elseif condition="$update_available"}
 <p class="muted">该版本暂未上传插件包，请稍后再试。</p>
 {/if}
-<p class="muted" style="margin-top:16px">备份目录：runtime/apptvhome-backups。请确保网站 runtime 与 addons 目录可写，并已启用 PHP ZipArchive 扩展。</p>
+<p style="margin-top:16px"><a href="/addons/apptvhome/admin/updates?refresh=1">重新检查更新</a></p>
+<p class="muted">备份目录：runtime/apptvhome-backups。请确保网站 runtime 与 addons 目录可写，并已启用 PHP ZipArchive 扩展。</p>
 </div>
 <div class="panel"><h3>本次更新说明</h3>
 {if condition="$release"}
