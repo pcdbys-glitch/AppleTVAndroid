@@ -101,6 +101,7 @@ data class MemberInfoData(
     @SerializedName("is_vip") val isVip: Boolean = false,
     @SerializedName("user_id") val userId: Int = 0,
     @SerializedName("user_name") val userName: String = "",
+    @SerializedName("user_email") val userEmail: String = "",
     @SerializedName("group_id") val groupId: Int = 1,
     @SerializedName("group_name") val groupName: String = "普通用户",
     @SerializedName("member_type") val memberType: String = "vip",
@@ -193,6 +194,14 @@ interface CmsApi {
         @Field("ac") mode: String = "email",
         @Field("to") email: String
     ): Response<CmsUserResponse>
+
+    @FormUrlEncoded
+    @POST("index.php/user/bindmsg")
+    suspend fun sendBindEmailCode(@Field("ac") mode: String = "email", @Field("to") email: String): Response<CmsUserResponse>
+
+    @FormUrlEncoded
+    @POST("index.php/user/bind")
+    suspend fun bindEmail(@Field("ac") mode: String = "email", @Field("to") email: String, @Field("code") code: String): Response<CmsUserResponse>
 
     @FormUrlEncoded
     @POST("index.php/user/reg")
