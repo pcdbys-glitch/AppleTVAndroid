@@ -137,6 +137,7 @@ class Admin extends Controller
 
     public function updates()
     {
+        if (intval($this->request->get('refresh',0)) === 1) Cache::rm('apptvhome_latest_release');
         $release = $this->latestGithubRelease();
         $current = $this->currentPluginVersion();
         $latest = $release ? ltrim((string)$release['tag_name'], 'vV') : '';
