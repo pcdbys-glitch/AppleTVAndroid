@@ -1029,7 +1029,8 @@ private fun parsePlayerTime(value: String): Long? {
     val minutes = parts[0].toLongOrNull() ?: return null
     val seconds = parts[1].toLongOrNull() ?: return null
     if (minutes < 0 || seconds !in 0..59) return null
-    return (minutes * 60L + seconds) * 1000L
+    if (minutes > Long.MAX_VALUE / 60_000L) return null
+    return minutes * 60_000L + seconds * 1_000L
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1924,7 +1925,7 @@ private fun ModernPlayer(
                                     Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
                                 }
                                 DropdownMenu(
-                                    expanded = playerPanel == "more" || playerPanel == "skip",
+                                    expanded = playerPanel == "more",
                                     onDismissRequest = { playerPanel = "" },
                                     modifier = Modifier.background(Color(0xFF18212C))
                                         .widthIn(max = 286.dp).heightIn(max = 390.dp)
@@ -1942,9 +1943,9 @@ private fun ModernPlayer(
                                                 introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
                                                 outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
                                                 skipValidationError = ""
-                                                // Keep a single popup anchored to this button; swapping two popup windows
-                                                // in one composition frame caused the skip-settings crash.
-                                                playerPanel = "skip"
+                                                // Close the menu first; show the editable settings in a separate dialog.
+                                                playerPanel = ""
+                                                skipSettingsDialog = true
                                             }
                                         )
                                         DropdownMenuItem(
@@ -2045,6 +2046,74 @@ private fun ModernPlayer(
                 }
             }
         }
+    }
+
+    if (skipSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { skipSettingsDialog = false },
+            title = { Text("跳过片头 / 片尾") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("仅对当前影片生效", modifier = Modifier.weight(1f))
+                        Switch(checked = customSkipForMovie, onCheckedChange = { customSkipForMovie = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("自动跳过片头", modifier = Modifier.weight(1f))
+                        Switch(checked = skipIntroEnabled, onCheckedChange = { skipIntroEnabled = it })
+                    }
+                    OutlinedTextField(
+                        value = introDurationText,
+                        onValueChange = { introDurationText = it.filter { ch -> ch.isDigit() || ch == ':' }.take(8) },
+                        label = { Text("片头时长 mm:ss") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("自动跳过片尾", modifier = Modifier.weight(1f))
+                        Switch(checked = skipOutroEnabled, onCheckedChange = { skipOutroEnabled = it })
+                    }
+                    OutlinedTextField(
+                        value = outroDurationText,
+                        onValueChange = { outroDurationText = it.filter { ch -> ch.isDigit() || ch == ':' }.take(8) },
+                        label = { Text("片尾提前跳过 mm:ss") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (skipValidationError.isNotBlank()) {
+                        Text(skipValidationError, color = Color(0xFFFF7777), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val introMs = parsePlayerTime(introDurationText)
+                    val outroMs = parsePlayerTime(outroDurationText)
+                    if (introMs == null || outroMs == null) {
+                        skipValidationError = "时间格式应为 mm:ss，秒数需为 00–59。"
+                    } else {
+                        val key = current.movieName.ifBlank { current.name }.hashCode()
+                        val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                        skipPrefs.edit()
+                            .putBoolean("custom_" + key, customSkipForMovie)
+                            .putBoolean(prefix + "intro_enabled", skipIntroEnabled)
+                            .putString(prefix + "intro_time", introDurationText)
+                            .putBoolean(prefix + "outro_enabled", skipOutroEnabled)
+                            .putString(prefix + "outro_time", outroDurationText)
+                            .apply()
+                        skipSettingsVersion += 1
+                        skipValidationError = ""
+                        skipSettingsDialog = false
+                    }
+                }) { Text("保存", color = ModernAccent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { skipSettingsDialog = false }) { Text("取消") }
+            }
+        )
     }
 
     if (showResumeDialog && pendingResumePosition > 0L) {
