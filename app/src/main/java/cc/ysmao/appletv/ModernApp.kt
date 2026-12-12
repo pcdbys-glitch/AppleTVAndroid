@@ -305,18 +305,20 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         movie != null -> ModernDetail(
             movie = movie!!,
             vm = vm,
-            onBack = { movie = null },
+            permissionGranted = playbackPermission,
+            onBack = { movie = null; playbackPermission = true },
             onPlay = { sources, sourceIndex, index ->
                 playbackSources = sources
                 playbackSourceIndex = sourceIndex
-                episodes = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
                 episodeIndex = index
                 offlinePlayback = false
-                playbackPermission = null
-                permissionScope.launch {
-                    val allowed = checkFeaturePermission("play")
-                    playbackPermission = allowed
-                    if (!allowed) permissionMessage = "在线播放权限验证未通过，请前往会员中心查看会员状态或兑换会员卡。"
+                if (playbackPermission != true) {
+                    playbackPermission = null
+                    permissionScope.launch {
+                        val allowed = checkFeaturePermission("play")
+                        playbackPermission = allowed
+                        if (!allowed) permissionMessage = "在线播放权限验证未通过，请前往会员中心查看会员状态或兑换会员卡。"
+                    }
                 }
             },
             onDownload = { episode ->
@@ -2535,7 +2537,7 @@ private fun ProfileSettingRow(icon: androidx.compose.ui.graphics.vector.ImageVec
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(
-    movie: Movie, vm: MovieViewModel, onBack: () -> Unit,
+    movie: Movie, vm: MovieViewModel, permissionGranted: Boolean? = true, onBack: () -> Unit,
     onPlay: (List<PlaySource>, Int, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
     onLogin: () -> Unit
 ) {
@@ -2556,6 +2558,16 @@ private fun ModernDetail(
         parsePlaySources(data, CmsClient.playerRemarks)
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
+    var selectedEpisodeIndex by remember(data.vodId, sourceIndex) { mutableIntStateOf(0) }
+    var fullScreen by remember { mutableStateOf(false) }
+    val player = remember(data.vodId, sourceIndex, eps) {
+        ExoPlayer.Builder(context.applicationContext)
+            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false)).build()
+    }
+    DisposableEffect(player) { onDispose { player.release() } }
+    LaunchedEffect(data.vodId, sources) {
+        if (eps.isNotEmpty()) onPlay(sources, sourceIndex, selectedEpisodeIndex.coerceIn(0, eps.lastIndex))
+    }
     val ordered = if (descending) eps.asReversed() else eps
     val shown = if (expanded) ordered else ordered.take(15)
     Scaffold(
@@ -2573,6 +2585,18 @@ private fun ModernDetail(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (eps.isNotEmpty()) item {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                        ModernPlayer(
+                            episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
+                            player = player, onEpisodeSelected = { selectedEpisodeIndex = it },
+                            onBack = onBack, onDownload = onDownload, permissionGranted = permissionGranted,
+                            embedded = true, onToggleFullscreen = { fullScreen = true }
+                        )
+                    }
+                }
+            }
             item {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
@@ -2609,7 +2633,7 @@ private fun ModernDetail(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = { if (ordered.isNotEmpty()) onPlay(sources, sourceIndex, 0) },
+                            onClick = { if (ordered.isNotEmpty()) { selectedEpisodeIndex = ordered.firstIndex; onPlay(sources, sourceIndex, selectedEpisodeIndex) } },
                             enabled = ordered.isNotEmpty(),
                             modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(14.dp),
@@ -2648,7 +2672,7 @@ private fun ModernDetail(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             sources.forEachIndexed { idx, src ->
                                 FilterChip(selected = idx == sourceIndex, onClick = {
-                                    sourceIndex = idx; descending = false; expanded = false
+                                    sourceIndex = idx; selectedEpisodeIndex = 0; descending = false; expanded = false
                                 }, colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFF1D1D1F), selectedLabelColor = Color.White,
                                     containerColor = Color(0xFFF1F1EF), labelColor = Color(0xFF555555)
@@ -2672,7 +2696,10 @@ private fun ModernDetail(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { ep ->
                                     Surface(
-                                        modifier = Modifier.weight(1f).height(44.dp).clickable { onPlay(sources, sourceIndex, ordered.indexOf(ep)) },
+                                        modifier = Modifier.weight(1f).height(44.dp).clickable {
+                                            selectedEpisodeIndex = eps.indexOf(ep)
+                                            onPlay(sources, sourceIndex, selectedEpisodeIndex)
+                                        },
                                         shape = RoundedCornerShape(11.dp), color = Color(0xFFF1F1EF)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -2710,6 +2737,22 @@ private fun ModernDetail(
                 }
         }
     }
+    }
+    if (fullScreen && eps.isNotEmpty()) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { fullScreen = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                ModernPlayer(
+                    episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
+                    player = player, onEpisodeSelected = { selectedEpisodeIndex = it },
+                    onBack = { fullScreen = false }, onDownload = onDownload,
+                    permissionGranted = permissionGranted, embedded = false,
+                    onToggleFullscreen = { fullScreen = false }
+                )
+            }
+        }
     }
     if (showDownloads) AlertDialog(
         onDismissRequest = { showDownloads = false },
