@@ -1635,7 +1635,7 @@ private fun ModernPlayer(
                 Row(
                     Modifier.align(Alignment.TopStart).fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(start = 8.dp, end = 8.dp, top = 6.dp),
+                        .padding(start = 8.dp, end = 8.dp, top = if (embedded) 0.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onBack, modifier = Modifier.size(if (embedded) 34.dp else 42.dp)) {
