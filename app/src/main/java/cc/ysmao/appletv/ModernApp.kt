@@ -1686,7 +1686,7 @@ private fun ModernPlayer(
                     if (!embedded && !offlineOnly) {
                         IconButton(onClick = {
                             scope.launch {
-                                val cfg = runCatching { CmsClient.api.apiConfig().data }.getOrNull()
+                                val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
                                 val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
                                 val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
                                 dlnaDialog = true
