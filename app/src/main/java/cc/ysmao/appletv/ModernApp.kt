@@ -1230,6 +1230,7 @@ private fun ModernPlayer(
         mutableFloatStateOf(context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).getFloat("boost_speed", 3f))
     }
     var skipSettingsDialog by remember { mutableStateOf(false) }
+    var playerSettingsMenu by remember { mutableStateOf(false) }
     var customSkipForMovie by remember { mutableStateOf(false) }
     var skipIntroEnabled by remember { mutableStateOf(false) }
     var skipOutroEnabled by remember { mutableStateOf(false) }
@@ -1580,9 +1581,16 @@ private fun ModernPlayer(
         }
 
         if (controlsLocked) {
-            IconButton(onClick = { controlsLocked = false; controlsVisible = true },
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(Color(0x99000000))) {
+            // Keep unlock exactly where the lock button lives in the normal control bar.
+            IconButton(
+                onClick = { controlsLocked = false; controlsVisible = true },
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(start = 8.dp, bottom = 4.dp)
+                    .size(if (embedded) 34.dp else 42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x99000000))
+            ) {
                 Icon(Icons.Default.LockOpen, contentDescription = "解除锁定", tint = Color.White)
             }
         }
@@ -1679,68 +1687,15 @@ private fun ModernPlayer(
                         Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
                     }
                 }
-                Row(
-                    Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(start = 8.dp, bottom = if (embedded) 42.dp else 54.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { controlsLocked = true; controlsVisible = false },
-                        modifier = Modifier.size(if (embedded) 30.dp else 40.dp)) {
-                        Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
-                    }
-                    TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White,
-                            modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
-                        Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    }
-                    if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true },
-                        contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Row(
-                    Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(end = 8.dp, bottom = if (embedded) 42.dp else 54.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!embedded) IconButton(onClick = {
-                        val key = current.movieName.ifBlank { current.name }.hashCode()
-                        customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
-                        val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
-                        skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
-                        skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
-                        introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
-                        outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
-                        skipValidationError = ""
-                        skipSettingsDialog = true
-                    }, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.Tune, contentDescription = "跳过设置", tint = Color.White)
-                    }
-                    TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x",
-                            color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
-                    }
-                    if (!embedded) TextButton(onClick = {
-                        autoNextEnabled = !autoNextEnabled
-                        playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
-                        if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
-                    }, contentPadding = PaddingValues(horizontal = 3.dp)) {
-                        Text(if (autoNextEnabled) "连播开" else "连播关",
-                            color = if (autoNextEnabled) ModernAccent else Color.White,
-                            style = MaterialTheme.typography.labelSmall)
-                    }
-                    IconButton(onClick = onToggleOrientation, modifier = Modifier.size(if (embedded) 32.dp else 40.dp)) {
-                        Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
-                    }
-                    IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(if (embedded) 32.dp else 40.dp)) {
-                        Icon(if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
-                            contentDescription = if (embedded) "进入全屏" else "退出全屏", tint = Color.White)
-                    }
-                }
+                // Progress is a dedicated row ABOVE the operation controls.
                 Row(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(horizontal = if (embedded) 8.dp else 16.dp, vertical = 5.dp),
+                        .padding(
+                            horizontal = if (embedded) 8.dp else 16.dp,
+                            vertical = 5.dp
+                        )
+                        .padding(bottom = if (embedded) 38.dp else 46.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(formatPlaybackTime(position), color = Color.White, style = MaterialTheme.typography.labelSmall)
@@ -1755,9 +1710,88 @@ private fun ModernPlayer(
                     )
                     Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
+
+                // Bottom operation row stays at the edge; lock/unlock share the same anchor.
+                Row(
+                    Modifier.align(Alignment.BottomStart)
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(start = 8.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { controlsLocked = true; controlsVisible = false },
+                        modifier = Modifier.size(if (embedded) 30.dp else 38.dp)
+                    ) {
+                        Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
+                    }
+                    TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White,
+                            modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
+                        Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomEnd)
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(end = 6.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x",
+                            color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                    IconButton(onClick = { playerSettingsMenu = true },
+                        modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "播放器设置", tint = Color.White)
+                    }
+                    DropdownMenu(
+                        expanded = playerSettingsMenu,
+                        onDismissRequest = { playerSettingsMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("跳过片头 / 片尾") },
+                            leadingIcon = { Icon(Icons.Default.FastForward, contentDescription = null) },
+                            onClick = {
+                                playerSettingsMenu = false
+                                val key = current.movieName.ifBlank { current.name }.hashCode()
+                                customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
+                                val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                                skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
+                                skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
+                                introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
+                                outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
+                                skipValidationError = ""
+                                skipSettingsDialog = true
+                            }
+                        )
+                        if (!embedded) {
+                            DropdownMenuItem(
+                                text = { Text(if (autoNextEnabled) "关闭自动连播" else "开启自动连播") },
+                                leadingIcon = { Icon(Icons.Default.SkipNext, contentDescription = null) },
+                                onClick = {
+                                    playerSettingsMenu = false
+                                    autoNextEnabled = !autoNextEnabled
+                                    playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
+                                    if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                                }
+                            )
+                        }
+                    }
+                    IconButton(onClick = onToggleOrientation, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
+                        Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
+                    }
+                    IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
+                        Icon(if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+                            contentDescription = if (embedded) "进入全屏" else "退出全屏", tint = Color.White)
+                    }
+                }
             }
-        } else {
-            // Invisible tap target remains available while controls are hidden.
+        } else if (!controlsLocked) {
+            // Only reveal controls from a tap when playback is not locked.
             Box(Modifier.fillMaxSize().clickable { controlsVisible = true })
         }
     }
