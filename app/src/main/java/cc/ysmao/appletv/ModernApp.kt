@@ -113,6 +113,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var splashVisible by remember { mutableStateOf(true) }
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(true) }
+    var permissionCheckFailed by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<AppUpdateData?>(null) }
     var updateAvailable by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -186,25 +187,29 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
         }.onFailure { updateStatus = it.message ?: "启动安装程序失败。" }
     }
-    suspend fun checkFeaturePermission(feature: String): Boolean = coroutineScope {
-        val cfgTask = async { runCatching { CmsClient.api.appConfig().data }.getOrNull() }
-        val memberTask = async { runCatching { CmsClient.api.memberInfo().data }.getOrNull() }
-        val cfg = cfgTask.await()
-        val member = memberTask.await()
-        val isMember = member?.isVip == true
-        val isExperience = member?.memberType == "experience"
+    suspend fun checkFeaturePermission(feature: String): Boolean? = coroutineScope {
+        val cfgTask = async { runCatching { CmsClient.api.appConfig() }.getOrNull() }
+        val memberTask = async { runCatching { CmsClient.api.memberInfo() }.getOrNull() }
+        val cfgResponse = cfgTask.await()
+        val memberResponse = memberTask.await()
+        val cfg = cfgResponse?.takeIf { it.code == 1 }?.data
+        val member = memberResponse?.takeIf { it.code == 1 }?.data
+        // Failed requests are UNKNOWN, never a negative membership decision.
+        if (member == null) return@coroutineScope null
+        val isMember = member.isVip
+        val isExperience = member.memberType == "experience"
         when (feature) {
             "play" -> when {
-                isMember && isExperience -> cfg?.allowExperiencePlay == 1
+                isMember && isExperience -> cfg?.allowExperiencePlay?.let { it == 1 }
                 isMember -> true
-                else -> cfg?.allowNonmemberPlay == 1
+                else -> cfg?.allowNonmemberPlay?.let { it == 1 }
             }
             "download" -> when {
-                isMember && isExperience -> cfg?.allowExperienceDownload == 1
+                isMember && isExperience -> cfg?.allowExperienceDownload?.let { it == 1 }
                 isMember -> true
-                else -> cfg?.allowNonmemberDownload == 1
+                else -> cfg?.allowNonmemberDownload?.let { it == 1 }
             }
-            "cast" -> if (isMember) true else cfg?.allowNonmemberCast == 1
+            "cast" -> if (isMember) true else cfg?.allowNonmemberCast?.let { it == 1 }
             else -> true
         }
     }
@@ -212,9 +217,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(movie?.vodId) {
         if (movie != null) {
             playbackPermission = null
+            permissionCheckFailed = false
             val allowed = checkFeaturePermission("play")
             playbackPermission = allowed
-            if (!allowed) permissionMessage = "在线播放权限验证未通过，请前往会员中心查看会员状态或兑换会员卡。"
+            permissionCheckFailed = allowed == null
+            if (allowed == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
         }
     }
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
@@ -304,12 +311,23 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             onBack = { episodes = emptyList(); playbackSources = emptyList(); playbackSourceIndex = 0; offlinePlayback = false; playbackPermission = true },
             onDownload = { episode ->
                 permissionScope.launch {
-                    if (checkFeaturePermission("download")) OfflineDownloads.enqueue(context, episode)
-                    else permissionMessage = "下载功能当前仅对会员开放。"
+                    if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
+                    else permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
                 }
             },
             offlineOnly = offlinePlayback,
-            permissionGranted = playbackPermission
+            permissionGranted = playbackPermission,
+            permissionCheckFailed = permissionCheckFailed,
+            onRetryPermission = {
+                permissionScope.launch {
+                    permissionCheckFailed = false
+                    playbackPermission = null
+                    val result = checkFeaturePermission("play")
+                    playbackPermission = result
+                    permissionCheckFailed = result == null
+                    if (result == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
+                }
+            }
         )
         movie != null -> ModernDetail(
             movie = movie!!,
@@ -376,7 +394,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         else -> ModernProfile(
                             onPlay = { episode, offline ->
                                 permissionScope.launch {
-                                    if (offline || checkFeaturePermission("play")) {
+                                    if (offline || checkFeaturePermission("play") == true) {
                                         episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline
                                     } else permissionMessage = "在线播放仅对会员开放，请前往会员中心兑换体验卡或 VIP 卡。"
                                 }
@@ -1173,7 +1191,9 @@ private fun ModernPlayer(
     selectedIndex: Int = initialIndex,
     onEpisodeSelected: (Int) -> Unit = {},
     embedded: Boolean = false,
-    onToggleFullscreen: () -> Unit = {}
+    onToggleFullscreen: () -> Unit = {},
+    permissionCheckFailed: Boolean = false,
+    onRetryPermission: () -> Unit = {}
 ) {
     if (episodes.isEmpty()) return
     val context = LocalContext.current
@@ -1232,7 +1252,7 @@ private fun ModernPlayer(
                 player.seekTo(pendingResumePosition)
                 showResumeDialog = true
             } else {
-                player.playWhenReady = permissionGranted == true
+                player.playWhenReady = permissionGranted != false
                 showResumeDialog = false
             }
         } else {
@@ -1372,15 +1392,21 @@ private fun ModernPlayer(
                 TextButton(onClick = {
                     playbackError = ""
                     player.prepare()
-                    player.playWhenReady = permissionGranted == true
+                    player.playWhenReady = permissionGranted != false
                 }) { Text("重试", color = Color.White) }
             }
         } else if (permissionGranted == null) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD9222933)).padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.dp)
-                Text("正在验证播放权限并加载视频…", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                if (!permissionCheckFailed) CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 2.dp)
+                Text(if (permissionCheckFailed) "会员验证暂时没有响应" else "正在验证会员身份…",
+                    color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                Text(if (permissionCheckFailed) "网络响应较慢，不会据此判定为非会员" else "正在加载播放数据…",
+                    color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
+                if (permissionCheckFailed) TextButton(onClick = onRetryPermission) {
+                    Text("点击重试", color = Color.White)
+                }
             }
         } else if (permissionGranted == false) {
             Text("当前账号暂无播放权限", Modifier.align(Alignment.Center)
@@ -2850,6 +2876,8 @@ private fun ModernPlaybackPage(
     episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit, offlineOnly: Boolean = false,
     permissionGranted: Boolean? = true,
+    permissionCheckFailed: Boolean = false,
+    onRetryPermission: () -> Unit = {},
     sourceOptions: List<PlaySource> = emptyList(),
     initialSourceIndex: Int = 0
 ) {
@@ -2894,7 +2922,8 @@ private fun ModernPlaybackPage(
                 episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                 onEpisodeSelected = { selectedIndex = it }, onBack = { fullScreen = false },
                 onDownload = onDownload, offlineOnly = offlineOnly, permissionGranted = permissionGranted,
-                embedded = false, onToggleFullscreen = { fullScreen = false }
+                embedded = false, onToggleFullscreen = { fullScreen = false },
+                permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
             )
         }
     } else {
@@ -2919,7 +2948,8 @@ private fun ModernPlaybackPage(
                                 episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                                 onEpisodeSelected = { selectedIndex = it }, onBack = onBack, onDownload = onDownload,
                                 offlineOnly = offlineOnly, permissionGranted = permissionGranted,
-                                embedded = true, onToggleFullscreen = { fullScreen = true }
+                                embedded = true, onToggleFullscreen = { fullScreen = true },
+                                permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
                             )
                         }
                     }
