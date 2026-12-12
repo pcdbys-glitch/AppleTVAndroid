@@ -3138,6 +3138,7 @@ private fun ModernDetail(
                 }
         }
             }
+            }
             if (fullScreen && eps.isNotEmpty()) {
                 ModernPlayer(
                     modifier = Modifier.fillMaxSize(),
