@@ -1338,7 +1338,7 @@ private fun ModernPlayer(
         }
     }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
-    LaunchedEffect(current.url, playbackState, effectiveIntroEnabled, effectiveIntroMs) {
+    LaunchedEffect(current.url, playbackState, effectiveIntroEnabled, effectiveIntroMs, skipSettingsVersion) {
         if (playbackState == Player.STATE_READY && effectiveIntroEnabled && effectiveIntroMs > 0L && introSkipDoneUrl != current.url) {
             introSkipDoneUrl = current.url
             val target = effectiveIntroMs.coerceAtMost((player.duration - 1_000L).coerceAtLeast(0L))
@@ -1350,7 +1350,7 @@ private fun ModernPlayer(
             }
         }
     }
-    LaunchedEffect(current.url, position, duration, playbackState, effectiveOutroEnabled, effectiveOutroMs) {
+    LaunchedEffect(current.url, position, duration, playbackState, effectiveOutroEnabled, effectiveOutroMs, skipSettingsVersion) {
         if (playbackState == Player.STATE_READY && effectiveOutroEnabled && effectiveOutroMs > 0L &&
             duration > effectiveOutroMs && position >= duration - effectiveOutroMs &&
             position < duration - 1_500L && outroSkipDoneUrl != current.url) {
@@ -1429,7 +1429,7 @@ private fun ModernPlayer(
                                 temporaryBoost = true
                                 player.setPlaybackSpeed(boostSpeed)
                                 controlsVisible = true
-                                gestureHint = "3 倍速播放中"
+                                gestureHint = "${boostSpeed} 倍速播放中"
                             }
                         },
                         onPress = {
@@ -1710,7 +1710,7 @@ private fun ModernPlayer(
                             Icon(Icons.Default.Tune, contentDescription = "跳过设置", tint = Color.White)
                         }
                         TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                            Text(if (temporaryBoost) "3.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = {
                             autoNextEnabled = !autoNextEnabled
