@@ -2649,7 +2649,7 @@ private fun ModernDetail(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = { if (ordered.isNotEmpty()) { selectedEpisodeIndex = ordered.firstIndex; onPlay(sources, sourceIndex, selectedEpisodeIndex) } },
+                            onClick = { if (ordered.isNotEmpty()) { selectedEpisodeIndex = eps.indexOf(ordered.first()); onPlay(sources, sourceIndex, selectedEpisodeIndex) } },
                             enabled = ordered.isNotEmpty(),
                             modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(14.dp),
