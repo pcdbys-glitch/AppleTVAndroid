@@ -1626,127 +1626,126 @@ private fun ModernPlayer(
             }
         }
         if (controlsVisible && !controlsLocked) {
-            // Modern immersive controls with a dedicated lock control and clear action hierarchy.
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).background(
+            // Keep the overlay on the exact video bounds. Only edge controls avoid the cutout;
+            // the center transport controls must remain centered on the actual video surface.
+            Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xC9000000)))
             )) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold)
-                        Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
-                            color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
-                    }
-                    Text(android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()).toString(),
-                        color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 4.dp))
-                    if (!offlineOnly) {
-                        IconButton(onClick = {
-                            scope.launch {
-                                val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
-                                val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
-                                val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
-                                dlnaDialog = true
-                                dlnaSearching = allowed
-                                dlnaMessage = if (allowed) "" else "投屏功能当前仅对会员开放。"
-                                if (allowed) {
-                                    runCatching { DlnaRenderer.discover(context) }
-                                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
-                                        .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
-                                    dlnaSearching = false
+                    Row(
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout).padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold)
+                            Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
+                                color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()).toString(),
+                            color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 4.dp))
+                        if (!offlineOnly) {
+                            IconButton(onClick = {
+                                scope.launch {
+                                    val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
+                                    val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
+                                    val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
+                                    dlnaDialog = true
+                                    dlnaSearching = allowed
+                                    dlnaMessage = if (allowed) "" else "投屏功能当前仅对会员开放。"
+                                    if (allowed) {
+                                        runCatching { DlnaRenderer.discover(context) }
+                                            .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
+                                            .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
+                                        dlnaSearching = false
+                                    }
                                 }
+                            }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White) }
+                        }
+                    }
+                    Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp, vertical = if (embedded) 2.dp else 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        IconButton(onClick = { if (index > 0) { index--; controlsVisible = true } }, enabled = index > 0) {
+                            Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
+                        }
+                        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                            modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
+                            Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
+                                contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
+                                modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
+                        }
+                        IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true } }, enabled = index < episodes.lastIndex) {
+                            Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
+                        }
+                    }
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = if (embedded) 10.dp else 18.dp, vertical = if (embedded) 3.dp else 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(formatPlaybackTime(position), color = Color.White,
+                                style = MaterialTheme.typography.labelSmall)
+                            Slider(
+                                value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
+                                onValueChange = { value -> position = value.toLong() },
+                                onValueChangeFinished = { player.seekTo(position) },
+                                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = ModernAccent, activeTrackColor = ModernAccent,
+                                    inactiveTrackColor = Color(0x55000000)
+                                )
+                            )
+                            Text(formatPlaybackTime(duration), color = Color.White,
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { controlsLocked = true; controlsVisible = false }) {
+                                Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
                             }
-                        }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White) }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = if (embedded) 2.dp else 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    IconButton(onClick = { if (index > 0) { index--; controlsVisible = true } }, enabled = index > 0) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
-                    }
-                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
-                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
-                            contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
-                            modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
-                    }
-                    IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true } }, enabled = index < episodes.lastIndex) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Column(Modifier.fillMaxWidth().padding(horizontal = if (embedded) 10.dp else 18.dp, vertical = if (embedded) 3.dp else 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatPlaybackTime(position), color = Color.White,
-                            style = MaterialTheme.typography.labelSmall)
-                        Slider(
-                            value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
-                            onValueChange = { value -> position = value.toLong() },
-                            onValueChangeFinished = { player.seekTo(position) },
-                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = ModernAccent, activeTrackColor = ModernAccent,
-                                inactiveTrackColor = Color(0x55000000)
-                            )
-                        )
-                        Text(formatPlaybackTime(duration), color = Color.White,
-                            style = MaterialTheme.typography.labelSmall)
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { controlsLocked = true; controlsVisible = false }) {
-                            Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
-                        }
-                        TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                            Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White)
-                            Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        }
-                        if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                            Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        }
-                        TextButton(onClick = {
-                            val key = current.movieName.ifBlank { current.name }.hashCode()
-                            customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
-                            val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
-                            skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
-                            skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
-                            introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
-                            outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
-                            skipValidationError = ""
-                            skipSettingsDialog = true
-                        }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                            Icon(Icons.Default.Tune, contentDescription = "跳过设置", tint = Color.White)
-                        }
-                        TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                            Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = {
-                            autoNextEnabled = !autoNextEnabled
-                            playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
-                            if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
-                        }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                            Text(if (autoNextEnabled) "连播开" else "连播关",
-                                color = if (autoNextEnabled) ModernAccent else Color.White, style = MaterialTheme.typography.labelSmall)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick = onToggleOrientation) {
-                            Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
-                        }
-                        IconButton(onClick = { onToggleFullscreen() }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
-                            Icon(
-                                if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
-                                contentDescription = if (embedded) "进入全屏" else "退出全屏",
-                                tint = Color.White
-                            )
+                            TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White)
+                                Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                            if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                            TextButton(onClick = {
+                                val key = current.movieName.ifBlank { current.name }.hashCode()
+                                customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
+                                val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                                skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
+                                skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
+                                introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
+                                outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
+                                skipValidationError = ""
+                                skipSettingsDialog = true
+                            }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Icon(Icons.Default.Tune, contentDescription = "跳过设置", tint = Color.White)
+                            }
+                            TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                                Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                            }
+                            TextButton(onClick = {
+                                autoNextEnabled = !autoNextEnabled
+                                playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
+                                if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Text(if (autoNextEnabled) "连播开" else "连播关",
+                                    color = if (autoNextEnabled) ModernAccent else Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = onToggleOrientation) {
+                                Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
+                            }
+                            IconButton(onClick = { onToggleFullscreen() }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
+                                Icon(
+                                    if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+                                    contentDescription = if (embedded) "进入全屏" else "退出全屏",
+                                    tint = Color.White
+                                )
+                            }
                         }
                     }
-                }
             }
         } else {
             // Invisible tap target remains available while controls are hidden.
