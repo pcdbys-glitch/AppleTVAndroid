@@ -2904,8 +2904,11 @@ private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
         controller?.systemBarsBehavior ?: WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
     }
     SideEffect {
-        activity?.requestedOrientation = if (fullScreen && landscapeMode)
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else originalOrientation
+        activity?.requestedOrientation = when {
+            fullScreen && landscapeMode -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            fullScreen -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> originalOrientation
+        }
         if (fullScreen) {
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller?.hide(WindowInsetsCompat.Type.systemBars())
