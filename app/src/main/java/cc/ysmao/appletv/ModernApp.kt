@@ -1665,26 +1665,28 @@ private fun ModernPlayer(
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xC9000000)))
             )) {
-                if (!embedded) {
-                    Row(
-                        Modifier.align(Alignment.TopStart).fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.displayCutout)
-                            .padding(start = 8.dp, end = 8.dp, top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                Row(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(start = 8.dp, end = 8.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!embedded) {
                         IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0)
-                                "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
-                                color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
-                        }
                     }
-                    if (!offlineOnly) {
+                    // Keep episode information in compact mode; only the movie title is removed.
+                    Text(
+                        if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0)
+                            "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
+                        color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (!embedded && !offlineOnly) {
                         IconButton(onClick = {
                             scope.launch {
-                                val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
+                                val cfg = runCatching { CmsClient.api.apiConfig().data }.getOrNull()
                                 val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
                                 val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
                                 dlnaDialog = true
@@ -1697,7 +1699,7 @@ private fun ModernPlayer(
                                     dlnaSearching = false
                                 }
                             }
-                        }, modifier = Modifier.size(if (embedded) 34.dp else 42.dp)) {
+                        }, modifier = Modifier.size(42.dp)) {
                             Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White)
                         }
                     }
@@ -2027,10 +2029,15 @@ private fun ModernPlayer(
                                     Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
                                 }
                             }
-                            if (!embedded) {
-                                IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(38.dp)) {
-                                    Icon(Icons.Default.FullscreenExit, contentDescription = "退出全屏", tint = Color.White)
-                                }
+                            IconButton(
+                                onClick = onToggleFullscreen,
+                                modifier = Modifier.size(if (embedded) 36.dp else 38.dp)
+                            ) {
+                                Icon(
+                                    if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+                                    contentDescription = if (embedded) "全屏播放" else "退出全屏",
+                                    tint = Color.White
+                                )
                             }
                         }
                     }
