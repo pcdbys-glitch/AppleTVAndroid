@@ -1192,6 +1192,7 @@ private fun ModernPlaybackPageLegacy(
 
 @Composable
 private fun ModernPlayer(
+    modifier: Modifier = Modifier,
     episodes: List<PlayEpisode>,
     initialIndex: Int,
     player: ExoPlayer,
@@ -1406,7 +1407,7 @@ private fun ModernPlayer(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -3233,7 +3234,7 @@ private fun ModernPlaybackPage(
         }
     }
     LaunchedEffect(fullScreen, landscapeMode) {
-        activity?.requestedOrientation = if (landscapeMode) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else originalOrientation
+        activity?.requestedOrientation = if (fullScreen && landscapeMode) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else originalOrientation
         val window = activity?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
         if (fullScreen) {
@@ -3243,27 +3244,8 @@ private fun ModernPlaybackPage(
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
-    if (fullScreen) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            ModernPlayer(
-                episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
-                onEpisodeSelected = { selectedIndex = it }, onBack = { fullScreen = false },
-                onDownload = onDownload, offlineOnly = offlineOnly, permissionGranted = permissionGranted,
-                sourceOptions = availableSources, selectedSourceIndex = activeSourceIndex,
-                onSourceSelected = { newSource ->
-                    val episodeName = activeEpisodes.getOrNull(selectedIndex)?.name
-                    val nextEpisodes = availableSources[newSource].episodes.ifEmpty { episodes }
-                    activeSourceIndex = newSource
-                    selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
-                        ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
-                },
-                embedded = false, onToggleFullscreen = { fullScreen = false },
-                onToggleOrientation = { landscapeMode = !landscapeMode },
-                permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
-            )
-        }
-    } else {
-        Scaffold(containerColor = Color(0xFFF5F5F3), topBar = {
+    Scaffold(containerColor = Color(0xFFF5F5F3), topBar = {
+        if (!fullScreen) {
             TopAppBar(
                 title = { Column {
                     Text(current.movieName.ifBlank { current.name }, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -3273,32 +3255,14 @@ private fun ModernPlaybackPage(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3), titleContentColor = Color(0xFF1D1D1F))
             )
-        }) { padding ->
-            LazyColumn(Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                            ModernPlayer(
-                                episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
-                                onEpisodeSelected = { selectedIndex = it }, onBack = onBack, onDownload = onDownload,
-                                offlineOnly = offlineOnly, permissionGranted = permissionGranted,
-                sourceOptions = availableSources, selectedSourceIndex = activeSourceIndex,
-                onSourceSelected = { newSource ->
-                    val episodeName = activeEpisodes.getOrNull(selectedIndex)?.name
-                    val nextEpisodes = availableSources[newSource].episodes.ifEmpty { episodes }
-                    activeSourceIndex = newSource
-                    selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
-                        ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
-                },
-                                embedded = true, onToggleFullscreen = { fullScreen = true },
-                                onToggleOrientation = { landscapeMode = !landscapeMode },
-                                permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
-                            )
-                        }
-                    }
-                }
+        }
+    }) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            if (!fullScreen) {
+                LazyColumn(Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item { Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
                 item {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3382,7 +3346,33 @@ private fun ModernPlaybackPage(
                         }
                     }
                 }
+
+                }
             }
+            ModernPlayer(
+                modifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
+                    else Modifier.align(Alignment.TopCenter)
+                        .padding(top = padding.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp)
+                        .fillMaxWidth().aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(20.dp)).background(Color.Black),
+                episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
+                onEpisodeSelected = { selectedIndex = it }, onBack = { if (fullScreen) fullScreen = false else onBack() },
+                onDownload = onDownload, offlineOnly = offlineOnly, permissionGranted = permissionGranted,
+                sourceOptions = availableSources, selectedSourceIndex = activeSourceIndex,
+                onSourceSelected = { newSource ->
+                    val episodeName = activeEpisodes.getOrNull(selectedIndex)?.name
+                    val nextEpisodes = availableSources[newSource].episodes.ifEmpty { episodes }
+                    activeSourceIndex = newSource
+                    selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
+                        ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
+                },
+                embedded = !fullScreen, onToggleFullscreen = { fullScreen = !fullScreen },
+                onToggleOrientation = {
+                    if (!fullScreen) { fullScreen = true; landscapeMode = true }
+                    else landscapeMode = !landscapeMode
+                },
+                permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
+            )
         }
     }
     if (showDownloads && !offlineOnly) AlertDialog(
