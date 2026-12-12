@@ -1368,10 +1368,10 @@ private fun ModernPlayer(
             delay(400)
         }
     }
-    LaunchedEffect(controlsVisible, isPlaying, index) {
-        if (controlsVisible && isPlaying) {
+    LaunchedEffect(controlsVisible, isPlaying, index, playerPanel) {
+        if (controlsVisible && isPlaying && playerPanel.isBlank()) {
             delay(3500)
-            controlsVisible = false
+            if (playerPanel.isBlank()) controlsVisible = false
         }
     }
 
@@ -1634,7 +1634,9 @@ private fun ModernPlayer(
             )) {
                 Row(
                     Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        // The embedded player is already inside the page content area.
+                        // Applying the display-cutout top inset a second time shifts its header down.
+                        .then(if (embedded) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout))
                         .padding(start = 8.dp, end = 8.dp, top = if (embedded) 0.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1697,20 +1699,54 @@ private fun ModernPlayer(
                     ) {
                         Text(formatPlaybackTime(position), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
-                        Slider(
-                            value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
-                            onValueChange = { position = it.toLong() },
-                            onValueChangeFinished = { player.seekTo(position) },
-                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                            modifier = Modifier.weight(1f).height(26.dp).padding(horizontal = 9.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
-                                activeTrackColor = ModernAccent,
-                                inactiveTrackColor = Color(0x668B96A5),
-                                activeTickColor = Color.Transparent,
-                                inactiveTickColor = Color.Transparent
+                        Canvas(
+                            Modifier.weight(1f).height(26.dp).padding(horizontal = 9.dp)
+                                .pointerInput(duration) {
+                                    detectTapGestures { offset ->
+                                        val fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                        val target = (duration.coerceAtLeast(1L) * fraction).toLong()
+                                        position = target
+                                        player.seekTo(target)
+                                    }
+                                }
+                                .pointerInput(duration) {
+                                    detectDragGestures(
+                                        onDragStart = { offset ->
+                                            val fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                            position = (duration.coerceAtLeast(1L) * fraction).toLong()
+                                        },
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                            position = (duration.coerceAtLeast(1L) * fraction).toLong()
+                                        },
+                                        onDragEnd = { player.seekTo(position) }
+                                    )
+                                }
+                        ) {
+                            val trackY = size.height / 2f
+                            val progressX = (position.toFloat() / duration.coerceAtLeast(1L).toFloat())
+                                .coerceIn(0f, 1f) * size.width
+                            drawLine(
+                                color = Color(0x668B96A5),
+                                start = androidx.compose.ui.geometry.Offset(0f, trackY),
+                                end = androidx.compose.ui.geometry.Offset(size.width, trackY),
+                                strokeWidth = 3.dp.toPx(),
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
                             )
-                        )
+                            if (progressX > 0f) drawLine(
+                                color = ModernAccent,
+                                start = androidx.compose.ui.geometry.Offset(0f, trackY),
+                                end = androidx.compose.ui.geometry.Offset(progressX, trackY),
+                                strokeWidth = 3.dp.toPx(),
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
+                            drawCircle(
+                                color = Color.White,
+                                radius = 5.dp.toPx(),
+                                center = androidx.compose.ui.geometry.Offset(progressX.coerceIn(0f, size.width), trackY)
+                            )
+                        }
                         Text(formatPlaybackTime(duration), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
                     }
@@ -1835,6 +1871,7 @@ private fun ModernPlayer(
                                             outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
                                             skipValidationError = ""
                                             playerPanel = "skip"
+                                            playerPanel = "skip"
                                         })
                                     DropdownMenuItem(text = { Text(if (autoNextEnabled) "关闭自动连播" else "开启自动连播", color = Color.White) },
                                         onClick = {
@@ -1844,6 +1881,55 @@ private fun ModernPlayer(
                                             playerPanel = ""
                                         })
                                 }
+                                DropdownMenu(expanded = playerPanel == "skip",
+                                    onDismissRequest = { playerPanel = "" },
+                                    modifier = Modifier.background(Color(0xFF18212C))
+                                        .widthIn(max = 286.dp).heightIn(max = 390.dp)) {
+                                    Column(
+                                        Modifier.width(260.dp).padding(12.dp).verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("跳过片头 / 片尾", color = Color.White, fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f))
+                                            Switch(checked = customSkipForMovie, onCheckedChange = { customSkipForMovie = it })
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("自动跳过片头", color = Color.White, modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.bodySmall)
+                                            Switch(checked = skipIntroEnabled, onCheckedChange = { skipIntroEnabled = it })
+                                        }
+                                        OutlinedTextField(value = introDurationText, onValueChange = { introDurationText = it },
+                                            label = { Text("片头时长 mm:ss") }, singleLine = true)
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("自动跳过片尾", color = Color.White, modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.bodySmall)
+                                            Switch(checked = skipOutroEnabled, onCheckedChange = { skipOutroEnabled = it })
+                                        }
+                                        OutlinedTextField(value = outroDurationText, onValueChange = { outroDurationText = it },
+                                            label = { Text("片尾提前跳过 mm:ss") }, singleLine = true)
+                                        if (skipValidationError.isNotBlank()) Text(skipValidationError,
+                                            color = Color(0xFFFF7777), style = MaterialTheme.typography.labelSmall)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            TextButton(onClick = { playerPanel = "" }) { Text("取消") }
+                                            TextButton(onClick = {
+                                                if (parsePlayerTime(introDurationText) == null || parsePlayerTime(outroDurationText) == null) {
+                                                    skipValidationError = "时间格式应为 mm:ss，秒数需为 00–59。"
+                                                } else {
+                                                    val key = current.movieName.ifBlank { current.name }.hashCode()
+                                                    val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                                                    skipPrefs.edit().putBoolean("custom_" + key, customSkipForMovie)
+                                                        .putBoolean(prefix + "intro_enabled", skipIntroEnabled)
+                                                        .putString(prefix + "intro_time", introDurationText)
+                                                        .putBoolean(prefix + "outro_enabled", skipOutroEnabled)
+                                                        .putString(prefix + "outro_time", outroDurationText).apply()
+                                                    skipSettingsVersion += 1
+                                                    playerPanel = ""
+                                                }
+                                            }) { Text("保存", color = ModernAccent) }
+                                        }
+                                    }
+                                }
                             }
                             IconButton(onClick = onToggleOrientation, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
                                 Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
@@ -1851,49 +1937,6 @@ private fun ModernPlayer(
                             IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
                                 Icon(if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
                                     contentDescription = if (embedded) "进入全屏" else "退出全屏", tint = Color.White)
-                            }
-                        }
-                    }
-                    if (playerPanel == "skip") {
-                        Surface(Modifier.fillMaxWidth().padding(top = 6.dp), color = Color(0xF218212C),
-                            shape = RoundedCornerShape(14.dp)) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("跳过片头 / 片尾", color = Color.White, fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f))
-                                    Switch(checked = customSkipForMovie, onCheckedChange = { customSkipForMovie = it })
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("自动跳过片头", color = Color.White, modifier = Modifier.weight(1f))
-                                    Switch(checked = skipIntroEnabled, onCheckedChange = { skipIntroEnabled = it })
-                                }
-                                OutlinedTextField(value = introDurationText, onValueChange = { introDurationText = it },
-                                    label = { Text("片头时长 mm:ss") }, singleLine = true)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("自动跳过片尾", color = Color.White, modifier = Modifier.weight(1f))
-                                    Switch(checked = skipOutroEnabled, onCheckedChange = { skipOutroEnabled = it })
-                                }
-                                OutlinedTextField(value = outroDurationText, onValueChange = { outroDurationText = it },
-                                    label = { Text("片尾提前跳过 mm:ss") }, singleLine = true)
-                                if (skipValidationError.isNotBlank()) Text(skipValidationError, color = Color(0xFFFF7777))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    TextButton(onClick = { playerPanel = "" }) { Text("取消") }
-                                    TextButton(onClick = {
-                                        if (parsePlayerTime(introDurationText) == null || parsePlayerTime(outroDurationText) == null) {
-                                            skipValidationError = "时间格式应为 mm:ss，秒数需在 00–59 之间。"
-                                        } else {
-                                            val key = current.movieName.ifBlank { current.name }.hashCode()
-                                            val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
-                                            skipPrefs.edit().putBoolean("custom_" + key, customSkipForMovie)
-                                                .putBoolean(prefix + "intro_enabled", skipIntroEnabled)
-                                                .putString(prefix + "intro_time", introDurationText)
-                                                .putBoolean(prefix + "outro_enabled", skipOutroEnabled)
-                                                .putString(prefix + "outro_time", outroDurationText).apply()
-                                            skipSettingsVersion += 1
-                                            playerPanel = ""
-                                        }
-                                    }) { Text("保存", color = ModernAccent) }
-                                }
                             }
                         }
                     }
