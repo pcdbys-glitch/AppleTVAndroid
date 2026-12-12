@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1870,7 +1871,6 @@ private fun ModernPlayer(
                                             introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
                                             outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
                                             skipValidationError = ""
-                                            playerPanel = "skip"
                                             playerPanel = "skip"
                                         })
                                     DropdownMenuItem(text = { Text(if (autoNextEnabled) "关闭自动连播" else "开启自动连播", color = Color.White) },
