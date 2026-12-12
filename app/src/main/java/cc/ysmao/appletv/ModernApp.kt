@@ -2126,6 +2126,7 @@ private fun ModernPlayer(
         dismissButton = { TextButton(onClick = { dlnaDialog = false }) { Text("关闭") } }
     )
 }
+}
 
 private data class WatchHistoryEntry(val title: String, val poster: String, val episode: String, val url: String, val timestamp: Long)
 
