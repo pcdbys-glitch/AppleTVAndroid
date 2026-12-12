@@ -1706,6 +1706,9 @@ private fun ModernPlayer(
                             Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White)
                             Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
                         }
+                        if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                            Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
                         TextButton(onClick = {
                             val key = current.movieName.ifBlank { current.name }.hashCode()
                             customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
@@ -1879,6 +1882,37 @@ private fun ModernPlayer(
                             skipSettingsDialog = false
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)) { Text("保存") }
+                }
+            }
+        }
+    }
+    if (chooseSource) androidx.compose.ui.window.Dialog(onDismissRequest = { chooseSource = false }) {
+        Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
+            shape = RoundedCornerShape(22.dp), color = Color.White, shadowElevation = 18.dp) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("选择播放线路", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge)
+                sourceOptions.forEachIndexed { sourceIndex, source ->
+                    val selected = sourceIndex == selectedSourceIndex
+                    Surface(Modifier.fillMaxWidth().clickable {
+                        onSourceSelected(sourceIndex)
+                        chooseSource = false
+                        controlsVisible = true
+                    }, shape = RoundedCornerShape(12.dp),
+                        color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8)) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(source.name, Modifier.weight(1f),
+                                color = if (selected) ModernAccent else Color(0xFF303844),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                            Text(source.episodes.size.toString() + " 集", color = ModernMuted,
+                                style = MaterialTheme.typography.labelSmall)
+                            if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = ModernAccent)
+                        }
+                    }
+                }
+                TextButton(onClick = { chooseSource = false }, modifier = Modifier.align(Alignment.End)) {
+                    Text("关闭", color = ModernAccent)
                 }
             }
         }
