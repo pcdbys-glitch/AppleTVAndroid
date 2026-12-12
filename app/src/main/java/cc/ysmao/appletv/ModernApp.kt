@@ -2937,14 +2937,16 @@ private fun ModernDetail(
     Scaffold(
         containerColor = Color(0xFFF5F5F3),
         topBar = {
-            TopAppBar(
+            if (!fullScreen) TopAppBar(
                 title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3), titleContentColor = Color(0xFF1D1D1F))
             )
         }
     ) { padding ->
-        LazyColumn(
+        Box(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else Color(0xFFF5F5F3))) {
+            if (!fullScreen) {
+                LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -3135,15 +3137,10 @@ private fun ModernDetail(
                     }
                 }
         }
-    }
-    }
-    if (fullScreen && eps.isNotEmpty()) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { fullScreen = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+            }
+            if (fullScreen && eps.isNotEmpty()) {
                 ModernPlayer(
+                    modifier = Modifier.fillMaxSize(),
                     episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, onEpisodeSelected = { selectedEpisodeIndex = it },
                     onBack = { fullScreen = false }, onDownload = onDownload,
