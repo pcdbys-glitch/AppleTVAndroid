@@ -1025,6 +1025,15 @@ private fun formatPlaybackTime(value: Long): String {
     return "%02d:%02d".format(total / 60L, total % 60L)
 }
 
+private fun parsePlayerTime(value: String): Long? {
+    val parts = value.trim().split(":")
+    if (parts.size != 2) return null
+    val minutes = parts[0].toLongOrNull() ?: return null
+    val seconds = parts[1].toLongOrNull() ?: return null
+    if (minutes < 0 || seconds !in 0..59) return null
+    return (minutes * 60L + seconds) * 1000L
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernPlaybackPageLegacy(
@@ -1217,6 +1226,17 @@ private fun ModernPlayer(
     var speed by remember(context) {
         mutableFloatStateOf(context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).getFloat("speed", 1f))
     }
+    var boostSpeed by remember(context) {
+        mutableFloatStateOf(context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).getFloat("boost_speed", 3f))
+    }
+    var skipSettingsDialog by remember { mutableStateOf(false) }
+    var customSkipForMovie by remember { mutableStateOf(false) }
+    var skipIntroEnabled by remember { mutableStateOf(false) }
+    var skipOutroEnabled by remember { mutableStateOf(false) }
+    var introDurationText by remember { mutableStateOf("00:00") }
+    var outroDurationText by remember { mutableStateOf("00:00") }
+    var skipSettingsVersion by remember { mutableIntStateOf(0) }
+    var skipValidationError by remember { mutableStateOf("") }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(1L) }
     var controlsVisible by remember { mutableStateOf(true) }
@@ -1233,6 +1253,16 @@ private fun ModernPlayer(
     var autoNextCancelled by remember { mutableStateOf(false) }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val current = episodes[index]
+    val skipPrefs = remember(context) { context.getSharedPreferences("player_skip_settings", Context.MODE_PRIVATE) }
+    val movieSkipPrefix = "movie_${current.movieName.ifBlank { current.name }.hashCode()}_"
+    val useMovieSkip = skipPrefs.getBoolean("custom_${current.movieName.ifBlank { current.name }.hashCode()}", false)
+    val skipPrefix = if (useMovieSkip) movieSkipPrefix else ""
+    val effectiveIntroEnabled = skipPrefs.getBoolean(skipPrefix + "intro_enabled", false)
+    val effectiveOutroEnabled = skipPrefs.getBoolean(skipPrefix + "outro_enabled", false)
+    val effectiveIntroMs = parsePlayerTime(skipPrefs.getString(skipPrefix + "intro_time", "00:00").orEmpty()) ?: 0L
+    val effectiveOutroMs = parsePlayerTime(skipPrefs.getString(skipPrefix + "outro_time", "00:00").orEmpty()) ?: 0L
+    var introSkipDoneUrl by remember { mutableStateOf("") }
+    var outroSkipDoneUrl by remember { mutableStateOf("") }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
@@ -1308,6 +1338,29 @@ private fun ModernPlayer(
         }
     }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
+    LaunchedEffect(current.url, playbackState, effectiveIntroEnabled, effectiveIntroMs) {
+        if (playbackState == Player.STATE_READY && effectiveIntroEnabled && effectiveIntroMs > 0L && introSkipDoneUrl != current.url) {
+            introSkipDoneUrl = current.url
+            val target = effectiveIntroMs.coerceAtMost((player.duration - 1_000L).coerceAtLeast(0L))
+            if (player.currentPosition < target) {
+                player.seekTo(target)
+                gestureHint = "已自动跳过片头"
+                delay(1_200L)
+                gestureHint = ""
+            }
+        }
+    }
+    LaunchedEffect(current.url, position, duration, playbackState, effectiveOutroEnabled, effectiveOutroMs) {
+        if (playbackState == Player.STATE_READY && effectiveOutroEnabled && effectiveOutroMs > 0L &&
+            duration > effectiveOutroMs && position >= duration - effectiveOutroMs &&
+            position < duration - 1_500L && outroSkipDoneUrl != current.url) {
+            outroSkipDoneUrl = current.url
+            player.seekTo(duration)
+            gestureHint = "已自动跳过片尾"
+            delay(1_200L)
+            gestureHint = ""
+        }
+    }
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
@@ -1374,7 +1427,7 @@ private fun ModernPlayer(
                             if (!controlsLocked) {
                                 boosted = true
                                 temporaryBoost = true
-                                player.setPlaybackSpeed(3f)
+                                player.setPlaybackSpeed(boostSpeed)
                                 controlsVisible = true
                                 gestureHint = "3 倍速播放中"
                             }
@@ -1643,6 +1696,19 @@ private fun ModernPlayer(
                             Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White)
                             Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
                         }
+                        TextButton(onClick = {
+                            val key = current.movieName.ifBlank { current.name }.hashCode()
+                            customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
+                            val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                            skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
+                            skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
+                            introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
+                            outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
+                            skipValidationError = ""
+                            skipSettingsDialog = true
+                        }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                            Icon(Icons.Default.Tune, contentDescription = "跳过设置", tint = Color.White)
+                        }
                         TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
                             Text(if (temporaryBoost) "3.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
                         }
@@ -1707,7 +1773,7 @@ private fun ModernPlayer(
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("播放速度", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("长按播放画面可临时 2 倍速，松开恢复", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("长按播放画面可临时 ${boostSpeed} 倍速，松开恢复", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 val rates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
                 rates.chunked(3).forEach { row ->
@@ -1732,8 +1798,77 @@ private fun ModernPlayer(
                         }
                     }
                 }
+                Text("长按临时倍速", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(2f, 3f, 4f).forEach { rate ->
+                        val selected = boostSpeed == rate
+                        Surface(Modifier.weight(1f).height(44.dp).clickable {
+                            boostSpeed = rate
+                            context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).edit().putFloat("boost_speed", rate).apply()
+                        }, shape = RoundedCornerShape(12.dp),
+                            color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("${rate}x", color = if (selected) ModernAccent else Color(0xFF303844),
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
                 TextButton(onClick = { speedDialog = false }, modifier = Modifier.align(Alignment.End)) {
                     Text("完成", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+    if (skipSettingsDialog) androidx.compose.ui.window.Dialog(onDismissRequest = { skipSettingsDialog = false }) {
+        Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
+            shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 18.dp) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("跳过片头 / 片尾", color = Color(0xFF20242B),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("本片单独设置", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                        Text("关闭时使用全局默认设置", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Switch(checked = customSkipForMovie, onCheckedChange = { customSkipForMovie = it })
+                }
+                Divider(color = Color(0xFFE8EBEF))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("自动跳过片头", Modifier.weight(1f), color = Color(0xFF303844))
+                    Switch(checked = skipIntroEnabled, onCheckedChange = { skipIntroEnabled = it })
+                }
+                OutlinedTextField(value = introDurationText, onValueChange = { introDurationText = it },
+                    label = { Text("片头时长（mm:ss）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("自动跳过片尾", Modifier.weight(1f), color = Color(0xFF303844))
+                    Switch(checked = skipOutroEnabled, onCheckedChange = { skipOutroEnabled = it })
+                }
+                OutlinedTextField(value = outroDurationText, onValueChange = { outroDurationText = it },
+                    label = { Text("片尾提前跳过（mm:ss）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (skipValidationError.isNotBlank()) Text(skipValidationError, color = Color(0xFFCF3E3E),
+                    style = MaterialTheme.typography.labelSmall)
+                Text("例如 02:00。片尾时间表示距离视频结束还剩多久时自动跳过。",
+                    color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { skipSettingsDialog = false }) { Text("取消", color = ModernMuted) }
+                    Button(onClick = {
+                        if (parsePlayerTime(introDurationText) == null || parsePlayerTime(outroDurationText) == null) {
+                            skipValidationError = "时间格式应为 mm:ss，秒数需在 00–59 之间。"
+                        } else {
+                            val key = current.movieName.ifBlank { current.name }.hashCode()
+                            val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                            skipPrefs.edit()
+                                .putBoolean("custom_" + key, customSkipForMovie)
+                                .putBoolean(prefix + "intro_enabled", skipIntroEnabled)
+                                .putString(prefix + "intro_time", introDurationText)
+                                .putBoolean(prefix + "outro_enabled", skipOutroEnabled)
+                                .putString(prefix + "outro_time", outroDurationText)
+                                .apply()
+                            skipSettingsVersion += 1
+                            skipSettingsDialog = false
+                        }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)) { Text("保存") }
                 }
             }
         }
