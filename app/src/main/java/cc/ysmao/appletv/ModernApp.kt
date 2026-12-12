@@ -1023,7 +1023,6 @@ private fun formatPlaybackTime(value: Long): String {
     return "%02d:%02d".format(total / 60L, total % 60L)
 }
 
-}
 
 @Composable
 private fun ModernPlayer(
