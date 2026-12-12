@@ -342,8 +342,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             },
             onDownload = { episode ->
                 permissionScope.launch {
-                    if (checkFeaturePermission("download")) OfflineDownloads.enqueue(context, episode)
-                    else permissionMessage = "下载功能当前仅对会员开放。"
+                    if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
+                    else permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
                 }
             },
             onLogin = { movie = null; tab = 4 }
