@@ -2615,61 +2615,66 @@ private fun ModernDetail(
             }
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.Top) {
-                        Box(Modifier.width(104.dp).height(150.dp).clip(RoundedCornerShape(13.dp)).background(ModernRaised)) {
-                            AsyncImage(posterUrl(data.vodPic), data.vodName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(data.vodName, color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Star, null, tint = Color(0xFF666666), modifier = Modifier.size(16.dp))
-                                Text(data.vodScore?.takeIf { it.isNotBlank() } ?: "暂无评分", color = Color(0xFF666666),
-                                    fontWeight = FontWeight.SemiBold)
-                            }
-                            Text(data.vodRemarks?.takeIf { it.isNotBlank() } ?: if (eps.isNotEmpty()) "共 " + eps.size + " 集" else "暂无播放信息",
-                                color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Divider(color = Color(0xFFEBEBE8))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("导演", color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(42.dp))
-                        Text(data.vodDirector?.takeIf { it.isNotBlank() } ?: "暂无", color = Color(0xFF414141),
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("主演", color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(42.dp))
-                        Text(data.vodActor?.takeIf { it.isNotBlank() } ?: "暂无", color = Color(0xFF414141),
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { if (ordered.isNotEmpty()) { selectedEpisodeIndex = eps.indexOf(ordered.first()); onPlay(sources, sourceIndex, selectedEpisodeIndex) } },
-                            enabled = ordered.isNotEmpty(),
-                            modifier = Modifier.weight(1f).height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D1D1F), contentColor = Color.White, disabledContainerColor = Color(0xFFE5E5E3), disabledContentColor = Color(0xFF999999))
-                        ) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(5.dp)); Text("立即播放") }
-                        OutlinedButton(
-                            onClick = {
-                                val loggedIn = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                                    .getString("username", "").orEmpty().isNotBlank()
-                                if (!loggedIn) loginPrompt = true else {
-                                    favorite = !favorite
-                                    prefs.edit().putBoolean(data.vodId.toString(), favorite).apply()
-                                }
-                            },
-                            modifier = Modifier.height(48.dp), shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF303030)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E2DF))
+                    Text(
+                        data.vodName,
+                        color = Color(0xFF1D1D1F),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            Modifier.weight(1.35f),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null)
-                            Spacer(Modifier.width(4.dp)); Text("收藏")
+                            Text("导演", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                data.vodDirector?.takeIf { it.isNotBlank() } ?: "暂无",
+                                color = Color(0xFF414141),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text("演员", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                data.vodActor?.takeIf { it.isNotBlank() } ?: "暂无",
+                                color = Color(0xFF414141),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Column(
+                            Modifier.weight(0.85f),
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                listOfNotNull(data.vodYear, data.vodArea, data.typeName)
+                                    .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { " " },
+                                color = Color(0xFF858585),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End
+                            )
+                            Text(
+                                data.vodRemarks?.takeIf { it.isNotBlank() }
+                                    ?: if (eps.isNotEmpty()) "共 " + eps.size + " 集" else "暂无播放信息",
+                                color = Color(0xFF414141),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End
+                            )
                         }
                     }
                 }
