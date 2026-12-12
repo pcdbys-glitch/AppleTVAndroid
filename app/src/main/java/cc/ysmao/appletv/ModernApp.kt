@@ -820,7 +820,7 @@ private fun ModernDetailLegacy(movie: Movie, vm: MovieViewModel, onBack: () -> U
                          onLogin: () -> Unit) {
     val detail by vm.detail.collectAsState()
     LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId, movie.vodName) }
-    val data = detail.movie ?: movie
+    val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
     val context = LocalContext.current
     val fav = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var favorite by remember(data.vodId) { mutableStateOf(fav.getBoolean(data.vodId.toString(), false)) }
@@ -2560,6 +2560,22 @@ private fun ModernDetail(
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
     var selectedEpisodeIndex by remember(data.vodId, sourceIndex) { mutableIntStateOf(0) }
     var fullScreen by remember { mutableStateOf(false) }
+    val activity = context as? android.app.Activity
+    BackHandler(fullScreen) { fullScreen = false }
+    DisposableEffect(activity, fullScreen) {
+        val previous = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        val window = activity?.window
+        val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
+        if (fullScreen) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            if (fullScreen) activity?.requestedOrientation = previous
+        }
+    }
     val player = remember(data.vodId, sourceIndex, eps) {
         ExoPlayer.Builder(context.applicationContext)
             .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false)).build()
