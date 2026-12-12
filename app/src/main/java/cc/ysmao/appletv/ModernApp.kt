@@ -1204,6 +1204,9 @@ private fun ModernPlayer(
     embedded: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
     onToggleOrientation: () -> Unit = {},
+    sourceOptions: List<PlaySource> = emptyList(),
+    selectedSourceIndex: Int = 0,
+    onSourceSelected: (Int) -> Unit = {},
     permissionCheckFailed: Boolean = false,
     onRetryPermission: () -> Unit = {}
 ) {
@@ -1214,6 +1217,7 @@ private fun ModernPlayer(
     val scope = rememberCoroutineScope()
     var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
     var chooseEpisode by remember { mutableStateOf(false) }
+    var chooseSource by remember { mutableStateOf(false) }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
@@ -3172,7 +3176,8 @@ private fun ModernPlaybackPage(
     }
     var activeSourceIndex by remember(availableSources) { mutableIntStateOf(initialSourceIndex.coerceIn(0, availableSources.lastIndex)) }
     val activeEpisodes = availableSources[activeSourceIndex].episodes.ifEmpty { episodes }
-    var selectedIndex by remember(activeEpisodes) { mutableIntStateOf(initialIndex.coerceIn(0, activeEpisodes.lastIndex)) }
+    var selectedIndex by remember { mutableIntStateOf(initialIndex.coerceIn(0, activeEpisodes.lastIndex)) }
+    LaunchedEffect(activeEpisodes) { selectedIndex = selectedIndex.coerceIn(0, activeEpisodes.lastIndex) }
     var fullScreen by remember { mutableStateOf(false) }
     var landscapeMode by remember { mutableStateOf(false) }
     var descending by remember { mutableStateOf(false) }
@@ -3180,7 +3185,7 @@ private fun ModernPlaybackPage(
     var showDownloads by remember { mutableStateOf(false) }
     var selectedDownloads by remember(activeEpisodes) { mutableStateOf(setOf(activeEpisodes.getOrNull(initialIndex.coerceIn(0, activeEpisodes.lastIndex))?.url.orEmpty())) }
     val current = activeEpisodes[selectedIndex.coerceIn(0, activeEpisodes.lastIndex)]
-    val player = remember(activeEpisodes, offlineOnly) {
+    val player = remember(offlineOnly) {
         ExoPlayer.Builder(context.applicationContext)
             .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly)).build()
     }
