@@ -2619,14 +2619,39 @@ private fun ModernDetail(
                     Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 5.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Text(
-                        data.vodName,
-                        color = Color(0xFF1D1D1F),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            data.vodName,
+                            modifier = Modifier.weight(1f),
+                            color = Color(0xFF1D1D1F),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (eps.isNotEmpty()) {
+                            IconButton(
+                                onClick = { if (selectedEpisodeIndex > 0) selectedEpisodeIndex-- },
+                                enabled = selectedEpisodeIndex > 0,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Default.SkipPrevious, "上一集", modifier = Modifier.size(21.dp),
+                                    tint = if (selectedEpisodeIndex > 0) Color(0xFF303030) else Color(0xFFBDBDBD))
+                            }
+                            IconButton(
+                                onClick = { if (selectedEpisodeIndex < eps.lastIndex) selectedEpisodeIndex++ },
+                                enabled = selectedEpisodeIndex < eps.lastIndex,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Default.SkipNext, "下一集", modifier = Modifier.size(21.dp),
+                                    tint = if (selectedEpisodeIndex < eps.lastIndex) Color(0xFF303030) else Color(0xFFBDBDBD))
+                            }
+                        }
+                    }
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2681,27 +2706,6 @@ private fun ModernDetail(
                 }
             }
 
-            if (eps.isNotEmpty()) {
-                item {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { if (selectedEpisodeIndex > 0) selectedEpisodeIndex-- },
-                            enabled = selectedEpisodeIndex > 0, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Default.SkipPrevious, null); Spacer(Modifier.width(3.dp)); Text("上一集")
-                        }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(eps.getOrNull(selectedEpisodeIndex)?.name.orEmpty(), color = Color(0xFF1D1D1F),
-                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("正在播放", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
-                        }
-                        Button(onClick = { if (selectedEpisodeIndex < eps.lastIndex) selectedEpisodeIndex++ },
-                            enabled = selectedEpisodeIndex < eps.lastIndex, modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D1D1F))) {
-                            Text("下一集"); Spacer(Modifier.width(3.dp)); Icon(Icons.Default.SkipNext, null)
-                        }
-                    }
-                }
-            }
             if (sources.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
@@ -2738,16 +2742,21 @@ private fun ModernDetail(
                         shown.chunked(4).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { ep ->
+                                    val episodePosition = eps.indexOf(ep)
+                                    val isCurrentEpisode = episodePosition == selectedEpisodeIndex
                                     Surface(
-                                        modifier = Modifier.weight(1f).height(44.dp).clickable {
-                                            selectedEpisodeIndex = eps.indexOf(ep)
-                                            onPlay(sources, sourceIndex, selectedEpisodeIndex)
+                                        modifier = Modifier.weight(1f).height(40.dp).clickable {
+                                            selectedEpisodeIndex = episodePosition
+                                            onPlay(sources, sourceIndex, episodePosition)
                                         },
-                                        shape = RoundedCornerShape(11.dp), color = Color(0xFFF1F1EF)
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (isCurrentEpisode) Color(0xFF1D1D1F) else Color(0xFFF1F1EF)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text(ep.name, color = Color(0xFF414141), maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                                            Text(ep.name, color = if (isCurrentEpisode) Color.White else Color(0xFF414141),
+                                                fontWeight = if (isCurrentEpisode) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
                                 }
