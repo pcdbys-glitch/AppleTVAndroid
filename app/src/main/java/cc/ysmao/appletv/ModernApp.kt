@@ -2006,6 +2006,7 @@ private fun ModernPlayer(
                                     }
                                 }
                             }
+                            }
                             if (embedded) {
                                 // Keep both orientation actions clearly visible on the compact player.
                                 TextButton(onClick = { onSetOrientation(false) },
