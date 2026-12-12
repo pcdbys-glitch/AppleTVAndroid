@@ -53,6 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
@@ -1385,6 +1388,18 @@ private fun ModernPlayer(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                // Do not resume automatically when the app returns to foreground.
+                if (player.isPlaying || player.playWhenReady) player.pause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     DisposableEffect(activity, player) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val listener = object : Player.Listener {
@@ -1661,8 +1676,6 @@ private fun ModernPlayer(
                             Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                             Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0)
                                 "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
                                 color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
@@ -1992,17 +2005,22 @@ private fun ModernPlayer(
                                 }
                             }
                             if (embedded) {
+                                // Keep both orientation actions clearly visible on the compact player.
                                 TextButton(onClick = { onSetOrientation(false) },
-                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                                    Icon(Icons.Default.StayCurrentPortrait, contentDescription = null,
-                                        tint = Color.White, modifier = Modifier.size(17.dp))
-                                    Text("竖屏", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier.heightIn(min = 36.dp)) {
+                                    Icon(Icons.Default.StayCurrentPortrait, contentDescription = "竖屏",
+                                        tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(3.dp))
+                                    Text("竖屏", color = Color.White, style = MaterialTheme.typography.labelMedium)
                                 }
                                 TextButton(onClick = { onSetOrientation(true) },
-                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                                    Icon(Icons.Default.StayCurrentLandscape, contentDescription = null,
-                                        tint = Color.White, modifier = Modifier.size(17.dp))
-                                    Text("横屏", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier.heightIn(min = 36.dp)) {
+                                    Icon(Icons.Default.StayCurrentLandscape, contentDescription = "横屏",
+                                        tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(3.dp))
+                                    Text("横屏", color = Color.White, style = MaterialTheme.typography.labelMedium)
                                 }
                             } else {
                                 IconButton(onClick = onToggleOrientation, modifier = Modifier.size(38.dp)) {
@@ -3337,8 +3355,14 @@ private fun ModernPlaybackPage(
                     Text(if (offlineOnly) "离线观看" else "正在播放 · " + current.name,
                         color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                 } },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3), titleContentColor = Color(0xFF1D1D1F))
+                navigationIcon = { IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color(0xFF1D1D1F))
+                } },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFFF5F5F3),
+                    titleContentColor = Color(0xFF1D1D1F),
+                    navigationIconContentColor = Color(0xFF1D1D1F)
+                )
             )
         }
     }) { padding ->
