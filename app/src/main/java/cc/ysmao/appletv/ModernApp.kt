@@ -1184,6 +1184,7 @@ private fun ModernPlaybackPageLegacy(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernPlayer(
     modifier: Modifier = Modifier,
@@ -1824,7 +1825,7 @@ private fun ModernPlayer(
     if (speedDialog) ModalBottomSheet(onDismissRequest = { speedDialog = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
-            shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 18.dp
+            shape = RoundedCornerShape(26.dp), color = Color(0xFF18212C), shadowElevation = 18.dp
         ) {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1878,7 +1879,7 @@ private fun ModernPlayer(
     }
     if (skipSettingsDialog) ModalBottomSheet(onDismissRequest = { skipSettingsDialog = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
-            shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 18.dp) {
+            shape = RoundedCornerShape(24.dp), color = Color(0xFF18212C), shadowElevation = 18.dp) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("跳过片头 / 片尾", color = Color.White,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -1931,7 +1932,7 @@ private fun ModernPlayer(
     }
     if (chooseSource) ModalBottomSheet(onDismissRequest = { chooseSource = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
-            shape = RoundedCornerShape(22.dp), color = Color.White, shadowElevation = 18.dp) {
+            shape = RoundedCornerShape(22.dp), color = Color(0xFF18212C), shadowElevation = 18.dp) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("选择播放线路", color = Color.White, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge)
@@ -1963,7 +1964,7 @@ private fun ModernPlayer(
     if (chooseEpisode) ModalBottomSheet(onDismissRequest = { chooseEpisode = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-            shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 18.dp
+            shape = RoundedCornerShape(26.dp), color = Color(0xFF18212C), shadowElevation = 18.dp
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
