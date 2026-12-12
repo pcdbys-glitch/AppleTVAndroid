@@ -1650,25 +1650,25 @@ private fun ModernPlayer(
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xC9000000)))
             )) {
-                Row(
-                    Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        // The embedded player is already inside the page content area.
-                        // Applying the display-cutout top inset a second time shifts its header down.
-                        .then(if (embedded) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout))
-                        .padding(start = 8.dp, end = 8.dp, top = if (embedded) 0.dp else 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(if (embedded) 34.dp else 42.dp)) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
+                if (!embedded) {
+                    Row(
+                        Modifier.align(Alignment.TopStart).fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.displayCutout)
+                            .padding(start = 8.dp, end = 8.dp, top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0)
+                                "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
+                                color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                        Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0)
-                            "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
-                            color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
-                    }
-                    if (!offlineOnly && !embedded) {
+                    if (!offlineOnly) {
                         IconButton(onClick = {
                             scope.launch {
                                 val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
@@ -1691,9 +1691,11 @@ private fun ModernPlayer(
                 }
                 Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    IconButton(onClick = { if (index > 0) { index--; controlsVisible = true; onEpisodeSelected(index) } },
-                        enabled = index > 0) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
+                    if (!embedded) {
+                        IconButton(onClick = { if (index > 0) { index--; controlsVisible = true; onEpisodeSelected(index) } },
+                            enabled = index > 0) {
+                            Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
+                        }
                     }
                     IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
                         modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
@@ -1701,9 +1703,11 @@ private fun ModernPlayer(
                             contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
                             modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
                     }
-                    IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true; onEpisodeSelected(index) } },
-                        enabled = index < episodes.lastIndex) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
+                    if (!embedded) {
+                        IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true; onEpisodeSelected(index) } },
+                            enabled = index < episodes.lastIndex) {
+                            Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
+                        }
                     }
                 }
                 Column(
@@ -3032,8 +3036,9 @@ private fun ModernDetail(
         topBar = {
             if (!fullScreen) TopAppBar(
                 title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3), titleContentColor = Color(0xFF1D1D1F))
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF1D1D1F)) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3),
+                    titleContentColor = Color(0xFF1D1D1F), navigationIconContentColor = Color(0xFF1D1D1F))
             )
         }
     ) { padding ->
