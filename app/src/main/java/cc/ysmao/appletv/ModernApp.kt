@@ -1210,6 +1210,7 @@ private fun ModernPlayer(
     if (episodes.isEmpty()) return
     val context = LocalContext.current
     val activity = context as? android.app.Activity
+    val originalScreenBrightness = remember(activity) { activity?.window?.attributes?.screenBrightness ?: -1f }
     val scope = rememberCoroutineScope()
     var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
     var chooseEpisode by remember { mutableStateOf(false) }
@@ -1393,6 +1394,11 @@ private fun ModernPlayer(
                 progressPrefs.edit().putLong("progress_" + current.url, lastPosition).apply()
             }
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.let { window ->
+                val attrs = window.attributes
+                attrs.screenBrightness = originalScreenBrightness
+                window.attributes = attrs
+            }
         }
     }
 
@@ -1616,7 +1622,7 @@ private fun ModernPlayer(
         }
         if (controlsVisible && !controlsLocked) {
             // Modern immersive controls with a dedicated lock control and clear action hierarchy.
-            Column(Modifier.fillMaxSize().background(
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).background(
                 Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xC9000000)))
             )) {
                 Row(
