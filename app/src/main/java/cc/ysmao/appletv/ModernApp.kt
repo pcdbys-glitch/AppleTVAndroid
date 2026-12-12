@@ -1194,6 +1194,7 @@ private fun ModernPlayer(
     onEpisodeSelected: (Int) -> Unit = {},
     embedded: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
+    onToggleOrientation: () -> Unit = {},
     permissionCheckFailed: Boolean = false,
     onRetryPermission: () -> Unit = {}
 ) {
@@ -1521,11 +1522,13 @@ private fun ModernPlayer(
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(current.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.SemiBold)
-                        Text(if (offlineOnly) "离线观看" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
+                        Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
                             color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
                     }
+                    Text(android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()).toString(),
+                        color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 4.dp))
                     if (!offlineOnly) {
                         IconButton(onClick = {
                             scope.launch {
@@ -1592,6 +1595,9 @@ private fun ModernPlayer(
                             Text(if (temporaryBoost) "3.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
+                        IconButton(onClick = onToggleOrientation) {
+                            Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
+                        }
                         IconButton(onClick = { onToggleFullscreen() }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
                             Icon(
                                 if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
@@ -2967,6 +2973,7 @@ private fun ModernPlaybackPage(
     val activeEpisodes = availableSources[activeSourceIndex].episodes.ifEmpty { episodes }
     var selectedIndex by remember(activeEpisodes) { mutableIntStateOf(initialIndex.coerceIn(0, activeEpisodes.lastIndex)) }
     var fullScreen by remember { mutableStateOf(false) }
+    var landscapeMode by remember { mutableStateOf(false) }
     var descending by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
@@ -2978,19 +2985,23 @@ private fun ModernPlaybackPage(
     }
     DisposableEffect(player) { onDispose { player.release() } }
     BackHandler(fullScreen) { fullScreen = false }
-    DisposableEffect(activity, fullScreen) {
-        val previous = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    DisposableEffect(activity) {
+        onDispose {
+            activity?.window?.let { WindowInsetsControllerCompat(it, it.decorView).show(WindowInsetsCompat.Type.systemBars()) }
+            activity?.requestedOrientation = originalOrientation
+        }
+    }
+    LaunchedEffect(fullScreen, landscapeMode) {
+        activity?.requestedOrientation = if (landscapeMode) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else originalOrientation
         val window = activity?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
         if (fullScreen) {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller?.hide(WindowInsetsCompat.Type.systemBars())
         } else {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
-        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()); activity?.requestedOrientation = previous }
     }
     if (fullScreen) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -2999,6 +3010,7 @@ private fun ModernPlaybackPage(
                 onEpisodeSelected = { selectedIndex = it }, onBack = { fullScreen = false },
                 onDownload = onDownload, offlineOnly = offlineOnly, permissionGranted = permissionGranted,
                 embedded = false, onToggleFullscreen = { fullScreen = false },
+                onToggleOrientation = { landscapeMode = !landscapeMode },
                 permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
             )
         }
@@ -3025,6 +3037,7 @@ private fun ModernPlaybackPage(
                                 onEpisodeSelected = { selectedIndex = it }, onBack = onBack, onDownload = onDownload,
                                 offlineOnly = offlineOnly, permissionGranted = permissionGranted,
                                 embedded = true, onToggleFullscreen = { fullScreen = true },
+                                onToggleOrientation = { landscapeMode = !landscapeMode },
                                 permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
                             )
                         }
