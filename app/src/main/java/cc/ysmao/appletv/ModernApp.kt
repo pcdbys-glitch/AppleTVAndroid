@@ -3215,6 +3215,14 @@ private fun ModernPlaybackPage(
                 episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                 onEpisodeSelected = { selectedIndex = it }, onBack = { fullScreen = false },
                 onDownload = onDownload, offlineOnly = offlineOnly, permissionGranted = permissionGranted,
+                sourceOptions = availableSources, selectedSourceIndex = activeSourceIndex,
+                onSourceSelected = { newSource ->
+                    val episodeName = activeEpisodes.getOrNull(selectedIndex)?.name
+                    val nextEpisodes = availableSources[newSource].episodes.ifEmpty { episodes }
+                    activeSourceIndex = newSource
+                    selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
+                        ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
+                },
                 embedded = false, onToggleFullscreen = { fullScreen = false },
                 onToggleOrientation = { landscapeMode = !landscapeMode },
                 permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
@@ -3242,6 +3250,14 @@ private fun ModernPlaybackPage(
                                 episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
                                 onEpisodeSelected = { selectedIndex = it }, onBack = onBack, onDownload = onDownload,
                                 offlineOnly = offlineOnly, permissionGranted = permissionGranted,
+                sourceOptions = availableSources, selectedSourceIndex = activeSourceIndex,
+                onSourceSelected = { newSource ->
+                    val episodeName = activeEpisodes.getOrNull(selectedIndex)?.name
+                    val nextEpisodes = availableSources[newSource].episodes.ifEmpty { episodes }
+                    activeSourceIndex = newSource
+                    selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
+                        ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
+                },
                                 embedded = true, onToggleFullscreen = { fullScreen = true },
                                 onToggleOrientation = { landscapeMode = !landscapeMode },
                                 permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
