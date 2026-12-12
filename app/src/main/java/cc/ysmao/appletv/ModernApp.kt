@@ -1200,6 +1200,7 @@ private fun ModernPlayer(
     embedded: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
     onToggleOrientation: () -> Unit = {},
+    onSetOrientation: (Boolean) -> Unit = {},
     sourceOptions: List<PlaySource> = emptyList(),
     selectedSourceIndex: Int = 0,
     onSourceSelected: (Int) -> Unit = {},
@@ -1986,8 +1987,23 @@ private fun ModernPlayer(
                                     }
                                 }
                             }
-                            IconButton(onClick = onToggleOrientation, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
-                                Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
+                            if (embedded) {
+                                TextButton(onClick = { onSetOrientation(false) },
+                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                                    Icon(Icons.Default.StayCurrentPortrait, contentDescription = null,
+                                        tint = Color.White, modifier = Modifier.size(17.dp))
+                                    Text("竖屏", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                }
+                                TextButton(onClick = { onSetOrientation(true) },
+                                    contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                                    Icon(Icons.Default.StayCurrentLandscape, contentDescription = null,
+                                        tint = Color.White, modifier = Modifier.size(17.dp))
+                                    Text("横屏", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                }
+                            } else {
+                                IconButton(onClick = onToggleOrientation, modifier = Modifier.size(38.dp)) {
+                                    Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
+                                }
                             }
                             if (!embedded) {
                                 IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(38.dp)) {
@@ -3225,6 +3241,10 @@ private fun ModernDetail(
                     onToggleOrientation = {
                         if (!fullScreen) { fullScreen = true; landscapeMode = true }
                         else landscapeMode = !landscapeMode
+                    },
+                    onSetOrientation = { landscape ->
+                        fullScreen = true
+                        landscapeMode = landscape
                     }
                 )
             }
@@ -3431,6 +3451,10 @@ private fun ModernPlaybackPage(
                 onToggleOrientation = {
                     if (!fullScreen) { fullScreen = true; landscapeMode = true }
                     else landscapeMode = !landscapeMode
+                },
+                onSetOrientation = { landscape ->
+                    fullScreen = true
+                    landscapeMode = landscape
                 },
                 permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
             )
