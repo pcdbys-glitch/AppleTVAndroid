@@ -336,12 +336,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             vm = vm,
             permissionGranted = playbackPermission,
             onBack = { movie = null; playbackPermission = true },
-            onPlay = { sources, sourceIndex, index ->
-                playbackSources = sources
-                playbackSourceIndex = sourceIndex
-                episodeIndex = index
-                offlinePlayback = false
-            },
             onDownload = { episode ->
                 permissionScope.launch {
                     if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
@@ -1631,121 +1625,136 @@ private fun ModernPlayer(
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xC9000000)))
             )) {
-                    Row(
-                        Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout).padding(start = 8.dp, end = 8.dp, top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                fontWeight = FontWeight.SemiBold)
-                            Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0) "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
-                                color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
-                        }
-                        Text(android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()).toString(),
-                            color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 4.dp))
-                        if (!offlineOnly) {
-                            IconButton(onClick = {
-                                scope.launch {
-                                    val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
-                                    val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
-                                    val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
-                                    dlnaDialog = true
-                                    dlnaSearching = allowed
-                                    dlnaMessage = if (allowed) "" else "投屏功能当前仅对会员开放。"
-                                    if (allowed) {
-                                        runCatching { DlnaRenderer.discover(context) }
-                                            .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
-                                            .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
-                                        dlnaSearching = false
-                                    }
+                Row(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(start = 8.dp, end = 8.dp, top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(if (embedded) 34.dp else 42.dp)) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(current.movieName.ifBlank { current.name }, color = Color.White, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        Text(if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0)
+                            "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
+                            color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (!offlineOnly) {
+                        IconButton(onClick = {
+                            scope.launch {
+                                val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
+                                val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
+                                val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
+                                dlnaDialog = true
+                                dlnaSearching = allowed
+                                dlnaMessage = if (allowed) "" else "投屏功能当前仅对会员开放。"
+                                if (allowed) {
+                                    runCatching { DlnaRenderer.discover(context) }
+                                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
+                                        .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
+                                    dlnaSearching = false
                                 }
-                            }) { Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White) }
+                            }
+                        }, modifier = Modifier.size(if (embedded) 34.dp else 42.dp)) {
+                            Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White)
                         }
                     }
-                    Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp, vertical = if (embedded) 2.dp else 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        IconButton(onClick = { if (index > 0) { index--; controlsVisible = true } }, enabled = index > 0) {
-                            Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
-                        }
-                        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                            modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
-                            Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
-                                contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
-                                modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
-                        }
-                        IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true } }, enabled = index < episodes.lastIndex) {
-                            Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
-                        }
+                }
+                Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    IconButton(onClick = { if (index > 0) { index--; controlsVisible = true; onEpisodeSelected(index) } },
+                        enabled = index > 0) {
+                        Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
                     }
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = if (embedded) 10.dp else 18.dp, vertical = if (embedded) 3.dp else 12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(formatPlaybackTime(position), color = Color.White,
-                                style = MaterialTheme.typography.labelSmall)
-                            Slider(
-                                value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
-                                onValueChange = { value -> position = value.toLong() },
-                                onValueChangeFinished = { player.seekTo(position) },
-                                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = ModernAccent, activeTrackColor = ModernAccent,
-                                    inactiveTrackColor = Color(0x55000000)
-                                )
-                            )
-                            Text(formatPlaybackTime(duration), color = Color.White,
-                                style = MaterialTheme.typography.labelSmall)
-                        }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { controlsLocked = true; controlsVisible = false }) {
-                                Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
-                            }
-                            TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White)
-                                Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                            }
-                            if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                            }
-                            TextButton(onClick = {
-                                val key = current.movieName.ifBlank { current.name }.hashCode()
-                                customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
-                                val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
-                                skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
-                                skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
-                                introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
-                                outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
-                                skipValidationError = ""
-                                skipSettingsDialog = true
-                            }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                Icon(Icons.Default.Tune, contentDescription = "跳过设置", tint = Color.White)
-                            }
-                            TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
-                            }
-                            TextButton(onClick = {
-                                autoNextEnabled = !autoNextEnabled
-                                playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
-                                if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
-                            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                Text(if (autoNextEnabled) "连播开" else "连播关",
-                                    color = if (autoNextEnabled) ModernAccent else Color.White, style = MaterialTheme.typography.labelSmall)
-                            }
-                            Spacer(Modifier.weight(1f))
-                            IconButton(onClick = onToggleOrientation) {
-                                Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
-                            }
-                            IconButton(onClick = { onToggleFullscreen() }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
-                                Icon(
-                                    if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
-                                    contentDescription = if (embedded) "进入全屏" else "退出全屏",
-                                    tint = Color.White
-                                )
-                            }
-                        }
+                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                        modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
+                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
+                            contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
+                            modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
                     }
+                    IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true; onEpisodeSelected(index) } },
+                        enabled = index < episodes.lastIndex) {
+                        Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(start = 8.dp, bottom = if (embedded) 42.dp else 54.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { controlsLocked = true; controlsVisible = false },
+                        modifier = Modifier.size(if (embedded) 30.dp else 40.dp)) {
+                        Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
+                    }
+                    TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White,
+                            modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
+                        Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(end = 8.dp, bottom = if (embedded) 42.dp else 54.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!embedded) IconButton(onClick = {
+                        val key = current.movieName.ifBlank { current.name }.hashCode()
+                        customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
+                        val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                        skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
+                        skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
+                        introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
+                        outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
+                        skipValidationError = ""
+                        skipSettingsDialog = true
+                    }, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Default.Tune, contentDescription = "跳过设置", tint = Color.White)
+                    }
+                    TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x",
+                            color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (!embedded) TextButton(onClick = {
+                        autoNextEnabled = !autoNextEnabled
+                        playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
+                        if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                    }, contentPadding = PaddingValues(horizontal = 3.dp)) {
+                        Text(if (autoNextEnabled) "连播开" else "连播关",
+                            color = if (autoNextEnabled) ModernAccent else Color.White,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    IconButton(onClick = onToggleOrientation, modifier = Modifier.size(if (embedded) 32.dp else 40.dp)) {
+                        Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
+                    }
+                    IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(if (embedded) 32.dp else 40.dp)) {
+                        Icon(if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+                            contentDescription = if (embedded) "进入全屏" else "退出全屏", tint = Color.White)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(horizontal = if (embedded) 8.dp else 16.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(formatPlaybackTime(position), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Slider(
+                        value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
+                        onValueChange = { value -> position = value.toLong() },
+                        onValueChangeFinished = { player.seekTo(position) },
+                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        colors = SliderDefaults.colors(thumbColor = ModernAccent, activeTrackColor = ModernAccent,
+                            inactiveTrackColor = Color(0x55000000))
+                    )
+                    Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
             }
         } else {
             // Invisible tap target remains available while controls are hidden.
@@ -2882,11 +2891,55 @@ private fun ProfileSettingRow(icon: androidx.compose.ui.graphics.vector.ImageVec
 }
 
 
+@Composable
+private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    val window = activity?.window
+    val originalOrientation = remember(activity) {
+        activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+    val controller = remember(window) { window?.let { WindowInsetsControllerCompat(it, it.decorView) } }
+    val originalStatusVisible = remember(window) {
+        controller?.isVisible(WindowInsetsCompat.Type.statusBars()) ?: true
+    }
+    val originalNavigationVisible = remember(window) {
+        controller?.isVisible(WindowInsetsCompat.Type.navigationBars()) ?: true
+    }
+    val originalBarsBehavior = remember(window) {
+        controller?.systemBarsBehavior ?: WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+    }
+    SideEffect {
+        activity?.requestedOrientation = if (fullScreen && landscapeMode)
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else originalOrientation
+        if (fullScreen) {
+            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.systemBarsBehavior = originalBarsBehavior
+            if (originalStatusVisible) controller?.show(WindowInsetsCompat.Type.statusBars())
+            else controller?.hide(WindowInsetsCompat.Type.statusBars())
+            if (originalNavigationVisible) controller?.show(WindowInsetsCompat.Type.navigationBars())
+            else controller?.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            activity?.requestedOrientation = originalOrientation
+            controller?.systemBarsBehavior = originalBarsBehavior
+            if (originalStatusVisible) controller?.show(WindowInsetsCompat.Type.statusBars())
+            else controller?.hide(WindowInsetsCompat.Type.statusBars())
+            if (originalNavigationVisible) controller?.show(WindowInsetsCompat.Type.navigationBars())
+            else controller?.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(
     movie: Movie, vm: MovieViewModel, permissionGranted: Boolean? = true, onBack: () -> Unit,
-    onPlay: (List<PlaySource>, Int, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
+    onDownload: (PlayEpisode) -> Unit,
     onLogin: () -> Unit
 ) {
     val detail by vm.detail.collectAsState()
@@ -2908,30 +2961,14 @@ private fun ModernDetail(
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
     var selectedEpisodeIndex by remember(data.vodId, sourceIndex) { mutableIntStateOf(0) }
     var fullScreen by remember { mutableStateOf(false) }
-    val activity = context as? android.app.Activity
+    var landscapeMode by remember { mutableStateOf(true) }
     BackHandler(fullScreen) { fullScreen = false }
-    DisposableEffect(activity, fullScreen) {
-        val previous = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        val window = activity?.window
-        val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
-        if (fullScreen) {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller?.hide(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-            if (fullScreen) activity?.requestedOrientation = previous
-        }
-    }
-    val player = remember(data.vodId, sourceIndex, eps) {
+    PlayerWindowMode(fullScreen = fullScreen, landscapeMode = landscapeMode)
+    val player = remember(data.vodId) {
         ExoPlayer.Builder(context.applicationContext)
             .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false)).build()
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    LaunchedEffect(data.vodId, sources) {
-        if (eps.isNotEmpty()) onPlay(sources, sourceIndex, selectedEpisodeIndex.coerceIn(0, eps.lastIndex))
-    }
     val ordered = if (descending) eps.asReversed() else eps
     val shown = if (expanded) ordered else ordered.take(15)
     Scaffold(
@@ -2952,16 +2989,7 @@ private fun ModernDetail(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (eps.isNotEmpty()) item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                        ModernPlayer(
-                            episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
-                            player = player, onEpisodeSelected = { selectedEpisodeIndex = it },
-                            onBack = onBack, onDownload = onDownload, permissionGranted = permissionGranted,
-                            embedded = true, onToggleFullscreen = { fullScreen = true }
-                        )
-                    }
-                }
+                Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             }
             item {
                 Column(
@@ -3096,7 +3124,6 @@ private fun ModernDetail(
                                     Surface(
                                         modifier = Modifier.weight(1f).height(40.dp).clickable {
                                             selectedEpisodeIndex = episodePosition
-                                            onPlay(sources, sourceIndex, episodePosition)
                                         },
                                         shape = RoundedCornerShape(9.dp),
                                         color = if (isCurrentEpisode) Color(0xFF1D1D1F) else Color(0xFFF1F1EF)
@@ -3139,14 +3166,27 @@ private fun ModernDetail(
         }
             }
             }
-            if (fullScreen && eps.isNotEmpty()) {
+            if (eps.isNotEmpty()) {
                 ModernPlayer(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
+                        else Modifier.align(Alignment.TopCenter)
+                            .padding(top = padding.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp)
+                            .fillMaxWidth().aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(20.dp)).background(Color.Black),
                     episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, onEpisodeSelected = { selectedEpisodeIndex = it },
-                    onBack = { fullScreen = false }, onDownload = onDownload,
-                    permissionGranted = permissionGranted, embedded = false,
-                    onToggleFullscreen = { fullScreen = false }
+                    onBack = { if (fullScreen) fullScreen = false else onBack() },
+                    onDownload = onDownload, permissionGranted = permissionGranted,
+                    embedded = !fullScreen,
+                    sourceOptions = sources, selectedSourceIndex = sourceIndex,
+                    onSourceSelected = { newIndex -> sourceIndex = newIndex; selectedEpisodeIndex = 0 },
+                    onToggleFullscreen = {
+                        if (fullScreen) fullScreen = false else { fullScreen = true; landscapeMode = true }
+                    },
+                    onToggleOrientation = {
+                        if (!fullScreen) { fullScreen = true; landscapeMode = true }
+                        else landscapeMode = !landscapeMode
+                    }
                 )
             }
         }
@@ -3223,24 +3263,7 @@ private fun ModernPlaybackPage(
     }
     DisposableEffect(player) { onDispose { player.release() } }
     BackHandler(fullScreen) { fullScreen = false }
-    val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-    DisposableEffect(activity) {
-        onDispose {
-            activity?.window?.let { WindowInsetsControllerCompat(it, it.decorView).show(WindowInsetsCompat.Type.systemBars()) }
-            activity?.requestedOrientation = originalOrientation
-        }
-    }
-    LaunchedEffect(fullScreen, landscapeMode) {
-        activity?.requestedOrientation = if (fullScreen && landscapeMode) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else originalOrientation
-        val window = activity?.window
-        val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
-        if (fullScreen) {
-            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller?.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
+    PlayerWindowMode(fullScreen = fullScreen, landscapeMode = landscapeMode)
     Scaffold(containerColor = Color(0xFFF5F5F3), topBar = {
         if (!fullScreen) {
             TopAppBar(
@@ -3363,7 +3386,9 @@ private fun ModernPlaybackPage(
                     selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
                         ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
                 },
-                embedded = !fullScreen, onToggleFullscreen = { fullScreen = !fullScreen },
+                embedded = !fullScreen, onToggleFullscreen = {
+                    if (fullScreen) fullScreen = false else { fullScreen = true; landscapeMode = true }
+                },
                 onToggleOrientation = {
                     if (!fullScreen) { fullScreen = true; landscapeMode = true }
                     else landscapeMode = !landscapeMode
