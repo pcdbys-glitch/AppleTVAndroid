@@ -1355,12 +1355,18 @@ private fun ModernPlayer(
     LaunchedEffect(current.url, playbackState, effectiveIntroEnabled, effectiveIntroMs, skipSettingsVersion) {
         if (playbackState == Player.STATE_READY && effectiveIntroEnabled && effectiveIntroMs > 0L && introSkipDoneUrl != current.url) {
             introSkipDoneUrl = current.url
-            val target = effectiveIntroMs.coerceAtMost((player.duration - 1_000L).coerceAtLeast(0L))
-            if (player.currentPosition < target) {
-                player.seekTo(target)
-                gestureHint = "已自动跳过片头"
-                delay(1_200L)
-                gestureHint = ""
+            val mediaDuration = player.duration.takeIf { it > 0L } ?: 0L
+            val target = if (mediaDuration > 0L) {
+                effectiveIntroMs.coerceAtMost((mediaDuration - 1_000L).coerceAtLeast(0L))
+            } else {
+                effectiveIntroMs
+            }
+            if (target > 0L && player.currentPosition < target) {
+                runCatching { player.seekTo(target) }.onSuccess {
+                    gestureHint = "已自动跳过片头"
+                    delay(1_200L)
+                    if (gestureHint == "已自动跳过片头") gestureHint = ""
+                }
             }
         }
     }
@@ -1369,10 +1375,13 @@ private fun ModernPlayer(
             duration > effectiveOutroMs && position >= duration - effectiveOutroMs &&
             position < duration - 1_500L && outroSkipDoneUrl != current.url) {
             outroSkipDoneUrl = current.url
-            player.seekTo(duration)
-            gestureHint = "已自动跳过片尾"
-            delay(1_200L)
-            gestureHint = ""
+            // Do not seek to the exact duration boundary; some streams fail during terminal transitions.
+            val target = (duration - 1_000L).coerceAtLeast(0L)
+            runCatching { player.seekTo(target) }.onSuccess {
+                gestureHint = "已自动跳过片尾"
+                delay(1_200L)
+                if (gestureHint == "已自动跳过片尾") gestureHint = ""
+            }
         }
     }
     LaunchedEffect(player) {
