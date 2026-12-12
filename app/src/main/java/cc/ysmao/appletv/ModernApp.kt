@@ -1,6 +1,7 @@
 package cc.ysmao.appletv
 
 import android.content.Context
+import android.media.AudioManager
 import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
@@ -20,6 +21,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -1222,6 +1224,9 @@ private fun ModernPlayer(
     var seekFeedbackVisible by remember { mutableStateOf(false) }
     var gestureOffsetMs by remember { mutableLongStateOf(0L) }
     var temporaryBoost by remember { mutableStateOf(false) }
+    var controlsLocked by remember { mutableStateOf(false) }
+    var gestureHint by remember { mutableStateOf("") }
+    val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val current = episodes[index]
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
@@ -1325,26 +1330,41 @@ private fun ModernPlayer(
                 }
             },
             modifier = Modifier.fillMaxSize()
-                .pointerInput(controlsVisible, speed, player) {
+                .pointerInput(controlsVisible, speed, player, controlsLocked) {
                     var boosted = false
                     detectTapGestures(
-                        onTap = { controlsVisible = !controlsVisible },
+                        onTap = { if (!controlsLocked) controlsVisible = !controlsVisible },
+                        onDoubleTap = { offset ->
+                            if (!controlsLocked) {
+                                when {
+                                    offset.x < size.width * 0.35f -> player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
+                                    offset.x > size.width * 0.65f -> player.seekTo((player.currentPosition + 10_000L).coerceAtMost(player.duration.coerceAtLeast(0L)))
+                                    player.isPlaying -> player.pause()
+                                    else -> player.play()
+                                }
+                                controlsVisible = true
+                            }
+                        },
                         onLongPress = {
-                            boosted = true
-                            temporaryBoost = true
-                            player.setPlaybackSpeed(2f)
-                            controlsVisible = true
+                            if (!controlsLocked) {
+                                boosted = true
+                                temporaryBoost = true
+                                player.setPlaybackSpeed(3f)
+                                controlsVisible = true
+                                gestureHint = "3 倍速播放中"
+                            }
                         },
                         onPress = {
                             tryAwaitRelease()
                             if (boosted) {
                                 player.setPlaybackSpeed(speed)
                                 temporaryBoost = false
+                                gestureHint = ""
                             }
                         }
                     )
                 }
-                .pointerInput(duration, player) {
+                .pointerInput(duration, player, controlsLocked) {
                     var dragStartPosition = 0L
                     var accumulated = 0L
                     detectHorizontalDragGestures(
@@ -1352,13 +1372,17 @@ private fun ModernPlayer(
                             dragStartPosition = player.currentPosition.coerceAtLeast(0L)
                             accumulated = 0L
                             gestureOffsetMs = 0L
-                            gestureSeeking = true
-                            seekFeedbackVisible = false
+                            if (!controlsLocked) {
+                                gestureSeeking = true
+                                seekFeedbackVisible = false
+                            }
                         },
                         onHorizontalDrag = { change, dragAmount ->
-                            accumulated += (dragAmount * 80f).toLong()
-                            gestureOffsetMs = accumulated
-                            change.consume()
+                            if (!controlsLocked) {
+                                accumulated += (dragAmount * 80f).toLong()
+                                gestureOffsetMs = accumulated
+                                change.consume()
+                            }
                         },
                         onDragEnd = {
                             val target = (dragStartPosition + accumulated).coerceIn(0L, duration.coerceAtLeast(1L))
@@ -1380,6 +1404,34 @@ private fun ModernPlayer(
                             seekFeedbackVisible = false
                             gestureOffsetMs = 0L
                         }
+                    )
+                }
+                .pointerInput(controlsLocked) {
+                    var adjustSide = 0
+                    detectVerticalDragGestures(
+                        onDragStart = { offset -> adjustSide = if (offset.x < size.width / 2f) -1 else 1 },
+                        onVerticalDrag = { change, dragAmount ->
+                            if (!controlsLocked) {
+                                if (adjustSide < 0) {
+                                    val attrs = activity?.window?.attributes
+                                    if (attrs != null) {
+                                        val currentBrightness = if (attrs.screenBrightness < 0f) 0.5f else attrs.screenBrightness
+                                        attrs.screenBrightness = (currentBrightness - dragAmount / size.height.toFloat()).coerceIn(0.05f, 1f)
+                                        activity.window.attributes = attrs
+                                        gestureHint = "亮度 " + (attrs.screenBrightness * 100).toInt() + "%"
+                                    }
+                                } else {
+                                    val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                    val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                    val nextVolume = (currentVolume - (dragAmount / size.height * maxVolume).toInt()).coerceIn(0, maxVolume)
+                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
+                                    gestureHint = "音量 " + ((nextVolume * 100) / maxVolume) + "%"
+                                }
+                                change.consume()
+                            }
+                        },
+                        onDragEnd = { scope.launch { delay(700); gestureHint = "" } },
+                        onDragCancel = { gestureHint = "" }
                     )
                 },
             onRelease = { it.player = null }
@@ -1444,8 +1496,20 @@ private fun ModernPlayer(
             }
         }
 
-        if (controlsVisible) {
-            // ArtPlayer-inspired layered controls: restrained gradients, clear hierarchy and icon actions.
+        if (controlsLocked) {
+            IconButton(onClick = { controlsLocked = false; controlsVisible = true },
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(Color(0x99000000))) {
+                Icon(Icons.Default.LockOpen, contentDescription = "解除锁定", tint = Color.White)
+            }
+        }
+        if (gestureHint.isNotBlank()) {
+            Text(gestureHint, Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp))
+                .background(Color(0xCC17191D)).padding(horizontal = 18.dp, vertical = 10.dp),
+                color = Color.White, fontWeight = FontWeight.SemiBold)
+        }
+        if (controlsVisible && !controlsLocked) {
+            // Modern immersive controls with a dedicated lock control and clear action hierarchy.
             Column(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent, Color.Transparent, Color(0xC9000000)))
             )) {
@@ -1484,11 +1548,17 @@ private fun ModernPlayer(
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = if (embedded) 2.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    IconButton(onClick = { if (index > 0) { index--; controlsVisible = true } }, enabled = index > 0) {
+                        Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
+                    }
                     IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
                         modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
                         Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
                             contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
                             modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
+                    }
+                    IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true } }, enabled = index < episodes.lastIndex) {
+                        Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -1511,14 +1581,15 @@ private fun ModernPlayer(
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (!embedded) {
-                            TextButton(onClick = { speedDialog = true }) {
-                                Text(if (temporaryBoost) "2.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
-                            }
-                        } else {
-                            TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                                Text("${speed}x", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                            }
+                        IconButton(onClick = { controlsLocked = true; controlsVisible = false }) {
+                            Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
+                        }
+                        TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                            Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White)
+                            Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                            Text(if (temporaryBoost) "3.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { onToggleFullscreen() }, modifier = Modifier.size(if (embedded) 36.dp else 48.dp)) {
