@@ -1184,7 +1184,6 @@ private fun ModernPlaybackPageLegacy(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernPlayer(
     modifier: Modifier = Modifier,
@@ -1212,8 +1211,7 @@ private fun ModernPlayer(
     val originalScreenBrightness = remember(activity) { activity?.window?.attributes?.screenBrightness ?: -1f }
     val scope = rememberCoroutineScope()
     var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
-    var chooseEpisode by remember { mutableStateOf(false) }
-    var chooseSource by remember { mutableStateOf(false) }
+    var playerPanel by remember { mutableStateOf("") }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
@@ -1688,106 +1686,216 @@ private fun ModernPlayer(
                         Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
                     }
                 }
-                // Progress is a dedicated row ABOVE the operation controls.
-                Row(
+                Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(
-                            horizontal = if (embedded) 8.dp else 16.dp,
-                            vertical = 5.dp
-                        )
-                        .padding(bottom = if (embedded) 38.dp else 46.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = if (embedded) 8.dp else 16.dp, vertical = 3.dp)
                 ) {
-                    Text(formatPlaybackTime(position), color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    Slider(
-                        value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
-                        onValueChange = { value -> position = value.toLong() },
-                        onValueChangeFinished = { player.seekTo(position) },
-                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                        colors = SliderDefaults.colors(thumbColor = ModernAccent, activeTrackColor = ModernAccent,
-                            inactiveTrackColor = Color(0x55000000))
-                    )
-                    Text(formatPlaybackTime(duration), color = Color.White, style = MaterialTheme.typography.labelSmall)
-                }
-
-                // Bottom operation row stays at the edge; lock/unlock share the same anchor.
-                Row(
-                    Modifier.align(Alignment.BottomStart)
-                        .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(start = 8.dp, bottom = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { controlsLocked = true; controlsVisible = false },
-                        modifier = Modifier.size(if (embedded) 30.dp else 38.dp)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.LockOpen, contentDescription = "未锁定，点击锁定", tint = Color.White)
-                    }
-                    TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White,
-                            modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
-                        Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    }
-                    if (sourceOptions.size > 1) TextButton(onClick = { chooseSource = true },
-                        contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Row(
-                    Modifier.align(Alignment.BottomEnd)
-                        .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(end = 6.dp, bottom = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x",
-                            color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
-                    }
-                    IconButton(onClick = { playerSettingsMenu = true },
-                        modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "播放器设置", tint = Color.White)
-                    }
-                    DropdownMenu(
-                        expanded = playerSettingsMenu,
-                        onDismissRequest = { playerSettingsMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("跳过片头 / 片尾") },
-                            leadingIcon = { Icon(Icons.Default.FastForward, contentDescription = null) },
-                            onClick = {
-                                playerSettingsMenu = false
-                                val key = current.movieName.ifBlank { current.name }.hashCode()
-                                customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
-                                val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
-                                skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
-                                skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
-                                introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
-                                outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
-                                skipValidationError = ""
-                                skipSettingsDialog = true
-                            }
-                        )
-                        if (!embedded) {
-                            DropdownMenuItem(
-                                text = { Text(if (autoNextEnabled) "关闭自动连播" else "开启自动连播") },
-                                leadingIcon = { Icon(Icons.Default.SkipNext, contentDescription = null) },
-                                onClick = {
-                                    playerSettingsMenu = false
-                                    autoNextEnabled = !autoNextEnabled
-                                    playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
-                                    if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
-                                }
+                        Text(formatPlaybackTime(position), color = Color.White,
+                            style = MaterialTheme.typography.labelSmall)
+                        Slider(
+                            value = position.coerceIn(0L, duration.coerceAtLeast(1L)).toFloat(),
+                            onValueChange = { position = it.toLong() },
+                            onValueChangeFinished = { player.seekTo(position) },
+                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                            modifier = Modifier.weight(1f).height(26.dp).padding(horizontal = 9.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = ModernAccent,
+                                inactiveTrackColor = Color(0x668B96A5),
+                                activeTickColor = Color.Transparent,
+                                inactiveTickColor = Color.Transparent
                             )
+                        )
+                        Text(formatPlaybackTime(duration), color = Color.White,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { controlsLocked = true; controlsVisible = false },
+                                modifier = Modifier.size(if (embedded) 30.dp else 38.dp)
+                            ) {
+                                Icon(Icons.Default.LockOpen, contentDescription = "未锁定，点击锁定", tint = Color.White)
+                            }
+                            Box {
+                                TextButton(onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                    Icon(Icons.Default.VideoLibrary, null, tint = Color.White,
+                                        modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
+                                    Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                }
+                                DropdownMenu(expanded = playerPanel == "episodes",
+                                    onDismissRequest = { playerPanel = "" },
+                                    modifier = Modifier.background(Color(0xFF18212C)).heightIn(max = 300.dp)) {
+                                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text("选择集数", color = Color.White, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                                            Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
+                                        }
+                                    }
+                                    (if (episodeDescending) episodes.reversed() else episodes).chunked(4).forEach { row ->
+                                        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            row.forEach { ep ->
+                                                val epIndex = episodes.indexOf(ep)
+                                                val selected = epIndex == index
+                                                Surface(Modifier.weight(1f).padding(vertical = 3.dp).height(38.dp).clickable {
+                                                    index = epIndex
+                                                    onEpisodeSelected(epIndex)
+                                                    playerPanel = ""
+                                                    controlsVisible = true
+                                                }, shape = RoundedCornerShape(9.dp),
+                                                    color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text(ep.name, color = if (selected) ModernAccent else Color.White,
+                                                            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                                    }
+                                                }
+                                            }
+                                            repeat(4-row.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                }
+                            }
+                            if (sourceOptions.size > 1) Box {
+                                TextButton(onClick = { playerPanel = if (playerPanel == "source") "" else "source" },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                    Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                }
+                                DropdownMenu(expanded = playerPanel == "source",
+                                    onDismissRequest = { playerPanel = "" },
+                                    modifier = Modifier.background(Color(0xFF18212C))) {
+                                    sourceOptions.forEachIndexed { sourceIndex, source ->
+                                        DropdownMenuItem(
+                                            text = { Text(source.name, color = if (sourceIndex == selectedSourceIndex) ModernAccent else Color.White) },
+                                            trailingIcon = { if (sourceIndex == selectedSourceIndex) Icon(Icons.Default.Check, null, tint = ModernAccent) },
+                                            onClick = { onSourceSelected(sourceIndex); playerPanel = ""; controlsVisible = true }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box {
+                                TextButton(onClick = { playerPanel = if (playerPanel == "speed") "" else "speed" },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                    Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x",
+                                        color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                                }
+                                DropdownMenu(expanded = playerPanel == "speed",
+                                    onDismissRequest = { playerPanel = "" },
+                                    modifier = Modifier.background(Color(0xFF18212C))) {
+                                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
+                                        DropdownMenuItem(
+                                            text = { Text("${rate}x", color = if (speed == rate) ModernAccent else Color.White) },
+                                            trailingIcon = { if (speed == rate) Icon(Icons.Default.Check, null, tint = ModernAccent) },
+                                            onClick = {
+                                                speed = rate
+                                                player.setPlaybackSpeed(if (temporaryBoost) boostSpeed else speed)
+                                                playerPrefs.edit().putFloat("speed", rate).apply()
+                                                playerPanel = ""
+                                            }
+                                        )
+                                    }
+                                    Divider(color = Color(0xFF34404D))
+                                    Text("长按临时倍速", color = ModernMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                                        style = MaterialTheme.typography.labelSmall)
+                                    listOf(2f, 3f, 4f).forEach { rate ->
+                                        DropdownMenuItem(text = { Text("${rate}x 临时", color = Color.White) },
+                                            onClick = { boostSpeed = rate; playerPrefs.edit().putFloat("boost_speed", rate).apply() })
+                                    }
+                                }
+                            }
+                            Box {
+                                IconButton(onClick = { playerPanel = if (playerPanel == "more") "" else "more" },
+                                    modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
+                                }
+                                DropdownMenu(expanded = playerPanel == "more",
+                                    onDismissRequest = { playerPanel = "" },
+                                    modifier = Modifier.background(Color(0xFF18212C))) {
+                                    DropdownMenuItem(text = { Text("跳过片头 / 片尾", color = Color.White) },
+                                        leadingIcon = { Icon(Icons.Default.FastForward, null, tint = Color.White) },
+                                        onClick = {
+                                            val key = current.movieName.ifBlank { current.name }.hashCode()
+                                            customSkipForMovie = skipPrefs.getBoolean("custom_" + key, false)
+                                            val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                                            skipIntroEnabled = skipPrefs.getBoolean(prefix + "intro_enabled", false)
+                                            skipOutroEnabled = skipPrefs.getBoolean(prefix + "outro_enabled", false)
+                                            introDurationText = skipPrefs.getString(prefix + "intro_time", "00:00") ?: "00:00"
+                                            outroDurationText = skipPrefs.getString(prefix + "outro_time", "00:00") ?: "00:00"
+                                            skipValidationError = ""
+                                            playerPanel = "skip"
+                                        })
+                                    DropdownMenuItem(text = { Text(if (autoNextEnabled) "关闭自动连播" else "开启自动连播", color = Color.White) },
+                                        onClick = {
+                                            autoNextEnabled = !autoNextEnabled
+                                            playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
+                                            if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                                            playerPanel = ""
+                                        })
+                                }
+                            }
+                            IconButton(onClick = onToggleOrientation, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
+                                Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
+                            }
+                            IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
+                                Icon(if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+                                    contentDescription = if (embedded) "进入全屏" else "退出全屏", tint = Color.White)
+                            }
                         }
                     }
-                    IconButton(onClick = onToggleOrientation, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
-                        Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
-                    }
-                    IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(if (embedded) 32.dp else 38.dp)) {
-                        Icon(if (embedded) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
-                            contentDescription = if (embedded) "进入全屏" else "退出全屏", tint = Color.White)
+                    if (playerPanel == "skip") {
+                        Surface(Modifier.fillMaxWidth().padding(top = 6.dp), color = Color(0xF218212C),
+                            shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("跳过片头 / 片尾", color = Color.White, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f))
+                                    Switch(checked = customSkipForMovie, onCheckedChange = { customSkipForMovie = it })
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("自动跳过片头", color = Color.White, modifier = Modifier.weight(1f))
+                                    Switch(checked = skipIntroEnabled, onCheckedChange = { skipIntroEnabled = it })
+                                }
+                                OutlinedTextField(value = introDurationText, onValueChange = { introDurationText = it },
+                                    label = { Text("片头时长 mm:ss") }, singleLine = true)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("自动跳过片尾", color = Color.White, modifier = Modifier.weight(1f))
+                                    Switch(checked = skipOutroEnabled, onCheckedChange = { skipOutroEnabled = it })
+                                }
+                                OutlinedTextField(value = outroDurationText, onValueChange = { outroDurationText = it },
+                                    label = { Text("片尾提前跳过 mm:ss") }, singleLine = true)
+                                if (skipValidationError.isNotBlank()) Text(skipValidationError, color = Color(0xFFFF7777))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    TextButton(onClick = { playerPanel = "" }) { Text("取消") }
+                                    TextButton(onClick = {
+                                        if (parsePlayerTime(introDurationText) == null || parsePlayerTime(outroDurationText) == null) {
+                                            skipValidationError = "时间格式应为 mm:ss，秒数需在 00–59 之间。"
+                                        } else {
+                                            val key = current.movieName.ifBlank { current.name }.hashCode()
+                                            val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
+                                            skipPrefs.edit().putBoolean("custom_" + key, customSkipForMovie)
+                                                .putBoolean(prefix + "intro_enabled", skipIntroEnabled)
+                                                .putString(prefix + "intro_time", introDurationText)
+                                                .putBoolean(prefix + "outro_enabled", skipOutroEnabled)
+                                                .putString(prefix + "outro_time", outroDurationText).apply()
+                                            skipSettingsVersion += 1
+                                            playerPanel = ""
+                                        }
+                                    }) { Text("保存", color = ModernAccent) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1822,197 +1930,6 @@ private fun ModernPlayer(
         )
     }
 
-    if (speedDialog) ModalBottomSheet(onDismissRequest = { speedDialog = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
-            shape = RoundedCornerShape(26.dp), color = Color(0xFF18212C), shadowElevation = 18.dp
-        ) {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("播放速度", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("长按播放画面可临时 ${boostSpeed} 倍速，松开恢复", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                }
-                val rates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-                rates.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { rate ->
-                            val selected = rate == speed
-                            Surface(
-                                modifier = Modifier.weight(1f).height(48.dp).clickable {
-                                    speed = rate
-                                    context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).edit().putFloat("speed", rate).apply()
-                                    speedDialog = false
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) Color(0xFF183B59) else Color(0xFF252D38),
-                                border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("${rate}x", color = if (selected) ModernAccent else Color(0xFFE5EAF0),
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
-                }
-                Text("长按临时倍速", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(2f, 3f, 4f).forEach { rate ->
-                        val selected = boostSpeed == rate
-                        Surface(Modifier.weight(1f).height(44.dp).clickable {
-                            boostSpeed = rate
-                            context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).edit().putFloat("boost_speed", rate).apply()
-                        }, shape = RoundedCornerShape(12.dp),
-                            color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("${rate}x", color = if (selected) ModernAccent else Color(0xFFE5EAF0),
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
-                TextButton(onClick = { speedDialog = false }, modifier = Modifier.align(Alignment.End)) {
-                    Text("完成", color = ModernAccent, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
-    if (skipSettingsDialog) ModalBottomSheet(onDismissRequest = { skipSettingsDialog = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
-        Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
-            shape = RoundedCornerShape(24.dp), color = Color(0xFF18212C), shadowElevation = 18.dp) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("跳过片头 / 片尾", color = Color.White,
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("本片单独设置", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text("关闭时使用全局默认设置", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-                    }
-                    Switch(checked = customSkipForMovie, onCheckedChange = { customSkipForMovie = it })
-                }
-                Divider(color = Color(0xFF34404D))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动跳过片头", Modifier.weight(1f), color = Color(0xFFE5EAF0))
-                    Switch(checked = skipIntroEnabled, onCheckedChange = { skipIntroEnabled = it })
-                }
-                OutlinedTextField(value = introDurationText, onValueChange = { introDurationText = it },
-                    label = { Text("片头时长（mm:ss）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动跳过片尾", Modifier.weight(1f), color = Color(0xFFE5EAF0))
-                    Switch(checked = skipOutroEnabled, onCheckedChange = { skipOutroEnabled = it })
-                }
-                OutlinedTextField(value = outroDurationText, onValueChange = { outroDurationText = it },
-                    label = { Text("片尾提前跳过（mm:ss）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (skipValidationError.isNotBlank()) Text(skipValidationError, color = Color(0xFFCF3E3E),
-                    style = MaterialTheme.typography.labelSmall)
-                Text("例如 02:00。片尾时间表示距离视频结束还剩多久时自动跳过。",
-                    color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { skipSettingsDialog = false }) { Text("取消", color = ModernMuted) }
-                    Button(onClick = {
-                        if (parsePlayerTime(introDurationText) == null || parsePlayerTime(outroDurationText) == null) {
-                            skipValidationError = "时间格式应为 mm:ss，秒数需在 00–59 之间。"
-                        } else {
-                            val key = current.movieName.ifBlank { current.name }.hashCode()
-                            val prefix = if (customSkipForMovie) "movie_" + key + "_" else ""
-                            skipPrefs.edit()
-                                .putBoolean("custom_" + key, customSkipForMovie)
-                                .putBoolean(prefix + "intro_enabled", skipIntroEnabled)
-                                .putString(prefix + "intro_time", introDurationText)
-                                .putBoolean(prefix + "outro_enabled", skipOutroEnabled)
-                                .putString(prefix + "outro_time", outroDurationText)
-                                .apply()
-                            skipSettingsVersion += 1
-                            skipSettingsDialog = false
-                        }
-                    }, colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)) { Text("保存") }
-                }
-            }
-        }
-    }
-    if (chooseSource) ModalBottomSheet(onDismissRequest = { chooseSource = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
-        Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
-            shape = RoundedCornerShape(22.dp), color = Color(0xFF18212C), shadowElevation = 18.dp) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("选择播放线路", color = Color.White, fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge)
-                sourceOptions.forEachIndexed { sourceIndex, source ->
-                    val selected = sourceIndex == selectedSourceIndex
-                    Surface(Modifier.fillMaxWidth().clickable {
-                        onSourceSelected(sourceIndex)
-                        chooseSource = false
-                        controlsVisible = true
-                    }, shape = RoundedCornerShape(12.dp),
-                        color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(source.name, Modifier.weight(1f),
-                                color = if (selected) ModernAccent else Color(0xFFE5EAF0),
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                            Text(source.episodes.size.toString() + " 集", color = ModernMuted,
-                                style = MaterialTheme.typography.labelSmall)
-                            if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = ModernAccent)
-                        }
-                    }
-                }
-                TextButton(onClick = { chooseSource = false }, modifier = Modifier.align(Alignment.End)) {
-                    Text("关闭", color = ModernAccent)
-                }
-            }
-        }
-    }
-    if (chooseEpisode) ModalBottomSheet(onDismissRequest = { chooseEpisode = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-            shape = RoundedCornerShape(26.dp), color = Color(0xFF18212C), shadowElevation = 18.dp
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("选集", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("共 ${episodes.size} 集 · 正在播放 ${episodes[index].name}", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                    }
-                    TextButton(onClick = { episodeDescending = !episodeDescending }) {
-                        Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
-                    }
-                }
-                val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
-                Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    orderedEpisodes.chunked(4).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            row.forEach { ep ->
-                                val episodeIndex = episodes.indexOf(ep)
-                                val selected = episodeIndex == index
-                                Surface(
-                                    modifier = Modifier.weight(1f).height(44.dp).clickable {
-                                        index = episodeIndex
-                                        onEpisodeSelected(episodeIndex)
-                                        chooseEpisode = false
-                                        controlsVisible = true
-                                    },
-                                    shape = RoundedCornerShape(13.dp),
-                                    color = if (selected) Color(0xFF183B59) else Color(0xFF252D38),
-                                    border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(ep.name, color = if (selected) ModernAccent else Color(0xFFE5EAF0),
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
-                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
-                TextButton(onClick = { chooseEpisode = false }, modifier = Modifier.align(Alignment.End)) {
-                    Text("完成", color = ModernAccent, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
     if (downloadDialog && !offlineOnly) AlertDialog(
         onDismissRequest = { downloadDialog = false },
         title = {
