@@ -1591,7 +1591,7 @@ private fun ModernPlayer(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0x99000000))
             ) {
-                Icon(Icons.Default.LockOpen, contentDescription = "解除锁定", tint = Color.White)
+                Icon(Icons.Default.Lock, contentDescription = "已锁定，点击解锁", tint = Color.White)
             }
         }
         if (gestureHint.isNotBlank()) {
@@ -1722,7 +1722,7 @@ private fun ModernPlayer(
                         onClick = { controlsLocked = true; controlsVisible = false },
                         modifier = Modifier.size(if (embedded) 30.dp else 38.dp)
                     ) {
-                        Icon(Icons.Default.Lock, contentDescription = "锁定屏幕", tint = Color.White)
+                        Icon(Icons.Default.LockOpen, contentDescription = "未锁定，点击锁定", tint = Color.White)
                     }
                     TextButton(onClick = { chooseEpisode = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                         Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = Color.White,
@@ -1821,14 +1821,14 @@ private fun ModernPlayer(
         )
     }
 
-    if (speedDialog) androidx.compose.ui.window.Dialog(onDismissRequest = { speedDialog = false }) {
+    if (speedDialog) ModalBottomSheet(onDismissRequest = { speedDialog = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
             shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 18.dp
         ) {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("播放速度", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("播放速度", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("长按播放画面可临时 ${boostSpeed} 倍速，松开恢复", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 val rates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
@@ -1843,18 +1843,18 @@ private fun ModernPlayer(
                                     speedDialog = false
                                 },
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8),
+                                color = if (selected) Color(0xFF183B59) else Color(0xFF252D38),
                                 border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text("${rate}x", color = if (selected) ModernAccent else Color(0xFF303844),
+                                    Text("${rate}x", color = if (selected) ModernAccent else Color(0xFFE5EAF0),
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                 }
                             }
                         }
                     }
                 }
-                Text("长按临时倍速", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                Text("长按临时倍速", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(2f, 3f, 4f).forEach { rate ->
                         val selected = boostSpeed == rate
@@ -1862,9 +1862,9 @@ private fun ModernPlayer(
                             boostSpeed = rate
                             context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).edit().putFloat("boost_speed", rate).apply()
                         }, shape = RoundedCornerShape(12.dp),
-                            color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8)) {
+                            color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("${rate}x", color = if (selected) ModernAccent else Color(0xFF303844),
+                                Text("${rate}x", color = if (selected) ModernAccent else Color(0xFFE5EAF0),
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
@@ -1876,28 +1876,28 @@ private fun ModernPlayer(
             }
         }
     }
-    if (skipSettingsDialog) androidx.compose.ui.window.Dialog(onDismissRequest = { skipSettingsDialog = false }) {
+    if (skipSettingsDialog) ModalBottomSheet(onDismissRequest = { skipSettingsDialog = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
             shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 18.dp) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("跳过片头 / 片尾", color = Color(0xFF20242B),
+                Text("跳过片头 / 片尾", color = Color.White,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("本片单独设置", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                        Text("本片单独设置", color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text("关闭时使用全局默认设置", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     Switch(checked = customSkipForMovie, onCheckedChange = { customSkipForMovie = it })
                 }
-                Divider(color = Color(0xFFE8EBEF))
+                Divider(color = Color(0xFF34404D))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动跳过片头", Modifier.weight(1f), color = Color(0xFF303844))
+                    Text("自动跳过片头", Modifier.weight(1f), color = Color(0xFFE5EAF0))
                     Switch(checked = skipIntroEnabled, onCheckedChange = { skipIntroEnabled = it })
                 }
                 OutlinedTextField(value = introDurationText, onValueChange = { introDurationText = it },
                     label = { Text("片头时长（mm:ss）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动跳过片尾", Modifier.weight(1f), color = Color(0xFF303844))
+                    Text("自动跳过片尾", Modifier.weight(1f), color = Color(0xFFE5EAF0))
                     Switch(checked = skipOutroEnabled, onCheckedChange = { skipOutroEnabled = it })
                 }
                 OutlinedTextField(value = outroDurationText, onValueChange = { outroDurationText = it },
@@ -1929,11 +1929,11 @@ private fun ModernPlayer(
             }
         }
     }
-    if (chooseSource) androidx.compose.ui.window.Dialog(onDismissRequest = { chooseSource = false }) {
+    if (chooseSource) ModalBottomSheet(onDismissRequest = { chooseSource = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
             shape = RoundedCornerShape(22.dp), color = Color.White, shadowElevation = 18.dp) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("选择播放线路", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                Text("选择播放线路", color = Color.White, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge)
                 sourceOptions.forEachIndexed { sourceIndex, source ->
                     val selected = sourceIndex == selectedSourceIndex
@@ -1942,11 +1942,11 @@ private fun ModernPlayer(
                         chooseSource = false
                         controlsVisible = true
                     }, shape = RoundedCornerShape(12.dp),
-                        color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8)) {
+                        color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(source.name, Modifier.weight(1f),
-                                color = if (selected) ModernAccent else Color(0xFF303844),
+                                color = if (selected) ModernAccent else Color(0xFFE5EAF0),
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                             Text(source.episodes.size.toString() + " 集", color = ModernMuted,
                                 style = MaterialTheme.typography.labelSmall)
@@ -1960,7 +1960,7 @@ private fun ModernPlayer(
             }
         }
     }
-    if (chooseEpisode) androidx.compose.ui.window.Dialog(onDismissRequest = { chooseEpisode = false }) {
+    if (chooseEpisode) ModalBottomSheet(onDismissRequest = { chooseEpisode = false }, containerColor = Color(0xFF111820), contentColor = Color.White) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
             shape = RoundedCornerShape(26.dp), color = Color.White, shadowElevation = 18.dp
@@ -1968,7 +1968,7 @@ private fun ModernPlayer(
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("选集", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("选集", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text("共 ${episodes.size} 集 · 正在播放 ${episodes[index].name}", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                     }
                     TextButton(onClick = { episodeDescending = !episodeDescending }) {
@@ -1991,11 +1991,11 @@ private fun ModernPlayer(
                                         controlsVisible = true
                                     },
                                     shape = RoundedCornerShape(13.dp),
-                                    color = if (selected) Color(0xFFEAF3FF) else Color(0xFFF4F6F8),
+                                    color = if (selected) Color(0xFF183B59) else Color(0xFF252D38),
                                     border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, ModernAccent) else null
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text(ep.name, color = if (selected) ModernAccent else Color(0xFF303844),
+                                        Text(ep.name, color = if (selected) ModernAccent else Color(0xFFE5EAF0),
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.labelMedium)
