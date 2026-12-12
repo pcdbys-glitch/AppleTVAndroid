@@ -1462,7 +1462,7 @@ private fun ModernPlayer(
                             if (!controlsLocked) {
                                 temporaryBoost = true
                                 player.setPlaybackSpeed(boostSpeed)
-                                controlsVisible = true
+                                // Long-press boost must not reveal the transport controls or timeline.
                                 gestureHint = "${boostSpeed} 倍速播放中"
                             }
                         },
@@ -1614,13 +1614,13 @@ private fun ModernPlayer(
         }
 
         if (controlsLocked) {
-            // Keep unlock exactly where the lock button lives in the normal control bar.
+            // Keep the unlock action on the right edge, inside the display-cutout safe area.
             IconButton(
                 onClick = { controlsLocked = false; controlsVisible = true },
-                modifier = Modifier.align(Alignment.BottomStart)
+                modifier = Modifier.align(Alignment.CenterEnd)
                     .windowInsetsPadding(WindowInsets.displayCutout)
-                    .padding(start = 8.dp, bottom = 4.dp)
-                    .size(if (embedded) 34.dp else 42.dp)
+                    .padding(end = 12.dp)
+                    .size(if (embedded) 38.dp else 44.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0x99000000))
             ) {
@@ -1628,8 +1628,13 @@ private fun ModernPlayer(
             }
         }
         if (gestureHint.isNotBlank()) {
-            Text(gestureHint, Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp))
-                .background(Color(0xCC17191D)).padding(horizontal = 18.dp, vertical = 10.dp),
+            Text(gestureHint,
+                Modifier.align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(top = 14.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xCC17191D))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 color = Color.White, fontWeight = FontWeight.SemiBold)
         }
         if (playbackState == Player.STATE_ENDED) {
@@ -1705,25 +1710,26 @@ private fun ModernPlayer(
                         }
                     }
                 }
+                if (!controlsLocked) {
+                    IconButton(
+                        onClick = { controlsLocked = true; controlsVisible = false },
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                            .windowInsetsPadding(WindowInsets.displayCutout)
+                            .padding(end = 12.dp)
+                            .size(if (embedded) 38.dp else 44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x99000000))
+                    ) {
+                        Icon(Icons.Default.LockOpen, contentDescription = "未锁定，点击锁定", tint = Color.White)
+                    }
+                }
                 Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    if (!embedded) {
-                        IconButton(onClick = { if (index > 0) { index--; controlsVisible = true; onEpisodeSelected(index) } },
-                            enabled = index > 0) {
-                            Icon(Icons.Default.SkipPrevious, contentDescription = "上一集", tint = Color.White)
-                        }
-                    }
                     IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
                         modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
                         Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
-                            contentDescription = if (isPlaying) "暂停" else "播放", tint = ModernAccent,
+                            contentDescription = if (isPlaying) "暂停" else "播放", tint = Color.White,
                             modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
-                    }
-                    if (!embedded) {
-                        IconButton(onClick = { if (index < episodes.lastIndex) { index++; controlsVisible = true; onEpisodeSelected(index) } },
-                            enabled = index < episodes.lastIndex) {
-                            Icon(Icons.Default.SkipNext, contentDescription = "下一集", tint = Color.White)
-                        }
                     }
                 }
                 Column(
@@ -1794,11 +1800,16 @@ private fun ModernPlayer(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Secondary play/pause control occupies the former bottom-left lock position.
                             IconButton(
-                                onClick = { controlsLocked = true; controlsVisible = false },
-                                modifier = Modifier.size(if (embedded) 30.dp else 38.dp)
+                                onClick = { if (player.isPlaying) player.pause() else player.play() },
+                                modifier = Modifier.size(if (embedded) 34.dp else 40.dp)
                             ) {
-                                Icon(Icons.Default.LockOpen, contentDescription = "未锁定，点击锁定", tint = Color.White)
+                                Icon(
+                                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (isPlaying) "暂停" else "播放",
+                                    tint = Color.White
+                                )
                             }
                             if (!embedded) {
                             Box {
