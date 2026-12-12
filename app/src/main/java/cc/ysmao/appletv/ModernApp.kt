@@ -2900,12 +2900,6 @@ private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
         activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
     val controller = remember(window) { window?.let { WindowInsetsControllerCompat(it, it.decorView) } }
-    val originalStatusVisible = remember(window) {
-        controller?.isVisible(WindowInsetsCompat.Type.statusBars()) ?: true
-    }
-    val originalNavigationVisible = remember(window) {
-        controller?.isVisible(WindowInsetsCompat.Type.navigationBars()) ?: true
-    }
     val originalBarsBehavior = remember(window) {
         controller?.systemBarsBehavior ?: WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
     }
@@ -2917,20 +2911,14 @@ private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
             controller?.hide(WindowInsetsCompat.Type.systemBars())
         } else {
             controller?.systemBarsBehavior = originalBarsBehavior
-            if (originalStatusVisible) controller?.show(WindowInsetsCompat.Type.statusBars())
-            else controller?.hide(WindowInsetsCompat.Type.statusBars())
-            if (originalNavigationVisible) controller?.show(WindowInsetsCompat.Type.navigationBars())
-            else controller?.hide(WindowInsetsCompat.Type.navigationBars())
+            controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
     DisposableEffect(activity) {
         onDispose {
             activity?.requestedOrientation = originalOrientation
             controller?.systemBarsBehavior = originalBarsBehavior
-            if (originalStatusVisible) controller?.show(WindowInsetsCompat.Type.statusBars())
-            else controller?.hide(WindowInsetsCompat.Type.statusBars())
-            if (originalNavigationVisible) controller?.show(WindowInsetsCompat.Type.navigationBars())
-            else controller?.hide(WindowInsetsCompat.Type.navigationBars())
+            controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 }
