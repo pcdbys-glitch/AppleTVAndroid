@@ -1239,6 +1239,11 @@ private fun ModernPlayer(
     }
     LaunchedEffect(current.url, player, permissionGranted) {
         playbackError = ""
+        if (permissionGranted == false) {
+            player.pause()
+            showResumeDialog = false
+            return@LaunchedEffect
+        }
         val loadedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
         val sameMediaAlreadyLoaded = loadedUri == current.url
         player.setPlaybackSpeed(speed)
@@ -1395,7 +1400,7 @@ private fun ModernPlayer(
                     player.playWhenReady = permissionGranted != false
                 }) { Text("重试", color = Color.White) }
             }
-        } else if (permissionGranted == null) {
+        } else if (permissionGranted == null && !isPlaying) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD9222933)).padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
