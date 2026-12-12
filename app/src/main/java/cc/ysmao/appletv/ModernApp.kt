@@ -320,14 +320,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 playbackSourceIndex = sourceIndex
                 episodeIndex = index
                 offlinePlayback = false
-                if (playbackPermission != true) {
-                    playbackPermission = null
-                    permissionScope.launch {
-                        val allowed = checkFeaturePermission("play")
-                        playbackPermission = allowed
-                        if (!allowed) permissionMessage = "在线播放权限验证未通过，请前往会员中心查看会员状态或兑换会员卡。"
-                    }
-                }
             },
             onDownload = { episode ->
                 permissionScope.launch {
