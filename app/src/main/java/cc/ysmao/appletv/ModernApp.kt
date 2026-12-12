@@ -1227,6 +1227,10 @@ private fun ModernPlayer(
     var temporaryBoost by remember { mutableStateOf(false) }
     var controlsLocked by remember { mutableStateOf(false) }
     var gestureHint by remember { mutableStateOf("") }
+    val playerPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
+    var autoNextEnabled by remember(context) { mutableStateOf(playerPrefs.getBoolean("auto_next", true)) }
+    var autoNextCountdown by remember { mutableIntStateOf(0) }
+    var autoNextCancelled by remember { mutableStateOf(false) }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val current = episodes[index]
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
@@ -1282,7 +1286,27 @@ private fun ModernPlayer(
             }
         }
     }
-    LaunchedEffect(index) { onEpisodeSelected(index) }
+    LaunchedEffect(index) {
+        autoNextCancelled = false
+        autoNextCountdown = 0
+        onEpisodeSelected(index)
+    }
+    LaunchedEffect(playbackState, index, autoNextEnabled, autoNextCancelled) {
+        if (playbackState == Player.STATE_ENDED && index < episodes.lastIndex && autoNextEnabled && !autoNextCancelled) {
+            autoNextCountdown = 5
+            repeat(5) {
+                delay(1_000L)
+                if (autoNextCancelled || playbackState != Player.STATE_ENDED) return@LaunchedEffect
+                autoNextCountdown = 4 - it
+            }
+            if (!autoNextCancelled && playbackState == Player.STATE_ENDED && index < episodes.lastIndex) {
+                index += 1
+                onEpisodeSelected(index)
+            }
+        } else {
+            autoNextCountdown = 0
+        }
+    }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(player) {
         while (true) {
@@ -1509,6 +1533,34 @@ private fun ModernPlayer(
                 .background(Color(0xCC17191D)).padding(horizontal = 18.dp, vertical = 10.dp),
                 color = Color.White, fontWeight = FontWeight.SemiBold)
         }
+        if (playbackState == Player.STATE_ENDED) {
+            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp))
+                .background(Color(0xE6222933)).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(if (index < episodes.lastIndex) "即将播放下一集" else if (episodes.size > 1) "已播放至最新一集" else "播放完成",
+                    color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                if (index < episodes.lastIndex) {
+                    Text(if (autoNextEnabled && !autoNextCancelled) "将在 $autoNextCountdown 秒后自动播放" else "自动连播已暂停",
+                        color = Color(0xFFD6DCE5), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { autoNextCancelled = true; autoNextCountdown = 0 }) {
+                            Text("取消自动播放", color = Color.White)
+                        }
+                        Button(onClick = { autoNextCancelled = true; index += 1; onEpisodeSelected(index) },
+                            colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)) { Text("立即播放") }
+                    }
+                } else {
+                    Text(if (episodes.size > 1) "暂无新集，等待更新" else "可以重新播放当前内容",
+                        color = Color(0xFFD6DCE5), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { player.seekTo(0L); player.play(); controlsVisible = true }) {
+                            Text("重新播放", color = Color.White)
+                        }
+                        TextButton(onClick = onBack) { Text("返回", color = Color.White) }
+                    }
+                }
+            }
+        }
         if (controlsVisible && !controlsLocked) {
             // Modern immersive controls with a dedicated lock control and clear action hierarchy.
             Column(Modifier.fillMaxSize().background(
@@ -1593,6 +1645,14 @@ private fun ModernPlayer(
                         }
                         TextButton(onClick = { speedDialog = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
                             Text(if (temporaryBoost) "3.0x" else "${speed}x", color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = {
+                            autoNextEnabled = !autoNextEnabled
+                            playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
+                            if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                        }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                            Text(if (autoNextEnabled) "连播开" else "连播关",
+                                color = if (autoNextEnabled) ModernAccent else Color.White, style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = onToggleOrientation) {
