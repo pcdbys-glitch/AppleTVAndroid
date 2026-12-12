@@ -208,6 +208,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     val state by vm.state.collectAsState()
+    LaunchedEffect(movie?.vodId) {
+        if (movie != null) {
+            playbackPermission = null
+            val allowed = checkFeaturePermission("play")
+            playbackPermission = allowed
+            if (!allowed) permissionMessage = "在线播放权限验证未通过，请前往会员中心查看会员状态或兑换会员卡。"
+        }
+    }
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
     LaunchedEffect(splashVisible) {
         if (!splashVisible) {
@@ -2659,6 +2667,27 @@ private fun ModernDetail(
                 }
             }
 
+            if (eps.isNotEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { if (selectedEpisodeIndex > 0) selectedEpisodeIndex-- },
+                            enabled = selectedEpisodeIndex > 0, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Default.SkipPrevious, null); Spacer(Modifier.width(3.dp)); Text("上一集")
+                        }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(eps.getOrNull(selectedEpisodeIndex)?.name.orEmpty(), color = Color(0xFF1D1D1F),
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("正在播放", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
+                        }
+                        Button(onClick = { if (selectedEpisodeIndex < eps.lastIndex) selectedEpisodeIndex++ },
+                            enabled = selectedEpisodeIndex < eps.lastIndex, modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D1D1F))) {
+                            Text("下一集"); Spacer(Modifier.width(3.dp)); Icon(Icons.Default.SkipNext, null)
+                        }
+                    }
+                }
+            }
             if (sources.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
