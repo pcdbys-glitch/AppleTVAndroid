@@ -1998,9 +1998,6 @@ private fun ModernPlayer(
                     }
                 }
             }
-        } else if (!controlsLocked) {
-            // Only reveal controls from a tap when playback is not locked.
-            Box(Modifier.fillMaxSize().clickable { controlsVisible = true })
         }
     }
 
