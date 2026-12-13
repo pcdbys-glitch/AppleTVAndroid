@@ -293,7 +293,7 @@ class Admin extends Controller
         $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
         if (!$realDirectory || is_link($directory) || ($documentRoot && ($realDirectory === $documentRoot || strpos($realDirectory, rtrim($documentRoot,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR) === 0))) return array('error'=>'更新文件目录未能确认位于网站公开目录之外，已拒绝上传。');
         try { $fileName = 'app-' . intval($versionCode) . '-' . bin2hex(random_bytes(8)) . '.apk'; }
-        catch (\\Exception $e) { return array('error'=>'无法生成安全文件名。'); }
+        catch (\Exception $e) { return array('error'=>'无法生成安全文件名。'); }
         $target = $realDirectory . DIRECTORY_SEPARATOR . $fileName;
         if (!move_uploaded_file($upload['tmp_name'],$target)) return array('error'=>'APK 保存失败，请检查目录权限。');
         @chmod($target,0640);
@@ -331,7 +331,7 @@ class Admin extends Controller
             $file = $this->receiveUpdateApk(intval($current['version_code']));
             if (!empty($file['error'])) return $file['error'];
             try { $this->archiveAppRelease($current,'replace_apk'); }
-            catch (\\Exception $e) { @unlink($file['path']); return '保存历史版本失败，未替换当前安装包。'; }
+            catch (\Exception $e) { @unlink($file['path']); return '保存历史版本失败，未替换当前安装包。'; }
             Db::name('apptvhome_update_release')->where('id',1)->update(array('apk_path'=>$file['path'],'apk_sha256'=>$file['sha256'],'apk_size'=>$file['size'],'updated_at'=>time()));
             UpdateSecurity::logEvent('replace_apk',UpdateSecurity::ipHash(),'',0,'管理员替换 APP v'.$current['version_name'].' 安装包');
             return 'APK 已替换，SHA256 已重新计算；旧安装包已保留在版本历史中。';
@@ -341,7 +341,7 @@ class Admin extends Controller
             $old = Db::name('apptvhome_update_history')->where('id',$id)->find();
             if (!$old || empty($old['apk_path']) || !is_file($old['apk_path'])) return '历史版本不存在或安装包文件已丢失。';
             try { $this->archiveAppRelease($current,'before_restore'); }
-            catch (\\Exception $e) { return '无法备份当前版本，未执行恢复。'; }
+            catch (\Exception $e) { return '无法备份当前版本，未执行恢复。'; }
             $data = array();
             foreach (array('version_name','version_code','apk_path','apk_sha256','apk_size','release_notes','force_update','min_version_code','published_at') as $field) $data[$field] = $old[$field];
             $data['status'] = 1; $data['updated_at'] = time();
@@ -399,6 +399,8 @@ class Admin extends Controller
         if ($release) foreach ($release['assets'] as $asset) if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
         $appRelease = Db::name('apptvhome_update_release')->where('id',1)->find();
         $appHistory = Db::name('apptvhome_update_history')->order('archived_at desc,id desc')->limit(50)->select();
+        foreach ($appHistory ?: array() as &$historyRow) $historyRow['apk_exists'] = !empty($historyRow['apk_path']) && is_file($historyRow['apk_path']);
+        unset($historyRow);
         $policy = UpdateSecurity::policy();
         $todayUsage = Db::name('apptvhome_update_usage')->where(array(
             'usage_day'=>date('Y-m-d'),'scope_type'=>'global','scope_key'=>hash('sha256','global')
