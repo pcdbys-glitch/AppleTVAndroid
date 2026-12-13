@@ -3240,8 +3240,18 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var manageMode by remember { mutableStateOf(false) }
     var confirmDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
     var storageBytes by remember { mutableStateOf(OfflineDownloads.storageBytes()) }
+    LaunchedEffect(Unit) {
+        var refreshCount = 0
+        while (true) {
+            OfflineDownloads.refreshProgress()
+            if (refreshCount % 5 == 0) storageBytes = OfflineDownloads.storageBytes()
+            refreshCount++
+            delay(1000)
+        }
+    }
     LaunchedEffect(entries.map { it.id to it.state }) { storageBytes = OfflineDownloads.storageBytes() }
     val allPaused = entries.isNotEmpty() && entries.all {
         it.state == androidx.media3.exoplayer.offline.Download.STATE_STOPPED ||
@@ -3253,8 +3263,22 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
             Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            if (selectedIds.isNotEmpty()) TextButton(onClick = { confirmDeleteIds = selectedIds }) {
-                Text("删除 " + selectedIds.size, color = Color(0xFFD14D54))
+            TextButton(onClick = {
+                manageMode = !manageMode
+                selectedIds = emptySet()
+            }) { Text(if (manageMode) "完成" else "管理", color = ModernAccent) }
+        }
+        if (manageMode) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { selectedIds = entries.map { it.id }.toSet() }) { Text("全选") }
+                TextButton(onClick = {
+                    selectedIds = entries.map { it.id }.filterNot { it in selectedIds }.toSet()
+                }) { Text("反选") }
+                Text("已选 ${selectedIds.size} 项", color = ModernMuted, style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.weight(1f))
+                TextButton(enabled = selectedIds.isNotEmpty(), onClick = { confirmDeleteIds = selectedIds }) {
+                    Text("删除", color = Color(0xFFD14D54))
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -3279,9 +3303,11 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                 val percent = if (completed) 100f else entry.percent.coerceIn(0f, 100f)
                 Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(13.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = entry.id in selectedIds, onCheckedChange = { checked ->
-                        selectedIds = if (checked) selectedIds + entry.id else selectedIds - entry.id
-                    })
+                    if (manageMode) {
+                        Checkbox(checked = entry.id in selectedIds, onCheckedChange = { checked ->
+                            selectedIds = if (checked) selectedIds + entry.id else selectedIds - entry.id
+                        })
+                    }
                     AsyncImage(posterUrl(entry.poster), entry.movieName.ifBlank { entry.name },
                         Modifier.size(54.dp, 74.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
                     Spacer(Modifier.width(10.dp))
@@ -3300,16 +3326,18 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                             style = MaterialTheme.typography.labelSmall)
                         val downloaded = OfflineDownloads.formatBytes(entry.bytesDownloaded)
                         val total = OfflineDownloads.formatBytes(entry.contentLength)
+                        val isHls = entry.url.contains(".m3u8", ignoreCase = true)
                         Text(if (entry.contentLength > 0L) downloaded + " / " + total +
                             (if (percentKnown || completed) " · " + percent.toInt() + "%" else "")
+                            else if (isHls) "已缓存 " + downloaded + " · M3U8 分片累计（总大小未知）"
                             else "已下载 " + downloaded + " · 总大小未知",
                             color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                         if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING) {
                             if (percentKnown) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                             else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Text(if (entry.speedBytesPerSecond > 0L)
-                                "速度 " + OfflineDownloads.formatBytes(entry.speedBytesPerSecond) + "/s"
-                                else "正在获取下载速度…",
+                                "实时速度 " + OfflineDownloads.formatBytes(entry.speedBytesPerSecond) + "/s"
+                                else "正在连接或等待下一个 M3U8 分片…",
                                 color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                         } else if (completed) {
                             LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
@@ -3328,7 +3356,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                                 Icon(Icons.Default.Refresh, null, modifier = Modifier.size(17.dp))
                                 Text("重试")
                             }
-                            TextButton(onClick = { confirmDeleteIds = setOf(entry.id) },
+                            if (!manageMode) TextButton(onClick = { confirmDeleteIds = setOf(entry.id) },
                                 contentPadding = PaddingValues(horizontal = 4.dp)) {
                                 Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(17.dp), tint = Color(0xFFD14D54))
                                 Text("删除", color = Color(0xFFD14D54))

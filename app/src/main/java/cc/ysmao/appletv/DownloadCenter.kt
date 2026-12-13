@@ -70,6 +70,15 @@ object OfflineDownloads {
         )
     }
 
+    // Media3 progress updates do not trigger DownloadManager.Listener callbacks.
+    // Poll current downloads while the download screen is visible.
+    fun refreshProgress() {
+        val target = manager ?: return
+        target.currentDownloads.forEach { download ->
+            updateEntry(download, null)
+        }
+    }
+
     private val listener = object : DownloadManager.Listener {
         override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
             updateEntry(download, finalException)
