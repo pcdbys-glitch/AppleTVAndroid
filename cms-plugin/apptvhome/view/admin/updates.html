@@ -122,6 +122,66 @@ tbody tr:hover td{background:#fafcff!important}
 <button type="submit" onclick="return confirm('确认发布此 APK？发布后 APP 将开始收到该版本更新信息。')">上传并发布 APP 更新</button>
 </form>
 </div>
+{if condition="$app_release.version_name neq ''"}
+<div class="panel">
+<h3>当前托管版本管理</h3>
+<p class="muted">这里可以单独修改更新说明和强制更新规则，不需要重新上传 APK。内部 versionCode 发布后保持不变，避免客户端版本比较异常。</p>
+<form method="post" action="/addons/apptvhome/admin/updates">
+<input type="hidden" name="action" value="edit_release">
+<div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+<div class="field"><label>版本名称</label><input name="version_name" required value="{$app_release.version_name|htmlspecialchars}"></div>
+<div class="field"><label>最低允许版本号</label><input type="number" name="min_version_code" min="0" max="{$app_release.version_code}" value="{$app_release.min_version_code|default=0}"></div>
+</div>
+<div class="field" style="margin-top:14px"><label>更新日志</label><textarea name="release_notes" maxlength="30000">{$app_release.release_notes|default=''|htmlspecialchars}</textarea></div>
+<label style="display:flex;align-items:center;gap:9px;margin:14px 0"><input type="checkbox" name="force_update" value="1" {if condition="$app_release.force_update eq 1"}checked{/if}> 强制更新</label>
+<button type="submit">保存版本信息</button>
+</form>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+<form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data">
+<input type="hidden" name="action" value="replace_apk">
+<label>替换当前 APK（将自动重新计算 SHA256）</label>
+<input type="file" name="apk" accept=".apk,application/vnd.android.package-archive" required>
+<button type="submit" onclick="return confirm('替换安装包后，旧 APK 会保留在历史版本中。确定继续？')">替换安装包</button>
+</form>
+</div>
+{if condition="$app_release.status eq 1"}
+<form method="post" action="/addons/apptvhome/admin/updates" style="margin-top:16px" onsubmit="return confirm('撤回后 APP 将不再收到当前托管版本，确定撤回？')">
+<input type="hidden" name="action" value="withdraw_release"><button type="submit">撤回当前版本</button>
+</form>
+{else/}
+<div class="notice warn">当前版本已撤回，不会通过托管更新接口推送。</div>
+<form method="post" action="/addons/apptvhome/admin/updates" style="margin-top:16px" onsubmit="return confirm('重新发布当前版本？')">
+<input type="hidden" name="action" value="republish_release"><button type="submit">重新发布当前版本</button>
+</form>
+{/if}
+</div>
+{/if}
+<div class="panel">
+<h3>历史版本记录</h3>
+<p class="muted">自动保留每次新发布前的版本、替换 APK 前的旧文件和恢复前的当前版本。最多展示最近 50 条。</p>
+<div class="tablewrap"><table><thead><tr><th>版本</th><th>versionCode</th><th>归档时间</th><th>归档原因</th><th>APK 状态</th><th>操作</th></tr></thead><tbody>
+{volist name="app_history" id="history"}
+<tr>
+<td>v{$history.version_name|htmlspecialchars}</td>
+<td>{$history.version_code}</td>
+<td>{$history.archived_at|date='Y-m-d H:i:s',###}</td>
+<td>{$history.archive_reason|htmlspecialchars}</td>
+<td>{if condition="is_file($history['apk_path'])"}可用{else/}文件缺失{/if}</td>
+<td>
+<form method="post" action="/addons/apptvhome/admin/updates" style="display:inline-block" onsubmit="return confirm('将此历史版本恢复为当前发布版本？当前版本会先归档。')">
+<input type="hidden" name="action" value="restore_history"><input type="hidden" name="history_id" value="{$history.id}">
+<button type="submit" {if condition="!is_file($history['apk_path'])"}disabled{/if}>恢复发布</button>
+</form>
+<form method="post" action="/addons/apptvhome/admin/updates" style="display:inline-block" onsubmit="return confirm('删除这条历史记录？若安装包没有被其他版本引用，也会一并删除。')">
+<input type="hidden" name="action" value="delete_history"><input type="hidden" name="history_id" value="{$history.id}">
+<button type="submit">删除</button>
+</form>
+</td>
+</tr>
+{/volist}
+{if condition="empty($app_history)"}<tr><td colspan="6" class="muted">暂无历史版本。</td></tr>{/if}
+</tbody></table></div>
+</div>
 <div class="panel">
 <h3>下载安全与流量限制</h3>
 <p class="muted">超过限制时拒绝签发新的下载授权；正在传输的文件会按已发送字节计入流量。如使用 Cloudflare，系统仅在连接来源属于 Cloudflare 官方网段时采信 CF-Connecting-IP；其他代理请确认服务端真实 IP 识别配置正确。</p>
