@@ -406,7 +406,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     else -> when (profilePage) {
                         "favorites" -> ModernFavoritesPage(favoritesListState, onBack = { profilePage = "main" }) { movie = it }
                         "member" -> ModernMemberPage(memberScrollState, onBack = { profilePage = "main" })
-                        "about" -> ModernAboutPage(aboutScrollState, onBack = { profilePage = "main" })
+                        "about" -> ModernAboutPage(aboutScrollState, onBack = { profilePage = "main" }, onCheckUpdates = { updateScope.launch { checkAppUpdate(true) } })
                         "history" -> ModernHistoryPage(historyListState, onBack = { profilePage = "main" }) { record ->
                             pendingHistoryResume = record
                             offlineEpisode = null
@@ -439,8 +439,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             onSettings = { profilePage = "settings" },
                             onAnnouncements = { profilePage = "announcements" },
                             onMember = { profilePage = "member" },
-                            onAbout = { profilePage = "about" },
-                            onCheckUpdates = { updateScope.launch { checkAppUpdate(true) } }
+                            onAbout = { profilePage = "about" }
                         )
                     }
                 }
@@ -2187,8 +2186,7 @@ private fun ModernProfile(
     onSettings: () -> Unit,
     onAnnouncements: () -> Unit,
     onMember: () -> Unit,
-    onAbout: () -> Unit,
-    onCheckUpdates: () -> Unit
+    onAbout: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
@@ -2310,14 +2308,19 @@ private fun ModernProfile(
         Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE7F0FA)), contentAlignment = Alignment.Center) {
-                    Text(prefs.getString("nickname", "").orEmpty().ifBlank { user }.take(1),
-                        color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                val vipAppearance = memberVip && appConfig?.vipAvatarEnabled != 0
+                Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)), contentAlignment = Alignment.Center) {
+                    if (vipAppearance) {
+                        Icon(Icons.Default.Star, null, tint = Color(0xFFB77B1C), modifier = Modifier.size(29.dp))
+                    } else {
+                        Text(prefs.getString("nickname", "").orEmpty().ifBlank { user }.take(1),
+                            color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
-                        color = Color(0xFF1D2735), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        color = if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Text("账号 $user · 点击管理账号", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
@@ -2413,8 +2416,6 @@ private fun ModernProfile(
             ProfileSettingRow(Icons.Default.Campaign, "公告中心", if (noticeCount > 0) "有 $noticeCount 条可查看公告" else "查看站点公告", onAnnouncements)
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Security, "账号与安全", "个人资料、邮箱与密码管理", onSettings)
-            Divider(color = Color(0xFFF0F2F5))
-            ProfileSettingRow(Icons.Default.Update, "检查更新", "检查影视猫是否有新版本", onCheckUpdates)
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Info, "关于", "版本信息与应用说明", onAbout)
         }
@@ -2897,11 +2898,21 @@ private fun ModernFavoritesPage(listState: androidx.compose.foundation.lazy.Lazy
 }
 
 @Composable
-private fun ModernAboutPage(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit) {
+private fun ModernAboutPage(
+    scrollState: androidx.compose.foundation.ScrollState,
+    onBack: () -> Unit,
+    onCheckUpdates: () -> Unit
+) {
     val context = LocalContext.current
     val versionName = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull().orEmpty().ifBlank { "1.0" }
+    }
+    var contactEmail by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        runCatching { CmsClient.api.appConfig() }.onSuccess { response ->
+            if (response.code == 1) contactEmail = response.data?.contactEmail?.trim().orEmpty()
+        }
     }
     Column(
         Modifier.fillMaxSize().background(ModernBg).verticalScroll(scrollState)
@@ -2917,50 +2928,67 @@ private fun ModernAboutPage(scrollState: androidx.compose.foundation.ScrollState
         }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Color.White).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .background(Color.White).padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Box(
-                Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFEAF2FD)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.PlayArrow, null, tint = ModernAccent,
-                    modifier = Modifier.size(32.dp))
-            }
+            AsyncImage(model = R.drawable.ic_ysmao_launcher, contentDescription = "影视猫图标",
+                modifier = Modifier.size(76.dp).clip(RoundedCornerShape(20.dp)))
             Text("影视猫", color = Color(0xFF20242B),
                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-            Text("版本 $versionName", color = ModernMuted,
-                style = MaterialTheme.typography.labelLarge)
-            HorizontalDivider(color = Color(0xFFF0F2F5))
-            Text("应用简介", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-            Text(
-                "影视猫是一款连接 ysmao.cc 的影视客户端，提供影片浏览、在线播放、收藏、观看历史和离线下载等功能。",
-                color = Color(0xFF526071), style = MaterialTheme.typography.bodyMedium
-            )
+            Text("让每一次观影，都更简单", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+            Text("Version $versionName", color = Color(0xFF9299A5), style = MaterialTheme.typography.labelMedium)
         }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(Color.White).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .background(Color.White).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            Text("服务信息", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("内容服务", color = ModernMuted, modifier = Modifier.weight(1f))
-                Text("ysmao.cc", color = Color(0xFF34465C), fontWeight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth().clickable { }.padding(vertical = 17.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, null, tint = ModernMuted)
+                Spacer(Modifier.width(13.dp))
+                Text("关于影视猫", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f))
+                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFFA0A5AE))
             }
             HorizontalDivider(color = Color(0xFFF0F2F5))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("账号与会员", color = ModernMuted, modifier = Modifier.weight(1f))
-                Text("与网站会员系统同步", color = Color(0xFF34465C),
-                    style = MaterialTheme.typography.bodySmall)
+            if (contactEmail.isNotBlank()) {
+                Row(Modifier.fillMaxWidth().clickable {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(contactEmail))))
+                    }.onFailure {
+                        android.widget.Toast.makeText(context, "未找到可用的邮件应用", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }.padding(vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.MailOutline, null, tint = ModernMuted)
+                    Spacer(Modifier.width(13.dp))
+                    Text("联系邮箱", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(contactEmail, color = ModernMuted, style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(5.dp))
+                    Icon(Icons.Default.ChevronRight, null, tint = Color(0xFFA0A5AE))
+                }
+                HorizontalDivider(color = Color(0xFFF0F2F5))
+            }
+            Row(Modifier.fillMaxWidth().clickable(onClick = onCheckUpdates).padding(vertical = 17.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Refresh, null, tint = ModernMuted)
+                Spacer(Modifier.width(13.dp))
+                Text("检查更新", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f))
+                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFFA0A5AE))
             }
         }
-        Text(
-            "影片信息、播放线路及会员服务以站点实际提供内容为准。",
-            color = ModernMuted, style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("影视猫 · 用心做好观影体验", color = Color(0xFFA0A8B4),
+                style = MaterialTheme.typography.labelSmall)
+            Text("Copyright © 2026", color = Color(0xFFB5BAC2),
+                style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
