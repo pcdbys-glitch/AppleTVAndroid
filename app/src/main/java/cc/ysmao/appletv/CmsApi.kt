@@ -52,7 +52,8 @@ data class MovieCategory(
     @SerializedName("type_pid") val typePid: Int = 0,
     @SerializedName("type_name") val typeName: String = ""
 )
-data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
+data class NicknameUpdateData(@SerializedName("nickname") val nickname: String = "")
+data class CmsUserResponse(val code: Int = 0, val msg: String? = null, val data: NicknameUpdateData? = null)
 data class RedeemData(
     @SerializedName("member_type") val memberType: String = "vip",
     @SerializedName("device_limit") val deviceLimit: Int = 0,
