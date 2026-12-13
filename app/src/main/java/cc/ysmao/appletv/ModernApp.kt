@@ -573,7 +573,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             confirmButton = {
                 when {
                     downloadComplete -> TextButton(onClick = { installDownloadedApk() }) { Text("安装更新", color = ModernAccent) }
-                    updateAvailable && updateInfo != null && downloadId == null -> TextButton(onClick = { startApkDownload() }) { Text("下载更新", color = ModernAccent) }
+                    updateAvailable && updateInfo != null && downloadId == null && updateInfo!!.downloadEnabled -> TextButton(onClick = { startApkDownload() }) { Text("下载更新", color = ModernAccent) }
+                    updateAvailable && updateInfo != null && downloadId == null && !updateInfo!!.downloadEnabled -> TextButton(onClick = {}, enabled = false) { Text("更新暂不可用", color = ModernMuted) }
                     updateChecking -> TextButton(onClick = {}, enabled = false) { Text("检查中…") }
                     else -> TextButton(onClick = { showUpdateDialog = false }) { Text("知道了", color = ModernAccent) }
                 }
