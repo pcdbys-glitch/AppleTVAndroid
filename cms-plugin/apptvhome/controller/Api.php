@@ -46,6 +46,19 @@ class Api extends Controller
             return array('code'=>1003,'msg'=>'登录状态校验失败，请重新登录。');
         }
 
+        // Newer APP builds send the stable device key with every API request.
+        // Update only the matching account/device row, throttled to one write per minute.
+        $deviceKey = trim((string)request()->header('X-Device-Key'));
+        if ($deviceKey !== '' && strlen($deviceKey) <= 128) {
+            $boundDevice = Db::name('apptvhome_device')->where(array(
+                'user_id'=>$userId, 'device_key'=>$deviceKey, 'status'=>1
+            ))->find();
+            if ($boundDevice && intval($boundDevice['last_seen']) < time() - 60) {
+                Db::name('apptvhome_device')->where('id',intval($boundDevice['id']))
+                    ->update(array('last_seen'=>time()));
+            }
+        }
+
         $groupIds = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)$info['group_id'])))));
         $groups = $groupIds ? Db::name('group')->where('group_id','in',$groupIds)->select() : array();
         $groupMap = array();

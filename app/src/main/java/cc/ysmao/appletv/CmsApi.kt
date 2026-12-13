@@ -383,12 +383,15 @@ object CmsClient {
             }
             val client = OkHttpClient.Builder().cookieJar(cookieJar)
                 .addInterceptor { chain ->
-                    val request = chain.request().newBuilder()
+                    val requestBuilder = chain.request().newBuilder()
                         .header("User-Agent", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
                         .header("Referer", BASE_URL)
                         .header("Accept", "application/json, text/plain, */*")
-                        .build()
-                    chain.proceed(request)
+                    val deviceKey = context.applicationContext
+                        .getSharedPreferences("app_device", Context.MODE_PRIVATE)
+                        .getString("device_key", null)
+                    if (!deviceKey.isNullOrBlank()) requestBuilder.header("X-Device-Key", deviceKey)
+                    chain.proceed(requestBuilder.build())
                 }
                 .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
                 .writeTimeout(12, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS)
