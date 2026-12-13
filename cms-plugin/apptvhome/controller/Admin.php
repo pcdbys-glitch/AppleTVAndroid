@@ -110,6 +110,7 @@ class Admin extends Controller
                 'preroll_enabled'=>intval($this->request->post('preroll_enabled',0))===1?1:0,
                 'preroll_media_type'=>in_array($this->request->post('preroll_media_type','video'),$types,true)?$this->request->post('preroll_media_type','video'):'video',
                 'preroll_media_url'=>trim((string)$this->request->post('preroll_media_url','')),
+                'preroll_click_url'=>trim((string)$this->request->post('preroll_click_url','')),
                 'preroll_duration'=>max(1,min(300,intval($this->request->post('preroll_duration',15)))),
                 'preroll_skip_enabled'=>intval($this->request->post('preroll_skip_enabled',1))===1?1:0,
                 'preroll_skip_after'=>max(0,min(120,intval($this->request->post('preroll_skip_after',5)))),
@@ -133,7 +134,7 @@ class Admin extends Controller
         $defaults=array(
             'splash_ad_enabled'=>0,'splash_media_type'=>'image','splash_image'=>'','splash_video'=>'','splash_duration'=>2200,
             'splash_skip_enabled'=>1,'splash_skip_after'=>5,'splash_click_url'=>'','splash_vip_free'=>0,
-            'preroll_enabled'=>0,'preroll_media_type'=>'video','preroll_media_url'=>'','preroll_duration'=>15,
+            'preroll_enabled'=>0,'preroll_media_type'=>'video','preroll_media_url'=>'','preroll_click_url'=>'','preroll_duration'=>15,
             'preroll_skip_enabled'=>1,'preroll_skip_after'=>5,'preroll_vip_free'=>0,'preroll_each_episode'=>0,
             'pause_ad_enabled'=>0,'pause_ad_media_type'=>'image','pause_ad_media_url'=>'','pause_ad_delay'=>5,
             'pause_ad_link'=>'','pause_ad_vip_free'=>0,'pause_ad_frequency'=>1
