@@ -513,7 +513,7 @@ class Admin extends Controller
                 $message = '更新安全策略已保存。';
             }
         }
-        if (intval($this->request->get('refresh',0)) === 1) Cache::rm('apptvhome_latest_release');
+        if (intval($this->request->get('refresh',0)) === 1) { Cache::rm('apptvhome_latest_release'); Cache::rm('apptvhome_latest_plugin_release_v2'); }
         $release = $this->latestGithubRelease();
         $current = $this->currentPluginVersion();
         $latest = $release ? ltrim((string)$release['tag_name'], 'vV') : '';
