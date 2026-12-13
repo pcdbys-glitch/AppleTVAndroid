@@ -258,4 +258,26 @@ a:hover{color:#1f5fb5}
 </tbody></table></div>
 </div>
 
-</div></body></html>
+</div><script>
+(function () {
+  function alignActiveAdminNav() {
+    var nav = document.querySelector('.apptv-admin-nav');
+    if (!nav) return;
+    var active = nav.querySelector('a.active');
+    if (!active) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
+      var target = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+      nav.scrollLeft = Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth));
+    } else {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', alignActiveAdminNav, { once: true });
+  } else {
+    alignActiveAdminNav();
+  }
+  window.addEventListener('pageshow', alignActiveAdminNav);
+})();
+</script>
+</body></html>
