@@ -188,6 +188,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             if (showLatestMessage) {
                 updateInfo = null
                 updateAvailable = false
+                forceUpdateRequired = false
                 updateStatus = it.message ?: "检查更新失败，请稍后重试。"
                 showUpdateDialog = true
             }
@@ -221,7 +222,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     .setDescription("正在下载新版本安装包")
                     .setMimeType("application/vnd.android.package-archive")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "YSMao-${info.versionName}.apk")
+                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "YSMao-${info.versionName}-${System.currentTimeMillis()}.apk")
                 if (token != null) {
                     request.addRequestHeader("X-Update-Token", token)
                     request.addRequestHeader("X-Device-Key", updateDeviceKey)
