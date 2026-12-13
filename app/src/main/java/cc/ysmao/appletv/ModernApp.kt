@@ -2900,7 +2900,15 @@ private fun ModernProfile(
         if (user.isNotBlank()) {
             memberLoading = true
             runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
-                if (response.code == 1 && response.data != null) {
+                if (response.code == 1409) {
+                    prefs.edit().remove("session_token").remove("username").remove("nickname").remove("cookies").apply()
+                    user = ""
+                    memberVip = false
+                    memberGroup = ""
+                    memberType = "none"
+                    memberExpires = 0L
+                    android.widget.Toast.makeText(context, "账号已在其他设备登录，当前登录状态已失效", android.widget.Toast.LENGTH_LONG).show()
+                } else if (response.code == 1 && response.data != null) {
                     memberVip = response.data.isVip
                     memberGroup = response.data.groupName.orEmpty()
                     memberType = response.data.memberType
