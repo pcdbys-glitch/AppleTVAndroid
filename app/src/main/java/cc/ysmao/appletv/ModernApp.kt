@@ -545,9 +545,6 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
                         Text("发现好片 · 享受每一刻", color = Color(0xFF8993A2),
                             style = MaterialTheme.typography.labelMedium)
                     }
-                    IconButton(onClick = { vm.loadHome() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新首页", tint = ModernMuted)
-                    }
                 }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
                     .clickable(onClick = onSearch).padding(horizontal = 15.dp, vertical = 13.dp),
