@@ -112,7 +112,7 @@ class MovieViewModel : ViewModel() {
                     loading = false,
                     movies = latest,
                     categories = cached?.categories.orEmpty(),
-                    featuredMovies = cached?.featuredMovies.orEmpty(),
+                    featuredMovies = cached?.featuredMovies.orEmpty().forHomeDisplay(),
                     categoryLimit = cached?.categoryLimit ?: 12,
                     categoryMovies = cachedCategoryMovies
                 )
