@@ -2786,12 +2786,12 @@ private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit, onCh
                                 oldPassword = ""; passwordEmailCode = ""; newPassword = ""; confirmPassword = ""
                             } else message = body?.msg ?: "密码修改失败"
                         }
-                        val profileResponse = CmsClient.api.updateInfo(nickname.trim().takeIf { it.isNotBlank() }, "", "", "")
+                        val profileResponse = CmsClient.api.updateNickname(nickname.trim())
                         val profileBody = profileResponse.body()
                         if (profileResponse.isSuccessful && profileBody?.code == 1) {
-                            if (nickname.isNotBlank()) prefs.edit().putString("nickname", nickname.trim()).apply()
-                            if (newPassword.isBlank()) message = profileBody.msg ?: "资料已更新"
-                        } else if (newPassword.isBlank()) message = profileBody?.msg ?: "资料保存失败"
+                            prefs.edit().putString("nickname", nickname.trim()).apply()
+                            if (newPassword.isBlank()) message = profileBody.msg ?: "昵称修改成功"
+                        } else if (newPassword.isBlank()) message = profileBody?.msg ?: "昵称保存失败"
                     } catch (e: Exception) {
                         message = e.message ?: "网络请求失败"
                     }
