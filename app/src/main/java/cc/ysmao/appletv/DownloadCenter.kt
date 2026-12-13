@@ -147,8 +147,9 @@ object OfflineDownloads {
                 variantUrls.add(resolve(line))
                 expectingVariant = false
             }
-            if (line.startsWith("#EXT-X-MEDIA:", true) &&
-                (line.contains("TYPE=AUDIO", true) || line.contains("TYPE=SUBTITLES", true))) {
+            // Match Media3 HlsDownloader.mediaPlaylistUrls: variants and audio renditions.
+            // Subtitle playlists are not included in its offline segment set.
+            if (line.startsWith("#EXT-X-MEDIA:", true) && line.contains("TYPE=AUDIO", true)) {
                 val uri = Regex("""URI="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)
                 if (!uri.isNullOrBlank()) audioUrls.add(resolve(uri))
             }
