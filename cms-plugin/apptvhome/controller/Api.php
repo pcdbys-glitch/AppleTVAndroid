@@ -46,16 +46,17 @@ class Api extends Controller
             return array('code'=>1003,'msg'=>'登录状态校验失败，请重新登录。');
         }
 
-        // Newer APP builds send the stable device key with every API request.
-        // Update only the matching account/device row, throttled to one write per minute.
+        // Track real authenticated app activity separately from the historical login/bind time.
+        // The APP sends this stable device key on its CMS API requests.
+        Schema::ensure();
         $deviceKey = trim((string)request()->header('X-Device-Key'));
         if ($deviceKey !== '' && strlen($deviceKey) <= 128) {
             $boundDevice = Db::name('apptvhome_device')->where(array(
                 'user_id'=>$userId, 'device_key'=>$deviceKey, 'status'=>1
             ))->find();
-            if ($boundDevice && intval($boundDevice['last_seen']) < time() - 60) {
+            if ($boundDevice && intval(isset($boundDevice['last_active']) ? $boundDevice['last_active'] : 0) < time() - 60) {
                 Db::name('apptvhome_device')->where('id',intval($boundDevice['id']))
-                    ->update(array('last_seen'=>time()));
+                    ->update(array('last_active'=>time()));
             }
         }
 

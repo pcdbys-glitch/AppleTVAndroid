@@ -8,7 +8,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v3')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v4')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -44,7 +44,7 @@ class Schema
             id bigint(20) NOT NULL AUTO_INCREMENT, user_id int(11) NOT NULL,
             device_key varchar(128) NOT NULL, device_name varchar(120) NOT NULL DEFAULT '',
             status tinyint(1) NOT NULL DEFAULT 1, first_seen int(11) NOT NULL DEFAULT 0,
-            last_seen int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
+            last_seen int(11) NOT NULL DEFAULT 0, last_active int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
             UNIQUE KEY uk_user_device (user_id,device_key), KEY idx_device (device_key)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_registration (
@@ -114,13 +114,17 @@ class Schema
             token_ttl int(11) NOT NULL DEFAULT 300, updated_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Migration: separate real authenticated app activity from the older login/bind timestamp.
+        try {
+            Db::execute("ALTER TABLE ".$p."apptvhome_device ADD COLUMN last_active int(11) NOT NULL DEFAULT 0 AFTER last_seen");
+        } catch (\Exception $e) { }
         try {
             Db::name('apptvhome_update_policy')->insert(array('id'=>1));
         } catch (\Exception $e) { }
         Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
-        Cache::set('apptvhome_schema_ready_v2', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v4', 1, 86400);
         $ready = true;
     }
 }

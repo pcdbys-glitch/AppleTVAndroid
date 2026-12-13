@@ -934,7 +934,7 @@ class Admin extends Controller
                 $message = '设备已加入黑名单。';
             }
         }
-        $rows = Db::name('apptvhome_device')->order('last_seen desc')->order('id desc')->limit(50)->select();
+        $rows = Db::name('apptvhome_device')->order('last_active desc')->order('id desc')->limit(50)->select();
         if (!is_array($rows)) $rows = array();
         foreach ($rows as &$row) {
             if (is_object($row) && method_exists($row,'toArray')) $row = $row->toArray();
@@ -945,7 +945,7 @@ class Admin extends Controller
             $row['user_name'] = is_array($user) && isset($user['user_name']) ? (string)$user['user_name'] : '账号不存在';
             $row['user_email'] = is_array($user) && isset($user['user_email']) ? (string)$user['user_email'] : '';
             $row['first_seen_text'] = intval($row['first_seen']) > 0 ? date('Y-m-d H:i:s',intval($row['first_seen'])) : '无记录';
-            $row['last_seen_text'] = intval($row['last_seen']) > 0 ? date('Y-m-d H:i:s',intval($row['last_seen'])) : '无活跃记录';
+            $row['last_active_text'] = intval(isset($row['last_active']) ? $row['last_active'] : 0) > 0 ? date('Y-m-d H:i:s',intval($row['last_active'])) : '尚未记录（等待新版 APP 活动）';
         }
         unset($row);
         return $this->fetch('admin/devices',array('devices'=>$rows ?: array(),'message'=>$message));
