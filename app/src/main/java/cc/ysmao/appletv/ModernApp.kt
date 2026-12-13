@@ -188,6 +188,72 @@ private fun verifyDownloadedUpdate(
     }
 }
 
+
+private suspend fun fetchGitHubLatestAppUpdate(): AppUpdateData = withContext(Dispatchers.IO) {
+    val client = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+    val request = okhttp3.Request.Builder()
+        .url("https://api.github.com/repos/pcdbys-glitch/AppleTVAndroid/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .header("User-Agent", "YSMao-Android-App-Updater")
+        .build()
+    val releaseText = client.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw java.io.IOException("GitHub 更新检查失败（HTTP \${response.code}）")
+        response.body?.string()?.takeIf { it.isNotBlank() }
+            ?: throw java.io.IOException("GitHub 返回了空更新信息")
+    }
+    val release = org.json.JSONObject(releaseText)
+    val tag = release.optString("tag_name").trim()
+    val versionName = tag.removePrefix("v").removePrefix("V")
+    val versionCode = Regex("(?:^|\\.)(\\d+)$").find(versionName)?.groupValues?.get(1)?.toLongOrNull()
+        ?: throw java.io.IOException("GitHub Release 标签格式无法识别：$tag")
+    val assets = release.optJSONArray("assets") ?: throw java.io.IOException("GitHub Release 没有安装包")
+    var apkUrl = ""
+    var sha256 = ""
+    var checksumUrl = ""
+    for (index in 0 until assets.length()) {
+        val asset = assets.optJSONObject(index) ?: continue
+        when (asset.optString("name")) {
+            "AppleTV.apk" -> {
+                apkUrl = asset.optString("browser_download_url")
+                sha256 = asset.optString("digest").removePrefix("sha256:")
+            }
+            "SHA256SUMS.txt" -> checksumUrl = asset.optString("browser_download_url")
+        }
+    }
+    if (apkUrl.isBlank()) throw java.io.IOException("GitHub Release 中没有 AppleTV.apk")
+    if (!sha256.matches(Regex("(?i)[a-f0-9]{64}")) && checksumUrl.isNotBlank()) {
+        val checksumRequest = okhttp3.Request.Builder().url(checksumUrl)
+            .header("User-Agent", "YSMao-Android-App-Updater").build()
+        val sums = client.newCall(checksumRequest).execute().use { response ->
+            if (!response.isSuccessful) "" else response.body?.string().orEmpty()
+        }
+        sha256 = sums.lineSequence().firstNotNullOfOrNull { line ->
+            if (line.contains("AppleTV.apk")) line.trim().split(Regex("\\s+")).firstOrNull() else null
+        }.orEmpty()
+    }
+    if (!sha256.matches(Regex("(?i)[a-f0-9]{64}"))) {
+        throw java.io.IOException("GitHub Release 未提供有效的 AppleTV.apk SHA256")
+    }
+    AppUpdateData(
+        versionName = versionName,
+        versionCode = versionCode,
+        apkUrl = apkUrl,
+        apkSha256 = sha256,
+        releaseNotes = release.optString("body"),
+        publishedAt = release.optString("published_at"),
+        releaseUrl = release.optString("html_url"),
+        forceUpdate = false,
+        minVersionCode = 0L,
+        downloadMode = "legacy",
+        downloadEnabled = true
+    )
+}
+
 private fun newestOnly(items: List<Movie>): List<Movie> {
     val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
     fun releaseYear(movie: Movie): Int? =
@@ -273,9 +339,24 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         updateChecking = true
         updateStatus = ""
         runCatching {
-            val response = CmsClient.api.appUpdate(updateDeviceKey)
-            if (response.code != 1 || response.data == null) throw IllegalStateException(response.msg ?: "获取更新信息失败")
-            val info = response.data
+            // CMS remains primary. Only transport/DNS/TLS/timeout failures
+            // trigger the independent GitHub Releases check.
+            var usedGitHubFallback = false
+            val response = try {
+                withTimeoutOrNull(8_000L) { CmsClient.api.appUpdate(updateDeviceKey) }
+                    ?: throw java.io.IOException("CMS 更新接口连接超时")
+            } catch (cmsUnavailable: Exception) {
+                usedGitHubFallback = true
+                null
+            }
+            val info = if (response == null) {
+                fetchGitHubLatestAppUpdate()
+            } else {
+                if (response.code != 1 || response.data == null) {
+                    throw IllegalStateException(response.msg ?: "获取更新信息失败")
+                }
+                response.data
+            }
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
             updateInfo = info
@@ -287,6 +368,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 .apply()
             updateAvailable = info.versionCode > installedCode || forceUpdateRequired
             if (updateAvailable) {
+                if (usedGitHubFallback) updateStatus = "主站暂不可用，已自动切换 GitHub 更新通道。"
                 showUpdateDialog = true
             } else {
                 updatePrefs.edit().remove("force_required").remove("force_version_code")
