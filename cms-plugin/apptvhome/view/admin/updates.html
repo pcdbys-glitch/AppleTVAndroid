@@ -124,7 +124,7 @@ tbody tr:hover td{background:#fafcff!important}
 </div>
 <div class="panel">
 <h3>下载安全与流量限制</h3>
-<p class="muted">超过限制时拒绝签发新的下载授权；正在传输的文件会按已发送字节计入流量。如网站使用 Cloudflare 或反向代理，请确认 AppleCMS 已正确识别可信代理的真实访客 IP。</p>
+<p class="muted">超过限制时拒绝签发新的下载授权；正在传输的文件会按已发送字节计入流量。如使用 Cloudflare，系统仅在连接来源属于 Cloudflare 官方网段时采信 CF-Connecting-IP；其他代理请确认服务端真实 IP 识别配置正确。</p>
 <form method="post" action="/addons/apptvhome/admin/updates">
 <input type="hidden" name="action" value="save_policy">
 <label style="display:flex;align-items:center;gap:9px;margin:0 0 16px"><input type="checkbox" name="enabled" value="1" {if condition="$update_policy.enabled eq 1"}checked{/if}> 启用 APP 更新下载及安全限制</label>
