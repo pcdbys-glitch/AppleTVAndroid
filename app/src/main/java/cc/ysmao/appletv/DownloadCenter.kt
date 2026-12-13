@@ -9,6 +9,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.cache.NoOpCacheEvictor
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
@@ -35,7 +36,8 @@ data class DownloadEntry(
 object OfflineDownloads {
     val entries = mutableStateListOf<DownloadEntry>()
     @Volatile private var manager: DownloadManager? = null
-    @Volatile private var cache: SimpleCache? = null
+    @Volatile private var offlineCache: SimpleCache? = null
+    @Volatile private var streamCache: SimpleCache? = null
     private var appContext: Context? = null
 
     private val listener = object : DownloadManager.Listener {
@@ -61,11 +63,29 @@ object OfflineDownloads {
             val app = context.applicationContext
             appContext = app
             val database = StandaloneDatabaseProvider(app)
-            val mediaCache = SimpleCache(File(app.filesDir, "offline_media"), NoOpCacheEvictor(), database)
-            cache = mediaCache
+            // Keep the existing offline_media directory and its download index intact.
+            // Online playback gets a separate bounded cache so LRU eviction can never
+            // remove a user's explicitly downloaded episodes.
+            val downloadsCache = SimpleCache(
+                File(app.filesDir, "offline_media"),
+                NoOpCacheEvictor(),
+                database
+            )
+            val playbackCache = SimpleCache(
+                File(app.cacheDir, "stream_cache"),
+                LeastRecentlyUsedCacheEvictor(512L * 1024L * 1024L),
+                database
+            )
+            offlineCache = downloadsCache
+            streamCache = playbackCache
+
             val upstream = upstreamDataSourceFactory()
-            val cacheFactory = CacheDataSource.Factory().setCache(mediaCache).setUpstreamDataSourceFactory(upstream)
-            val downloadManager = DownloadManager(app, database, mediaCache, cacheFactory, Executors.newFixedThreadPool(3))
+            val downloadCacheFactory = CacheDataSource.Factory()
+                .setCache(downloadsCache)
+                .setUpstreamDataSourceFactory(upstream)
+            val downloadManager = DownloadManager(
+                app, database, downloadsCache, downloadCacheFactory, Executors.newFixedThreadPool(3)
+            )
             downloadManager.maxParallelDownloads = 3
             downloadManager.addListener(listener)
             manager = downloadManager
@@ -100,7 +120,8 @@ object OfflineDownloads {
 
     fun mediaSourceFactory(context: Context, offlineOnly: Boolean = false): DefaultMediaSourceFactory {
         initialize(context)
-        val factory = CacheDataSource.Factory().setCache(checkNotNull(cache))
+        val selectedCache = if (offlineOnly) checkNotNull(offlineCache) else checkNotNull(streamCache)
+        val factory = CacheDataSource.Factory().setCache(selectedCache)
         if (!offlineOnly) {
             factory.setUpstreamDataSourceFactory(upstreamDataSourceFactory())
         }
