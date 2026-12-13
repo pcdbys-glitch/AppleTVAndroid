@@ -123,10 +123,10 @@ class Schema
             PRIMARY KEY (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Announcement upgrades: keep existing notices and add versioned popup/card fields safely.
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN card_code varchar(120) NOT NULL DEFAULT '' AFTER content"); } catch (\\Exception $e) { }
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN force_popup tinyint(1) NOT NULL DEFAULT 0 AFTER is_top"); } catch (\\Exception $e) { }
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN popup_interval int(11) NOT NULL DEFAULT 0 AFTER force_popup"); } catch (\\Exception $e) { }
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN notice_version int(11) NOT NULL DEFAULT 1 AFTER popup_interval"); } catch (\\Exception $e) { }
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN card_code varchar(120) NOT NULL DEFAULT '' AFTER content"); } catch (\Exception $e) { }
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN force_popup tinyint(1) NOT NULL DEFAULT 0 AFTER is_top"); } catch (\Exception $e) { }
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN popup_interval int(11) NOT NULL DEFAULT 0 AFTER force_popup"); } catch (\Exception $e) { }
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN notice_version int(11) NOT NULL DEFAULT 1 AFTER popup_interval"); } catch (\Exception $e) { }
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_notice_ack (
             id bigint(20) NOT NULL AUTO_INCREMENT, notice_id int(11) NOT NULL, user_id int(11) NOT NULL,
             notice_version int(11) NOT NULL DEFAULT 1, acknowledged_at int(11) NOT NULL DEFAULT 0,
@@ -143,7 +143,7 @@ class Schema
         Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
-        Cache::set('apptvhome_schema_ready_v5', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v6', 1, 86400);
         $ready = true;
     }
 }
