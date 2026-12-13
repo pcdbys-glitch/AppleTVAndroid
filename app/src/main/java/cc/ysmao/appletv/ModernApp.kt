@@ -3684,7 +3684,43 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("卡密兑换", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
-            OutlinedTextField(cardCode, { cardCode = it.uppercase() }, Modifier.fillMaxWidth(), label = { Text("会员卡密 / 体验卡密") }, singleLine = true)
+            OutlinedTextField(
+                value = cardCode,
+                onValueChange = { cardCode = it.uppercase() },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.titleMedium.copy(
+                    color = Color(0xFF17243A),
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = androidx.compose.ui.unit.sp(0.8f)
+                ),
+                label = {
+                    Text("会员卡密 / 体验卡密", color = Color(0xFF52647B), fontWeight = FontWeight.Medium)
+                },
+                placeholder = { Text("请输入卡密", color = Color(0xFF9AA6B5)) },
+                leadingIcon = {
+                    Icon(Icons.Default.Key, contentDescription = null, tint = Color(0xFF5279D8))
+                },
+                trailingIcon = {
+                    if (cardCode.isNotEmpty()) {
+                        IconButton(onClick = { cardCode = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "清空卡密", tint = Color(0xFF7B8798))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color(0xFF17243A),
+                    unfocusedTextColor = Color(0xFF17243A),
+                    cursorColor = Color(0xFF5279D8),
+                    focusedBorderColor = Color(0xFF5279D8),
+                    unfocusedBorderColor = Color(0xFFD8E0EA),
+                    focusedLabelColor = Color(0xFF5279D8),
+                    unfocusedLabelColor = Color(0xFF718096),
+                    focusedContainerColor = Color(0xFFF9FBFF),
+                    unfocusedContainerColor = Color(0xFFF9FBFF)
+                )
+            )
             Button(onClick = {
                 if (cardCode.isBlank()) redeemMessage = "请先输入卡密" else {
                     redeemLoading = true
