@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -578,38 +579,95 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         )
     }
     if (showUpdateDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false },
-            title = { Text(if (updateAvailable) "发现新版本" else "检查更新", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Dialog(onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = Color.White,
+                shadowElevation = 24.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(22.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF2878D0), Color(0xFF54B5F5)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+                    }
+                    Text(
+                        if (forceUpdateRequired) "需要立即更新" else if (updateAvailable) "发现新版本" else "检查更新",
+                        color = Color(0xFF17202D), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge
+                    )
                     if (updateInfo != null) {
-                        Text("影视猫 v${updateInfo!!.versionName}", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
-                        if (forceUpdateRequired) Text("此版本为必需更新，请完成更新后继续使用。", color = Color(0xFFB45309), style = MaterialTheme.typography.bodySmall)
-                        if (updateInfo!!.releaseNotes.isNotBlank()) Text(updateInfo!!.releaseNotes.take(1200),
-                            color = Color(0xFF566273), style = MaterialTheme.typography.bodySmall, maxLines = 9, overflow = TextOverflow.Ellipsis)
+                        Text("影视猫  v${updateInfo!!.versionName}", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                        if (forceUpdateRequired) {
+                            Text("为了保证正常使用，请完成本次更新后再继续。", color = Color(0xFFB45309),
+                                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        }
+                        if (updateInfo!!.releaseNotes.isNotBlank()) {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFFF4F7FB)).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("更新内容", color = Color(0xFF263548), fontWeight = FontWeight.SemiBold)
+                                Text(updateInfo!!.releaseNotes.take(1200), color = Color(0xFF566273),
+                                    style = MaterialTheme.typography.bodySmall, maxLines = 9, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                     if (downloadId != null && !downloadComplete) {
-                        LinearProgressIndicator(progress = downloadProgress / 100f, modifier = Modifier.fillMaxWidth(), color = ModernAccent)
-                        Text("下载进度：$downloadProgress% · $downloadProgressDetail", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        LinearProgressIndicator(progress = { downloadProgress / 100f },
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)),
+                            color = ModernAccent, trackColor = Color(0xFFE7EDF5))
+                        Text("下载进度：$downloadProgress% · $downloadProgressDetail",
+                            color = ModernMuted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                     }
-                    if (updateStatus.isNotBlank()) Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    if (updateStatus.isNotBlank()) {
+                        Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    }
+                    val actionLabel = when {
+                        downloadComplete -> "安装更新"
+                        updateDownloadStarting -> "正在准备下载…"
+                        downloadId != null -> "正在下载…"
+                        updateChecking -> "正在检查…"
+                        updateAvailable && updateInfo?.downloadEnabled == false -> "更新暂不可用"
+                        updateAvailable -> "立即下载"
+                        else -> "知道了"
+                    }
+                    val actionEnabled = !updateDownloadStarting && downloadId == null && !updateChecking &&
+                        !(updateAvailable && updateInfo?.downloadEnabled == false)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(17.dp))
+                            .background(
+                                if (actionEnabled) Brush.linearGradient(listOf(Color(0xFF2878D0), Color(0xFF36A8E8)))
+                                else Brush.linearGradient(listOf(Color(0xFF9AA8B8), Color(0xFF9AA8B8)))
+                            )
+                            .clickable(enabled = actionEnabled) {
+                                when {
+                                    downloadComplete -> installDownloadedApk()
+                                    updateAvailable -> startApkDownload()
+                                    else -> showUpdateDialog = false
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(actionLabel, color = Color.White, fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (!forceUpdateRequired && (updateInfo != null || updateChecking)) {
+                        TextButton(onClick = { showUpdateDialog = false }) { Text("稍后再说", color = ModernMuted) }
+                    } else if (forceUpdateRequired) {
+                        Text("强制更新期间无法关闭此窗口", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-            },
-            confirmButton = {
-                when {
-                    downloadComplete -> TextButton(onClick = { installDownloadedApk() }) { Text("安装更新", color = ModernAccent) }
-                    updateAvailable && updateInfo != null && downloadId == null && updateInfo!!.downloadEnabled -> TextButton(onClick = { startApkDownload() }, enabled = !updateDownloadStarting) { Text(if (updateDownloadStarting) "正在准备下载…" else "下载更新", color = ModernAccent) }
-                    updateAvailable && updateInfo != null && downloadId == null && !updateInfo!!.downloadEnabled -> TextButton(onClick = {}, enabled = false) { Text("更新暂不可用", color = ModernMuted) }
-                    updateChecking -> TextButton(onClick = {}, enabled = false) { Text("检查中…") }
-                    else -> TextButton(onClick = { showUpdateDialog = false }) { Text("知道了", color = ModernAccent) }
-                }
-            },
-            dismissButton = {
-                if (!forceUpdateRequired && (updateInfo != null || updateChecking)) TextButton(onClick = { showUpdateDialog = false }) { Text("稍后", color = ModernMuted) }
-            },
-            containerColor = Color.White
-        )
+            }
+        }
     }
     if (splashVisible) {
         Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
