@@ -129,7 +129,7 @@ tbody tr:hover td{background:#fafcff!important}
 <input type="hidden" name="action" value="save_policy">
 <label style="display:flex;align-items:center;gap:9px;margin:0 0 16px"><input type="checkbox" name="enabled" value="1" {if condition="$update_policy.enabled eq 1"}checked{/if}> 启用 APP 更新下载及安全限制</label>
 <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
-<div class="field"><label>同 IP 每 10 分钟最多检查次数</label><input type="number" name="check_ip_10m" min="1" max="30" value="{$update_policy.check_ip_10m|default=3}"></div>
+<div class="field"><label>同 IP 每 10 分钟最多检查次数</label><input type="number" name="check_ip_10m" min="1" max="30" value="{$update_policy.check_ip_10m|default=10}"></div>
 <div class="field"><label>同 IP 每分钟最多申请授权次数</label><input type="number" name="grant_ip_1m" min="1" max="30" value="{$update_policy.grant_ip_1m|default=5}"></div>
 <div class="field"><label>同设备每 10 分钟最多申请授权次数</label><input type="number" name="grant_device_10m" min="1" max="20" value="{$update_policy.grant_device_10m|default=3}"></div>
 <div class="field"><label>单 IP 每日流量上限（MB）</label><input type="number" name="ip_daily_mb" min="10" max="10240" value="{$update_policy.ip_daily_mb|default=500}"></div>
