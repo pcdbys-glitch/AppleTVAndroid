@@ -1505,13 +1505,16 @@ private fun ModernAdPlayback(
     }
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         if (adPlayer != null) {
-            AndroidView(factory = { ctx ->
-                TextureView(ctx).also { adPlayer.setVideoTextureView(it) }
-            }, modifier = Modifier.fillMaxSize())
+            AndroidView(
+                factory = { ctx -> TextureView(ctx).also { adPlayer.setVideoTextureView(it) } },
+                modifier = Modifier.fillMaxSize(),
+                onRelease = { view -> adPlayer.clearVideoTextureView(view) }
+            )
         } else if (mediaUrl.isNotBlank()) {
             AsyncImage(model = mediaUrl, contentDescription = "广告",
                 modifier = Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) { openAdLink() },
-                contentScale = ContentScale.Fit)
+                contentScale = ContentScale.Fit,
+                onError = { finishAd() })
         } else {
             Text("广告暂不可用", color = Color.White)
         }
