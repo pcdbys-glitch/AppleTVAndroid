@@ -3017,6 +3017,8 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
     val entries = OfflineDownloads.entries
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var confirmDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
+    var storageBytes by remember { mutableStateOf(OfflineDownloads.storageBytes()) }
+    LaunchedEffect(entries.map { it.id to it.state }) { storageBytes = OfflineDownloads.storageBytes() }
     val allPaused = entries.isNotEmpty() && entries.all {
         it.state == androidx.media3.exoplayer.offline.Download.STATE_STOPPED ||
             it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED ||
@@ -3034,7 +3036,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("下载完成后可直接离线观看", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                Text("本地占用约 " + OfflineDownloads.formatBytes(OfflineDownloads.storageBytes()),
+                Text("本地占用约 " + OfflineDownloads.formatBytes(storageBytes),
                     color = ModernMuted, style = MaterialTheme.typography.labelSmall)
             }
             TextButton(onClick = { if (allPaused) OfflineDownloads.resumeAll() else OfflineDownloads.pauseAll() }) {
