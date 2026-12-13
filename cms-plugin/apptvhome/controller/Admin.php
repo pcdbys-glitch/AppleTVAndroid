@@ -1034,7 +1034,7 @@ class Admin extends Controller
         $message = '';
         if ($this->request->isPost()) {
             $id = intval($this->request->post('id',0));
-            $action = $this->request->post('action','unbind');
+            $action = $this->request->post('action','disable');
             if ($action === 'enable') {
                 Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>1));
                 $message = '设备已从注册黑名单恢复。';
@@ -1054,7 +1054,7 @@ class Admin extends Controller
             $row['user_name'] = is_array($user) && isset($user['user_name']) ? (string)$user['user_name'] : '账号不存在';
             $row['user_email'] = is_array($user) && isset($user['user_email']) ? (string)$user['user_email'] : '';
             $row['first_seen_text'] = intval($row['first_seen']) > 0 ? date('Y-m-d H:i:s',intval($row['first_seen'])) : '无记录';
-            $row['last_active_text'] = intval(isset($row['last_active']) ? $row['last_active'] : 0) > 0 ? date('Y-m-d H:i:s',intval($row['last_active'])) : '尚未记录（等待新版 APP 活动）';
+            $row['last_active_text'] = intval(isset($row['last_seen']) ? $row['last_seen'] : 0) > 0 ? date('Y-m-d H:i:s',intval($row['last_seen'])) : '无记录';
         }
         unset($row);
         return $this->fetch('admin/devices',array('devices'=>$rows ?: array(),'message'=>$message));
