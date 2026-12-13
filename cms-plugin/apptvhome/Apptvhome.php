@@ -33,6 +33,8 @@ class Apptvhome extends Addons
 
             $allowed = false;
             try {
+                require_once __DIR__ . '/controller/Schema.php';
+                \\addons\\apptvhome\\controller\\Schema::ensure();
                 $userId = intval(cookie('user_id'));
                 $userName = htmlspecialchars(urldecode(trim((string)cookie('user_name'))));
                 $userCheck = htmlspecialchars(urldecode(trim((string)cookie('user_check'))));
