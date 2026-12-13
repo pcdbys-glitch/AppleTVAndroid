@@ -80,11 +80,15 @@ a:hover{color:#1f5fb5}
  .stat-card{padding:13px}.stat-card .num{font-size:22px}
  .actions button,.actions .btn{max-width:100%}
 }
+
+.long-value,.key{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.api,.code{max-width:100%;overflow-wrap:break-word;word-break:normal}
+.traffic-limit-form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:14px}.traffic-limit-form .field{min-width:190px;flex:1}.traffic-limit-form input{width:100%}
+.event-filter{margin:0 0 12px}.event-filter input{flex:1;min-width:140px}.event-filter select{min-width:115px}
+@media(max-width:760px){.traffic-limit-form{display:block}.traffic-limit-form button{margin-top:10px;width:100%}.event-filter{display:flex;flex-wrap:wrap}.event-filter input{min-width:100%;width:100%}}
 </style>
 </head><body><div class="wrap">
-<nav class="nav">
-<a href="/addons/apptvhome/admin/index">首页配置</a><a href="/addons/apptvhome/admin/members">会员管理</a><a href="/addons/apptvhome/admin/cards">卡密管理</a><a href="/addons/apptvhome/admin/announcements">公告管理</a><a href="/addons/apptvhome/admin/devices">设备管理</a><a href="/addons/apptvhome/admin/settings">注册设置</a><a class="active" href="/addons/apptvhome/admin/updates">版本更新</a>
-</nav>
+<nav class="apptv-admin-nav"><div class="admin-brand"><span>影视猫</span><small>ADMIN CONSOLE</small></div><div class="admin-nav-group">工作台</div><a href="/addons/apptvhome/admin/index">首页配置</a><div class="admin-nav-group">用户与运营</div><a href="/addons/apptvhome/admin/members">会员管理</a><a href="/addons/apptvhome/admin/cards">卡密管理</a><a href="/addons/apptvhome/admin/announcements">公告管理</a><a href="/addons/apptvhome/admin/devices">设备管理</a><div class="admin-nav-group">系统管理</div><a href="/addons/apptvhome/admin/settings">注册设置</a><a class="active" href="/addons/apptvhome/admin/updates">版本更新</a><div class="admin-nav-foot">影视猫 · APP 管理中心</div></nav>
 <div><h2>版本更新中心</h2><div class="muted">自动检查 GitHub 正式发布版本；更新前备份当前插件，安装失败时尝试回滚。</div></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
 <div class="panel"><div class="versions">
@@ -119,7 +123,7 @@ a:hover{color:#1f5fb5}
 <h3>APP 安装包发布</h3>
 <p class="muted">上传后的 APK 保存在网站公开目录之外；APP 通过短时授权令牌下载，不暴露永久文件链接。最大 200 MB，需要 PHP ZipArchive。</p>
 {if condition="$app_release.version_name neq ''"}
-<div class="notice">当前发布：v{$app_release.version_name|htmlspecialchars}（内部版本 {$app_release.version_code|default=0}） · 文件大小 {$app_release.apk_size|default=0} 字节 · SHA256 {$app_release.apk_sha256|default=''|htmlspecialchars}</div>
+<div class="notice">当前发布：v{$app_release.version_name|htmlspecialchars}（内部版本 {$app_release.version_code|default=0}） · 文件大小 {$app_release.apk_size|default=0} 字节 · SHA256 <span class="long-value" title="{$app_release.apk_sha256|default=''|htmlspecialchars}">{$app_release.apk_sha256|default=''|htmlspecialchars}</span></div>
 <p class="muted">发布时间：{$app_release.published_at|default=0|date='Y-m-d H:i',###} · 强制更新：{if condition="$app_release.force_update eq 1"}是{else/}否{/if}</p>
 {else/}<div class="notice warn">尚未发布由后台托管的 APP 安装包。旧版 GitHub Release 检查逻辑仍保留。</div>{/if}
 <form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data">
@@ -207,7 +211,7 @@ a:hover{color:#1f5fb5}
 <div class="field"><label>同设备每 10 分钟最多申请授权次数</label><input type="number" name="grant_device_10m" min="1" max="20" value="{$update_policy.grant_device_10m|default=3}"></div>
 <div class="field"><label>单 IP 每日流量上限（MB）</label><input type="number" name="ip_daily_mb" min="10" max="10240" value="{$update_policy.ip_daily_mb|default=500}"></div>
 <div class="field"><label>单设备每日流量上限（MB）</label><input type="number" name="device_daily_mb" min="10" max="20480" value="{$update_policy.device_daily_mb|default=1024}"></div>
-<div class="field"><label>全站每日流量上限（GB）</label><input type="number" name="global_daily_gb" min="1" max="2048" value="{$update_policy.global_daily_gb|default=20}"></div>
+
 <div class="field"><label>单 IP 最大并发下载</label><input type="number" name="max_ip_concurrent" min="1" max="10" value="{$update_policy.max_ip_concurrent|default=2}"></div>
 <div class="field"><label>全站最大并发下载</label><input type="number" name="max_global_concurrent" min="1" max="100" value="{$update_policy.max_global_concurrent|default=3}"></div>
 <div class="field"><label>下载令牌有效期（秒）</label><input type="number" name="token_ttl" min="300" max="3600" value="{$update_policy.token_ttl|default=1800}"></div>
@@ -221,13 +225,33 @@ a:hover{color:#1f5fb5}
 <div class="version"><span class="muted">今日已计入流量</span><b>{$today_usage_gb|default=0} GB</b></div>
 <div class="version"><span class="muted">每日全站上限</span><b>{:round($update_policy.global_daily_bytes/1073741824,2)} GB</b></div>
 </div>
+<form method="post" action="/addons/apptvhome/admin/updates" class="traffic-limit-form">
+<input type="hidden" name="action" value="save_policy">
+<input type="hidden" name="enabled" value="{$update_policy.enabled|default=1}">
+<input type="hidden" name="check_ip_10m" value="{$update_policy.check_ip_10m|default=10}">
+<input type="hidden" name="grant_ip_1m" value="{$update_policy.grant_ip_1m|default=5}">
+<input type="hidden" name="grant_device_10m" value="{$update_policy.grant_device_10m|default=3}">
+<input type="hidden" name="ip_daily_mb" value="{$update_policy.ip_daily_mb|default=500}">
+<input type="hidden" name="device_daily_mb" value="{$update_policy.device_daily_mb|default=1024}">
+<input type="hidden" name="max_ip_concurrent" value="{$update_policy.max_ip_concurrent|default=2}">
+<input type="hidden" name="max_global_concurrent" value="{$update_policy.max_global_concurrent|default=3}">
+<input type="hidden" name="token_ttl" value="{$update_policy.token_ttl|default=1800}">
+<div class="field"><label>每日全站更新流量上限（GB）</label><input type="number" name="global_daily_gb" min="1" max="2048" step="1" value="{$update_policy.global_daily_gb|default=20}"><small class="muted">范围 1–2048 GB，保存后立即生效。</small></div>
+<button type="submit">保存流量上限</button>
+</form>
 <p class="muted">流量按服务器实际传输字节统计；客户端中断时未发送部分会退还预留额度。</p>
 </div>
 <div class="panel">
 <h3>最近安全事件</h3>
+<form method="get" action="/addons/apptvhome/admin/updates" class="search event-filter">
+<select name="event"><option value="">全部事件</option>{volist name="event_options" id="eventOption"}<option value="{$eventOption|htmlspecialchars}" {if condition="$event_filter eq $eventOption"}selected{/if}>{$eventOption|htmlspecialchars}</option>{/volist}</select>
+<input type="search" name="keyword" value="{$event_keyword|htmlspecialchars}" placeholder="按事件说明筛选">
+<button type="submit">筛选</button><a href="/addons/apptvhome/admin/updates">重置</a>
+</form>
+<div class="muted" style="margin-bottom:10px">默认只显示最近 12 条，可按事件类型或说明关键词筛选。</div>
 <div class="tablewrap"><table><thead><tr><th>时间</th><th>事件</th><th>IP 标识（哈希）</th><th>设备标识（哈希）</th><th>流量</th><th>说明</th></tr></thead><tbody>
 {volist name="update_logs" id="log"}
-<tr><td>{$log.created_at|date='Y-m-d H:i:s',###}</td><td>{$log.event|htmlspecialchars}</td><td>{$log.ip_hash|substr=0,12}</td><td>{$log.device_hash|substr=0,12}</td><td>{:round($log.bytes/1048576,2)} MB</td><td>{$log.detail|htmlspecialchars}</td></tr>
+<tr><td>{$log.created_at|date='Y-m-d H:i:s',###}</td><td>{$log.event|htmlspecialchars}</td><td><span class="long-value" title="{$log.ip_hash|htmlspecialchars}">{$log.ip_hash|substr=0,12}</span></td><td><span class="long-value" title="{$log.device_hash|htmlspecialchars}">{$log.device_hash|substr=0,12}</span></td><td>{:round($log.bytes/1048576,2)} MB</td><td>{$log.detail|htmlspecialchars}</td></tr>
 {/volist}
 {if condition="empty($update_logs)"}<tr><td colspan="6" class="muted">暂无安全事件。</td></tr>{/if}
 </tbody></table></div>

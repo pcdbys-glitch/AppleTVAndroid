@@ -76,6 +76,18 @@ a:hover{color:#1f5fb5}
  .stat-card{padding:13px}.stat-card .num{font-size:22px}
  .actions button,.actions .btn{max-width:100%}
 }
+
+.key,.device-card-key{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+@media(max-width:760px){
+.device-table,.device-table tbody{display:block;width:100%}.device-table thead{display:none}
+.device-table tr{display:block;margin:0 0 12px;padding:8px 12px;border:1px solid var(--adm-line);border-radius:12px;background:#fff}
+.device-table td{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;padding:8px 0!important;border-bottom:1px solid #edf1f6!important;min-width:0;overflow:hidden}
+.device-table td:before{color:var(--adm-muted);font-size:12px;font-weight:700}
+.device-table td:nth-child(1):before{content:"用户 ID"}.device-table td:nth-child(2):before{content:"用户名"}.device-table td:nth-child(3):before{content:"邮箱"}.device-table td:nth-child(4):before{content:"设备名称"}.device-table td:nth-child(5):before{content:"设备标识"}.device-table td:nth-child(6):before{content:"首次绑定"}.device-table td:nth-child(7):before{content:"最近登录/绑定"}.device-table td:nth-child(8):before{content:"状态"}.device-table td:nth-child(9):before{content:"操作"}
+.device-table td:last-child{display:block;padding-top:12px!important}.device-table td:last-child:before{display:block;margin-bottom:8px}
+.device-table td:last-child form{display:inline-block;margin:0 5px 6px 0!important}.device-table td:last-child button{padding:8px 10px;font-size:12px}
+.tablewrap{overflow:visible;border:0;background:transparent}
+}
 </style>
 </head><body><div class="wrap">
 <nav class="apptv-admin-nav">
@@ -95,7 +107,7 @@ a:hover{color:#1f5fb5}
 
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>设备管理</h2><div class="muted">查看账号绑定设备，解除绑定或禁用设备。</div></div><a href="/addons/apptvhome/admin/settings">注册与权限设置</a></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
-<div class="panel"><div class="muted">最近200条设备绑定记录。设备标识为APP生成的匿名哈希，不读取IMEI。</div><div class="tablewrap"><table><thead><tr><th>用户ID</th><th>用户名</th><th>邮箱</th><th>设备名称</th><th>设备标识</th><th>首次绑定</th><th>最后活跃</th><th>状态</th><th>操作</th></tr></thead><tbody>
-{volist name="devices" id="vo"}<tr><td>{$vo.user_id}</td><td>{$vo.user_name|htmlspecialchars}</td><td>{$vo.user_email|htmlspecialchars}</td><td>{$vo.device_name|htmlspecialchars}</td><td class="key">{$vo.device_key|htmlspecialchars}</td><td>{$vo.first_seen_text|htmlspecialchars}</td><td>{$vo.last_seen|date="Y-m-d H:i",###}</td><td>{if condition="$vo.status eq 1"}正常{else/}已禁用{/if}</td><td>{if condition="$vo.status eq 1"}<form method="post" style="display:inline-block"><input type="hidden" name="id" value="{$vo.id}"><input type="hidden" name="action" value="unbind"><button type="submit" onclick="return confirm('解除后该账号可重新绑定此设备？')">解除绑定</button></form> <form method="post" style="display:inline-block"><input type="hidden" name="id" value="{$vo.id}"><input type="hidden" name="action" value="disable"><button type="submit" onclick="return confirm('禁用后此设备将不能再注册或登录？')">禁用设备</button></form>{else/}<form method="post"><input type="hidden" name="id" value="{$vo.id}"><input type="hidden" name="action" value="enable"><button type="submit">恢复设备</button></form>{/if}</td></tr>{/volist}
+<div class="panel"><div class="muted">最近200条设备绑定记录。设备标识为 APP 生成的匿名标识，不读取 IMEI；时间按站点服务器时区显示，记录的是最近一次登录或绑定更新。</div><div class="tablewrap"><table class="device-table"><thead><tr><th>用户ID</th><th>用户名</th><th>邮箱</th><th>设备名称</th><th>设备标识</th><th>首次绑定</th><th>最近登录/绑定</th><th>状态</th><th>操作</th></tr></thead><tbody>
+{volist name="devices" id="vo"}<tr><td>{$vo.user_id}</td><td>{$vo.user_name|htmlspecialchars}</td><td>{$vo.user_email|htmlspecialchars}</td><td>{$vo.device_name|htmlspecialchars}</td><td><span class="device-card-key" title="{$vo.device_key|htmlspecialchars}">{$vo.device_key|htmlspecialchars}</span></td><td>{$vo.first_seen_text|htmlspecialchars}</td><td>{$vo.last_seen_text|htmlspecialchars}</td><td>{if condition="$vo.status eq 1"}正常{else/}已禁用{/if}</td><td>{if condition="$vo.status eq 1"}<form method="post" style="display:inline-block"><input type="hidden" name="id" value="{$vo.id}"><input type="hidden" name="action" value="unbind"><button type="submit" onclick="return confirm('解除后该账号可重新绑定此设备？')">解除绑定</button></form> <form method="post" style="display:inline-block"><input type="hidden" name="id" value="{$vo.id}"><input type="hidden" name="action" value="disable"><button type="submit" onclick="return confirm('禁用后此设备将不能再注册或登录？')">禁用设备</button></form>{else/}<form method="post"><input type="hidden" name="id" value="{$vo.id}"><input type="hidden" name="action" value="enable"><button type="submit">恢复设备</button></form>{/if}</td></tr>{/volist}
 {if condition="count($devices) eq 0"}<tr><td colspan="9" class="muted">暂无设备记录。</td></tr>{/if}
 </tbody></table></div></div></div></body></html>

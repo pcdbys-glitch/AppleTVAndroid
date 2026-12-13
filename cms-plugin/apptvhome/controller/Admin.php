@@ -463,14 +463,20 @@ class Admin extends Controller
         $policy['device_daily_mb'] = intval($policy['device_daily_bytes']/1048576);
         $policy['global_daily_gb'] = round($policy['global_daily_bytes']/1073741824,2);
         $todayUsageGb = round((isset($todayUsage['bytes_reserved']) ? intval($todayUsage['bytes_reserved']) : 0)/1073741824,3);
-        $updateLogs = Db::name('apptvhome_update_log')->order('id desc')->limit(50)->select();
+        $eventOptions = array('blocked','grant','download_denied','download','publish','edit_release','republish','withdraw','replace_apk','restore_release','delete_history');
+        $eventFilter = trim((string)$this->request->get('event',''));
+        $eventKeyword = trim((string)$this->request->get('keyword',''));
+        $logQuery = Db::name('apptvhome_update_log');
+        if ($eventFilter !== '' && in_array($eventFilter,$eventOptions,true)) $logQuery->where('event',$eventFilter);
+        if ($eventKeyword !== '') $logQuery->where('detail','like','%'.$eventKeyword.'%');
+        $updateLogs = $logQuery->order('id desc')->limit(12)->select();
         return $this->fetch('admin/updates', array(
             'current_version'=>$current, 'latest_version'=>$latest,
             'release'=>$release, 'has_package'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']),
             'update_available'=>$latest !== '' && version_compare($latest,$current,'>'),
             'message'=>$message, 'app_release'=>$appRelease ?: array(), 'app_history'=>$appHistory ?: array(),
             'update_policy'=>$policy, 'today_update_usage'=>$todayUsage ?: array(), 'today_usage_gb'=>$todayUsageGb,
-            'update_logs'=>$updateLogs ?: array()
+            'update_logs'=>$updateLogs ?: array(), 'event_options'=>$eventOptions, 'event_filter'=>$eventFilter, 'event_keyword'=>$eventKeyword
         ));
     }
 
@@ -925,6 +931,8 @@ class Admin extends Controller
             $user = Db::name('user')->where('user_id',intval($row['user_id']))->field('user_name,user_email')->find();
             $row['user_name'] = $user ? $user['user_name'] : '账号不存在';
             $row['user_email'] = $user ? $user['user_email'] : '';
+            $row['first_seen_text'] = intval($row['first_seen']) > 0 ? date('Y-m-d H:i',intval($row['first_seen'])) : '暂无记录';
+            $row['last_seen_text'] = intval($row['last_seen']) > 0 ? date('Y-m-d H:i',intval($row['last_seen'])) : '暂无记录';
         }
         unset($row);
         return $this->fetch('admin/devices',array('devices'=>$rows ?: array(),'message'=>$message));
