@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
@@ -1104,7 +1105,7 @@ private fun ModernAnnouncementDialog(
                                     color = Color(0xFF18263B),
                                     style = MaterialTheme.typography.titleLarge.copy(
                                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        letterSpacing = androidx.compose.ui.unit.sp(1.1f)
+                                        letterSpacing = 1.1.sp
                                     ),
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
@@ -3691,7 +3692,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                 textStyle = MaterialTheme.typography.titleMedium.copy(
                     color = Color(0xFF17243A),
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = androidx.compose.ui.unit.sp(0.8f)
+                    letterSpacing = 0.8.sp
                 ),
                 label = {
                     Text("会员卡密 / 体验卡密", color = Color(0xFF52647B), fontWeight = FontWeight.Medium)
