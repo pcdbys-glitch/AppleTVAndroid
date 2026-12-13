@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -339,8 +340,16 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
         }
     }
+    val routeStateHolder = rememberSaveableStateHolder()
+    val routeStateKey = when {
+        episodes.isNotEmpty() -> "playback:${episodes.firstOrNull()?.url.orEmpty()}"
+        movie != null -> "detail:${movie?.vodId ?: "unknown"}"
+        tab == 4 -> "tab:4:$profilePage"
+        else -> "tab:$tab"
+    }
     Box(Modifier.fillMaxSize()) {
-    when {
+        routeStateHolder.SaveableStateProvider(routeStateKey) {
+            when {
         episodes.isNotEmpty() -> ModernPlaybackPage(
             episodes = episodes,
             initialIndex = episodeIndex,
@@ -438,6 +447,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         )
                     }
                 }
+            }
             }
         }
     }
