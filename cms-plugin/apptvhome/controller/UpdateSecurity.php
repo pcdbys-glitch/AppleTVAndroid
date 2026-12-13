@@ -132,12 +132,17 @@ class UpdateSecurity
         $token = trim((string)$token);
         $deviceHash = self::deviceHash($deviceKey);
         $ipHash = self::ipHash();
+        if (self::recentCount('download_denied','ip_hash',$ipHash,60) >= 30) self::deny(429,'下载请求过于频繁，请稍后再试。');
         if (!preg_match('/^[a-f0-9]{64}$/i',$token) || strlen((string)$deviceKey) < 16) {
+            self::logEvent('download_denied',$ipHash,$deviceHash,0,'缺少有效下载令牌或设备标识');
             self::deny(403,'下载授权无效。');
         }
         $row = Db::name('apptvhome_update_token')->where('token_hash',hash('sha256',$token))->where('device_hash',$deviceHash)->where('status',1)->find();
         $now = time();
-        if (!$row || intval($row['expires_at']) < $now) self::deny(403,'下载授权已过期，请重新检查更新。');
+        if (!$row || intval($row['expires_at']) < $now) {
+            self::logEvent('download_denied',$ipHash,$deviceHash,0,'令牌不存在、设备不匹配或已过期');
+            self::deny(403,'下载授权已过期，请重新检查更新。');
+        }
 
         $release = Db::name('apptvhome_update_release')->where('id',intval($row['release_id']))->where('status',1)->find();
         if (!$release || !is_file($release['apk_path'])) self::deny(404,'更新安装包不存在。');
@@ -179,6 +184,7 @@ class UpdateSecurity
                 intval($lockedToken['bytes_reserved']) + $length > $size * 2 ||
                 (intval($lockedToken['active_requests']) > 0 && intval($lockedToken['active_until']) > $now)) {
                 Db::rollback();
+                self::logEvent('blocked',$ipHash,$deviceHash,0,'令牌下载次数、字节或单会话并发限制触发');
                 self::deny(429,'下载请求次数或并发限制已达到，请重新获取下载授权。');
             }
             $global = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'global','scope_key'=>$globalKey))->lock(true)->find();
@@ -198,6 +204,7 @@ class UpdateSecurity
             if ($activeIp >= max(1,intval($policy['max_ip_concurrent'])) ||
                 $activeAll >= max(1,intval($policy['max_global_concurrent']))) {
                 Db::rollback();
+                self::logEvent('blocked',$ipHash,$deviceHash,0,'IP 或全站并发下载限制触发');
                 self::deny(429,'当前下载并发数已达到限制。');
             }
             Db::name('apptvhome_update_token')->where('id',intval($row['id']))->update(array(
