@@ -36,6 +36,9 @@ class Admin extends Controller
                 'player_remarks' => trim((string)$this->request->post('player_remarks', '')),
                 'splash_image' => trim((string)$this->request->post('splash_image', isset($cfg['splash_image']) ? $cfg['splash_image'] : '')),
                 'splash_duration' => max(1000, min(10000, intval($this->request->post('splash_duration', 2200)))),
+                'contact_email' => trim((string)$this->request->post('contact_email', isset($cfg['contact_email']) ? $cfg['contact_email'] : '')),
+                'contact_email_enabled' => intval($this->request->post('contact_email_enabled', 0)) === 1 ? 1 : 0,
+                'vip_avatar_enabled' => intval($this->request->post('vip_avatar_enabled', 0)) === 1 ? 1 : 0,
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
             foreach ($schema as &$item) if (isset($values[$item['name']])) $item['value'] = $values[$item['name']];
@@ -77,7 +80,7 @@ class Admin extends Controller
         $currentPluginVersion = $this->currentPluginVersion();
         $latestPluginVersion = $updateRelease ? ltrim((string)$updateRelease['tag_name'],'vV') : '';
         return $this->fetch('admin/index', array(
-            'cfg' => array_merge(array('recommend_level'=>9,'slide_limit'=>8,'category_limit'=>12,'cache_seconds'=>600,'splash_duration'=>2200,'splash_image'=>''), $cfg),
+            'cfg' => array_merge(array('recommend_level'=>9,'slide_limit'=>8,'category_limit'=>12,'cache_seconds'=>600,'splash_duration'=>2200,'splash_image'=>'','contact_email'=>'','contact_email_enabled'=>1,'vip_avatar_enabled'=>1), $cfg),
             'categories' => $tree, 'selected_ids' => $selectedIds, 'player_sources' => $playerSources,
             'message' => $message, 'api_url' => request()->domain().'/index.php/addons/apptvhome/api/index', 'stats' => $stats,
             'current_plugin_version'=>$currentPluginVersion, 'latest_plugin_version'=>$latestPluginVersion,
