@@ -101,4 +101,63 @@ tbody tr:hover td{background:#fafcff!important}
 <p class="muted">发布时间：{$release.published_at|default='—'|htmlspecialchars}</p>
 {else/}<p class="muted">暂无更新说明。</p>{/if}
 </div>
+
+<div class="panel">
+<h3>APP 安装包发布</h3>
+<p class="muted">上传后的 APK 保存在网站公开目录之外；APP 通过短时授权令牌下载，不暴露永久文件链接。最大 200 MB，需要 PHP ZipArchive。</p>
+{if condition="$app_release.version_name neq ''"}
+<div class="notice">当前发布：v{$app_release.version_name|htmlspecialchars}（内部版本 {$app_release.version_code|default=0}） · 文件大小 {$app_release.apk_size|default=0} 字节 · SHA256 {$app_release.apk_sha256|default=''|htmlspecialchars}</div>
+<p class="muted">发布时间：{$app_release.published_at|default=0|date='Y-m-d H:i',###} · 强制更新：{if condition="$app_release.force_update eq 1"}是{else/}否{/if}</p>
+{else/}<div class="notice warn">尚未发布由后台托管的 APP 安装包。旧版 GitHub Release 检查逻辑仍保留。</div>{/if}
+<form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data">
+<input type="hidden" name="action" value="publish_app">
+<div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+<div class="field"><label>版本名称</label><input name="version_name" required placeholder="例如 1.2.0"></div>
+<div class="field"><label>内部版本号 versionCode</label><input type="number" name="version_code" min="1" required placeholder="必须大于已安装版本"></div>
+<div class="field"><label>最低允许版本号（0 表示不限制）</label><input type="number" name="min_version_code" min="0" value="0"></div>
+<div class="field"><label>APK 安装包</label><input type="file" name="apk" accept=".apk,application/vnd.android.package-archive" required></div>
+</div>
+<div class="field" style="margin-top:14px"><label>更新日志</label><textarea name="release_notes" maxlength="30000" placeholder="填写本次更新内容"></textarea></div>
+<label style="display:flex;align-items:center;gap:9px;margin:14px 0"><input type="checkbox" name="force_update" value="1"> 强制更新（旧版本低于最低允许版本时阻止继续使用）</label>
+<button type="submit" onclick="return confirm('确认发布此 APK？发布后 APP 将开始收到该版本更新信息。')">上传并发布 APP 更新</button>
+</form>
+</div>
+<div class="panel">
+<h3>下载安全与流量限制</h3>
+<p class="muted">超过限制时拒绝签发新的下载授权；正在传输的文件会按已发送字节计入流量。</p>
+<form method="post" action="/addons/apptvhome/admin/updates">
+<input type="hidden" name="action" value="save_policy">
+<label style="display:flex;align-items:center;gap:9px;margin:0 0 16px"><input type="checkbox" name="enabled" value="1" {if condition="$update_policy.enabled eq 1"}checked{/if}> 启用 APP 更新下载及安全限制</label>
+<div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+<div class="field"><label>同 IP 每 10 分钟最多检查次数</label><input type="number" name="check_ip_10m" min="1" max="30" value="{$update_policy.check_ip_10m|default=3}"></div>
+<div class="field"><label>同 IP 每分钟最多申请授权次数</label><input type="number" name="grant_ip_1m" min="1" max="30" value="{$update_policy.grant_ip_1m|default=5}"></div>
+<div class="field"><label>同设备每 10 分钟最多申请授权次数</label><input type="number" name="grant_device_10m" min="1" max="20" value="{$update_policy.grant_device_10m|default=3}"></div>
+<div class="field"><label>单 IP 每日流量上限（MB）</label><input type="number" name="ip_daily_mb" min="10" max="10240" value="{:intval($update_policy.ip_daily_bytes/1048576)}"></div>
+<div class="field"><label>单设备每日流量上限（MB）</label><input type="number" name="device_daily_mb" min="10" max="20480" value="{:intval($update_policy.device_daily_bytes/1048576)}"></div>
+<div class="field"><label>全站每日流量上限（GB）</label><input type="number" name="global_daily_gb" min="1" max="2048" value="{:intval($update_policy.global_daily_bytes/1073741824)}"></div>
+<div class="field"><label>单 IP 最大并发下载</label><input type="number" name="max_ip_concurrent" min="1" max="10" value="{$update_policy.max_ip_concurrent|default=2}"></div>
+<div class="field"><label>全站最大并发下载</label><input type="number" name="max_global_concurrent" min="1" max="100" value="{$update_policy.max_global_concurrent|default=20}"></div>
+<div class="field"><label>下载令牌有效期（秒）</label><input type="number" name="token_ttl" min="60" max="900" value="{$update_policy.token_ttl|default=300}"></div>
+</div>
+<button type="submit">保存安全策略</button>
+</form>
+</div>
+<div class="panel">
+<h3>今日更新流量</h3>
+<div class="versions">
+<div class="version"><span class="muted">今日已计入流量</span><b>{:round(($today_update_usage.bytes_reserved|default=0)/1073741824,3)} GB</b></div>
+<div class="version"><span class="muted">每日全站上限</span><b>{:round($update_policy.global_daily_bytes/1073741824,2)} GB</b></div>
+</div>
+<p class="muted">流量按服务器实际传输字节统计；客户端中断时未发送部分会退还预留额度。</p>
+</div>
+<div class="panel">
+<h3>最近安全事件</h3>
+<div class="tablewrap"><table><thead><tr><th>时间</th><th>事件</th><th>IP 标识（哈希）</th><th>设备标识（哈希）</th><th>流量</th><th>说明</th></tr></thead><tbody>
+{volist name="update_logs" id="log"}
+<tr><td>{$log.created_at|date='Y-m-d H:i:s',###}</td><td>{$log.event|htmlspecialchars}</td><td>{$log.ip_hash|substr=0,12}</td><td>{$log.device_hash|substr=0,12}</td><td>{:round($log.bytes/1048576,2)} MB</td><td>{$log.detail|htmlspecialchars}</td></tr>
+{/volist}
+{if condition="empty($update_logs)"}<tr><td colspan="6" class="muted">暂无安全事件。</td></tr>{/if}
+</tbody></table></div>
+</div>
+
 </div></body></html>
