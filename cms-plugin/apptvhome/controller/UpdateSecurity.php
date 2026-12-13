@@ -12,7 +12,7 @@ class UpdateSecurity
             'enabled'=>1, 'check_ip_10m'=>10, 'grant_ip_1m'=>5, 'grant_device_10m'=>3,
             'ip_daily_bytes'=>524288000, 'device_daily_bytes'=>1073741824,
             'global_daily_bytes'=>21474836480, 'max_ip_concurrent'=>2,
-            'max_global_concurrent'=>20, 'token_ttl'=>1800
+            'max_global_concurrent'=>3, 'token_ttl'=>1800
         ), is_array($row) ? $row : array());
     }
 
