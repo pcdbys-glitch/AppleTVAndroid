@@ -403,10 +403,56 @@ class Admin extends Controller
                             $message = '更新包目录结构或完整性校验失败，原插件未修改。';
                         } else {
                             $targetPlugin = ADDON_PATH . 'apptvhome';
+
+                            // Preserve the installed plugin's enabled state and administrator settings
+                            // before replacing the directory with the release archive.
+                            $oldInfo = is_file($targetPlugin . DS . 'info.ini')
+                                ? @parse_ini_file($targetPlugin . DS . 'info.ini', false, INI_SCANNER_RAW) : array();
+                            $oldConfigSchema = is_file($targetPlugin . DS . 'config.php')
+                                ? @include $targetPlugin . DS . 'config.php' : false;
+                            $newConfigSchema = is_file($stagePlugin . DS . 'config.php')
+                                ? @include $stagePlugin . DS . 'config.php' : false;
+
+                            if (!is_array($oldConfigSchema) || !is_array($newConfigSchema)) {
+                                $message = '无法读取当前插件配置，已取消更新以避免覆盖原有设置。';
+                            } else {
+                                $oldValues = array();
+                                foreach ($oldConfigSchema as $oldItem) {
+                                    if (isset($oldItem['name']) && array_key_exists('value', $oldItem)) {
+                                        $oldValues[$oldItem['name']] = $oldItem['value'];
+                                    }
+                                }
+                                foreach ($newConfigSchema as &$newItem) {
+                                    if (isset($newItem['name']) && array_key_exists($newItem['name'], $oldValues)) {
+                                        $newItem['value'] = $oldValues[$newItem['name']];
+                                    }
+                                }
+                                unset($newItem);
+                                $configCode = "<?php\\nreturn " . var_export($newConfigSchema, true) . ";\\n";
+                                if (@file_put_contents($stagePlugin . DS . 'config.php', $configCode, LOCK_EX) === false) {
+                                    $message = '无法迁移原有插件配置，已取消更新。';
+                                }
+                            }
+
+                            // info.ini is shipped with a default state; carry forward the installed state.
+                            if ($message === '' && isset($oldInfo['state']) && is_file($stagePlugin . DS . 'info.ini')) {
+                                $newInfoText = @file_get_contents($stagePlugin . DS . 'info.ini');
+                                if (is_string($newInfoText)) {
+                                    $stateValue = preg_match('/^\\s*state\\s*=\\s*(.*)$/mi', $newInfoText)
+                                        ? preg_replace('/^\\s*state\\s*=\\s*.*$/mi', 'state = ' . (intval($oldInfo['state']) ? '1' : '0'), $newInfoText, 1)
+                                        : rtrim($newInfoText) . "\\nstate = " . (intval($oldInfo['state']) ? '1' : '0') . "\\n";
+                                    if (@file_put_contents($stagePlugin . DS . 'info.ini', $stateValue, LOCK_EX) === false) {
+                                        $message = '无法保留插件启用状态，已取消更新。';
+                                    }
+                                }
+                            }
+
                             $backupRoot = dirname($targetPlugin) . DS . '.apptvhome-backups';
                             if (!is_dir($backupRoot)) @mkdir($backupRoot,0755,true);
                             $backupPath = $backupRoot . DS . 'apptvhome-' . date('Ymd-His');
-                            if (!is_dir($backupRoot) || !is_writable(dirname($targetPlugin)) || !is_writable($backupRoot)) {
+                            if ($message !== '') {
+                                // Validation or migration failed before touching the live plugin.
+                            } elseif (!is_dir($backupRoot) || !is_writable(dirname($targetPlugin)) || !is_writable($backupRoot)) {
                                 $message = '插件目录或备份目录不可写，请检查 addons 目录权限。';
                             } elseif (!@rename($targetPlugin,$backupPath)) {
                                 $message = '无法备份当前插件，更新已取消。';
@@ -414,7 +460,7 @@ class Admin extends Controller
                                 @rename($backupPath,$targetPlugin);
                                 $message = '新版本安装失败，已尝试自动恢复旧版本。';
                             } else {
-                                $message = '插件已更新至 ' . htmlspecialchars(ltrim((string)$release['tag_name'],'vV'),ENT_QUOTES,'UTF-8') . '。旧版本备份位于 addons/.apptvhome-backups。';
+                                $message = '插件已更新至 ' . htmlspecialchars(ltrim((string)$release['tag_name'],'vV'),ENT_QUOTES,'UTF-8') . '；原启用状态和后台配置已保留。旧版本备份位于 addons/.apptvhome-backups。';
                             }
                         }
                     }
