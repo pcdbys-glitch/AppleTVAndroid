@@ -236,7 +236,7 @@ class Admin extends Controller
                     'device_daily_bytes'=>max(10,min(20480,intval($this->request->post('device_daily_mb',1024))))*1024*1024,
                     'global_daily_bytes'=>max(1,min(2048,intval($this->request->post('global_daily_gb',20))))*1024*1024*1024,
                     'max_ip_concurrent'=>max(1,min(10,intval($this->request->post('max_ip_concurrent',2)))),
-                    'max_global_concurrent'=>max(1,min(100,intval($this->request->post('max_global_concurrent',20)))),
+                    'max_global_concurrent'=>max(1,min(100,intval($this->request->post('max_global_concurrent',3)))),
                     'token_ttl'=>max(300,min(3600,intval($this->request->post('token_ttl',1800)))),
                     'updated_at'=>time()
                 );
