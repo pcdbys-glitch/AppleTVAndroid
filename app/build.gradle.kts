@@ -9,7 +9,7 @@ android {
     namespace = "cc.ysmao.appletv"
     compileSdk = 35
     defaultConfig {
-        applicationId = "cc.ysmao.appletv"
+        applicationId = "com.media.player"
         minSdk = 24
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
