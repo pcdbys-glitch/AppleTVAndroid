@@ -343,6 +343,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var lastHomeBackAt by remember { mutableLongStateOf(0L) }
     BackHandler {
         when {
+            forceUpdateRequired && showUpdateDialog -> Unit
             movie != null -> {
                 val wasOffline = offlineEpisode != null
                 movie = null
