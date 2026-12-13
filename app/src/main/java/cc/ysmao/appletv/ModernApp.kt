@@ -210,14 +210,17 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }.onFailure { updateStatus = it.message ?: "启动安装程序失败。" }
     }
     val state by vm.state.collectAsState()
-    LaunchedEffect(movie?.vodId) {
-        if (movie != null) {
+    LaunchedEffect(movie?.vodId, offlineEpisode?.url) {
+        if (movie != null && offlineEpisode == null) {
             playbackPermission = null
             permissionCheckFailed = false
             val allowed = checkFeaturePermission("play")
             playbackPermission = allowed
             permissionCheckFailed = allowed == null
             if (allowed == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
+        } else if (offlineEpisode != null) {
+            permissionCheckFailed = false
+            playbackPermission = true
         }
     }
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
