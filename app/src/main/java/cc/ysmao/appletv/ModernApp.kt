@@ -1951,7 +1951,21 @@ private fun ModernPlayer(
             )
         }
 
-        if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true) {
+        if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true &&
+            adConfig.pauseAdMediaType == "video") {
+            ModernAdPlayback(
+                mediaType = "video",
+                mediaUrl = adConfig.pauseAdMediaUrl,
+                durationSeconds = 300,
+                skipEnabled = true,
+                skipAfterSeconds = 0,
+                onFinished = {
+                    pauseAdVisible = false
+                    pauseAdDismissed = true
+                    controlsVisible = true
+                }
+            )
+        } else if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true) {
             Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
                 AsyncImage(
                     model = adConfig.pauseAdMediaUrl,
@@ -3843,12 +3857,15 @@ private fun ModernDetail(
     }
     var preRollStarted by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
     var memberIsVip by remember(data.vodId) { mutableStateOf(false) }
+    var vipStatusLoaded by remember(data.vodId) { mutableStateOf(false) }
     LaunchedEffect(adConfig?.prerollVipFree, adConfig?.splashVipFree, adConfig?.pauseAdVipFree) {
-        if (adConfig?.prerollVipFree == 1 || adConfig?.splashVipFree == 1 || adConfig?.pauseAdVipFree == 1) {
+        val needsVipCheck = adConfig?.prerollVipFree == 1 || adConfig?.splashVipFree == 1 || adConfig?.pauseAdVipFree == 1
+        if (needsVipCheck) {
             memberIsVip = runCatching { CmsClient.api.memberInfo().data?.isVip == true }.getOrDefault(false)
         }
+        vipStatusLoaded = true
     }
-    LaunchedEffect(eps.firstOrNull()?.url, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip) {
+    LaunchedEffect(eps.firstOrNull()?.url, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip, vipStatusLoaded) {
         if (offlineEpisode != null) {
             preRollComplete = true
             preRollStarted = false
@@ -3856,6 +3873,8 @@ private fun ModernDetail(
             val cfg = adConfig
             if (cfg == null) {
                 preRollComplete = true
+            } else if (cfg.prerollVipFree == 1 && !vipStatusLoaded) {
+                // Wait for membership verification before deciding whether to show a paid ad.
             } else {
                 val needsAd = cfg.prerollEnabled == 1 && cfg.prerollMediaUrl.isNotBlank() &&
                     !(cfg.prerollVipFree == 1 && memberIsVip)
