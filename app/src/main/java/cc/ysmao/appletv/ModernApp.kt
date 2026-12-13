@@ -753,7 +753,7 @@ private fun ModernCategories(
 @Composable
 private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movie) -> Unit) {
     val state by vm.state.collectAsState()
-    LaunchedEffect(Unit) { vm.loadRandomDiscover() }
+    LaunchedEffect(Unit) { vm.loadRandomDiscover(forceRefresh = true) }
     val context = LocalContext.current
     val historyPrefs = remember(context) { context.getSharedPreferences("search_history", Context.MODE_PRIVATE) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
