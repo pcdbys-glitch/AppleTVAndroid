@@ -129,6 +129,7 @@ class UpdateSecurity
     public static function streamApk($token, $deviceKey)
     {
         Schema::ensure();
+        if (!isset($_SERVER['REQUEST_METHOD']) || strtoupper($_SERVER['REQUEST_METHOD']) !== 'GET') self::deny(405,'仅允许 GET 下载请求。');
         $token = trim((string)$token);
         $deviceHash = self::deviceHash($deviceKey);
         $ipHash = self::ipHash();
