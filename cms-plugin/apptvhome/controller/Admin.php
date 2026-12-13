@@ -200,6 +200,9 @@ class Admin extends Controller
     private function inspectManagedApk($path, $expectedName, $expectedCode, $previousPath = '')
     {
         $warnings = array();
+        if (!function_exists('shell_exec')) {
+            return array('metadata'=>array(), 'warning'=>'服务器禁用了 shell_exec，上传端无法调用 Android APK 分析工具；APP 下载后仍会执行 SHA256、包名、版本号和签名校验');
+        }
         $analyzer = trim((string)@shell_exec('command -v apkanalyzer 2>/dev/null'));
         $aapt = trim((string)@shell_exec('command -v aapt 2>/dev/null'));
         $metadata = array();
