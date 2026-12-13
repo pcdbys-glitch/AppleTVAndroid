@@ -77,7 +77,12 @@ data class CmsAnnouncement(
     val content: String = "",
     val type: String = "normal",
     @SerializedName("is_top") val isTop: Int = 0,
-    @SerializedName("created_at") val createdAt: Long = 0L
+    @SerializedName("created_at") val createdAt: Long = 0L,
+    @SerializedName("card_code") val cardCode: String = "",
+    @SerializedName("force_popup") val forcePopup: Int = 0,
+    @SerializedName("popup_interval") val popupInterval: Int = 0,
+    @SerializedName("notice_version") val noticeVersion: Int = 1,
+    @SerializedName("should_popup") val shouldPopup: Int = 0
 )
 data class AnnouncementResponse(val code: Int = 0, val msg: String? = null, val data: List<CmsAnnouncement> = emptyList())
 data class AppConfigData(
@@ -248,6 +253,13 @@ interface CmsApi {
 
     @GET("index.php/addons/apptvhome/api/announcements")
     suspend fun announcements(): AnnouncementResponse
+
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/acknowledgeAnnouncement")
+    suspend fun acknowledgeAnnouncement(
+        @Field("notice_id") noticeId: Int,
+        @Field("notice_version") noticeVersion: Int
+    ): Response<CmsUserResponse>
 
     @GET("index.php/addons/apptvhome/api/appConfig")
     suspend fun appConfig(): AppConfigResponse
