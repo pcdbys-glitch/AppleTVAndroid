@@ -16,10 +16,48 @@ class UpdateSecurity
         ), is_array($row) ? $row : array());
     }
 
+    private static function ipInCidr($ip, $cidr)
+    {
+        $parts = explode('/', $cidr, 2);
+        $address = @inet_pton($ip);
+        $network = @inet_pton($parts[0]);
+        if ($address === false || $network === false || strlen($address) !== strlen($network)) return false;
+        $bits = isset($parts[1]) ? intval($parts[1]) : strlen($address) * 8;
+        if ($bits < 0 || $bits > strlen($address) * 8) return false;
+        for ($i=0; $i<strlen($address); $i++) {
+            $remaining = $bits - $i * 8;
+            if ($remaining <= 0) break;
+            $mask = $remaining >= 8 ? 255 : ((255 << (8 - $remaining)) & 255);
+            if ((ord($address[$i]) & $mask) !== (ord($network[$i]) & $mask)) return false;
+        }
+        return true;
+    }
+
+    private static function clientIp()
+    {
+        // Only trust CF-Connecting-IP when the TCP peer is in Cloudflare's published edge ranges.
+        $remote = isset($_SERVER['REMOTE_ADDR']) ? trim((string)$_SERVER['REMOTE_ADDR']) : '';
+        $cfClient = isset($_SERVER['HTTP_CF_CONNECTING_IP']) ? trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']) : '';
+        $cloudflareRanges = array(
+            '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
+            '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
+            '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
+            '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
+            '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
+            '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32'
+        );
+        if (filter_var($cfClient,FILTER_VALIDATE_IP)) {
+            foreach ($cloudflareRanges as $range) {
+                if (self::ipInCidr($remote,$range)) return $cfClient;
+            }
+        }
+        $ip = (string)request()->ip();
+        return filter_var($ip,FILTER_VALIDATE_IP) ? $ip : 'unknown';
+    }
+
     public static function ipHash()
     {
-        $ip = (string)request()->ip();
-        return hash('sha256', $ip !== '' ? $ip : 'unknown');
+        return hash('sha256', self::clientIp());
     }
 
     public static function deviceHash($deviceKey)
