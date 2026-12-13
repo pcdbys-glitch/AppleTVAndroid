@@ -206,11 +206,21 @@ class Admin extends Controller
 
                 $expectedDigest = isset($asset['digest']) ? preg_replace('/^sha256:/i','',(string)$asset['digest']) : '';
                 if ($expectedDigest === '') $expectedDigest = $this->releaseChecksum($release,'AppleTV-AppleCMS-Homepage-Plugin.zip');
-                if ($downloaded && $expectedDigest !== '') {
-                    $actualDigest = hash_file('sha256',$zipPath);
-                    if (!$actualDigest || !hash_equals(strtolower($expectedDigest),strtolower($actualDigest))) {
+                if ($downloaded && (!preg_match('/^[a-f0-9]{64}$/i', $expectedDigest))) {
+                    $downloaded = false;
+                    $message = '更新服务器未提供有效 SHA256，已拒绝安装。';
+                }
+                if ($downloaded) {
+                    $zipBytes = @filesize($zipPath);
+                    if (!$zipBytes || $zipBytes > 50 * 1024 * 1024) {
                         $downloaded = false;
-                        $message = '插件包 SHA256 校验失败，已拒绝安装。';
+                        $message = '插件包超过安全大小限制，已拒绝安装。';
+                    } else {
+                        $actualDigest = hash_file('sha256',$zipPath);
+                        if (!$actualDigest || !hash_equals(strtolower($expectedDigest),strtolower($actualDigest))) {
+                            $downloaded = false;
+                            $message = '插件包 SHA256 校验失败，已拒绝安装。';
+                        }
                     }
                 }
                 if (!$downloaded) {
@@ -225,20 +235,36 @@ class Admin extends Controller
                     if ($zip->open($zipPath) !== true) {
                         $message = '更新包损坏，无法打开 ZIP 文件。';
                     } else {
-                        $safe = true;
-                        for ($i=0; $i<$zip->numFiles; $i++) {
-                            $name = str_replace('\\','/',$zip->getNameIndex($i));
-                            if (strpos($name,'apptvhome/') !== 0 || strpos($name,'../') !== false || strpos($name,'/..') !== false || substr($name,0,1) === '/') {
+                        $safe = $zip->numFiles > 0 && $zip->numFiles <= 300;
+                        $totalUncompressed = 0;
+                        for ($i=0; $safe && $i<$zip->numFiles; $i++) {
+                            $rawName = $zip->getNameIndex($i);
+                            $name = str_replace('\\','/',(string)$rawName);
+                            $stat = $zip->statIndex($i);
+                            $entrySize = isset($stat['size']) ? intval($stat['size']) : -1;
+                            $compressedSize = isset($stat['comp_size']) ? intval($stat['comp_size']) : 0;
+                            $segments = explode('/', trim($name, '/'));
+                            if ($rawName === false || strpos($name, " ") !== false ||
+                                strpos($name,'apptvhome/') !== 0 || substr($name,0,1) === '/' ||
+                                preg_match('/^[a-zA-Z]:/', $name) || in_array('..',$segments,true) ||
+                                in_array('.',$segments,true) || $entrySize < 0 || $entrySize > 20 * 1024 * 1024) {
+                                $safe = false; break;
+                            }
+                            $totalUncompressed += $entrySize;
+                            if ($totalUncompressed > 100 * 1024 * 1024 ||
+                                ($entrySize > 1024 * 1024 && $compressedSize > 0 && $entrySize / $compressedSize > 200)) {
                                 $safe = false; break;
                             }
                             if (substr($name,-1) === '/') { @mkdir($tempRoot . DIRECTORY_SEPARATOR . rtrim($name,'/'),0755,true); continue; }
                             $target = $tempRoot . DIRECTORY_SEPARATOR . $name;
                             @mkdir(dirname($target),0755,true);
-                            $in = $zip->getStream($zip->getNameIndex($i));
+                            $in = $zip->getStream($rawName);
                             if (!$in) { $safe = false; break; }
                             $out = fopen($target,'wb');
                             if (!$out) { fclose($in); $safe = false; break; }
-                            stream_copy_to_stream($in,$out); fclose($in); fclose($out);
+                            $copied = stream_copy_to_stream($in,$out,20 * 1024 * 1024 + 1);
+                            fclose($in); fclose($out);
+                            if ($copied === false || $copied !== $entrySize) { $safe = false; break; }
                         }
                         $zip->close();
                         if (!$safe || !is_file($stagePlugin . DIRECTORY_SEPARATOR . 'version.php') ||
