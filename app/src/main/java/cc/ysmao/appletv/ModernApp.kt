@@ -3904,10 +3904,11 @@ private fun ModernDetail(
     var vipStatusLoaded by remember(data.vodId) { mutableStateOf(false) }
     LaunchedEffect(adConfig?.prerollVipFree, adConfig?.splashVipFree, adConfig?.pauseAdVipFree) {
         val needsVipCheck = adConfig?.prerollVipFree == 1 || adConfig?.splashVipFree == 1 || adConfig?.pauseAdVipFree == 1
+        vipStatusLoaded = !needsVipCheck
         if (needsVipCheck) {
             memberIsVip = runCatching { CmsClient.api.memberInfo().data?.isVip == true }.getOrDefault(false)
+            vipStatusLoaded = true
         }
-        vipStatusLoaded = true
     }
     LaunchedEffect(eps.firstOrNull()?.url, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip, vipStatusLoaded) {
         if (offlineEpisode != null) {
