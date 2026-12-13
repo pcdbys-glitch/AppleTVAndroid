@@ -278,10 +278,15 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 }
             }
         }.onFailure {
-            if (showLatestMessage) {
+            if (forceUpdateRequired) {
+                // Never downgrade a known mandatory update to a dismissible prompt
+                // just because a retry temporarily failed.
+                updateAvailable = true
+                updateStatus = it.message ?: "暂时无法获取更新信息，请检查网络后重试。"
+                showUpdateDialog = true
+            } else if (showLatestMessage) {
                 updateInfo = null
                 updateAvailable = false
-                forceUpdateRequired = false
                 updateStatus = it.message ?: "检查更新失败，请稍后重试。"
                 showUpdateDialog = true
             }
@@ -624,20 +629,36 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(22.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF2878D0), Color(0xFF54B5F5)))),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF1767B7), Color(0xFF3199D6), Color(0xFF53C3D1))))
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+                        Box(
+                            Modifier.size(58.dp).clip(RoundedCornerShape(18.dp))
+                                .background(Color.White.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(31.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                if (forceUpdateRequired) "需要立即更新" else if (updateAvailable) "发现新版本" else "检查更新",
+                                color = Color.White, fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                if (forceUpdateRequired) "必须完成更新后才能继续使用"
+                                else "影视猫 · 为你带来更好的观影体验",
+                                color = Color.White.copy(alpha = 0.88f),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
-                    Text(
-                        if (forceUpdateRequired) "需要立即更新" else if (updateAvailable) "发现新版本" else "检查更新",
-                        color = Color(0xFF17202D), fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge
-                    )
                     if (updateInfo != null) {
-                        Text("影视猫  v${updateInfo!!.versionName}", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                        Text("新版本  v${updateInfo!!.versionName}", color = ModernAccent, fontWeight = FontWeight.SemiBold)
                         if (forceUpdateRequired) {
                             Text("为了保证正常使用，请完成本次更新后再继续。", color = Color(0xFFB45309),
                                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
@@ -664,7 +685,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     if (updateStatus.isNotBlank()) {
                         Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     }
-                    val downloadUnavailable = forceUpdateRequired && updateInfo?.downloadEnabled == false
+                    val downloadUnavailable = forceUpdateRequired && updateInfo?.downloadEnabled != true
                     val hasFallbackUrl = !updateInfo?.releaseUrl.isNullOrBlank()
                     val actionLabel = when {
                         downloadComplete -> "安装更新"
@@ -678,9 +699,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     }
                     val actionEnabled = !updateDownloadStarting && downloadId == null && !updateChecking &&
                         (downloadComplete || (updateAvailable && updateInfo?.downloadEnabled == true) ||
-                            (forceUpdateRequired && downloadUnavailable))
+                            (forceUpdateRequired && downloadUnavailable) || (!forceUpdateRequired && !updateAvailable))
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(17.dp))
+                        modifier = Modifier.fillMaxWidth().height(56.dp)
+                            .shadow(12.dp, RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(
                                 if (actionEnabled) Brush.linearGradient(listOf(Color(0xFF2878D0), Color(0xFF36A8E8)))
                                 else Brush.linearGradient(listOf(Color(0xFF9AA8B8), Color(0xFF9AA8B8)))
