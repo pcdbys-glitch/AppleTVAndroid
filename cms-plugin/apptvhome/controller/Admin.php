@@ -90,6 +90,57 @@ class Admin extends Controller
     }
 
 
+    public function ads()
+    {
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        $message = '';
+        if ($this->request->isPost()) {
+            $types = array('image','video');
+            $values = array(
+                'splash_ad_enabled'=>intval($this->request->post('splash_ad_enabled',0))===1?1:0,
+                'splash_media_type'=>in_array($this->request->post('splash_media_type','image'),$types,true)?$this->request->post('splash_media_type','image'):'image',
+                'splash_image'=>trim((string)$this->request->post('splash_image',isset($cfg['splash_image'])?$cfg['splash_image']:'')),
+                'splash_video'=>trim((string)$this->request->post('splash_video','')),
+                'splash_duration'=>max(1000,min(30000,intval($this->request->post('splash_duration',2200)))),
+                'splash_skip_enabled'=>intval($this->request->post('splash_skip_enabled',0))===1?1:0,
+                'splash_skip_after'=>max(0,min(30,intval($this->request->post('splash_skip_after',5)))),
+                'splash_click_url'=>trim((string)$this->request->post('splash_click_url','')),
+                'splash_vip_free'=>intval($this->request->post('splash_vip_free',0))===1?1:0,
+                'preroll_enabled'=>intval($this->request->post('preroll_enabled',0))===1?1:0,
+                'preroll_media_type'=>in_array($this->request->post('preroll_media_type','video'),$types,true)?$this->request->post('preroll_media_type','video'):'video',
+                'preroll_media_url'=>trim((string)$this->request->post('preroll_media_url','')),
+                'preroll_duration'=>max(1,min(300,intval($this->request->post('preroll_duration',15)))),
+                'preroll_skip_enabled'=>intval($this->request->post('preroll_skip_enabled',1))===1?1:0,
+                'preroll_skip_after'=>max(0,min(120,intval($this->request->post('preroll_skip_after',5)))),
+                'preroll_vip_free'=>intval($this->request->post('preroll_vip_free',0))===1?1:0,
+                'preroll_each_episode'=>intval($this->request->post('preroll_each_episode',0))===1?1:0,
+                'pause_ad_enabled'=>intval($this->request->post('pause_ad_enabled',0))===1?1:0,
+                'pause_ad_media_type'=>in_array($this->request->post('pause_ad_media_type','image'),$types,true)?$this->request->post('pause_ad_media_type','image'):'image',
+                'pause_ad_media_url'=>trim((string)$this->request->post('pause_ad_media_url','')),
+                'pause_ad_delay'=>max(0,min(600,intval($this->request->post('pause_ad_delay',5)))),
+                'pause_ad_link'=>trim((string)$this->request->post('pause_ad_link','')),
+                'pause_ad_vip_free'=>intval($this->request->post('pause_ad_vip_free',0))===1?1:0,
+                'pause_ad_frequency'=>max(0,min(60,intval($this->request->post('pause_ad_frequency',1)))),
+            );
+            $schema=include ADDON_PATH.'apptvhome'.DS.'config.php';
+            foreach($schema as &$item) if(isset($values[$item['name']])) $item['value']=$values[$item['name']];
+            unset($item);
+            if(function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
+                $cfg=array_merge($cfg,$values); $message='广告配置已保存；APP 下次拉取配置时生效。';
+            } else $message='保存失败，请检查 addons 目录写入权限。';
+        }
+        $defaults=array(
+            'splash_ad_enabled'=>0,'splash_media_type'=>'image','splash_image'=>'','splash_video'=>'','splash_duration'=>2200,
+            'splash_skip_enabled'=>1,'splash_skip_after'=>5,'splash_click_url'=>'','splash_vip_free'=>0,
+            'preroll_enabled'=>0,'preroll_media_type'=>'video','preroll_media_url'=>'','preroll_duration'=>15,
+            'preroll_skip_enabled'=>1,'preroll_skip_after'=>5,'preroll_vip_free'=>0,'preroll_each_episode'=>0,
+            'pause_ad_enabled'=>0,'pause_ad_media_type'=>'image','pause_ad_media_url'=>'','pause_ad_delay'=>5,
+            'pause_ad_link'=>'','pause_ad_vip_free'=>0,'pause_ad_frequency'=>1
+        );
+        return $this->fetch('admin/ads',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
+    }
+
     private function latestGithubRelease()
     {
         $cached = Cache::get('apptvhome_latest_release');
