@@ -1069,20 +1069,55 @@ private fun ModernAnnouncementDialog(
                     Text(notice.content, color = Color(0xFF344054), style = MaterialTheme.typography.bodyMedium)
                     if (notice.type == "card" && notice.cardCode.isNotBlank()) {
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                                .background(Color(0xFFF0FAF5))
-                                .clickable {
-                                    clipboard.setText(AnnotatedString(notice.cardCode))
-                                    Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
-                                }.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xFFF5F8FC))
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(11.dp)
                         ) {
-                            Text("兑换卡密", color = Color(0xFF23845D), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Text(notice.cardCode, color = Color(0xFF185C43), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(34.dp).clip(RoundedCornerShape(11.dp))
+                                        .background(Color(0xFFE8F0FF)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.CardGiftcard, null, tint = Color(0xFF5279D8), modifier = Modifier.size(19.dp))
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("兑换卡密", color = Color(0xFF25344B), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("专属兑换码 · 请妥善保存", color = Color(0xFF7B8798), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("点击复制", color = Color(0xFF5279D8), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                    .background(Color.White)
+                                    .clickable {
+                                        clipboard.setText(AnnotatedString(notice.cardCode))
+                                        Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+                                    }.padding(horizontal = 14.dp, vertical = 17.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    notice.cardCode,
+                                    modifier = Modifier.weight(1f),
+                                    color = Color(0xFF18263B),
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        letterSpacing = androidx.compose.ui.unit.sp(1.1f)
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Icon(Icons.Default.ContentCopy, null, tint = Color(0xFF5279D8), modifier = Modifier.size(19.dp))
+                            }
                             Text(
-                                if (forced) "点击卡密区域即可复制" else "点击卡密区域复制 · 复制成功会提示“已复制”",
-                                color = Color(0xFF5D8B78), style = MaterialTheme.typography.labelSmall
+                                "轻触卡密即可复制，复制成功会提示“已复制”",
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFF69788D),
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
