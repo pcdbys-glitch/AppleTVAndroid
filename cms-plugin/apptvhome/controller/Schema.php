@@ -8,7 +8,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v2')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -106,7 +106,7 @@ class Schema
         try {
             Db::name('apptvhome_update_policy')->insert(array('id'=>1));
         } catch (\\Exception $e) { }
-        Cache::set('apptvhome_schema_ready', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v2', 1, 86400);
         $ready = true;
     }
 }
