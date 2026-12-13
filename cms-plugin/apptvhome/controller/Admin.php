@@ -244,7 +244,7 @@ class Admin extends Controller
                             $entrySize = isset($stat['size']) ? intval($stat['size']) : -1;
                             $compressedSize = isset($stat['comp_size']) ? intval($stat['comp_size']) : 0;
                             $segments = explode('/', trim($name, '/'));
-                            if ($rawName === false || strpos($name, " ") !== false ||
+                            if ($rawName === false || strpos($name, chr(0)) !== false ||
                                 strpos($name,'apptvhome/') !== 0 || substr($name,0,1) === '/' ||
                                 preg_match('/^[a-zA-Z]:/', $name) || in_array('..',$segments,true) ||
                                 in_array('.',$segments,true) || $entrySize < 0 || $entrySize > 20 * 1024 * 1024) {
