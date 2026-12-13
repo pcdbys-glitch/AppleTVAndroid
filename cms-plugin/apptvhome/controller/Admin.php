@@ -791,7 +791,6 @@ class Admin extends Controller
                 $nickname = trim((string)$this->request->post('user_nick_name',''));
                 $email = trim((string)$this->request->post('user_email',''));
                 $newPassword = trim((string)$this->request->post('new_password',''));
-                $deviceLimit = max(0,min(100,intval($this->request->post('device_limit',0))));
                 $user = Db::name('user')->where('user_id',$uid)->find();
                 $group = Db::name('group')->where('group_id',$gid)->where('group_status',1)->find();
                 $end = $gid > 2 ? strtotime(str_replace('T',' ',$endInput)) : 0;
@@ -817,14 +816,13 @@ class Admin extends Controller
                         $meta = Db::name('apptvhome_member')->where('user_id',$uid)->find();
                         if ($meta) {
                             Db::name('apptvhome_member')->where('user_id',$uid)->update(array(
-                                'device_limit'=>$deviceLimit,
                                 'member_type'=>$gid > 2 ? (isset($meta['member_type']) && $meta['member_type'] === 'experience' ? 'experience' : 'vip') : 'none',
                                 'updated_at'=>time()
                             ));
                         } else {
                             Db::name('apptvhome_member')->insert(array(
                                 'user_id'=>$uid,'member_type'=>$gid > 2 ? 'vip' : 'none',
-                                'device_limit'=>$deviceLimit,'updated_at'=>time()
+                                'updated_at'=>time()
                             ));
                         }
                         Db::commit();
@@ -858,8 +856,6 @@ class Admin extends Controller
             $names = array(); foreach ($gids as $id) if (isset($groupMap[$id])) $names[] = $groupMap[$id];
             $u['group_name'] = implode('、',$names);
             $meta = Db::name('apptvhome_member')->where('user_id',intval($u['user_id']))->find();
-            $u['device_limit'] = $meta && isset($meta['device_limit']) ? intval($meta['device_limit']) : 0;
-            $u['device_count'] = Db::name('apptvhome_device')->where('user_id',intval($u['user_id']))->where('status',1)->count();
             $u['user_end_time_input'] = intval($u['user_end_time']) > 0 ? date('Y-m-d\\TH:i',intval($u['user_end_time'])) : '';
         }
         unset($u);
@@ -1013,7 +1009,7 @@ class Admin extends Controller
                 'allow_nonmember_cast' => intval($this->request->post('allow_nonmember_cast',0)) ? 1 : 0,
                 'allow_experience_play' => intval($this->request->post('allow_experience_play',0)) ? 1 : 0,
                 'allow_experience_download' => intval($this->request->post('allow_experience_download',0)) ? 1 : 0,
-                'default_member_device_limit' => max(0,min(100,intval($this->request->post('default_member_device_limit',2))))
+                'max_concurrent_sessions' => max(0,min(100,intval($this->request->post('max_concurrent_sessions',2))))
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
             foreach ($schema as &$item) if (isset($values[$item['name']])) $item['value'] = $values[$item['name']];
@@ -1026,7 +1022,7 @@ class Admin extends Controller
             'app_registration_enabled'=>1,'registration_email_enabled'=>1,'registration_username_enabled'=>0,'email_send_interval'=>60,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
             'registration_gift_type'=>'experience','max_accounts_per_device'=>1,'password_change_verify_mode'=>'old','password_reset_enabled'=>1,'password_reset_send_interval'=>60,
             'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
-            'allow_experience_play'=>1,'allow_experience_download'=>0,'default_member_device_limit'=>2
+            'allow_experience_play'=>1,'allow_experience_download'=>0,'max_concurrent_sessions'=>2
         );
         return $this->fetch('admin/settings',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
     }
@@ -1039,18 +1035,15 @@ class Admin extends Controller
         if ($this->request->isPost()) {
             $id = intval($this->request->post('id',0));
             $action = $this->request->post('action','unbind');
-            if ($action === 'unbind') {
-                Db::name('apptvhome_device')->where('id',$id)->delete();
-                $message = '设备绑定已解除，可重新登录绑定。';
-            } elseif ($action === 'enable') {
+            if ($action === 'enable') {
                 Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>1));
-                $message = '设备限制已解除。';
+                $message = '设备已从注册黑名单恢复。';
             } else {
                 Db::name('apptvhome_device')->where('id',$id)->update(array('status'=>0));
-                $message = '设备已加入黑名单。';
+                $message = '设备已加入注册黑名单。';
             }
         }
-        $rows = Db::name('apptvhome_device')->order('last_active desc')->order('id desc')->limit(50)->select();
+        $rows = Db::name('apptvhome_device')->order('last_seen desc')->order('id desc')->limit(50)->select();
         if (!is_array($rows)) $rows = array();
         foreach ($rows as &$row) {
             if (is_object($row) && method_exists($row,'toArray')) $row = $row->toArray();
