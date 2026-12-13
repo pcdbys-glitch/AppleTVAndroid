@@ -1,0 +1,283 @@
+<?php
+namespace addons\apptvhome\controller;
+
+use think\Db;
+
+class UpdateSecurity
+{
+    public static function policy()
+    {
+        $row = Db::name('apptvhome_update_policy')->where('id',1)->find();
+        return array_merge(array(
+            'enabled'=>1, 'check_ip_10m'=>3, 'grant_ip_1m'=>5, 'grant_device_10m'=>3,
+            'ip_daily_bytes'=>524288000, 'device_daily_bytes'=>1073741824,
+            'global_daily_bytes'=>21474836480, 'max_ip_concurrent'=>2,
+            'max_global_concurrent'=>20, 'token_ttl'=>300
+        ), is_array($row) ? $row : array());
+    }
+
+    public static function ipHash()
+    {
+        $ip = (string)request()->ip();
+        return hash('sha256', $ip !== '' ? $ip : 'unknown');
+    }
+
+    public static function deviceHash($deviceKey)
+    {
+        return hash('sha256', trim((string)$deviceKey));
+    }
+
+    public static function logEvent($event, $ipHash, $deviceHash, $bytes, $detail)
+    {
+        try {
+            Db::name('apptvhome_update_log')->insert(array(
+                'event'=>substr((string)$event,0,32), 'ip_hash'=>$ipHash,
+                'device_hash'=>$deviceHash, 'bytes'=>max(0,intval($bytes)),
+                'detail'=>substr((string)$detail,0,255), 'created_at'=>time()
+            ));
+        } catch (\Exception $e) { }
+    }
+
+    public static function recentCount($event, $field, $hash, $seconds)
+    {
+        if (!in_array($field, array('ip_hash','device_hash'), true)) return 0;
+        return intval(Db::name('apptvhome_update_log')
+            ->where('event',$event)->where($field,$hash)
+            ->where('created_at','>',time()-intval($seconds))->count());
+    }
+
+    public static function ensureUsageRow($day, $scopeType, $scopeKey)
+    {
+        try {
+            Db::name('apptvhome_update_usage')->insert(array(
+                'usage_day'=>$day, 'scope_type'=>$scopeType, 'scope_key'=>$scopeKey,
+                'bytes_reserved'=>0, 'request_count'=>0, 'updated_at'=>time()
+            ));
+        } catch (\Exception $e) { }
+    }
+
+    public static function requestGrant($deviceKey)
+    {
+        Schema::ensure();
+        $deviceKey = trim((string)$deviceKey);
+        if (strlen($deviceKey) < 16 || strlen($deviceKey) > 128) {
+            return array('code'=>0,'msg'=>'设备标识无效，请重启 APP 后重试。');
+        }
+        $policy = self::policy();
+        if (intval($policy['enabled']) !== 1) return array('code'=>0,'msg'=>'管理员暂时关闭了 APP 更新下载。');
+
+        $ipHash = self::ipHash();
+        $deviceHash = self::deviceHash($deviceKey);
+        if (self::recentCount('grant','ip_hash',$ipHash,60) >= max(1,intval($policy['grant_ip_1m']))) {
+            self::logEvent('blocked',$ipHash,$deviceHash,0,'下载授权请求超过 IP 频率限制');
+            return array('code'=>0,'msg'=>'请求过于频繁，请稍后再试。');
+        }
+        if (self::recentCount('grant','device_hash',$deviceHash,600) >= max(1,intval($policy['grant_device_10m']))) {
+            self::logEvent('blocked',$ipHash,$deviceHash,0,'下载授权请求超过设备频率限制');
+            return array('code'=>0,'msg'=>'此设备获取下载授权过于频繁，请稍后再试。');
+        }
+
+        $release = Db::name('apptvhome_update_release')->where('id',1)->where('status',1)->find();
+        if (!$release || empty($release['apk_path']) || !is_file($release['apk_path'])) {
+            return array('code'=>0,'msg'=>'当前没有可用的更新安装包。');
+        }
+        $size = intval($release['apk_size']);
+        if ($size < 1024 || $size > 200 * 1024 * 1024 || intval(@filesize($release['apk_path'])) !== $size) {
+            return array('code'=>0,'msg'=>'更新安装包状态异常，请联系管理员。');
+        }
+
+        $now = time();
+        $activeIp = intval(Db::name('apptvhome_update_token')->where('ip_hash',$ipHash)->where('status',1)->where('active_until','>',$now)->count());
+        $activeAll = intval(Db::name('apptvhome_update_token')->where('status',1)->where('active_until','>',$now)->count());
+        if ($activeIp >= max(1,intval($policy['max_ip_concurrent'])) ||
+            $activeAll >= max(1,intval($policy['max_global_concurrent']))) {
+            self::logEvent('blocked',$ipHash,$deviceHash,0,'更新下载并发数达到上限');
+            return array('code'=>0,'msg'=>'当前下载人数较多，请稍后再试。');
+        }
+
+        $day = date('Y-m-d');
+        self::ensureUsageRow($day,'global',hash('sha256','global'));
+        self::ensureUsageRow($day,'ip',$ipHash);
+        self::ensureUsageRow($day,'device',$deviceHash);
+        $globalUsage = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'global','scope_key'=>hash('sha256','global')))->find();
+        $ipUsage = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'ip','scope_key'=>$ipHash))->find();
+        $deviceUsage = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'device','scope_key'=>$deviceHash))->find();
+        if (intval($globalUsage['bytes_reserved']) >= intval($policy['global_daily_bytes']) ||
+            intval($ipUsage['bytes_reserved']) >= intval($policy['ip_daily_bytes']) ||
+            intval($deviceUsage['bytes_reserved']) >= intval($policy['device_daily_bytes'])) {
+            self::logEvent('blocked',$ipHash,$deviceHash,0,'每日下载流量配额已用尽');
+            return array('code'=>0,'msg'=>'今日更新下载流量已达到限制，请稍后再试。');
+        }
+
+        try { $token = bin2hex(random_bytes(32)); }
+        catch (\Exception $e) { return array('code'=>0,'msg'=>'无法生成安全下载凭证，请稍后重试。'); }
+        $ttl = max(60,min(900,intval($policy['token_ttl'])));
+        Db::name('apptvhome_update_token')->insert(array(
+            'token_hash'=>hash('sha256',$token), 'release_id'=>1, 'device_hash'=>$deviceHash,
+            'ip_hash'=>$ipHash, 'expires_at'=>$now+$ttl, 'active_until'=>$now+120,
+            'request_count'=>0, 'bytes_reserved'=>0, 'active_requests'=>0,
+            'status'=>1, 'created_at'=>$now, 'last_seen'=>$now
+        ));
+        self::logEvent('grant',$ipHash,$deviceHash,0,'已签发短时下载凭证');
+        return array('code'=>1,'msg'=>'ok','data'=>array(
+            'download_url'=>request()->domain().'/index.php/addons/apptvhome/api/downloadApk',
+            'token'=>$token,'expires_at'=>$now+$ttl,'file_size'=>$size,
+            'version_name'=>(string)$release['version_name']
+        ));
+    }
+
+    public static function streamApk($token, $deviceKey)
+    {
+        Schema::ensure();
+        $token = trim((string)$token);
+        $deviceHash = self::deviceHash($deviceKey);
+        $ipHash = self::ipHash();
+        if (!preg_match('/^[a-f0-9]{64}$/i',$token) || strlen((string)$deviceKey) < 16) {
+            self::deny(403,'下载授权无效。');
+        }
+        $row = Db::name('apptvhome_update_token')->where('token_hash',hash('sha256',$token))->where('device_hash',$deviceHash)->where('status',1)->find();
+        $now = time();
+        if (!$row || intval($row['expires_at']) < $now) self::deny(403,'下载授权已过期，请重新检查更新。');
+
+        $release = Db::name('apptvhome_update_release')->where('id',intval($row['release_id']))->where('status',1)->find();
+        if (!$release || !is_file($release['apk_path'])) self::deny(404,'更新安装包不存在。');
+        $path = realpath($release['apk_path']);
+        $size = intval($release['apk_size']);
+        if (!$path || $size < 1024 || $size > 200 * 1024 * 1024 || intval(@filesize($path)) !== $size) self::deny(404,'更新安装包不可用。');
+
+        $start = 0; $end = $size - 1; $partial = false;
+        $range = isset($_SERVER['HTTP_RANGE']) ? trim((string)$_SERVER['HTTP_RANGE']) : '';
+        if ($range !== '') {
+            if (!preg_match('/^bytes=(\d*)-(\d*)$/',$range,$m)) self::deny(416,'不支持此下载分段。');
+            if ($m[1] === '' && $m[2] === '') self::deny(416,'下载分段无效。');
+            if ($m[1] === '') {
+                $suffix = intval($m[2]);
+                if ($suffix < 1) self::deny(416,'下载分段无效。');
+                $start = max(0,$size-$suffix);
+            } else {
+                $start = intval($m[1]);
+                if ($m[2] !== '') $end = intval($m[2]);
+            }
+            if ($start >= $size || $end < $start) self::deny(416,'下载分段超出文件范围。');
+            $end = min($end,$size-1);
+            $partial = true;
+        }
+        $length = $end - $start + 1;
+        $policy = self::policy();
+        $day = date('Y-m-d');
+        $globalKey = hash('sha256','global');
+        self::ensureUsageRow($day,'global',$globalKey);
+        self::ensureUsageRow($day,'ip',$ipHash);
+        self::ensureUsageRow($day,'device',$deviceHash);
+
+        Db::startTrans();
+        try {
+            $lockedToken = Db::name('apptvhome_update_token')->where('id',intval($row['id']))->lock(true)->find();
+            if (!$lockedToken || intval($lockedToken['status']) !== 1 ||
+                intval($lockedToken['expires_at']) < $now ||
+                intval($lockedToken['request_count']) >= 32 ||
+                intval($lockedToken['bytes_reserved']) + $length > $size * 2 ||
+                (intval($lockedToken['active_requests']) > 0 && intval($lockedToken['active_until']) > $now)) {
+                Db::rollback();
+                self::deny(429,'下载请求次数或并发限制已达到，请重新获取下载授权。');
+            }
+            $activeIp = intval(Db::name('apptvhome_update_token')->where('ip_hash',$ipHash)->where('status',1)->where('active_until','>',$now)->count());
+            $activeAll = intval(Db::name('apptvhome_update_token')->where('status',1)->where('active_until','>',$now)->count());
+            if ($activeIp > max(1,intval($policy['max_ip_concurrent'])) || $activeAll > max(1,intval($policy['max_global_concurrent']))) {
+                Db::rollback();
+                self::deny(429,'当前下载并发数已达到限制。');
+            }
+
+            $global = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'global','scope_key'=>$globalKey))->lock(true)->find();
+            $ip = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'ip','scope_key'=>$ipHash))->lock(true)->find();
+            $device = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'device','scope_key'=>$deviceHash))->lock(true)->find();
+            if (!$global || !$ip || !$device ||
+                intval($global['bytes_reserved']) + $length > intval($policy['global_daily_bytes']) ||
+                intval($ip['bytes_reserved']) + $length > intval($policy['ip_daily_bytes']) ||
+                intval($device['bytes_reserved']) + $length > intval($policy['device_daily_bytes'])) {
+                Db::rollback();
+                self::logEvent('blocked',$ipHash,$deviceHash,0,'下载过程中达到每日流量上限');
+                self::deny(429,'今日更新下载流量已达到限制。');
+            }
+            Db::name('apptvhome_update_token')->where('id',intval($row['id']))->update(array(
+                'request_count'=>intval($lockedToken['request_count'])+1,
+                'bytes_reserved'=>intval($lockedToken['bytes_reserved'])+$length,
+                'active_requests'=>1,'active_until'=>$now+120,'last_seen'=>$now
+            ));
+            foreach (array($global,$ip,$device) as $usage) {
+                Db::name('apptvhome_update_usage')->where(array(
+                    'usage_day'=>$day,'scope_type'=>$usage['scope_type'],'scope_key'=>$usage['scope_key']
+                ))->update(array(
+                    'bytes_reserved'=>intval($usage['bytes_reserved'])+$length,
+                    'request_count'=>intval($usage['request_count'])+1,'updated_at'=>$now
+                ));
+            }
+            Db::commit();
+        } catch (\Exception $e) {
+            Db::rollback();
+            self::deny(503,'下载服务暂时繁忙，请稍后重试。');
+        }
+
+        while (ob_get_level() > 0) @ob_end_clean();
+        @set_time_limit(0);
+        ignore_user_abort(false);
+        header('Content-Type: application/vnd.android.package-archive');
+        header('Content-Disposition: attachment; filename="YSMao-'.preg_replace('/[^a-zA-Z0-9._-]/','',(string)$release['version_name']).'.apk"');
+        header('Accept-Ranges: bytes');
+        header('Content-Length: '.$length);
+        header('Cache-Control: private, no-store, no-cache, must-revalidate');
+        header('X-Content-Type-Options: nosniff');
+        if ($partial) {
+            http_response_code(206);
+            header('Content-Range: bytes '.$start.'-'.$end.'/'.$size);
+        }
+        $handle = @fopen($path,'rb');
+        if (!$handle || fseek($handle,$start)!==0) {
+            if ($handle) fclose($handle);
+            self::finishReservation($row['id'],$day,$globalKey,$ipHash,$deviceHash,$length,0);
+            self::deny(500,'无法读取更新安装包。');
+        }
+        $sent = 0;
+        while ($sent < $length && !connection_aborted()) {
+            $chunk = fread($handle,min(65536,$length-$sent));
+            if ($chunk === false || $chunk === '') break;
+            echo $chunk;
+            $sent += strlen($chunk);
+            @flush();
+        }
+        fclose($handle);
+        self::finishReservation($row['id'],$day,$globalKey,$ipHash,$deviceHash,$length,$sent);
+        self::logEvent('download',$ipHash,$deviceHash,$sent,'APK 分段下载完成');
+        exit;
+    }
+
+    private static function finishReservation($tokenId,$day,$globalKey,$ipHash,$deviceHash,$reserved,$sent)
+    {
+        $refund = max(0,intval($reserved)-intval($sent));
+        Db::startTrans();
+        try {
+            if ($refund > 0) {
+                foreach (array(
+                    array('global',$globalKey),array('ip',$ipHash),array('device',$deviceHash)
+                ) as $scope) {
+                    Db::name('apptvhome_update_usage')->where(array(
+                        'usage_day'=>$day,'scope_type'=>$scope[0],'scope_key'=>$scope[1]
+                    ))->setDec('bytes_reserved',$refund);
+                }
+                Db::name('apptvhome_update_token')->where('id',intval($tokenId))->setDec('bytes_reserved',$refund);
+            }
+            Db::name('apptvhome_update_token')->where('id',intval($tokenId))->update(array('active_requests'=>0,'active_until'=>0,'last_seen'=>time()));
+            Db::commit();
+        } catch (\Exception $e) { Db::rollback(); }
+    }
+
+    private static function deny($status,$message)
+    {
+        while (ob_get_level() > 0) @ob_end_clean();
+        http_response_code(intval($status));
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(array('code'=>0,'msg'=>$message),JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
