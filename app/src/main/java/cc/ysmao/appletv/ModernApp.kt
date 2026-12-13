@@ -105,6 +105,70 @@ private fun appUpdateDeviceKey(context: Context): String {
     }
 }
 
+private fun verifyDownloadedUpdate(
+    context: Context,
+    uri: Uri,
+    expectedSha256: String,
+    expectedVersionCode: Long
+): Boolean {
+    val temp = runCatching { java.io.File.createTempFile("ysmao-update-", ".apk", context.cacheDir) }.getOrNull()
+        ?: return false
+    return try {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            java.io.FileOutputStream(temp).use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                }
+            }
+        } ?: return false
+        if (expectedSha256.matches(Regex("(?i)[a-f0-9]{64}"))) {
+            val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            if (!actual.equals(expectedSha256, true)) return false
+        } else {
+            // Still consume the digest stream; managed releases always provide SHA-256.
+            digest.digest()
+        }
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+            else android.content.pm.PackageManager.GET_SIGNATURES
+        val archive = if (Build.VERSION.SDK_INT >= 33) {
+            pm.getPackageArchiveInfo(temp.absolutePath, android.content.pm.PackageManager.PackageInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageArchiveInfo(temp.absolutePath, flags)
+        } ?: return false
+        if (archive.packageName != context.packageName) return false
+        val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+        if (expectedVersionCode > 0 && archiveCode != expectedVersionCode) return false
+        val installed = if (Build.VERSION.SDK_INT >= 33) {
+            pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(context.packageName, flags)
+        }
+        fun signers(info: android.content.pm.PackageInfo): List<String> {
+            return if (Build.VERSION.SDK_INT >= 28) {
+                info.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.sorted().orEmpty()
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures?.map { it.toCharsString() }?.sorted().orEmpty()
+            }
+        }
+        val downloadedSigners = signers(archive)
+        val installedSigners = signers(installed)
+        downloadedSigners.isNotEmpty() && installedSigners.isNotEmpty() && downloadedSigners == installedSigners
+    } catch (_: Exception) {
+        false
+    } finally {
+        temp.delete()
+    }
+}
+
 private fun newestOnly(items: List<Movie>): List<Movie> {
     val years = items.mapNotNull { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() }
     if (years.isEmpty()) return items
@@ -293,31 +357,21 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 if (total > 0L) downloadProgress = ((done * 100L) / total).toInt().coerceIn(0, 100)
                 if (status == DownloadManager.STATUS_SUCCESSFUL) {
                     downloadProgress = 100
-                    val expected = updateInfo?.apkSha256.orEmpty()
-                    val digestValid = if (expected.isBlank()) true else withContext(Dispatchers.IO) {
+                    val info = updateInfo
+                    val verified = if (info == null) false else withContext(Dispatchers.IO) {
                         runCatching {
                             val uri = manager.getUriForDownloadedFile(id) ?: return@runCatching false
-                            val input = context.contentResolver.openInputStream(uri) ?: return@runCatching false
-                            val digest = java.security.MessageDigest.getInstance("SHA-256")
-                            input.use { stream ->
-                                val buffer = ByteArray(16384)
-                                while (true) {
-                                    val count = stream.read(buffer)
-                                    if (count < 0) break
-                                    digest.update(buffer, 0, count)
-                                }
-                            }
-                            digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }.equals(expected, true)
+                            verifyDownloadedUpdate(context, uri, info.apkSha256, info.versionCode)
                         }.getOrDefault(false)
                     }
-                    if (digestValid) {
+                    if (verified) {
                         downloadComplete = true
-                        updateStatus = if (expected.isBlank()) "下载完成，可以安装。" else "下载完成，SHA256 校验通过。"
+                        updateStatus = "下载完成，SHA256、版本号和签名校验通过。"
                     } else {
                         manager.remove(id)
                         downloadId = null
                         downloadComplete = false
-                        updateStatus = "安装包完整性校验失败，已删除文件，请重新检查更新。"
+                        updateStatus = "安装包完整性、版本号或签名校验失败，已删除文件，请重新检查更新。"
                     }
                     finished = true
                 } else if (status == DownloadManager.STATUS_FAILED) {
