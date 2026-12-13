@@ -1065,7 +1065,7 @@ private fun ModernPlayer(
     var speedDialog by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
-    var hasStartedPlayback by remember(current.url) { mutableStateOf(false) }
+    var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
