@@ -864,6 +864,10 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                         Text("换一批")
                     }
                 }
+                if (!state.randomError.isNullOrBlank() && state.randomMovies.isNotEmpty()) {
+                    Text(state.randomError, color = ModernMuted, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                }
                 if (state.randomLoading && state.randomMovies.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
