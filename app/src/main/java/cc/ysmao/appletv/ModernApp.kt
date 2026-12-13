@@ -1412,6 +1412,96 @@ private fun formatPlaybackTime(value: Long): String {
 
 
 @Composable
+private fun ModernAdPlayback(
+    mediaType: String,
+    mediaUrl: String,
+    durationSeconds: Int,
+    skipEnabled: Boolean,
+    skipAfterSeconds: Int,
+    onFinished: () -> Unit
+) {
+    val context = LocalContext.current
+    val adPlayer = remember(mediaType, mediaUrl) {
+        if (mediaType == "video" && mediaUrl.isNotBlank()) {
+            ExoPlayer.Builder(context.applicationContext).build()
+        } else null
+    }
+    var remaining by remember(mediaUrl) { mutableIntStateOf(skipAfterSeconds.coerceIn(0, 120)) }
+    var completed by remember(mediaUrl) { mutableStateOf(false) }
+    val latestFinished by rememberUpdatedState(onFinished)
+    fun finishAd() {
+        if (!completed) {
+            completed = true
+            latestFinished()
+        }
+    }
+    DisposableEffect(adPlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) finishAd()
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                // Fail open: a broken ad must never block the actual video.
+                finishAd()
+            }
+        }
+        adPlayer?.addListener(listener)
+        onDispose {
+            adPlayer?.removeListener(listener)
+            adPlayer?.release()
+        }
+    }
+    LaunchedEffect(adPlayer, mediaUrl) {
+        if (mediaUrl.isBlank()) {
+            finishAd()
+        } else if (adPlayer != null) {
+            runCatching {
+                adPlayer.setMediaItem(MediaItem.fromUri(mediaUrl))
+                adPlayer.prepare()
+                adPlayer.playWhenReady = true
+            }.onFailure { finishAd() }
+            delay(durationSeconds.coerceIn(1, 300) * 1000L)
+            finishAd()
+        } else {
+            delay(durationSeconds.coerceIn(1, 300) * 1000L)
+            finishAd()
+        }
+    }
+    LaunchedEffect(mediaUrl, skipAfterSeconds) {
+        while (remaining > 0 && !completed) {
+            delay(1000L)
+            remaining -= 1
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        if (adPlayer != null) {
+            AndroidView(factory = { ctx ->
+                TextureView(ctx).also { adPlayer.setVideoTextureView(it) }
+            }, modifier = Modifier.fillMaxSize())
+        } else if (mediaUrl.isNotBlank()) {
+            AsyncImage(model = mediaUrl, contentDescription = "广告",
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        } else {
+            Text("广告暂不可用", color = Color.White)
+        }
+        Row(Modifier.align(Alignment.TopEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("广告", color = Color.White, modifier = Modifier
+                .clip(RoundedCornerShape(20.dp)).background(Color(0x88000000)).padding(horizontal = 10.dp, vertical = 6.dp))
+            if (skipEnabled) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(
+                    onClick = { finishAd() },
+                    enabled = remaining <= 0,
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))
+                ) {
+                    Text(if (remaining > 0) "跳过 $remaining 秒" else "跳过", color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ModernPlayer(
     modifier: Modifier = Modifier,
     episodes: List<PlayEpisode>,
@@ -1431,7 +1521,9 @@ private fun ModernPlayer(
     selectedSourceIndex: Int = 0,
     onSourceSelected: (Int) -> Unit = {},
     permissionCheckFailed: Boolean = false,
-    onRetryPermission: () -> Unit = {}
+    onRetryPermission: () -> Unit = {},
+    adConfig: HomePluginConfig? = null,
+    isVip: Boolean = false
 ) {
     if (episodes.isEmpty()) return
     val context = LocalContext.current
@@ -3671,6 +3763,7 @@ private fun ModernDetail(
     onLogin: () -> Unit
 ) {
     val detail by vm.detail.collectAsState()
+    val homeState by vm.state.collectAsState()
     LaunchedEffect(movie.vodId, movie.vodName, offlineEpisode?.url) {
         if (offlineEpisode == null) vm.loadDetail(movie.vodId, movie.vodName)
     }
@@ -3694,6 +3787,34 @@ private fun ModernDetail(
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
     var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
+    val adConfig = homeState.adConfig
+    val adEpisodeKey = if (adConfig?.prerollEachEpisode == 1) selectedEpisodeIndex else 0
+    var preRollComplete by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) {
+        mutableStateOf(offlineEpisode != null)
+    }
+    var preRollStarted by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
+    var memberIsVip by remember(data.vodId) { mutableStateOf(false) }
+    LaunchedEffect(adConfig?.prerollVipFree, adConfig?.splashVipFree, adConfig?.pauseAdVipFree) {
+        if (adConfig?.prerollVipFree == 1 || adConfig?.splashVipFree == 1 || adConfig?.pauseAdVipFree == 1) {
+            memberIsVip = runCatching { CmsClient.api.memberInfo().data?.isVip == true }.getOrDefault(false)
+        }
+    }
+    LaunchedEffect(eps.firstOrNull()?.url, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip) {
+        if (offlineEpisode != null) {
+            preRollComplete = true
+            preRollStarted = false
+        } else if (permissionGranted == true && !preRollComplete) {
+            val cfg = adConfig
+            if (cfg == null) {
+                preRollComplete = true
+            } else {
+                val needsAd = cfg.prerollEnabled == 1 && cfg.prerollMediaUrl.isNotBlank() &&
+                    !(cfg.prerollVipFree == 1 && memberIsVip)
+                if (needsAd) preRollStarted = true
+                else { preRollComplete = true; preRollStarted = false }
+            }
+        }
+    }
     LaunchedEffect(sources, resumeHistory?.url, resumeHistory?.episode, detail.loading, detail.error, offlineEpisode?.url) {
         if (offlineEpisode != null) return@LaunchedEffect
         val target = resumeHistory ?: return@LaunchedEffect
@@ -3719,13 +3840,15 @@ private fun ModernDetail(
     var landscapeMode by remember { mutableStateOf(true) }
     BackHandler(fullScreen && offlineEpisode == null) { fullScreen = false }
     PlayerWindowMode(fullScreen = fullScreen, landscapeMode = landscapeMode)
-    val player = remember(data.vodId, offlineEpisode?.url) {
-        val renderersFactory = DefaultRenderersFactory(context.applicationContext)
-            .setEnableDecoderFallback(true)
-        ExoPlayer.Builder(context.applicationContext, renderersFactory)
-            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineEpisode != null)).build()
+    val player: ExoPlayer? = remember(data.vodId, offlineEpisode?.url, adEpisodeKey, preRollComplete) {
+        if (!preRollComplete) null else {
+            val renderersFactory = DefaultRenderersFactory(context.applicationContext)
+                .setEnableDecoderFallback(true)
+            ExoPlayer.Builder(context.applicationContext, renderersFactory)
+                .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineEpisode != null)).build()
+        }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) { onDispose { player?.release() } }
     val ordered = if (descending) eps.asReversed() else eps
     val shown = if (expanded) ordered else ordered.take(15)
     Scaffold(
@@ -3949,6 +4072,16 @@ private fun ModernDetail(
             }
             }
             if (eps.isNotEmpty()) {
+                if (player == null && preRollStarted && adConfig != null) {
+                    ModernAdPlayback(
+                        mediaType = adConfig.prerollMediaType,
+                        mediaUrl = adConfig.prerollMediaUrl,
+                        durationSeconds = adConfig.prerollDuration,
+                        skipEnabled = adConfig.prerollSkipEnabled == 1,
+                        skipAfterSeconds = adConfig.prerollSkipAfter,
+                        onFinished = { preRollComplete = true; preRollStarted = false }
+                    )
+                } else if (player != null) {
                 ModernPlayer(
                     modifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
                         else Modifier.align(Alignment.TopCenter)
@@ -3957,6 +4090,7 @@ private fun ModernDetail(
                             .clip(RoundedCornerShape(20.dp)).background(Color.Black),
                     episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, permissionGranted = if (offlineEpisode != null) true else permissionGranted,
+                    adConfig = adConfig, isVip = memberIsVip,
                     onEpisodeSelected = { selectedEpisodeIndex = it },
                     offlineOnly = offlineEpisode != null,
                     onBack = {
@@ -3984,6 +4118,7 @@ private fun ModernDetail(
                         landscapeMode = landscape
                     }
                 )
+                }
             }
         }
     }
