@@ -1100,6 +1100,11 @@ private fun ModernPlayer(
         mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
     }
     val current = episodes[index]
+    // Loading/error/end overlays must be exclusive with interactive player chrome.
+    val playerOverlayBlocking = playbackError.isNotBlank() ||
+        (permissionGranted == null && !isPlaying) ||
+        (permissionGranted == true && playbackState == Player.STATE_BUFFERING && player.playWhenReady) ||
+        playbackState == Player.STATE_ENDED
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
@@ -1131,6 +1136,9 @@ private fun ModernPlayer(
         val sameMediaAlreadyLoaded = loadedUri == current.url
         player.setPlaybackSpeed(speed)
         if (!sameMediaAlreadyLoaded) {
+            // Hide controls immediately; ExoPlayer may take a moment to report BUFFERING.
+            controlsVisible = false
+            playbackState = Player.STATE_BUFFERING
             // Fully tear down the previous playlist before installing the next one.
             player.playWhenReady = false
             player.stop()
@@ -1495,7 +1503,7 @@ private fun ModernPlayer(
             Text("当前账号暂无播放权限", Modifier.align(Alignment.Center)
                 .clip(RoundedCornerShape(14.dp)).background(Color(0xD9222933)).padding(18.dp), color = Color.White)
         }
-        if (gestureSeeking || seekFeedbackVisible) {
+        if (!playerOverlayBlocking && (gestureSeeking || seekFeedbackVisible)) {
             Row(
                 Modifier.align(Alignment.Center).offset(y = (-76).dp)
                     .clip(RoundedCornerShape(18.dp))
@@ -1515,7 +1523,7 @@ private fun ModernPlayer(
             }
         }
 
-        if ((permissionGranted == true || offlineOnly) && controlsLocked) {
+        if (!playerOverlayBlocking && (permissionGranted == true || offlineOnly) && controlsLocked) {
             // Keep the unlock action right-aligned; only fullscreen applies cutout insets.
             IconButton(
                 onClick = { controlsLocked = false; controlsVisible = true },
@@ -1529,7 +1537,7 @@ private fun ModernPlayer(
                 Icon(Icons.Default.Lock, contentDescription = "已锁定，点击解锁", tint = Color.White)
             }
         }
-        if ((permissionGranted == true || offlineOnly) && gestureHint.isNotBlank()) {
+        if (!playerOverlayBlocking && (permissionGranted == true || offlineOnly) && gestureHint.isNotBlank()) {
             Text(gestureHint,
                 Modifier.align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.displayCutout)
@@ -1539,7 +1547,7 @@ private fun ModernPlayer(
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 color = Color.White, fontWeight = FontWeight.SemiBold)
         }
-        if (playbackState == Player.STATE_ENDED) {
+        if (!playerOverlayBlocking && playbackState == Player.STATE_ENDED) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp))
                 .background(Color(0xE6222933)).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1567,7 +1575,7 @@ private fun ModernPlayer(
                 }
             }
         }
-        if ((permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked) {
+        if (!playerOverlayBlocking && (permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked) {
             // Keep the overlay on the exact video bounds. Fullscreen edge controls avoid the cutout;
             // the center transport controls must remain centered on the actual video surface.
             Box(Modifier.fillMaxSize().background(
