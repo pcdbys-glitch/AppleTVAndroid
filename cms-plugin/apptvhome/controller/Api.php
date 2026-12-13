@@ -193,6 +193,84 @@ class Api extends Controller
     }
 
     /** Update only the authenticated user's nickname; never accepts a client-supplied user id. */
+    /**
+     * Request a password-reset code without requiring an authenticated session.
+     * The account is resolved server-side and the code is sent only to its
+     * already-bound email address; clients never choose the delivery address.
+     */
+    public function sendPasswordResetCode()
+    {
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        if (isset($cfg['password_reset_enabled']) && intval($cfg['password_reset_enabled']) !== 1) {
+            return json(array('code'=>0,'msg'=>'当前暂未开放找回密码，请联系管理员。'));
+        }
+        $account = trim((string)$this->request->post('account',''));
+        if ($account === '' || strlen($account) > 120) return json(array('code'=>0,'msg'=>'请输入用户名或邮箱。'));
+        $user = Db::name('user')->where('user_name',$account)->find();
+        if (!$user && filter_var($account, FILTER_VALIDATE_EMAIL)) {
+            $user = Db::name('user')->where('user_email',$account)->find();
+        }
+        // Do not disclose whether an account exists or has a bound email.
+        if (!$user || intval(isset($user['user_status']) ? $user['user_status'] : 0) !== 1) {
+            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+        }
+        $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+        }
+        $interval = isset($cfg['password_reset_send_interval']) ? max(30,min(600,intval($cfg['password_reset_send_interval']))) : 60;
+        $ip = method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown';
+        $ipKey = 'apptvhome_pwdreset_ip_' . md5($ip);
+        $accountKey = 'apptvhome_pwdreset_account_' . md5(strtolower($account));
+        $ipCount = intval(Cache::get($ipKey));
+        $accountCount = intval(Cache::get($accountKey));
+        if ($ipCount >= 10 || $accountCount >= 5) {
+            return json(array('code'=>0,'msg'=>'请求次数过多，请稍后再试。'));
+        }
+        $cooldownKey = 'apptvhome_pwdreset_wait_' . md5(strtolower($account));
+        if (Cache::get($cooldownKey)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
+        $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+        if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
+            Cache::set($cooldownKey, 1, $interval);
+            Cache::set($ipKey, $ipCount + 1, 86400);
+            Cache::set($accountKey, $accountCount + 1, 86400);
+            return json(array('code'=>1,'msg'=>'验证码已发送至账号绑定邮箱，请查收。'));
+        }
+        // Keep the response generic to avoid account enumeration.
+        return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+    }
+
+    public function resetPassword()
+    {
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        if (isset($cfg['password_reset_enabled']) && intval($cfg['password_reset_enabled']) !== 1) {
+            return json(array('code'=>0,'msg'=>'当前暂未开放找回密码，请联系管理员。'));
+        }
+        $account = trim((string)$this->request->post('account',''));
+        $code = trim((string)$this->request->post('email_code',''));
+        $newPassword = trim((string)$this->request->post('new_password',''));
+        $confirmPassword = trim((string)$this->request->post('confirm_password',''));
+        if ($account === '' || $code === '') return json(array('code'=>0,'msg'=>'请填写账号和邮箱验证码。'));
+        if (strlen($newPassword) < 6) return json(array('code'=>0,'msg'=>'新密码至少需要6位。'));
+        if ($newPassword !== $confirmPassword) return json(array('code'=>0,'msg'=>'两次输入的新密码不一致。'));
+        $user = Db::name('user')->where('user_name',$account)->find();
+        if (!$user && filter_var($account, FILTER_VALIDATE_EMAIL)) {
+            $user = Db::name('user')->where('user_email',$account)->find();
+        }
+        $email = $user && intval(isset($user['user_status']) ? $user['user_status'] : 0) === 1
+            ? trim((string)(isset($user['user_email']) ? $user['user_email'] : '')) : '';
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return json(array('code'=>0,'msg'=>'账号、绑定邮箱或验证码不正确。'));
+        }
+        $result = $this->userModel()->findpass_reset(array(
+            'ac'=>'email','to'=>$email,'code'=>$code,
+            'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
+        ));
+        return json($result);
+    }
+
     public function updateNickname()
     {
         $check = $this->currentUser();
@@ -387,6 +465,8 @@ class Api extends Controller
             'registration_username_enabled'=>isset($cfg['registration_username_enabled']) ? intval($cfg['registration_username_enabled']) : 0,
             'email_send_interval'=>isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60,
             'password_change_verify_mode'=>isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old',
+            'password_reset_enabled'=>isset($cfg['password_reset_enabled']) ? intval($cfg['password_reset_enabled']) : 1,
+            'password_reset_send_interval'=>isset($cfg['password_reset_send_interval']) ? max(30,min(600,intval($cfg['password_reset_send_interval']))) : 60,
             'registration_gift_enabled'=>isset($cfg['registration_gift_enabled']) ? intval($cfg['registration_gift_enabled']) : 0,
             'registration_gift_days'=>isset($cfg['registration_gift_days']) ? intval($cfg['registration_gift_days']) : 3,
             'registration_gift_type'=>isset($cfg['registration_gift_type']) ? (string)$cfg['registration_gift_type'] : 'experience',
