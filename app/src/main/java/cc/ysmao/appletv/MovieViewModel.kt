@@ -223,8 +223,12 @@ class MovieViewModel : ViewModel() {
         if (_state.value.randomLoading) return
         if (!forceRefresh && _state.value.randomMovies.isNotEmpty()) return
         val now = System.currentTimeMillis()
-        if (lastRandomRequestAt > 0L && now - lastRandomRequestAt < randomRequestCooldownMs) return
-        lastRandomRequestAt = now
+        if (forceRefresh && lastRandomRequestAt > 0L && now - lastRandomRequestAt < randomRequestCooldownMs) {
+            val remaining = ((randomRequestCooldownMs - (now - lastRandomRequestAt)) / 1000L).coerceAtLeast(1L)
+            _state.value = _state.value.copy(randomError = "操作太频繁，请 $remaining 秒后再换一批")
+            return
+        }
+        if (forceRefresh) lastRandomRequestAt = now
         viewModelScope.launch {
             _state.value = _state.value.copy(randomLoading = true, randomError = null)
             try {
