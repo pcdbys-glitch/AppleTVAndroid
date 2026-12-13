@@ -2308,7 +2308,7 @@ private fun ModernProfile(
         Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                val vipAppearance = memberVip && (appConfig?.vipAvatarEnabled ?: 1) == 1
+                val vipAppearance = memberVip && memberType != "experience" && (appConfig?.vipAvatarEnabled ?: 1) == 1
                 Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)), contentAlignment = Alignment.Center) {
                     if (vipAppearance) {
                         Icon(Icons.Default.Star, null, tint = Color(0xFFB77B1C), modifier = Modifier.size(29.dp))
