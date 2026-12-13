@@ -38,6 +38,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -52,6 +53,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -1117,8 +1120,18 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         AlertDialog(
             onDismissRequest = { selectedNotice = null },
             title = { Text(selectedNotice?.title.orEmpty(), color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-            text = { Text(selectedNotice?.content.orEmpty(), color = Color(0xFF303846)) },
-            confirmButton = { TextButton(onClick = { selectedNotice = null }) { Text("我知道了", color = ModernAccent) } },
+            text = {
+                SelectionContainer { Text(selectedNotice?.content.orEmpty(), color = Color(0xFF303846)) }
+            },
+            confirmButton = {
+                val clipboard = LocalClipboardManager.current
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(selectedNotice?.content.orEmpty())) }) {
+                        Text("复制内容", color = ModernAccent)
+                    }
+                    TextButton(onClick = { selectedNotice = null }) { Text("我知道了", color = ModernAccent) }
+                }
+            },
             containerColor = Color.White
         )
     }
@@ -3884,8 +3897,18 @@ private fun ModernAnnouncementsPage(listState: androidx.compose.foundation.lazy.
     if (selected != null) AlertDialog(
         onDismissRequest = { selected = null },
         title = { Text(selected?.title.orEmpty(), color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-        text = { Text(selected?.content.orEmpty(), color = Color(0xFF303846)) },
-        confirmButton = { TextButton(onClick = { selected = null }) { Text("我知道了", color = ModernAccent) } },
+        text = {
+            SelectionContainer { Text(selected?.content.orEmpty(), color = Color(0xFF303846)) }
+        },
+        confirmButton = {
+            val clipboard = LocalClipboardManager.current
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(selected?.content.orEmpty())) }) {
+                    Text("复制内容", color = ModernAccent)
+                }
+                TextButton(onClick = { selected = null }) { Text("我知道了", color = ModernAccent) }
+            }
+        },
         containerColor = Color.White
     )
 }
