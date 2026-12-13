@@ -44,6 +44,7 @@ object OfflineDownloads {
     @Volatile private var streamCache: SimpleCache? = null
     @Volatile private var offlineDirectory: File? = null
     private val progressSamples = mutableMapOf<String, Pair<Long, Long>>()
+    private val pendingRetries = mutableSetOf<String>()
 
     private fun stableId(url: String): String =
         MessageDigest.getInstance("SHA-256")
@@ -75,6 +76,7 @@ object OfflineDownloads {
             updateEntry(download, finalException)
         }
         override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
+            if (pendingRetries.remove(download.request.id)) return
             entries.removeAll { it.id == download.request.id }
             progressSamples.remove(download.request.id)
         }
@@ -189,6 +191,7 @@ object OfflineDownloads {
         val request = DownloadRequest.Builder(entry.id, Uri.parse(entry.url))
             .setMimeType(if (entry.url.contains(".m3u8", true)) MimeTypes.APPLICATION_M3U8 else null)
             .build()
+        pendingRetries.add(entry.id)
         target.removeDownload(entry.id)
         target.addDownload(request)
         target.resumeDownloads()
