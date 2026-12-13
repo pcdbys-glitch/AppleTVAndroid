@@ -131,7 +131,7 @@ class Schema
         Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
-        Cache::set('apptvhome_schema_ready_v4', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v5', 1, 86400);
         $ready = true;
     }
 }
