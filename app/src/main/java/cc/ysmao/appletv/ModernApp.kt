@@ -407,6 +407,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     LaunchedEffect(state.adConfig?.splashVipFree) {
         val checkVip = state.adConfig?.splashVipFree == 1
+        splashVipChecked = !checkVip
         if (checkVip) splashMemberIsVip = runCatching {
             CmsClient.api.memberInfo().data?.isVip == true
         }.getOrDefault(false)
@@ -789,9 +790,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splash = posterUrl(state.splashImageUrl)
             val splashConfig = state.adConfig
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
-            val splashAdVisible = splashConfig?.splashAdEnabled == 1 &&
+            val splashAdVisible = splashConfig != null && splashConfig.splashAdEnabled == 1 &&
                 !(splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
-            if (splashAdVisible && splashConfig?.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
+            if (splashAdVisible && splashConfig != null && splashConfig.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
                 ModernAdPlayback(
                     mediaType = "video",
                     mediaUrl = splashConfig.splashVideo,
@@ -813,7 +814,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
             }
-            if (splashAdVisible && splashConfig?.splashMediaType != "video" && splashConfig.splashSkipEnabled == 1) {
+            if (splashAdVisible && splashConfig != null && splashConfig.splashMediaType != "video" && splashConfig.splashSkipEnabled == 1) {
                 TextButton(
                     onClick = { splashVisible = false },
                     enabled = splashSkipCountdown <= 0,
