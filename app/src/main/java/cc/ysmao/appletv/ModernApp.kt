@@ -2311,7 +2311,7 @@ private fun ModernProfile(
                 val vipAppearance = memberVip && memberType != "experience" && (appConfig?.vipAvatarEnabled ?: 1) == 1
                 Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)), contentAlignment = Alignment.Center) {
                     if (vipAppearance) {
-                        Icon(Icons.Default.Star, null, tint = Color(0xFFB77B1C), modifier = Modifier.size(29.dp))
+                        VipCrownAvatar(Modifier.size(38.dp))
                     } else {
                         Text(prefs.getString("nickname", "").orEmpty().ifBlank { user }.take(1),
                             color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
