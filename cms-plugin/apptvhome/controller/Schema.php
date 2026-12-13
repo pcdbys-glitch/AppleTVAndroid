@@ -96,7 +96,7 @@ class Schema
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_policy (
             id tinyint(1) NOT NULL, enabled tinyint(1) NOT NULL DEFAULT 1,
-            check_ip_10m int(11) NOT NULL DEFAULT 3, grant_ip_1m int(11) NOT NULL DEFAULT 5,
+            check_ip_10m int(11) NOT NULL DEFAULT 10, grant_ip_1m int(11) NOT NULL DEFAULT 5,
             grant_device_10m int(11) NOT NULL DEFAULT 3, ip_daily_bytes bigint(20) NOT NULL DEFAULT 524288000,
             device_daily_bytes bigint(20) NOT NULL DEFAULT 1073741824,
             global_daily_bytes bigint(20) NOT NULL DEFAULT 21474836480,
