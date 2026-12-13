@@ -106,7 +106,7 @@ class Schema
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         try {
             Db::name('apptvhome_update_policy')->insert(array('id'=>1));
-        } catch (\\Exception $e) { }
+        } catch (\Exception $e) { }
         Cache::set('apptvhome_schema_ready_v2', 1, 86400);
         $ready = true;
     }
