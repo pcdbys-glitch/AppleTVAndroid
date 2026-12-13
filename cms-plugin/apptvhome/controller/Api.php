@@ -235,7 +235,7 @@ class Api extends Controller
             Cache::set($cooldownKey, 1, $interval);
             Cache::set($ipKey, $ipCount + 1, 86400);
             Cache::set($accountKey, $accountCount + 1, 86400);
-            return json(array('code'=>1,'msg'=>'验证码已发送至账号绑定邮箱，请查收。'));
+            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码已发送，请查收。'));
         }
         // Keep the response generic to avoid account enumeration.
         return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
@@ -264,10 +264,19 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'账号、绑定邮箱或验证码不正确。'));
         }
+        $attemptKey = 'apptvhome_pwdreset_attempt_' . md5(
+            (method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown') . '|' . strtolower($account)
+        );
+        $attempts = intval(Cache::get($attemptKey));
+        if ($attempts >= 12) return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
+        Cache::set($attemptKey, $attempts + 1, 900);
         $result = $this->userModel()->findpass_reset(array(
             'ac'=>'email','to'=>$email,'code'=>$code,
             'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
         ));
+        if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
+            Cache::rm($attemptKey);
+        }
         return json($result);
     }
 
