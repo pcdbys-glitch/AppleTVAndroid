@@ -81,7 +81,7 @@ a:hover{color:#1f5fb5}
  .stat-card{padding:13px}.stat-card .num{font-size:22px}
  .actions button,.actions .btn{max-width:100%}
 }
-</style>
+.card-generate-grid{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px}.card-generate-grid>.field{flex:1 1 155px;min-width:140px}.card-generate-grid>.field label{min-height:22px}@media(max-width:760px){.card-generate-grid{display:flex!important;flex-wrap:wrap!important;gap:10px!important}.card-generate-grid>.field{flex:1 1 calc(50% - 10px)!important;min-width:calc(50% - 10px)!important}}</style>
 </head><body><div class="wrap">
 <nav class="apptv-admin-nav">
 <div class="admin-brand"><span>影视猫</span><small>ADMIN CONSOLE</small></div>
@@ -100,7 +100,7 @@ a:hover{color:#1f5fb5}
 
 <div class="actions"><div style="flex:1"><h2>AppleTV 卡密管理</h2><div class="muted">正式 VIP 卡默认一次性；体验卡支持总兑换次数和单账号使用次数。</div></div><a href="/addons/apptvhome/admin/members">会员管理</a>　<a href="/addons/apptvhome/admin/index">首页配置</a></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
-<div class="panel"><h3>批量生成卡密</h3><form method="post"><input type="hidden" name="action" value="generate"><div class="grid">
+<div class="panel"><h3>批量生成卡密</h3><form method="post"><input type="hidden" name="action" value="generate"><div class="card-generate-grid">
 <div class="field"><label>卡密类型</label><select name="card_type" id="cardType" onchange="toggleExperience()"><option value="vip">正式 VIP 卡</option><option value="experience">体验卡</option></select></div>
 <div class="field"><label>每次兑换天数</label><input type="number" name="days" min="1" max="36500" value="3" required></div>
 <div class="field"><label>生成数量</label><input type="number" name="count" min="1" max="500" value="10" required></div>
@@ -114,7 +114,7 @@ a:hover{color:#1f5fb5}
 {if condition="count($cards) eq 0"}<tr><td colspan="9" class="muted">暂时没有卡密。</td></tr>{/if}
 </tbody></table></div></div>
 
-<div class="panel"><div class="actions"><div style="flex:1"><h3>最近兑换记录</h3><div class="muted">显示最近100条成功兑换记录，可核对账号、卡密类型和会员期限。</div></div><a href="/addons/apptvhome/admin/cards">刷新记录</a></div>
+<div class="panel"><div class="actions"><div style="flex:1"><h3>最近兑换记录</h3><div class="muted">显示最近100条成功兑换记录，包含兑换账号和邮箱。</div></div><a href="/addons/apptvhome/admin/cards">刷新记录</a></div>
 <div class="tablewrap"><table><thead><tr><th>ID</th><th>账号</th><th>邮箱</th><th>卡密</th><th>类型</th><th>天数</th><th>兑换后到期时间</th><th>兑换时间</th></tr></thead><tbody>
 {volist name="redeems" id="item"}<tr><td>{$item.id}</td><td>{$item.user_name|htmlspecialchars}</td><td>{$item.user_email|htmlspecialchars}</td><td><span class="code" title="{$item.card_code|htmlspecialchars}">{$item.card_code|htmlspecialchars}</span><button class="copy-code" type="button" data-code="{$item.card_code|htmlspecialchars}" onclick="copyOneCode(this)">复制</button></td><td>{if condition="$item.card_type eq 'experience'"}体验会员{else/}正式 VIP{/if}</td><td>{$item.days}</td><td>{if condition="$item.expires_at gt 0"}{$item.expires_at|date="Y-m-d H:i",###}{else/}—{/if}</td><td>{$item.created_at|date="Y-m-d H:i",###}</td></tr>{/volist}
 {if condition="count($redeems) eq 0"}<tr><td colspan="8" class="muted">暂无兑换记录。</td></tr>{/if}

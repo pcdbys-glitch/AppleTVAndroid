@@ -127,6 +127,7 @@ a:hover{color:#1f5fb5}
 <p class="muted">发布时间：{$app_release.published_at|default=0|date='Y-m-d H:i',###} · 强制更新：{if condition="$app_release.force_update eq 1"}是{else/}否{/if}</p>
 {else/}<div class="notice warn">尚未发布由后台托管的 APP 安装包。旧版 GitHub Release 检查逻辑仍保留。</div>{/if}
 <form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data">
+<p class="muted" style="margin:0 0 12px">注意：APP 只按内部 versionCode 判断是否有更新；版本名称必须与上传 APK 内部的 versionName 完全一致，versionCode 也必须与 APK 内部值一致。当前自动构建使用 GitHub Actions 构建编号，例如第 640 次构建默认是版本名称 1.0.640、versionCode 640。</p>
 <input type="hidden" name="action" value="publish_app">
 <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
 <div class="field"><label>版本名称</label><input name="version_name" required placeholder="例如 1.2.0"></div>

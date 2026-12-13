@@ -771,9 +771,16 @@ class Admin extends Controller
         }
 
         $keyword = trim((string)$this->request->get('wd',''));
+        $perPage = 20;
+        $countQuery = Db::name('user');
+        if ($keyword !== '') $countQuery->where('user_name|user_email','like','%'.$keyword.'%');
+        $totalUsers = intval($countQuery->count());
+        $totalPages = max(1, intval(ceil($totalUsers / $perPage)));
+        $page = max(1, min($totalPages, intval($this->request->get('page',1))));
         $q = Db::name('user');
         if ($keyword !== '') $q->where('user_name|user_email','like','%'.$keyword.'%');
-        $users = $q->field('user_id,user_name,user_email,user_nick_name,group_id,user_end_time,user_status')->order('user_id desc')->limit(100)->select();
+        $users = $q->field('user_id,user_name,user_email,user_nick_name,group_id,user_end_time,user_status')
+            ->order('user_id desc')->limit(($page - 1) * $perPage, $perPage)->select();
         $groups = Db::name('group')->where('group_status',1)->order('group_id asc')->field('group_id,group_name')->select();
         $groupMap = array(); foreach ($groups ?: array() as $g) $groupMap[intval($g['group_id'])] = $g['group_name'];
         $users = is_array($users) ? $users : array();
@@ -788,7 +795,11 @@ class Admin extends Controller
             $u['user_end_time_input'] = intval($u['user_end_time']) > 0 ? date('Y-m-d\\TH:i',intval($u['user_end_time'])) : '';
         }
         unset($u);
-        return $this->fetch('admin/members',array('users'=>$users,'groups'=>$groups ?: array(),'keyword'=>$keyword,'message'=>$message));
+        return $this->fetch('admin/members',array(
+            'users'=>$users,'groups'=>$groups ?: array(),'keyword'=>$keyword,'message'=>$message,
+            'page'=>$page,'total_pages'=>$totalPages,'total_users'=>$totalUsers,
+            'keyword_encoded'=>rawurlencode($keyword)
+        ));
     }
 
     public function cards()
@@ -827,10 +838,27 @@ class Admin extends Controller
         }
         $cards = Db::name('apptvhome_card')->order('id desc')->limit(100)->select();
         $redeems = Db::name('apptvhome_redeem')->order('id desc')->limit(100)->select();
-        foreach ($redeems ?: array() as &$redeem) {
-            $user = Db::name('user')->where('user_id',intval($redeem['user_id']))->field('user_name,user_email')->find();
-            $redeem['user_name'] = $user ? $user['user_name'] : '账号不存在';
-            $redeem['user_email'] = $user ? $user['user_email'] : '';
+        if (is_object($redeems) && method_exists($redeems, 'toArray')) $redeems = $redeems->toArray();
+        if (!is_array($redeems)) $redeems = array();
+        // Resolve all redeemer accounts in one query; avoid by-reference iteration over a temporary expression.
+        $redeemUserIds = array();
+        foreach ($redeems as $redeemRow) {
+            $redeemUserId = intval(isset($redeemRow['user_id']) ? $redeemRow['user_id'] : 0);
+            if ($redeemUserId > 0) $redeemUserIds[] = $redeemUserId;
+        }
+        $redeemUserMap = array();
+        if ($redeemUserIds) {
+            $redeemUsers = Db::name('user')->where('user_id','in',array_values(array_unique($redeemUserIds)))
+                ->field('user_id,user_name,user_email')->select();
+            foreach ($redeemUsers ?: array() as $redeemUser) {
+                $redeemUserMap[intval($redeemUser['user_id'])] = $redeemUser;
+            }
+        }
+        foreach ($redeems as &$redeem) {
+            $redeemUserId = intval(isset($redeem['user_id']) ? $redeem['user_id'] : 0);
+            $redeemUser = isset($redeemUserMap[$redeemUserId]) ? $redeemUserMap[$redeemUserId] : false;
+            $redeem['user_name'] = $redeemUser ? $redeemUser['user_name'] : '账号不存在';
+            $redeem['user_email'] = $redeemUser ? $redeemUser['user_email'] : '';
         }
         unset($redeem);
         return $this->fetch('admin/cards', array(

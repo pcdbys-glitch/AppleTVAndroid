@@ -91,7 +91,7 @@ a:hover{color:#1f5fb5}
 .modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.modal-grid input,.modal-grid select{width:100%}
 .modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.secondary-btn{background:#e9eef6!important;color:#34445c!important}
 @media(max-width:760px){.member-table{min-width:700px}.member-modal{padding:10px}.member-modal-dialog{padding:16px;border-radius:14px}.modal-grid{grid-template-columns:1fr}.member-actions button{min-height:30px;padding:5px 8px}}
-</style>
+.member-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;padding:13px 2px 2px}.pagination-actions{display:flex;align-items:center;gap:8px}.pagination-actions a,.pagination-actions .disabled{display:inline-flex;align-items:center;justify-content:center;min-width:76px;min-height:36px;padding:7px 12px;border:1px solid #dfe6ef;border-radius:9px;background:#fff;color:#3478df;font-weight:650}.pagination-actions .disabled{color:#a3adba;background:#f7f8fa;border-color:#edf0f4}@media(max-width:520px){.member-pagination{align-items:flex-start}.pagination-actions{width:100%}.pagination-actions a,.pagination-actions .disabled{flex:1}}</style>
 
 </head>
 <body><div class="wrap">
@@ -125,7 +125,7 @@ a:hover{color:#1f5fb5}
   <div class="hint">增加时，已过期或普通账号从当前时间开始计算；减少时仅调整当前 VIP，扣至过期则自动恢复普通用户。全体用户操作请谨慎。</div>
  </div>
  <div class="panel">
-  <div class="muted" style="margin-bottom:12px">显示最近最多100个账号。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用或恢复。</div>
+  <div class="muted" style="margin-bottom:12px">当前筛选共 {$total_users} 个账号，每页显示 20 条。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用或恢复。</div>
   <div class="tablewrap"><table class="member-table">
    <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组 / 设备</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>
@@ -157,6 +157,13 @@ a:hover{color:#1f5fb5}
     {if condition="count($users) eq 0"}<tr><td colspan="7" class="muted">没有找到会员账号。</td></tr>{/if}
    </tbody>
   </table></div>
+ </div>
+ <div class="member-pagination">
+  <span class="muted">共 {$total_users} 个账号 · 第 {$page} / {$total_pages} 页 · 每页 20 条</span>
+  <div class="pagination-actions">
+   {if condition="$page gt 1"}<a href="?wd={$keyword_encoded}&page={:intval($page-1)}">上一页</a>{else/}<span class="disabled">上一页</span>{/if}
+   {if condition="$page lt $total_pages"}<a href="?wd={$keyword_encoded}&page={:intval($page+1)}">下一页</a>{else/}<span class="disabled">下一页</span>{/if}
+  </div>
  </div>
  <div id="memberEditModal" class="member-modal" aria-hidden="true">
   <div class="member-modal-backdrop" onclick="closeMemberEditor()"></div>
