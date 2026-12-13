@@ -1436,6 +1436,7 @@ private fun formatPlaybackTime(value: Long): String {
 
 @Composable
 private fun ModernAdPlayback(
+    modifier: Modifier = Modifier.fillMaxSize(),
     mediaType: String,
     mediaUrl: String,
     durationSeconds: Int,
@@ -1503,7 +1504,7 @@ private fun ModernAdPlayback(
             remaining -= 1
         }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         if (adPlayer != null) {
             AndroidView(
                 factory = { ctx -> TextureView(ctx).also { adPlayer.setVideoTextureView(it) } },
@@ -4188,8 +4189,14 @@ private fun ModernDetail(
             }
             }
             if (eps.isNotEmpty()) {
+                val playbackSurfaceModifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
+                    else Modifier.align(Alignment.TopCenter)
+                        .padding(top = padding.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp)
+                        .fillMaxWidth().aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(20.dp)).background(Color.Black)
                 if (player == null && preRollStarted && adConfig != null) {
                     ModernAdPlayback(
+                        modifier = playbackSurfaceModifier,
                         mediaType = adConfig.prerollMediaType,
                         mediaUrl = adConfig.prerollMediaUrl,
                         durationSeconds = adConfig.prerollDuration,
@@ -4200,11 +4207,7 @@ private fun ModernDetail(
                     )
                 } else if (player != null) {
                 ModernPlayer(
-                    modifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
-                        else Modifier.align(Alignment.TopCenter)
-                            .padding(top = padding.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp)
-                            .fillMaxWidth().aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(20.dp)).background(Color.Black),
+                    modifier = playbackSurfaceModifier,
                     episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, permissionGranted = if (offlineEpisode != null) true else permissionGranted,
                     adConfig = adConfig, isVip = memberIsVip,
@@ -4235,6 +4238,17 @@ private fun ModernDetail(
                         landscapeMode = landscape
                     }
                 )
+                } else {
+                    Box(playbackSurfaceModifier, contentAlignment = Alignment.Center) {
+                        if (permissionGranted == null) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(color = Color.White)
+                                Text(if (permissionCheckFailed) "会员验证暂时没有响应" else "正在验证会员身份…", color = Color.White)
+                            }
+                        } else {
+                            Text("当前账号暂无播放权限", color = Color.White)
+                        }
+                    }
                 }
             }
         }
