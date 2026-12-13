@@ -2256,6 +2256,16 @@ private fun ModernProfile(
     var email by remember { mutableStateOf("") }
     var emailCode by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }
+    val registrationAvailable = appConfig?.let { config ->
+        config.registrationEnabled == 1 &&
+            config.cmsRegistrationOpen == 1 &&
+            config.cmsUserStatus == 1 &&
+            ((config.registrationEmailEnabled == 1 && config.cmsEmailRegistration == 1 && config.cmsPhoneRegistration != 1) ||
+                config.registrationUsernameEnabled == 1)
+    } == true
+    LaunchedEffect(registrationAvailable, appConfig) {
+        if (appConfig != null && !registrationAvailable) register = false
+    }
     var forgotPassword by remember { mutableStateOf(false) }
     var resetAccount by remember { mutableStateOf("") }
     var resetCode by remember { mutableStateOf("") }
@@ -2490,8 +2500,7 @@ private fun ModernProfile(
                         Text("想起密码了？返回登录", color = ModernAccent)
                     }
                 } else {
-                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0 &&
-                    appConfig?.cmsUserStatus != 0 && (appConfig?.registrationEmailEnabled == 1 || appConfig?.registrationUsernameEnabled == 1)) {
+                if (registrationAvailable) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFF1F4F8)).padding(4.dp)) {
                         listOf(false to "账号登录", true to "注册账号").forEach { (isRegister, label) ->
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
@@ -2608,6 +2617,7 @@ private fun ModernProfile(
                 }
                 Button(onClick = {
                     if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
+                    else if (register && !registrationAvailable) message = "当前暂不支持注册"
                     else if (register && emailRegister && (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || emailCode.isBlank())) message = "请填写邮箱和验证码"
                     else {
                         loading = true
@@ -2648,7 +2658,14 @@ private fun ModernProfile(
                                         password = ""
                                     }
                                 } else message = body?.msg ?: "请求失败，请检查网站会员配置"
-                            }.onFailure { message = it.message ?: "网络请求失败" }
+                            }.onFailure { error ->
+                                message = when (error) {
+                                    is java.net.SocketTimeoutException,
+                                    is java.net.UnknownHostException,
+                                    is java.io.IOException -> "网络响应较慢，请检查网络后重试"
+                                    else -> error.message?.takeIf { it.isNotBlank() } ?: "请求失败，请稍后重试"
+                                }
+                            }
                             loading = false
                         }
                     }
@@ -2656,10 +2673,8 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
-                if (appConfig?.registrationEnabled == 0 || appConfig?.cmsRegistrationOpen == 0 ||
-                    appConfig?.cmsUserStatus == 0 || (appConfig?.registrationEmailEnabled != 1 && appConfig?.registrationUsernameEnabled != 1)) {
-                    Text("暂未开放注册", color = ModernMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
-                }
+                // Registration state is shown only after a successful configuration response.
+                // A delayed or failed config request must never look like registration is closed.
                 if (message.isNotBlank()) Text(message, color = ModernAccent)
                 }
             }
