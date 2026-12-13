@@ -116,11 +116,10 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         runCatching { CmsClient.api.memberInfo() }.onSuccess {
             if (it.code == 1) {
                 currentEmail = it.data?.userEmail.orEmpty()
+                // The server is authoritative, including an intentionally empty nickname.
                 val serverNickname = it.data?.nickname.orEmpty()
-                if (serverNickname.isNotBlank()) {
-                    nickname = serverNickname
-                    prefs.edit().putString("nickname", serverNickname).apply()
-                }
+                nickname = serverNickname
+                prefs.edit().putString("nickname", serverNickname).apply()
             }
         }
         runCatching { CmsClient.api.appConfig() }.onSuccess {
@@ -153,7 +152,14 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 val profileResponse = CmsClient.api.updateNickname(nickname.trim())
                 val profileBody = profileResponse.body()
                 if (profileResponse.isSuccessful && profileBody?.code == 1) {
-                    prefs.edit().putString("nickname", nickname.trim()).apply()
+                    val expectedNickname = nickname.trim()
+                    val freshProfile = CmsClient.api.memberInfo()
+                    val confirmedNickname = freshProfile.data?.nickname.orEmpty()
+                    if (freshProfile.code != 1 || confirmedNickname != expectedNickname) {
+                        throw IllegalStateException("昵称已提交，但服务器回读不一致，请重新进入页面核实。")
+                    }
+                    nickname = confirmedNickname
+                    prefs.edit().putString("nickname", confirmedNickname).apply()
                     editingNickname = false
                     flash(profileBody.msg ?: "昵称已保存")
                 } else flash(profileBody?.msg ?: "资料保存失败", false)

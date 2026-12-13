@@ -8,6 +8,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
@@ -16,6 +17,8 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import org.json.JSONArray
@@ -34,6 +37,8 @@ data class DownloadEntry(
     val bytesDownloaded: Long = 0L,
     val contentLength: Long = -1L,
     val speedBytesPerSecond: Long = 0L,
+    val hlsSegmentsCompleted: Int = 0,
+    val hlsSegmentsTotal: Int = 0,
     val errorMessage: String? = null
 )
 
@@ -44,6 +49,13 @@ object OfflineDownloads {
     @Volatile private var streamCache: SimpleCache? = null
     @Volatile private var offlineDirectory: File? = null
     private val progressSamples = mutableMapOf<String, Pair<Long, Long>>()
+    private data class HlsSegmentRef(val cacheKey: String, val position: Long = 0L, val length: Long = -1L)
+    private val segmentRefs = mutableMapOf<String, List<HlsSegmentRef>>()
+    private val segmentScanRunning = mutableSetOf<String>()
+    private val segmentCountRunning = mutableSetOf<String>()
+    private val segmentScanLastAttempt = mutableMapOf<String, Long>()
+    private val segmentExecutor = Executors.newSingleThreadExecutor()
+    private val segmentLock = Any()
 
     private fun stableId(url: String): String =
         MessageDigest.getInstance("SHA-256")
@@ -55,27 +67,168 @@ object OfflineDownloads {
         if (index < 0) return
         val now = SystemClock.elapsedRealtime()
         val previous = progressSamples[download.request.id]
-        val speed = if (previous != null && now > previous.first &&
-            download.bytesDownloaded >= previous.second) {
-            ((download.bytesDownloaded - previous.second) * 1000L / (now - previous.first))
-        } else 0L
-        progressSamples[download.request.id] = now to download.bytesDownloaded
+        val elapsed = if (previous != null) now - previous.first else 0L
+        val delta = if (previous != null) download.bytesDownloaded - previous.second else 0L
+        val oldSpeed = entries[index].speedBytesPerSecond
+        val speed = when {
+            download.state != Download.STATE_DOWNLOADING -> 0L
+            previous == null -> 0L
+            elapsed >= 500L && delta > 0L -> {
+                val instant = delta * 1000L / elapsed
+                if (oldSpeed > 0L) (oldSpeed * 0.55 + instant * 0.45).toLong() else instant
+            }
+            elapsed >= 1800L -> 0L
+            else -> oldSpeed
+        }
+        if (previous == null || elapsed >= 500L) {
+            progressSamples[download.request.id] = now to download.bytesDownloaded
+        }
         entries[index] = entries[index].copy(
             state = if (finalException != null) Download.STATE_FAILED else download.state,
             percent = if (download.state == Download.STATE_COMPLETED) 100f else download.percentDownloaded,
             bytesDownloaded = download.bytesDownloaded,
             contentLength = download.contentLength,
             speedBytesPerSecond = speed,
+            hlsSegmentsCompleted = if (download.state == Download.STATE_COMPLETED)
+                entries[index].hlsSegmentsTotal else entries[index].hlsSegmentsCompleted,
             errorMessage = finalException?.message
         )
     }
 
-    // Media3 progress updates do not trigger DownloadManager.Listener callbacks.
-    // Poll current downloads while the download screen is visible.
+    // Media3 progress changes do not trigger DownloadManager.Listener callbacks.
+    // Poll byte-level progress and inspect HLS cache spans for fully cached segments.
     fun refreshProgress() {
         val target = manager ?: return
-        target.currentDownloads.forEach { download ->
-            updateEntry(download, null)
+        target.currentDownloads.forEach { download -> updateEntry(download, null) }
+        entries.toList().filter { it.url.contains(".m3u8", ignoreCase = true) }.forEach { entry ->
+            ensureHlsSegmentIndex(entry)
+            refreshHlsSegmentCount(entry.id)
+        }
+    }
+
+    private fun fetchPlaylist(url: String): Pair<String, List<String>>? {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10000
+            readTimeout = 12000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+            setRequestProperty("Referer", "https://ysmao.cc/")
+            setRequestProperty("Accept", "*/*")
+        }
+        return try {
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            connection.url.toString() to body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun resolveHlsSegments(
+        playlistUrl: String,
+        visited: MutableSet<String>,
+        output: MutableSet<HlsSegmentRef>,
+        depth: Int = 0
+    ) {
+        if (depth > 4 || !visited.add(playlistUrl)) return
+        val fetched = fetchPlaylist(playlistUrl) ?: return
+        val baseUrl = fetched.first
+        val lines = fetched.second
+        fun resolve(raw: String): String = runCatching { URL(URL(baseUrl), raw.trim()).toString() }.getOrDefault(raw.trim())
+
+        val variantUrls = mutableListOf<String>()
+        val audioUrls = mutableListOf<String>()
+        var expectingVariant = false
+        for (line in lines) {
+            if (line.startsWith("#EXT-X-STREAM-INF", true)) {
+                expectingVariant = true
+            } else if (expectingVariant && !line.startsWith("#")) {
+                variantUrls.add(resolve(line))
+                expectingVariant = false
+            }
+            if (line.startsWith("#EXT-X-MEDIA:", true) &&
+                (line.contains("TYPE=AUDIO", true) || line.contains("TYPE=SUBTITLES", true))) {
+                val uri = Regex("""URI="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)
+                if (!uri.isNullOrBlank()) audioUrls.add(resolve(uri))
+            }
+        }
+        if (variantUrls.isNotEmpty() || audioUrls.isNotEmpty()) {
+            (variantUrls + audioUrls).distinct().forEach { resolveHlsSegments(it, visited, output, depth + 1) }
+            return
+        }
+
+        var pendingRangeLength = -1L
+        var pendingRangeOffset = -1L
+        val previousRangeEnd = mutableMapOf<String, Long>()
+        for (line in lines) {
+            if (line.startsWith("#EXT-X-BYTERANGE:", true)) {
+                val parts = line.substringAfter(':').trim().split("@", limit = 2)
+                pendingRangeLength = parts[0].toLongOrNull() ?: -1L
+                pendingRangeOffset = parts.getOrNull(1)?.toLongOrNull() ?: -1L
+            } else if (!line.startsWith("#")) {
+                val segmentUrl = resolve(line)
+                val rangeLength = pendingRangeLength
+                val rangeOffset = if (rangeLength > 0L) {
+                    if (pendingRangeOffset >= 0L) pendingRangeOffset else previousRangeEnd[segmentUrl] ?: 0L
+                } else 0L
+                if (rangeLength > 0L) previousRangeEnd[segmentUrl] = rangeOffset + rangeLength
+                output.add(HlsSegmentRef(segmentUrl, rangeOffset, rangeLength))
+                pendingRangeLength = -1L
+                pendingRangeOffset = -1L
+            }
+        }
+    }
+
+    private fun ensureHlsSegmentIndex(entry: DownloadEntry) {
+        synchronized(segmentLock) {
+            if (segmentRefs.containsKey(entry.id) || entry.id in segmentScanRunning) return
+            if (SystemClock.elapsedRealtime() - (segmentScanLastAttempt[entry.id] ?: 0L) < 30000L) return
+            segmentScanRunning.add(entry.id)
+            segmentScanLastAttempt[entry.id] = SystemClock.elapsedRealtime()
+        }
+        segmentExecutor.execute {
+            val refs = linkedSetOf<HlsSegmentRef>()
+            resolveHlsSegments(entry.url, mutableSetOf(), refs)
+            synchronized(segmentLock) {
+                segmentScanRunning.remove(entry.id)
+                if (refs.isNotEmpty()) segmentRefs[entry.id] = refs.toList()
+            }
+            refreshHlsSegmentCount(entry.id)
+        }
+    }
+
+    private fun refreshHlsSegmentCount(id: String) {
+        val refs = synchronized(segmentLock) {
+            if (id in segmentCountRunning) return
+            segmentRefs[id]?.also { segmentCountRunning.add(id) }
+        } ?: return
+        val cache = offlineCache ?: run {
+            synchronized(segmentLock) { segmentCountRunning.remove(id) }
+            return
+        }
+        segmentExecutor.execute {
+            try {
+                val completed = refs.count { segment ->
+                    runCatching {
+                        val length = if (segment.length > 0L) segment.length
+                        else ContentMetadata.getContentLength(cache.getContentMetadata(segment.cacheKey))
+                        length > 0L && cache.isCached(segment.cacheKey, segment.position, length)
+                    }.getOrDefault(false)
+                }
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    val index = entries.indexOfFirst { it.id == id }
+                    if (index >= 0) {
+                        val old = entries[index]
+                        entries[index] = old.copy(
+                            hlsSegmentsCompleted = if (old.state == Download.STATE_COMPLETED) refs.size else completed,
+                            hlsSegmentsTotal = refs.size
+                        )
+                    }
+                }
+            } finally {
+                synchronized(segmentLock) { segmentCountRunning.remove(id) }
+            }
         }
     }
 
@@ -88,6 +241,10 @@ object OfflineDownloads {
             if (replacement != null) return
             entries.removeAll { it.id == download.request.id }
             progressSamples.remove(download.request.id)
+            synchronized(segmentLock) {
+                segmentRefs.remove(download.request.id)
+                segmentScanLastAttempt.remove(download.request.id)
+            }
         }
     }
 
@@ -140,7 +297,7 @@ object OfflineDownloads {
                         item.optString("poster").takeIf { it.isNotBlank() },
                         item.optInt("episodeNumber", 0),
                         download.state, download.percentDownloaded, download.bytesDownloaded,
-                        download.contentLength, 0L, null
+                        download.contentLength, 0L, 0, 0, null
                     ))
                 }
                 persist(app)

@@ -240,7 +240,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("") }
-    var downloadId by remember { mutableStateOf<Long?>(null) }
+    val updatePrefs = remember(context) { context.getSharedPreferences("app_update_state", Context.MODE_PRIVATE) }
+    var downloadId by remember(context) {
+        mutableStateOf(updatePrefs.getLong("download_id", -1L).takeIf { it >= 0L })
+    }
     var downloadProgress by remember { mutableIntStateOf(0) }
     var downloadProgressDetail by remember { mutableStateOf("") }
     var downloadComplete by remember { mutableStateOf(false) }
@@ -260,13 +263,19 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
             updateInfo = info
-            updateAvailable = info.versionCode > installedCode
-            forceUpdateRequired = updateAvailable && info.downloadEnabled && (info.forceUpdate || info.minVersionCode > installedCode)
+            forceUpdateRequired = (info.forceUpdate && info.versionCode > installedCode) ||
+                info.minVersionCode > installedCode
+            updateAvailable = info.versionCode > installedCode || forceUpdateRequired
             if (updateAvailable) {
                 showUpdateDialog = true
-            } else if (showLatestMessage) {
-                updateStatus = "当前已经是最新版本（${packageInfo.versionName}）。"
-                showUpdateDialog = true
+            } else {
+                updatePrefs.edit().remove("download_id").remove("download_version").apply()
+                downloadId = null
+                downloadComplete = false
+                if (showLatestMessage) {
+                    updateStatus = "当前已经是最新版本（${packageInfo.versionName}）。"
+                    showUpdateDialog = true
+                }
             }
         }.onFailure {
             if (showLatestMessage) {
@@ -315,6 +324,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     request.addRequestHeader("X-Device-Key", updateDeviceKey)
                 }
                 downloadId = manager.enqueue(request)
+                updatePrefs.edit().putLong("download_id", downloadId!!).putLong("download_version", info.versionCode).apply()
                 downloadProgress = 0
                 downloadProgressDetail = ""
                 downloadComplete = false
@@ -369,7 +379,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             checkAppUpdate(false)
         }
     }
-    LaunchedEffect(downloadId) {
+    LaunchedEffect(downloadId, updateInfo) {
         val id = downloadId ?: return@LaunchedEffect
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         while (true) {
@@ -379,32 +389,49 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                 val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                 val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                downloadProgressDetail = if (total > 0L) "${formatUpdateBytes(done)} / ${formatUpdateBytes(total)}" else "已下载 ${formatUpdateBytes(done)}（总大小暂不可知）"
+                downloadProgressDetail = if (total > 0L) "${formatUpdateBytes(done)} / ${formatUpdateBytes(total)}"
+                    else "已下载 ${formatUpdateBytes(done)}（总大小暂不可知）"
                 if (total > 0L) downloadProgress = ((done * 100L) / total).toInt().coerceIn(0, 100)
                 if (status == DownloadManager.STATUS_SUCCESSFUL) {
                     downloadProgress = 100
                     val info = updateInfo
-                    val verificationError = if (info == null) "未获取到更新版本信息" else withContext(Dispatchers.IO) {
-                        runCatching {
-                            val uri = manager.getUriForDownloadedFile(id) ?: return@runCatching "系统未返回下载文件"
-                            verifyDownloadedUpdate(context, uri, info.apkSha256, info.versionCode, info.versionName)
-                        }.getOrElse { "校验过程异常：${it.javaClass.simpleName}" }
-                    }
-                    if (verificationError == null) {
-                        downloadComplete = true
-                        updateStatus = "下载完成，SHA256、包名、版本号和签名校验均通过。"
+                    if (info == null) {
+                        updateStatus = "安装包已下载，正在读取更新信息…"
                     } else {
-                        manager.remove(id)
-                        downloadId = null
-                        downloadComplete = false
-                        updateStatus = "校验失败：$verificationError。已删除安装包，请检查后台发布文件。"
+                        val verificationError = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val uri = manager.getUriForDownloadedFile(id) ?: return@runCatching "系统未返回下载文件"
+                                verifyDownloadedUpdate(context, uri, info.apkSha256, info.versionCode, info.versionName)
+                            }.getOrElse { "校验过程异常：${it.javaClass.simpleName}" }
+                        }
+                        if (verificationError == null) {
+                            downloadComplete = true
+                            updateStatus = "下载完成，SHA256、包名、版本号和签名校验均通过。"
+                            finished = true
+                        } else {
+                            manager.remove(id)
+                            updatePrefs.edit().remove("download_id").remove("download_version").apply()
+                            downloadId = null
+                            downloadComplete = false
+                            updateStatus = "校验失败：$verificationError。已删除安装包，请重新下载。"
+                            finished = true
+                        }
                     }
-                    finished = true
                 } else if (status == DownloadManager.STATUS_FAILED) {
-                    updateStatus = "下载失败，请检查网络后重新下载。"
+                    val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                    updateStatus = "下载失败（$reason），请检查网络后重新下载。"
+                    updatePrefs.edit().remove("download_id").remove("download_version").apply()
                     downloadId = null
                     finished = true
+                } else if (status == DownloadManager.STATUS_PAUSED) {
+                    updateStatus = "系统下载暂时暂停，请检查网络或存储空间。"
                 }
+            } else {
+                updateStatus = "系统下载任务不存在，请重新下载。"
+                updatePrefs.edit().remove("download_id").remove("download_version").apply()
+                downloadId = null
+                downloadComplete = false
+                finished = true
             }
             cursor?.close()
             if (finished) break
@@ -579,7 +606,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         )
     }
     if (showUpdateDialog) {
-        Dialog(onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false }) {
+        Dialog(
+            onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = !forceUpdateRequired,
+                dismissOnClickOutside = !forceUpdateRequired
+            )
+        ) {
             Surface(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
                 shape = RoundedCornerShape(28.dp),
@@ -631,17 +664,21 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     if (updateStatus.isNotBlank()) {
                         Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     }
+                    val downloadUnavailable = forceUpdateRequired && updateInfo?.downloadEnabled == false
+                    val hasFallbackUrl = !updateInfo?.releaseUrl.isNullOrBlank()
                     val actionLabel = when {
                         downloadComplete -> "安装更新"
                         updateDownloadStarting -> "正在准备下载…"
                         downloadId != null -> "正在下载…"
                         updateChecking -> "正在检查…"
-                        updateAvailable && updateInfo?.downloadEnabled == false -> "更新暂不可用"
-                        updateAvailable -> "立即下载"
+                        downloadUnavailable && hasFallbackUrl -> "前往下载页"
+                        downloadUnavailable -> "重新检查下载配置"
+                        updateAvailable -> if (updateStatus.contains("失败") || updateStatus.contains("校验")) "重新下载" else "立即下载"
                         else -> "知道了"
                     }
                     val actionEnabled = !updateDownloadStarting && downloadId == null && !updateChecking &&
-                        !(updateAvailable && updateInfo?.downloadEnabled == false)
+                        (downloadComplete || (updateAvailable && updateInfo?.downloadEnabled == true) ||
+                            (forceUpdateRequired && downloadUnavailable))
                     Box(
                         modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(17.dp))
                             .background(
@@ -651,7 +688,15 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             .clickable(enabled = actionEnabled) {
                                 when {
                                     downloadComplete -> installDownloadedApk()
-                                    updateAvailable -> startApkDownload()
+                                    forceUpdateRequired && downloadUnavailable && hasFallbackUrl -> {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo!!.releaseUrl))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        }.onFailure { updateStatus = it.message ?: "无法打开下载页，请重试。" }
+                                    }
+                                    forceUpdateRequired && downloadUnavailable -> updateScope.launch { checkAppUpdate(true) }
+                                    updateAvailable && updateInfo?.downloadEnabled == true -> startApkDownload()
+                                    forceUpdateRequired -> updateScope.launch { checkAppUpdate(true) }
                                     else -> showUpdateDialog = false
                                 }
                             },
@@ -663,7 +708,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     if (!forceUpdateRequired && (updateInfo != null || updateChecking)) {
                         TextButton(onClick = { showUpdateDialog = false }) { Text("稍后再说", color = ModernMuted) }
                     } else if (forceUpdateRequired) {
-                        Text("强制更新期间无法关闭此窗口", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (downloadUnavailable) "当前版本必须更新。后台暂未开放安装包下载，请通过下载页或重新检查获取更新。"
+                            else "当前版本必须更新，完成安装前无法关闭此窗口。",
+                            color = ModernMuted, style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -3327,14 +3377,25 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                         val downloaded = OfflineDownloads.formatBytes(entry.bytesDownloaded)
                         val total = OfflineDownloads.formatBytes(entry.contentLength)
                         val isHls = entry.url.contains(".m3u8", ignoreCase = true)
-                        Text(if (entry.contentLength > 0L) downloaded + " / " + total +
-                            (if (percentKnown || completed) " · " + percent.toInt() + "%" else "")
-                            else if (isHls) "已缓存 " + downloaded + " · M3U8 分片累计（总大小未知）"
+                        val segmentProgressKnown = isHls && entry.hlsSegmentsTotal > 0
+                        val segmentFraction = if (segmentProgressKnown)
+                            (entry.hlsSegmentsCompleted.toFloat() / entry.hlsSegmentsTotal.toFloat()).coerceIn(0f, 1f) else 0f
+                        Text(
+                            if (isHls && entry.hlsSegmentsTotal > 0)
+                                "分片完成 ${entry.hlsSegmentsCompleted}/${entry.hlsSegmentsTotal} · 已缓存 $downloaded" +
+                                    (if (segmentProgressKnown) " · ${(segmentFraction * 100f).toInt()}%" else "")
+                            else if (isHls) "已缓存 $downloaded · 正在解析 M3U8 分片列表"
+                            else if (entry.contentLength > 0L) downloaded + " / " + total +
+                                (if (percentKnown || completed) " · " + percent.toInt() + "%" else "")
                             else "已下载 " + downloaded + " · 总大小未知",
-                            color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                            color = ModernMuted, style = MaterialTheme.typography.labelSmall
+                        )
                         if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING) {
-                            if (percentKnown) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
-                            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            when {
+                                segmentProgressKnown -> LinearProgressIndicator(progress = { segmentFraction }, modifier = Modifier.fillMaxWidth())
+                                percentKnown -> LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                                else -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
                             Text(if (entry.speedBytesPerSecond > 0L)
                                 "实时速度 " + OfflineDownloads.formatBytes(entry.speedBytesPerSecond) + "/s"
                                 else "正在连接或等待下一个 M3U8 分片…",

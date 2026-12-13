@@ -303,9 +303,14 @@ class Api extends Controller
         if ($nickname === '') return json(array('code'=>0,'msg'=>'昵称不能为空。'));
         if (function_exists('mb_strlen')) $length = mb_strlen($nickname, 'UTF-8'); else $length = strlen($nickname);
         if ($length > 24 || preg_match('/[<>\x00-\x1F]/u', $nickname)) return json(array('code'=>0,'msg'=>'昵称不能超过24个字符或包含非法字符。'));
-        $updated = Db::name('user')->where('user_id', intval($check['info']['user_id']))->update(array('user_nick_name'=>$nickname));
+        $userId = intval($check['info']['user_id']);
+        $updated = Db::name('user')->where('user_id', $userId)->update(array('user_nick_name'=>$nickname));
         if ($updated === false) return json(array('code'=>0,'msg'=>'昵称保存失败，请稍后重试。'));
-        return json(array('code'=>1,'msg'=>'昵称修改成功。','data'=>array('nickname'=>$nickname)));
+        $saved = Db::name('user')->where('user_id', $userId)->field('user_nick_name')->find();
+        $savedNickname = is_array($saved) && isset($saved['user_nick_name'])
+            ? (string)$saved['user_nick_name'] : '';
+        if ($savedNickname !== $nickname) return json(array('code'=>0,'msg'=>'昵称写入后校验失败，请稍后重试。'));
+        return json(array('code'=>1,'msg'=>'昵称修改成功。','data'=>array('nickname'=>$savedNickname)));
     }
 
     public function changePassword()
@@ -349,6 +354,10 @@ class Api extends Controller
             return json(array('code' => 1401, 'msg' => '请先登录网站会员账号。'));
         }
         $info = $check['info'];
+        // Re-read profile fields for every member response to avoid stale user snapshots.
+        $freshProfile = Db::name('user')->where('user_id', intval($info['user_id']))
+            ->field('user_name,user_nick_name,user_email')->find();
+        if (is_array($freshProfile)) $info = array_merge($info, $freshProfile);
         $groupIds = array_map('intval', explode(',', (string)(isset($info['group_id']) ? $info['group_id'] : '1')));
         $groupId = empty($groupIds) ? 1 : max($groupIds);
         $endTime = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
