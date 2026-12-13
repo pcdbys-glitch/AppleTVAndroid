@@ -132,9 +132,9 @@ tbody tr:hover td{background:#fafcff!important}
 <div class="field"><label>同 IP 每 10 分钟最多检查次数</label><input type="number" name="check_ip_10m" min="1" max="30" value="{$update_policy.check_ip_10m|default=3}"></div>
 <div class="field"><label>同 IP 每分钟最多申请授权次数</label><input type="number" name="grant_ip_1m" min="1" max="30" value="{$update_policy.grant_ip_1m|default=5}"></div>
 <div class="field"><label>同设备每 10 分钟最多申请授权次数</label><input type="number" name="grant_device_10m" min="1" max="20" value="{$update_policy.grant_device_10m|default=3}"></div>
-<div class="field"><label>单 IP 每日流量上限（MB）</label><input type="number" name="ip_daily_mb" min="10" max="10240" value="{:intval($update_policy.ip_daily_bytes/1048576)}"></div>
-<div class="field"><label>单设备每日流量上限（MB）</label><input type="number" name="device_daily_mb" min="10" max="20480" value="{:intval($update_policy.device_daily_bytes/1048576)}"></div>
-<div class="field"><label>全站每日流量上限（GB）</label><input type="number" name="global_daily_gb" min="1" max="2048" value="{:intval($update_policy.global_daily_bytes/1073741824)}"></div>
+<div class="field"><label>单 IP 每日流量上限（MB）</label><input type="number" name="ip_daily_mb" min="10" max="10240" value="{$update_policy.ip_daily_mb|default=500}"></div>
+<div class="field"><label>单设备每日流量上限（MB）</label><input type="number" name="device_daily_mb" min="10" max="20480" value="{$update_policy.device_daily_mb|default=1024}"></div>
+<div class="field"><label>全站每日流量上限（GB）</label><input type="number" name="global_daily_gb" min="1" max="2048" value="{$update_policy.global_daily_gb|default=20}"></div>
 <div class="field"><label>单 IP 最大并发下载</label><input type="number" name="max_ip_concurrent" min="1" max="10" value="{$update_policy.max_ip_concurrent|default=2}"></div>
 <div class="field"><label>全站最大并发下载</label><input type="number" name="max_global_concurrent" min="1" max="100" value="{$update_policy.max_global_concurrent|default=20}"></div>
 <div class="field"><label>下载令牌有效期（秒）</label><input type="number" name="token_ttl" min="60" max="900" value="{$update_policy.token_ttl|default=300}"></div>
@@ -145,7 +145,7 @@ tbody tr:hover td{background:#fafcff!important}
 <div class="panel">
 <h3>今日更新流量</h3>
 <div class="versions">
-<div class="version"><span class="muted">今日已计入流量</span><b>{:round(($today_update_usage.bytes_reserved|default=0)/1073741824,3)} GB</b></div>
+<div class="version"><span class="muted">今日已计入流量</span><b>{$today_usage_gb|default=0} GB</b></div>
 <div class="version"><span class="muted">每日全站上限</span><b>{:round($update_policy.global_daily_bytes/1073741824,2)} GB</b></div>
 </div>
 <p class="muted">流量按服务器实际传输字节统计；客户端中断时未发送部分会退还预留额度。</p>
