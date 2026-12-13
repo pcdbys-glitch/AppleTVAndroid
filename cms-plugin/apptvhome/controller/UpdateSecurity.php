@@ -12,7 +12,7 @@ class UpdateSecurity
             'enabled'=>1, 'check_ip_10m'=>10, 'grant_ip_1m'=>5, 'grant_device_10m'=>3,
             'ip_daily_bytes'=>524288000, 'device_daily_bytes'=>1073741824,
             'global_daily_bytes'=>21474836480, 'max_ip_concurrent'=>2,
-            'max_global_concurrent'=>20, 'token_ttl'=>300
+            'max_global_concurrent'=>20, 'token_ttl'=>1800
         ), is_array($row) ? $row : array());
     }
 
@@ -111,7 +111,7 @@ class UpdateSecurity
 
         try { $token = bin2hex(random_bytes(32)); }
         catch (\Exception $e) { return array('code'=>0,'msg'=>'无法生成安全下载凭证，请稍后重试。'); }
-        $ttl = max(60,min(900,intval($policy['token_ttl'])));
+        $ttl = max(300,min(3600,intval($policy['token_ttl'])));
         Db::name('apptvhome_update_token')->insert(array(
             'token_hash'=>hash('sha256',$token), 'release_id'=>1, 'device_hash'=>$deviceHash,
             'ip_hash'=>$ipHash, 'expires_at'=>$now+$ttl, 'active_until'=>0,
@@ -181,13 +181,6 @@ class UpdateSecurity
                 Db::rollback();
                 self::deny(429,'下载请求次数或并发限制已达到，请重新获取下载授权。');
             }
-            $activeIp = intval(Db::name('apptvhome_update_token')->where('ip_hash',$ipHash)->where('status',1)->where('active_until','>',$now)->count());
-            $activeAll = intval(Db::name('apptvhome_update_token')->where('status',1)->where('active_until','>',$now)->count());
-            if ($activeIp >= max(1,intval($policy['max_ip_concurrent'])) || $activeAll >= max(1,intval($policy['max_global_concurrent']))) {
-                Db::rollback();
-                self::deny(429,'当前下载并发数已达到限制。');
-            }
-
             $global = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'global','scope_key'=>$globalKey))->lock(true)->find();
             $ip = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'ip','scope_key'=>$ipHash))->lock(true)->find();
             $device = Db::name('apptvhome_update_usage')->where(array('usage_day'=>$day,'scope_type'=>'device','scope_key'=>$deviceHash))->lock(true)->find();
@@ -198,6 +191,14 @@ class UpdateSecurity
                 Db::rollback();
                 self::logEvent('blocked',$ipHash,$deviceHash,0,'下载过程中达到每日流量上限');
                 self::deny(429,'今日更新下载流量已达到限制。');
+            }
+            // The locked global/IP quota rows serialize admission checks for concurrent streams.
+            $activeIp = intval(Db::name('apptvhome_update_token')->where('ip_hash',$ipHash)->where('status',1)->where('active_until','>',$now)->count());
+            $activeAll = intval(Db::name('apptvhome_update_token')->where('status',1)->where('active_until','>',$now)->count());
+            if ($activeIp >= max(1,intval($policy['max_ip_concurrent'])) ||
+                $activeAll >= max(1,intval($policy['max_global_concurrent']))) {
+                Db::rollback();
+                self::deny(429,'当前下载并发数已达到限制。');
             }
             Db::name('apptvhome_update_token')->where('id',intval($row['id']))->update(array(
                 'request_count'=>intval($lockedToken['request_count'])+1,
@@ -220,7 +221,8 @@ class UpdateSecurity
 
         while (ob_get_level() > 0) @ob_end_clean();
         @set_time_limit(0);
-        ignore_user_abort(false);
+        ignore_user_abort(true);
+        @ini_set('zlib.output_compression','Off');
         header('Content-Type: application/vnd.android.package-archive');
         header('Content-Disposition: attachment; filename="YSMao-'.preg_replace('/[^a-zA-Z0-9._-]/','',(string)$release['version_name']).'.apk"');
         header('Accept-Ranges: bytes');
@@ -238,12 +240,19 @@ class UpdateSecurity
             self::deny(500,'无法读取更新安装包。');
         }
         $sent = 0;
+        $lastHeartbeatBytes = 0;
+        $lastHeartbeatAt = time();
         while ($sent < $length && !connection_aborted()) {
             $chunk = fread($handle,min(65536,$length-$sent));
             if ($chunk === false || $chunk === '') break;
             echo $chunk;
             $sent += strlen($chunk);
             @flush();
+            if ($sent - $lastHeartbeatBytes >= 4 * 1024 * 1024 || time() - $lastHeartbeatAt >= 15) {
+                Db::name('apptvhome_update_token')->where('id',intval($row['id']))->update(array('active_until'=>time()+120,'last_seen'=>time()));
+                $lastHeartbeatBytes = $sent;
+                $lastHeartbeatAt = time();
+            }
         }
         fclose($handle);
         self::finishReservation($row['id'],$day,$globalKey,$ipHash,$deviceHash,$length,$sent);
