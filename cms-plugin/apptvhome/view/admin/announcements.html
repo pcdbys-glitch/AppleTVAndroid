@@ -110,4 +110,26 @@ a:hover{color:#1f5fb5}
 {volist name="notices" id="vo"}<tr><td>{$vo.id}</td><td>{$vo.title|htmlspecialchars}</td><td>{$vo.notice_type}</td><td>{$vo.audience}</td><td>{if condition="$vo.status eq 1"}已发布{else/}草稿{/if}</td><td>{if condition="$vo.is_top eq 1"}是{else/}否{/if}</td><td>{$vo.created_at|date="Y-m-d H:i",###}</td><td><form method="post"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{$vo.id}"><button onclick="return confirm('确定删除此公告？')">删除</button></form></td></tr>{/volist}
 {if condition="count($notices) eq 0"}<tr><td colspan="8" class="muted">暂无公告。</td></tr>{/if}
 </tbody></table></div></div>
-</div></body></html>
+</div><script>
+(function () {
+  function alignActiveAdminNav() {
+    var nav = document.querySelector('.apptv-admin-nav');
+    if (!nav) return;
+    var active = nav.querySelector('a.active');
+    if (!active) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
+      var target = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+      nav.scrollLeft = Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth));
+    } else {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', alignActiveAdminNav, { once: true });
+  } else {
+    alignActiveAdminNav();
+  }
+  window.addEventListener('pageshow', alignActiveAdminNav);
+})();
+</script>
+</body></html>
