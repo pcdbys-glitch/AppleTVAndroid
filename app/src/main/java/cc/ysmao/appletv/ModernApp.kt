@@ -73,6 +73,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val ModernBg = Color(0xFFF6F7F9)
 private val ModernCard = Color(0xFFFFFFFF)
@@ -1085,6 +1086,10 @@ private fun ModernPlayer(
     var autoNextCountdown by remember { mutableIntStateOf(0) }
     var autoNextCancelled by remember { mutableStateOf(false) }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var isMuted by remember(audioManager) { mutableStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) }
+    var lastAudibleVolume by remember(audioManager) {
+        mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
+    }
     val current = episodes[index]
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
@@ -1319,8 +1324,18 @@ private fun ModernPlayer(
                 }
                 .pointerInput(controlsLocked) {
                     var adjustSide = 0
+                    var volumeAtDragStart = 0
+                    var accumulatedVolumeDrag = 0f
+                    var maxVolumeAtDragStart = 1
                     detectVerticalDragGestures(
-                        onDragStart = { offset -> adjustSide = if (offset.x < size.width / 2f) -1 else 1 },
+                        onDragStart = { offset ->
+                            adjustSide = if (offset.x < size.width / 2f) -1 else 1
+                            if (adjustSide > 0) {
+                                volumeAtDragStart = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                maxVolumeAtDragStart = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                accumulatedVolumeDrag = 0f
+                            }
+                        },
                         onVerticalDrag = { change, dragAmount ->
                             if (!controlsLocked) {
                                 if (adjustSide < 0) {
@@ -1332,11 +1347,16 @@ private fun ModernPlayer(
                                         gestureHint = "亮度 " + (attrs.screenBrightness * 100).toInt() + "%"
                                     }
                                 } else {
-                                    val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                                    val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                    val nextVolume = (currentVolume - (dragAmount / size.height * maxVolume).toInt()).coerceIn(0, maxVolume)
+                                    // Accumulate the whole gesture. Rounding each tiny pointer event independently
+                                    // caused most deltas to become zero, making the displayed volume appear stuck.
+                                    accumulatedVolumeDrag += dragAmount
+                                    val pixelsPerStep = (size.height.toFloat() * 0.65f / maxVolumeAtDragStart).coerceAtLeast(1f)
+                                    val volumeSteps = (accumulatedVolumeDrag / pixelsPerStep).roundToInt()
+                                    val nextVolume = (volumeAtDragStart - volumeSteps).coerceIn(0, maxVolumeAtDragStart)
                                     audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
-                                    gestureHint = "音量 " + ((nextVolume * 100) / maxVolume) + "%"
+                                    isMuted = nextVolume == 0
+                                    if (nextVolume > 0) lastAudibleVolume = nextVolume
+                                    gestureHint = "音量 " + ((nextVolume * 100) / maxVolumeAtDragStart) + "%"
                                 }
                                 change.consume()
                             }
@@ -1606,6 +1626,47 @@ private fun ModernPlayer(
                                     tint = Color.White
                                 )
                             }
+                            IconButton(
+                                onClick = {
+                                    val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                    if (isMuted || currentVolume == 0) {
+                                        val restoreVolume = lastAudibleVolume.coerceAtLeast(1)
+                                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, restoreVolume, 0)
+                                        lastAudibleVolume = restoreVolume
+                                        isMuted = false
+                                    } else {
+                                        lastAudibleVolume = currentVolume.coerceAtLeast(1)
+                                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                                        isMuted = true
+                                    }
+                                    controlsVisible = true
+                                },
+                                modifier = Modifier.size(if (embedded) 34.dp else 38.dp)
+                            ) {
+                                Icon(
+                                    if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                                    contentDescription = if (isMuted) "取消静音" else "静音",
+                                    tint = Color.White
+                                )
+                            }
+                            if (!embedded && episodes.size > 1) {
+                                IconButton(
+                                    onClick = { if (index > 0) { index -= 1; controlsVisible = true } },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(Icons.Default.SkipPrevious, contentDescription = "上一集",
+                                        tint = if (index > 0) Color.White else Color(0xFF777777))
+                                }
+                                IconButton(
+                                    onClick = { if (index < episodes.lastIndex) { index += 1; controlsVisible = true } },
+                                    enabled = index < episodes.lastIndex,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(Icons.Default.SkipNext, contentDescription = "下一集",
+                                        tint = if (index < episodes.lastIndex) Color.White else Color(0xFF777777))
+                                }
+                            }
                             if (!embedded) {
                             Box {
                                 TextButton(onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
@@ -1750,25 +1811,7 @@ private fun ModernPlayer(
                                 }
                             }
                             }
-                            if (embedded) {
-                                // Keep both orientation actions clearly visible on the compact player.
-                                TextButton(onClick = { onSetOrientation(false) },
-                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
-                                    modifier = Modifier.heightIn(min = 36.dp)) {
-                                    Icon(Icons.Default.StayCurrentPortrait, contentDescription = "竖屏",
-                                        tint = Color.White, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("竖屏", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                                }
-                                TextButton(onClick = { onSetOrientation(true) },
-                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
-                                    modifier = Modifier.heightIn(min = 36.dp)) {
-                                    Icon(Icons.Default.StayCurrentLandscape, contentDescription = "横屏",
-                                        tint = Color.White, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("横屏", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                                }
-                            } else {
+                            if (!embedded) {
                                 IconButton(onClick = onToggleOrientation, modifier = Modifier.size(38.dp)) {
                                     Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
                                 }
