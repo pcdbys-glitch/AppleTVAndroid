@@ -187,6 +187,7 @@ class Api extends Controller
                     'preroll_enabled' => isset($cfg['preroll_enabled']) ? intval($cfg['preroll_enabled']) : 0,
                     'preroll_media_type' => isset($cfg['preroll_media_type']) ? (string)$cfg['preroll_media_type'] : 'video',
                     'preroll_media_url' => isset($cfg['preroll_media_url']) ? (string)$cfg['preroll_media_url'] : '',
+                    'preroll_click_url' => isset($cfg['preroll_click_url']) ? (string)$cfg['preroll_click_url'] : '',
                     'preroll_duration' => isset($cfg['preroll_duration']) ? max(1,min(300,intval($cfg['preroll_duration']))) : 15,
                     'preroll_skip_enabled' => isset($cfg['preroll_skip_enabled']) ? intval($cfg['preroll_skip_enabled']) : 1,
                     'preroll_skip_after' => isset($cfg['preroll_skip_after']) ? max(0,min(120,intval($cfg['preroll_skip_after']))) : 5,
