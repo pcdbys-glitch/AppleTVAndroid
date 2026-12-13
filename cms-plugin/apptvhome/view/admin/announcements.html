@@ -139,10 +139,14 @@ a:hover{color:#1f5fb5}
 </script>
 <script>
 (function(){
+ var type=document.querySelector('select[name="notice_type"]');
+ var card=document.getElementById('card-code-field');
+ function syncCard(){if(card&&type){card.style.display=type.value==='card'?'block':'none';}}
+ if(type){type.addEventListener('change',syncCard);syncCard();}
  var mode=document.getElementById('notice-expiry-mode');
  var end=document.getElementById('notice-end-at');
- function sync(){if(!mode||!end)return;end.disabled=mode.value==='permanent';end.style.opacity=end.disabled?'.55':'1';}
- if(mode){mode.addEventListener('change',sync);sync();}
+ function syncExpiry(){if(!mode||!end)return;end.disabled=mode.value==='permanent';end.style.opacity=end.disabled?'.55':'1';}
+ if(mode){mode.addEventListener('change',syncExpiry);syncExpiry();}
 })();
 </script>
 </body></html>
