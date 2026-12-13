@@ -1,6 +1,7 @@
 package cc.ysmao.appletv
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,6 +30,46 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+
+@Composable
+fun VipCrownAvatar(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val gold = Color(0xFFB77B1C)
+        val brightGold = Color(0xFFE0B04F)
+        drawCircle(
+            color = Color(0xFFD69B35),
+            radius = w * 0.47f,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.055f)
+        )
+        val crown = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.17f, h * 0.32f)
+            lineTo(w * 0.36f, h * 0.49f)
+            lineTo(w * 0.50f, h * 0.19f)
+            lineTo(w * 0.65f, h * 0.49f)
+            lineTo(w * 0.83f, h * 0.32f)
+            lineTo(w * 0.75f, h * 0.72f)
+            lineTo(w * 0.25f, h * 0.72f)
+            close()
+        }
+        drawPath(crown, color = brightGold)
+        drawRoundRect(
+            color = gold,
+            topLeft = androidx.compose.ui.geometry.Offset(w * 0.25f, h * 0.68f),
+            size = androidx.compose.ui.geometry.Size(w * 0.50f, h * 0.13f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f)
+        )
+        listOf(
+            androidx.compose.ui.geometry.Offset(w * 0.17f, h * 0.30f),
+            androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.17f),
+            androidx.compose.ui.geometry.Offset(w * 0.83f, h * 0.30f)
+        ).forEach {
+            drawCircle(color = Color(0xFFFFD979), radius = w * 0.065f, center = it)
+        }
+    }
+}
 
 private val SettingsBg = Color(0xFFF6F7F9)
 private val SettingsAccent = Color(0xFF2878D0)
@@ -137,8 +178,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     contentAlignment = Alignment.Center
                 ) {
                     if (vipAppearance) {
-                        Icon(Icons.Default.Star, contentDescription = "VIP专属头像",
-                            tint = Color(0xFFB77B1C), modifier = Modifier.size(30.dp))
+                        VipCrownAvatar(Modifier.size(40.dp))
                     } else {
                         Text(
                             displayName.take(1).ifBlank { "用" },
