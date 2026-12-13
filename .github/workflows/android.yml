@@ -38,7 +38,7 @@ jobs:
             printf '%s\n' "$CHANGED_FILES"
             APP_CHANGED=false
             PLUGIN_CHANGED=false
-            if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(app/|build.gradle.kts$|settings.gradle.kts$|gradle.properties$|gradle/|gradlew$)'; then
+            if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(app/|build.gradle.kts$|settings.gradle.kts$|gradle.properties$|gradle/|gradlew$|\.github/workflows/android\.yml$)'; then
               APP_CHANGED=true
             fi
             if printf '%s\n' "$CHANGED_FILES" | grep -q '^cms-plugin/'; then
@@ -56,6 +56,26 @@ jobs:
       - name: Explain skipped build
         if: steps.changes.outputs.any_changed != 'true'
         run: echo "No Android app or AppleCMS plugin source changed; packaging is skipped."
+
+      - name: Download the user-provided original app icon
+        if: steps.changes.outputs.app_changed == 'true'
+        shell: bash
+        run: |
+          mkdir -p app/src/main/res/drawable-nodpi
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
+            'https://i.imgs.ovh/2026/12/14/db2dc69872a31925ca4fedb9951c749a.png' \
+            --output app/src/main/res/drawable-nodpi/ysmao_logo.png
+          file app/src/main/res/drawable-nodpi/ysmao_logo.png
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/res/drawable-nodpi/ysmao_logo.png")
+          data = p.read_bytes()
+          if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+              raise SystemExit("Provided icon URL did not return a valid PNG; refusing to build with a substitute icon.")
+          if len(data) < 128:
+              raise SystemExit("Provided icon PNG is unexpectedly small; refusing to build.")
+          print(f"Original icon downloaded and PNG signature verified ({len(data)} bytes).")
+          PY
 
       - name: Set up PHP for AppleCMS plugin validation
         if: steps.changes.outputs.plugin_changed == 'true'
