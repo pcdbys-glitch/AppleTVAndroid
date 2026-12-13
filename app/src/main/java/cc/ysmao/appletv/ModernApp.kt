@@ -290,6 +290,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 if (showLatestMessage) {
                     updateStatus = "当前已经是最新版本（${packageInfo.versionName}）。"
                     showUpdateDialog = true
+                } else {
+                    showUpdateDialog = false
                 }
             }
         }.onFailure {
