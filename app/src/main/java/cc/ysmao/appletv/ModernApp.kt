@@ -226,6 +226,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var downloadProgress by remember { mutableIntStateOf(0) }
     var downloadComplete by remember { mutableStateOf(false) }
     var forceUpdateRequired by remember { mutableStateOf(false) }
+    var updateDownloadStarting by remember { mutableStateOf(false) }
     val updateDeviceKey = remember(context) { appUpdateDeviceKey(context) }
     val permissionScope = rememberCoroutineScope()
     val updateScope = rememberCoroutineScope()
@@ -262,6 +263,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
 
     fun startApkDownload() {
         val info = updateInfo ?: return
+        if (updateDownloadStarting || downloadId != null) return
+        updateDownloadStarting = true
+        updateStatus = "正在申请安全下载授权…"
         updateScope.launch {
             runCatching {
                 val downloadUrl: String
@@ -296,6 +300,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 downloadComplete = false
                 updateStatus = "正在下载…"
             }.onFailure { updateStatus = it.message ?: "无法开始下载。" }
+            updateDownloadStarting = false
         }
     }
 
@@ -574,7 +579,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             confirmButton = {
                 when {
                     downloadComplete -> TextButton(onClick = { installDownloadedApk() }) { Text("安装更新", color = ModernAccent) }
-                    updateAvailable && updateInfo != null && downloadId == null && updateInfo!!.downloadEnabled -> TextButton(onClick = { startApkDownload() }) { Text("下载更新", color = ModernAccent) }
+                    updateAvailable && updateInfo != null && downloadId == null && updateInfo!!.downloadEnabled -> TextButton(onClick = { startApkDownload() }, enabled = !updateDownloadStarting) { Text(if (updateDownloadStarting) "正在准备下载…" else "下载更新", color = ModernAccent) }
                     updateAvailable && updateInfo != null && downloadId == null && !updateInfo!!.downloadEnabled -> TextButton(onClick = {}, enabled = false) { Text("更新暂不可用", color = ModernMuted) }
                     updateChecking -> TextButton(onClick = {}, enabled = false) { Text("检查中…") }
                     else -> TextButton(onClick = { showUpdateDialog = false }) { Text("知道了", color = ModernAccent) }
