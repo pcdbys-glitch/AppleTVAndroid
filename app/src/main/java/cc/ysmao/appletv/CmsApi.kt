@@ -127,9 +127,19 @@ data class AppUpdateData(
     @SerializedName("release_notes") val releaseNotes: String = "",
     @SerializedName("published_at") val publishedAt: String = "",
     @SerializedName("release_url") val releaseUrl: String = "",
-    @SerializedName("force_update") val forceUpdate: Boolean = false
+    @SerializedName("force_update") val forceUpdate: Boolean = false,
+    @SerializedName("min_version_code") val minVersionCode: Long = 0L,
+    @SerializedName("download_mode") val downloadMode: String = "legacy"
 )
 data class AppUpdateResponse(val code: Int = 0, val msg: String? = null, val data: AppUpdateData? = null)
+data class UpdateGrantData(
+    @SerializedName("download_path") val downloadPath: String = "",
+    val token: String = "",
+    @SerializedName("expires_at") val expiresAt: Long = 0L,
+    @SerializedName("file_size") val fileSize: Long = 0L,
+    @SerializedName("version_name") val versionName: String = ""
+)
+data class UpdateGrantResponse(val code: Int = 0, val msg: String? = null, val data: UpdateGrantData? = null)
 
 data class HomePluginConfig(
     @SerializedName("category_limit") val categoryLimit: Int = 12,
@@ -148,7 +158,14 @@ data class HomePluginResponse(
 
 interface CmsApi {
     @GET("index.php/addons/apptvhome/api/appUpdate")
-    suspend fun appUpdate(): AppUpdateResponse
+    suspend fun appUpdate(@Query("device_key") deviceKey: String): AppUpdateResponse
+
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/requestUpdateDownload")
+    suspend fun requestUpdateDownload(
+        @Field("device_key") deviceKey: String,
+        @Field("version_code") versionCode: Long
+    ): UpdateGrantResponse
 
     @GET("index.php/addons/apptvhome/api/index")
     suspend fun homePlugin(): HomePluginResponse
