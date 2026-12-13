@@ -307,13 +307,36 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         if (elapsed < minDuration) delay(minDuration - elapsed)
         splashVisible = false
     }
-    BackHandler(episodes.isNotEmpty() || movie != null || category != null || tab == 2 || (tab == 4 && profilePage != "main")) {
+    var lastHomeBackAt by remember { mutableLongStateOf(0L) }
+    BackHandler {
         when {
-            episodes.isNotEmpty() -> { episodes = emptyList(); playbackSources = emptyList(); playbackSourceIndex = 0 }
-            movie != null -> movie = null
+            episodes.isNotEmpty() -> {
+                episodes = emptyList()
+                playbackSources = emptyList()
+                playbackSourceIndex = 0
+                offlinePlayback = false
+                playbackPermission = null
+            }
+            movie != null -> {
+                movie = null
+                playbackPermission = null
+            }
             category != null -> category = null
             tab == 4 && profilePage != "main" -> profilePage = "main"
-            tab == 2 -> tab = 0
+            tab != 0 -> {
+                tab = 0
+                category = null
+                profilePage = "main"
+            }
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastHomeBackAt <= 2_000L) {
+                    (context as? android.app.Activity)?.finish()
+                } else {
+                    lastHomeBackAt = now
+                    android.widget.Toast.makeText(context, "再按一次退出应用", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {
