@@ -969,8 +969,22 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     val state by vm.state.collectAsState()
     var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
-    LaunchedEffect(Unit) {
-        runCatching { CmsClient.api.announcements() }.onSuccess { if (it.code == 1) notices = it.data }
+    val homeScope = rememberCoroutineScope()
+    fun refreshHomeNotices() {
+        homeScope.launch {
+            runCatching { CmsClient.api.announcements() }
+                .onSuccess { response -> notices = if (response.code == 1) response.data else emptyList() }
+                .onFailure { notices = emptyList() }
+        }
+    }
+    LaunchedEffect(Unit) { refreshHomeNotices() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshHomeNotices()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
@@ -978,7 +992,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     val topCategories = categories.filter { it.typePid == 0 }.ifEmpty { categories }
     PullToRefreshBox(
         isRefreshing = state.loading,
-        onRefresh = { vm.loadHome(forceRefresh = true) },
+        onRefresh = { refreshHomeNotices(); vm.loadHome(forceRefresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
