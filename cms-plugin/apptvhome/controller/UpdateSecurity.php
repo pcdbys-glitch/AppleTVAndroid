@@ -114,13 +114,13 @@ class UpdateSecurity
         $ttl = max(60,min(900,intval($policy['token_ttl'])));
         Db::name('apptvhome_update_token')->insert(array(
             'token_hash'=>hash('sha256',$token), 'release_id'=>1, 'device_hash'=>$deviceHash,
-            'ip_hash'=>$ipHash, 'expires_at'=>$now+$ttl, 'active_until'=>$now+120,
+            'ip_hash'=>$ipHash, 'expires_at'=>$now+$ttl, 'active_until'=>0,
             'request_count'=>0, 'bytes_reserved'=>0, 'active_requests'=>0,
             'status'=>1, 'created_at'=>$now, 'last_seen'=>$now
         ));
         self::logEvent('grant',$ipHash,$deviceHash,0,'已签发短时下载凭证');
         return array('code'=>1,'msg'=>'ok','data'=>array(
-            'download_url'=>request()->domain().'/index.php/addons/apptvhome/api/downloadApk',
+            'download_path'=>'index.php/addons/apptvhome/api/downloadApk',
             'token'=>$token,'expires_at'=>$now+$ttl,'file_size'=>$size,
             'version_name'=>(string)$release['version_name']
         ));
@@ -183,7 +183,7 @@ class UpdateSecurity
             }
             $activeIp = intval(Db::name('apptvhome_update_token')->where('ip_hash',$ipHash)->where('status',1)->where('active_until','>',$now)->count());
             $activeAll = intval(Db::name('apptvhome_update_token')->where('status',1)->where('active_until','>',$now)->count());
-            if ($activeIp > max(1,intval($policy['max_ip_concurrent'])) || $activeAll > max(1,intval($policy['max_global_concurrent']))) {
+            if ($activeIp >= max(1,intval($policy['max_ip_concurrent'])) || $activeAll >= max(1,intval($policy['max_global_concurrent']))) {
                 Db::rollback();
                 self::deny(429,'当前下载并发数已达到限制。');
             }
