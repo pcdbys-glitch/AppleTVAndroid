@@ -160,8 +160,41 @@ class Admin extends Controller
 
     private function appUpdateStorageDirectory()
     {
-        $base = defined('ROOT_PATH') ? dirname(rtrim(ROOT_PATH, '/\\\\')) : dirname(ADDON_PATH);
-        return $base . DIRECTORY_SEPARATOR . 'apptvhome_private_updates';
+        // Prefer the CMS runtime directory when it is writable and outside the web root.
+        // Fall back to the system temporary directory; never place APK files in public upload paths.
+        $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        $bases = array();
+        if (defined('RUNTIME_PATH')) $bases[] = rtrim(RUNTIME_PATH, '/\\\\');
+        if (defined('ROOT_PATH')) $bases[] = dirname(rtrim(ROOT_PATH, '/\\\\'));
+        if (function_exists('sys_get_temp_dir')) $bases[] = sys_get_temp_dir();
+
+        $siteKey = substr(hash('sha256', defined('ROOT_PATH') ? ROOT_PATH : ADDON_PATH), 0, 16);
+        $directoryName = 'apptvhome_private_updates_' . $siteKey;
+
+        foreach ($bases as $base) {
+            if (!is_string($base) || $base === '' || !is_dir($base) || !is_writable($base)) continue;
+            $realBase = realpath($base);
+            if (!$realBase || is_link($base)) continue;
+
+            // Reject any candidate located inside DOCUMENT_ROOT (including nested upload folders).
+            if ($documentRoot) {
+                $root = rtrim($documentRoot, DIRECTORY_SEPARATOR);
+                if ($realBase === $root || strpos($realBase, $root . DIRECTORY_SEPARATOR) === 0) continue;
+            }
+
+            $directory = $realBase . DIRECTORY_SEPARATOR . $directoryName;
+            if (is_link($directory)) continue;
+            if (!is_dir($directory) && !@mkdir($directory, 0700, false)) continue;
+            $realDirectory = realpath($directory);
+            if (!$realDirectory || !is_dir($realDirectory) || !is_writable($realDirectory) || is_link($directory)) continue;
+            if ($documentRoot) {
+                $root = rtrim($documentRoot, DIRECTORY_SEPARATOR);
+                if ($realDirectory === $root || strpos($realDirectory, $root . DIRECTORY_SEPARATOR) === 0) continue;
+            }
+            @chmod($realDirectory, 0700);
+            return $realDirectory;
+        }
+        return false;
     }
 
     private function publishManagedAppUpdate()
@@ -193,7 +226,7 @@ class Admin extends Controller
         }
         $zip->close();
         $directory = $this->appUpdateStorageDirectory();
-        if (!is_dir($directory) && !@mkdir($directory,0750,true)) return '无法创建私有更新目录，请检查网站上级目录权限。';
+        if (!$directory) return '无法创建私有更新目录：CMS 运行目录和系统临时目录均不可写，或位于网站公开目录内。请检查 PHP-FPM 对 runtime/tmp 目录的写入权限。';
         $realDirectory = realpath($directory);
         $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
         if (!$realDirectory || is_link($directory) || ($documentRoot && strpos($realDirectory, $documentRoot) === 0)) return '更新文件目录未能确认位于网站公开目录之外，已拒绝上传。';
