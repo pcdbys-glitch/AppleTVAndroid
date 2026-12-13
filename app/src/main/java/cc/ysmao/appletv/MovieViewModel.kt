@@ -207,6 +207,8 @@ class MovieViewModel : ViewModel() {
                             }
                             response.list
                         }
+                    } catch (e: TimeoutCancellationException) {
+                        throw IllegalStateException("分类刷新超时，已保留上次缓存", e)
                     } finally {
                         categorySemaphore.release()
                     }
