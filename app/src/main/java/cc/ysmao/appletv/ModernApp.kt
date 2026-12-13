@@ -200,7 +200,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }.onFailure { updateStatus = it.message ?: "启动安装程序失败。" }
     }
     suspend fun checkFeaturePermission(feature: String): Boolean? {
-        // Server-side CMS authorization is authoritative: guests and denied accounts fail closed;
+        // Server-side CMS authorization is authoritative: guests and denied accounts fail closed.
+        // The playback UI must never infer permission from a local default.
         // transport failures remain UNKNOWN and trigger the retry UI.
         val response = runCatching { CmsClient.api.checkPermission(feature) }.getOrNull() ?: return null
         if (response.code == 1401) return false
