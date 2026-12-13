@@ -104,7 +104,7 @@ class Api extends Controller
         } catch (\Exception $e) {
             \think\Log::record('apptvhome api player scan: '.$e->getMessage(), 'error');
         }
-        $cacheKey = 'apptvhome_v2_' . md5(json_encode(array($level, $slideLimit, $categoryLimit, isset($cfg['category_ids']) ? $cfg['category_ids'] : '', $playerRemarks)));
+        $cacheKey = 'apptvhome_v3_' . md5(json_encode(array($level, $slideLimit, $categoryLimit, isset($cfg['category_ids']) ? $cfg['category_ids'] : '', $playerRemarks, $cfg)));
 
         if ($cacheSeconds > 0) {
             $cached = Cache::get($cacheKey);
@@ -177,6 +177,28 @@ class Api extends Controller
                     'cache_seconds' => $cacheSeconds,
                     'splash_image' => isset($cfg['splash_image']) ? (string)$cfg['splash_image'] : '',
                     'splash_duration' => isset($cfg['splash_duration']) ? max(1000, min(10000, intval($cfg['splash_duration']))) : 2200,
+                    'splash_ad_enabled' => isset($cfg['splash_ad_enabled']) ? intval($cfg['splash_ad_enabled']) : 0,
+                    'splash_media_type' => isset($cfg['splash_media_type']) ? (string)$cfg['splash_media_type'] : 'image',
+                    'splash_video' => isset($cfg['splash_video']) ? (string)$cfg['splash_video'] : '',
+                    'splash_skip_enabled' => isset($cfg['splash_skip_enabled']) ? intval($cfg['splash_skip_enabled']) : 1,
+                    'splash_skip_after' => isset($cfg['splash_skip_after']) ? max(0,min(30,intval($cfg['splash_skip_after']))) : 5,
+                    'splash_click_url' => isset($cfg['splash_click_url']) ? (string)$cfg['splash_click_url'] : '',
+                    'splash_vip_free' => isset($cfg['splash_vip_free']) ? intval($cfg['splash_vip_free']) : 0,
+                    'preroll_enabled' => isset($cfg['preroll_enabled']) ? intval($cfg['preroll_enabled']) : 0,
+                    'preroll_media_type' => isset($cfg['preroll_media_type']) ? (string)$cfg['preroll_media_type'] : 'video',
+                    'preroll_media_url' => isset($cfg['preroll_media_url']) ? (string)$cfg['preroll_media_url'] : '',
+                    'preroll_duration' => isset($cfg['preroll_duration']) ? max(1,min(300,intval($cfg['preroll_duration']))) : 15,
+                    'preroll_skip_enabled' => isset($cfg['preroll_skip_enabled']) ? intval($cfg['preroll_skip_enabled']) : 1,
+                    'preroll_skip_after' => isset($cfg['preroll_skip_after']) ? max(0,min(120,intval($cfg['preroll_skip_after']))) : 5,
+                    'preroll_vip_free' => isset($cfg['preroll_vip_free']) ? intval($cfg['preroll_vip_free']) : 0,
+                    'preroll_each_episode' => isset($cfg['preroll_each_episode']) ? intval($cfg['preroll_each_episode']) : 0,
+                    'pause_ad_enabled' => isset($cfg['pause_ad_enabled']) ? intval($cfg['pause_ad_enabled']) : 0,
+                    'pause_ad_media_type' => isset($cfg['pause_ad_media_type']) ? (string)$cfg['pause_ad_media_type'] : 'image',
+                    'pause_ad_media_url' => isset($cfg['pause_ad_media_url']) ? (string)$cfg['pause_ad_media_url'] : '',
+                    'pause_ad_delay' => isset($cfg['pause_ad_delay']) ? max(0,min(600,intval($cfg['pause_ad_delay']))) : 5,
+                    'pause_ad_link' => isset($cfg['pause_ad_link']) ? (string)$cfg['pause_ad_link'] : '',
+                    'pause_ad_vip_free' => isset($cfg['pause_ad_vip_free']) ? intval($cfg['pause_ad_vip_free']) : 0,
+                    'pause_ad_frequency' => isset($cfg['pause_ad_frequency']) ? max(0,min(60,intval($cfg['pause_ad_frequency']))) : 1,
                 ),
                 'categories' => array_values($roots),
                 'all_categories' => array_values($visibleCategories),
