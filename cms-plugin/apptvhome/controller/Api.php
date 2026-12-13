@@ -100,6 +100,8 @@ class Api extends Controller
         $now = time();
         Db::startTrans();
         try {
+            // Serialize concurrent logins for the same account before pruning older sessions.
+            Db::name('user')->where('user_id',$userId)->lock(true)->find();
             Db::name('apptvhome_session')->insert(array(
                 'user_id'=>$userId,'token_hash'=>hash('sha256',$token),
                 'device_name'=>substr(trim((string)$this->request->post('device_name','')),0,120),
