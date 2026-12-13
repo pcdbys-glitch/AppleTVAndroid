@@ -63,12 +63,7 @@ object OfflineDownloads {
             val database = StandaloneDatabaseProvider(app)
             val mediaCache = SimpleCache(File(app.filesDir, "offline_media"), NoOpCacheEvictor(), database)
             cache = mediaCache
-            val upstream = DefaultHttpDataSource.Factory()
-                .setUserAgent("Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
-                .setDefaultRequestProperties(mapOf("Referer" to "https://ysmao.cc/", "Accept" to "*/*"))
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(20000)
-                .setReadTimeoutMs(30000)
+            val upstream = upstreamDataSourceFactory()
             val cacheFactory = CacheDataSource.Factory().setCache(mediaCache).setUpstreamDataSourceFactory(upstream)
             val downloadManager = DownloadManager(app, database, mediaCache, cacheFactory, Executors.newFixedThreadPool(3))
             downloadManager.maxParallelDownloads = 3
@@ -95,11 +90,19 @@ object OfflineDownloads {
         }
     }
 
+    private fun upstreamDataSourceFactory(): DefaultHttpDataSource.Factory =
+        DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+            .setDefaultRequestProperties(mapOf("Referer" to "https://ysmao.cc/", "Accept" to "*/*"))
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20000)
+            .setReadTimeoutMs(30000)
+
     fun mediaSourceFactory(context: Context, offlineOnly: Boolean = false): DefaultMediaSourceFactory {
         initialize(context)
         val factory = CacheDataSource.Factory().setCache(checkNotNull(cache))
         if (!offlineOnly) {
-            factory.setUpstreamDataSourceFactory(DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true))
+            factory.setUpstreamDataSourceFactory(upstreamDataSourceFactory())
         }
         return DefaultMediaSourceFactory(factory)
     }
