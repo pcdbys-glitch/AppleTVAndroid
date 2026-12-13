@@ -355,6 +355,7 @@ class Api extends Controller
         }
         $info = $check['info'];
         // Re-read profile fields for every member response to avoid stale user snapshots.
+        // This makes the nickname returned after a fresh login match the CMS user table.
         $freshProfile = Db::name('user')->where('user_id', intval($info['user_id']))
             ->field('user_name,user_nick_name,user_email')->find();
         if (is_array($freshProfile)) $info = array_merge($info, $freshProfile);

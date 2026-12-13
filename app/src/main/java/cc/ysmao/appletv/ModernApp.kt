@@ -236,6 +236,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
     var permissionCheckFailed by remember { mutableStateOf(false) }
+    // Persist a mandatory update lock so force-update prompts survive process death/relaunch.
     val updatePrefs = remember(context) { context.getSharedPreferences("app_update_state", Context.MODE_PRIVATE) }
     val cachedForceUpdate = remember(context) {
         val prefs = updatePrefs
