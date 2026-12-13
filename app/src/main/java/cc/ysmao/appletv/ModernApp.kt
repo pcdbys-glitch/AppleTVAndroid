@@ -400,11 +400,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     if (permissionMessage.isNotBlank()) {
         AlertDialog(
-            onDismissRequest = { permissionMessage = ""; episodes = emptyList(); playbackPermission = true },
+            onDismissRequest = { permissionMessage = ""; episodes = emptyList(); playbackPermission = null },
             title = { Text("会员权限提示", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
             text = { Text(permissionMessage, color = Color(0xFF303846)) },
             confirmButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); movie = null; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
-            dismissButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); playbackPermission = true }) { Text("稍后", color = ModernMuted) } },
+            dismissButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); playbackPermission = null }) { Text("稍后", color = ModernMuted) } },
             containerColor = Color.White
         )
     }
@@ -2876,7 +2876,7 @@ private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(
-    movie: Movie, vm: MovieViewModel, permissionGranted: Boolean? = true, onBack: () -> Unit,
+    movie: Movie, vm: MovieViewModel, permissionGranted: Boolean? = null, onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit,
     onLogin: () -> Unit
 ) {
@@ -3184,7 +3184,7 @@ private fun ModernDetail(
 private fun ModernPlaybackPage(
     episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit, offlineOnly: Boolean = false,
-    permissionGranted: Boolean? = true,
+    permissionGranted: Boolean? = null,
     permissionCheckFailed: Boolean = false,
     onRetryPermission: () -> Unit = {},
     sourceOptions: List<PlaySource> = emptyList(),
