@@ -77,6 +77,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -111,9 +112,11 @@ private fun posterUrl(raw: String?): String? {
 }
 
 private suspend fun checkFeaturePermission(feature: String): Boolean? {
-    // Server-side CMS authorization is authoritative: guests and denied accounts fail closed.
-    // Transport failures remain UNKNOWN and trigger the retry UI.
-    val response = runCatching { CmsClient.api.checkPermission(feature) }.getOrNull() ?: return null
+    // Server-side CMS authorization is authoritative. Bound the whole request so
+    // the player can never remain in the checking state indefinitely.
+    val response = runCatching {
+        withTimeoutOrNull(15_000L) { CmsClient.api.checkPermission(feature) }
+    }.getOrNull() ?: return null
     if (response.code == 1401) return false
     if (response.code != 1 || response.data == null) return false
     return response.data.allowed
@@ -217,6 +220,23 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             playbackPermission = allowed
             permissionCheckFailed = allowed == null
             if (allowed == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
+        }
+    }
+    // The standalone player can also be opened from history/profile without a
+    // movie detail screen. Authorize that route independently instead of
+    // depending on the detail-page effect (which may never run).
+    LaunchedEffect(episodes.firstOrNull()?.url, offlinePlayback) {
+        if (episodes.isNotEmpty()) {
+            permissionCheckFailed = false
+            if (offlinePlayback) {
+                playbackPermission = true
+            } else {
+                playbackPermission = null
+                val allowed = checkFeaturePermission("play")
+                playbackPermission = allowed
+                permissionCheckFailed = allowed == null
+                if (allowed == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
+            }
         }
     }
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
@@ -1495,7 +1515,7 @@ private fun ModernPlayer(
             }
         }
 
-        if (controlsLocked) {
+        if ((permissionGranted == true || offlineOnly) && controlsLocked) {
             // Keep the unlock action right-aligned; only fullscreen applies cutout insets.
             IconButton(
                 onClick = { controlsLocked = false; controlsVisible = true },
@@ -1509,7 +1529,7 @@ private fun ModernPlayer(
                 Icon(Icons.Default.Lock, contentDescription = "已锁定，点击解锁", tint = Color.White)
             }
         }
-        if (gestureHint.isNotBlank()) {
+        if ((permissionGranted == true || offlineOnly) && gestureHint.isNotBlank()) {
             Text(gestureHint,
                 Modifier.align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.displayCutout)
@@ -1547,7 +1567,7 @@ private fun ModernPlayer(
                 }
             }
         }
-        if (controlsVisible && !controlsLocked) {
+        if ((permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked) {
             // Keep the overlay on the exact video bounds. Fullscreen edge controls avoid the cutout;
             // the center transport controls must remain centered on the actual video surface.
             Box(Modifier.fillMaxSize().background(
