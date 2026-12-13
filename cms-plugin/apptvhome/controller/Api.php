@@ -22,7 +22,7 @@ class Api extends Controller
      * This avoids the legacy model('User') / model('Group') loader path in
      * plugin requests while retaining AppleCMS' native user_check signature.
      */
-    private function currentUser()
+    private function currentUser($allowNoSession = false)
     {
         $userId = intval(cookie('user_id'));
         $userName = htmlspecialchars(urldecode(trim((string)cookie('user_name'))));
@@ -46,17 +46,23 @@ class Api extends Controller
             return array('code'=>1003,'msg'=>'登录状态校验失败，请重新登录。');
         }
 
-        // Track real authenticated app activity separately from the historical login/bind time.
-        // The APP sends this stable device key on its CMS API requests.
         Schema::ensure();
-        $deviceKey = trim((string)request()->header('X-Device-Key'));
-        if ($deviceKey !== '' && strlen($deviceKey) <= 128) {
-            $boundDevice = Db::name('apptvhome_device')->where(array(
-                'user_id'=>$userId, 'device_key'=>$deviceKey, 'status'=>1
+
+        if (!$allowNoSession) {
+            $sessionToken = trim((string)request()->header('X-App-Session'));
+            if ($sessionToken === '') {
+                $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+                return array('code'=>1409,'msg'=>'登录会话已失效，请重新登录。');
+            }
+            $session = Db::name('apptvhome_session')->where(array(
+                'user_id'=>$userId,'token_hash'=>hash('sha256',$sessionToken),'status'=>1
             ))->find();
-            if ($boundDevice && intval(isset($boundDevice['last_active']) ? $boundDevice['last_active'] : 0) < time() - 60) {
-                Db::name('apptvhome_device')->where('id',intval($boundDevice['id']))
-                    ->update(array('last_active'=>time()));
+            if (!$session) {
+                $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+                return array('code'=>1409,'msg'=>'账号已在其他设备登录，当前登录状态已失效。');
+            }
+            if (intval($session['last_seen']) < time()-60) {
+                Db::name('apptvhome_session')->where('id',intval($session['id']))->update(array('last_seen'=>time()));
             }
         }
 
@@ -72,6 +78,57 @@ class Api extends Controller
         $info['group'] = isset($groupMap[$firstGroupId]) ? $groupMap[$firstGroupId] : array('group_id'=>$firstGroupId,'group_name'=>'普通用户');
         $GLOBALS['user'] = $info;
         return array('code'=>1,'msg'=>'ok','info'=>$info);
+    }
+
+    /** Start a server-controlled login session after native CMS cookie login. */
+    public function sessionStart()
+    {
+        Schema::ensure();
+        $check = $this->currentUser(true);
+        if (!is_array($check) || intval($check['code']) !== 1) {
+            return json(array('code'=>1401,'msg'=>'登录验证失败，请重新登录。'));
+        }
+        $userId = intval($check['info']['user_id']);
+        $cfg = get_addon_config('apptvhome');
+        $limit = is_array($cfg) && isset($cfg['max_concurrent_sessions'])
+            ? max(0,min(100,intval($cfg['max_concurrent_sessions']))) : 2;
+        try {
+            $token = bin2hex(random_bytes(32));
+        } catch (\Exception $e) {
+            return json(array('code'=>0,'msg'=>'无法创建登录会话，请稍后重试。'));
+        }
+        $now = time();
+        Db::startTrans();
+        try {
+            Db::name('apptvhome_session')->insert(array(
+                'user_id'=>$userId,'token_hash'=>hash('sha256',$token),
+                'device_name'=>substr(trim((string)$this->request->post('device_name','')),0,120),
+                'created_at'=>$now,'last_seen'=>$now,'status'=>1
+            ));
+            if ($limit > 0) {
+                $active = Db::name('apptvhome_session')->where(array('user_id'=>$userId,'status'=>1))
+                    ->order('created_at desc,id desc')->select();
+                $active = is_array($active) ? $active : array();
+                foreach ($active as $index=>$row) {
+                    if ($index >= $limit) {
+                        Db::name('apptvhome_session')->where('id',intval($row['id']))->update(array('status'=>0));
+                    }
+                }
+            }
+            Db::commit();
+        } catch (\Exception $e) {
+            Db::rollback();
+            \think\Log::record('apptvhome session start: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'登录会话创建失败，请重试。'));
+        }
+        return json(array('code'=>1,'msg'=>'登录成功','data'=>array('token'=>$token,'max_sessions'=>$limit)));
+    }
+
+    public function sessionLogout()
+    {
+        $token = trim((string)request()->header('X-App-Session'));
+        if ($token !== '') Db::name('apptvhome_session')->where('token_hash',hash('sha256',$token))->update(array('status'=>0));
+        return json(array('code'=>1,'msg'=>'已退出登录。'));
     }
 
     public function index()
@@ -411,7 +468,6 @@ class Api extends Controller
                 'group_id' => $groupId,
                 'group_name' => (string)$groupName,
                 'member_type' => (string)$memberType,
-                'device_limit' => $meta && isset($meta['device_limit']) ? intval($meta['device_limit']) : 0,
                 'expires_at' => $endTime,
             ),
         ));
@@ -541,7 +597,7 @@ class Api extends Controller
             'registration_gift_days'=>isset($cfg['registration_gift_days']) ? intval($cfg['registration_gift_days']) : 3,
             'registration_gift_type'=>isset($cfg['registration_gift_type']) ? (string)$cfg['registration_gift_type'] : 'experience',
             'max_accounts_per_device'=>isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1,
-            'default_member_device_limit'=>isset($cfg['default_member_device_limit']) ? intval($cfg['default_member_device_limit']) : 2,
+            'max_concurrent_sessions'=>isset($cfg['max_concurrent_sessions']) ? max(0,intval($cfg['max_concurrent_sessions'])) : 2,
             'allow_nonmember_play'=>isset($cfg['allow_nonmember_play']) ? intval($cfg['allow_nonmember_play']) : 1,
             'allow_nonmember_download'=>isset($cfg['allow_nonmember_download']) ? intval($cfg['allow_nonmember_download']) : 0,
             'allow_nonmember_cast'=>isset($cfg['allow_nonmember_cast']) ? intval($cfg['allow_nonmember_cast']) : 1,
