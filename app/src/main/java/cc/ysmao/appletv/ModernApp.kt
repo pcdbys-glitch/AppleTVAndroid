@@ -707,7 +707,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             scrollState = settingsScrollState,
                             onBack = { profilePage = "main" },
                             onLogout = {
-                                scope.launch {
+                                permissionScope.launch {
                                     runCatching { CmsClient.api.sessionLogout() }
                                     CmsClient.clearSession(context)
                                     context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().remove("username").remove("nickname").apply()
