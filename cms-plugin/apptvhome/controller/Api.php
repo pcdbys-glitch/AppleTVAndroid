@@ -192,6 +192,20 @@ class Api extends Controller
         return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
     }
 
+    /** Update only the authenticated user's nickname; never accepts a client-supplied user id. */
+    public function updateNickname()
+    {
+        $check = $this->currentUser();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        $nickname = trim((string)$this->request->post('nickname', ''));
+        if ($nickname === '') return json(array('code'=>0,'msg'=>'昵称不能为空。'));
+        if (function_exists('mb_strlen')) $length = mb_strlen($nickname, 'UTF-8'); else $length = strlen($nickname);
+        if ($length > 24 || preg_match('/[<>\x00-\x1F]/u', $nickname)) return json(array('code'=>0,'msg'=>'昵称不能超过24个字符或包含非法字符。'));
+        $updated = Db::name('user')->where('user_id', intval($check['info']['user_id']))->update(array('user_nick_name'=>$nickname));
+        if ($updated === false) return json(array('code'=>0,'msg'=>'昵称保存失败，请稍后重试。'));
+        return json(array('code'=>1,'msg'=>'昵称修改成功。','data'=>array('nickname'=>$nickname)));
+    }
+
     public function changePassword()
     {
         $cfg = get_addon_config('apptvhome');
