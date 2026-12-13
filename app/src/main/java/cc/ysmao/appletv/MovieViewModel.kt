@@ -8,6 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.CancellationException
@@ -228,6 +229,7 @@ class MovieViewModel : ViewModel() {
     }
 
     private var lastSearchKeyword: String = ""
+    private var searchJob: Job? = null
 
     fun clearSearchResults() {
         _state.value = _state.value.copy(searchMovies = emptyList(), error = null)
@@ -238,10 +240,25 @@ class MovieViewModel : ViewModel() {
         if (normalized.isBlank()) return
         if (normalized.equals(lastSearchKeyword, true) && _state.value.searchMovies.isNotEmpty()) return
         lastSearchKeyword = normalized
-        request {
-            val response = requestWithRetry { CmsClient.api.search(keyword = normalized) }
-            if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
-            response.list
+        searchJob?.cancel()
+        _state.value = _state.value.copy(loading = true, searchMovies = emptyList(), error = null)
+        searchJob = viewModelScope.launch {
+            try {
+                val response = requestWithRetry { CmsClient.api.search(keyword = normalized) }
+                if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
+                _state.value = _state.value.copy(
+                    loading = false,
+                    searchMovies = response.list.distinctBy { it.vodId },
+                    error = null
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _state.value = _state.value.copy(
+                    loading = false,
+                    searchMovies = emptyList(),
+                    error = e.message ?: "网络请求失败"
+                )
+            }
         }
     }
 
