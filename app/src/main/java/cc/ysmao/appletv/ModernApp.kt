@@ -400,7 +400,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         "announcements" -> ModernAnnouncementsPage(onBack = { profilePage = "main" })
                         "settings" -> ModernProfileSettings(
                             onBack = { profilePage = "main" },
-                            onCheckUpdates = { updateScope.launch { checkAppUpdate(true) } },
                             onLogout = {
                                 CmsClient.clearSession(context)
                                 context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().remove("username").remove("nickname").apply()
@@ -2086,6 +2085,14 @@ private fun ModernPlayer(
     )
 }
 
+private fun formatWatchClock(milliseconds: Long): String {
+    val seconds = (milliseconds / 1000L).coerceAtLeast(0L)
+    val hours = seconds / 3600L
+    val minutes = (seconds % 3600L) / 60L
+    val remain = seconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, remain) else "%02d:%02d".format(minutes, remain)
+}
+
 private data class WatchHistoryEntry(
     val title: String, val poster: String, val episode: String, val url: String,
     val timestamp: Long, val movieId: Int = 0
@@ -2212,111 +2219,98 @@ private fun ModernProfile(
     var showMemberCenter by remember { mutableStateOf(false) }
     if (user.isNotBlank()) {
     val recentWatch = remember(historyRefresh) { readWatchHistory(context).firstOrNull() }
-    val recentProgress = remember(recentWatch, historyRefresh) { recentWatch?.let { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE).getLong("progress_" + it.url, 0L) } ?: 0L }
-    Column(Modifier.fillMaxSize().background(Color(0xFFF5F7FA)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(17.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("个人中心", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                Text("管理账号，继续你的观影旅程", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-            }
-            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "账号设置", tint = Color(0xFF52647A), modifier = Modifier.size(25.dp)) }
-        }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).clickable(onClick = onSettings).padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(62.dp).clip(RoundedCornerShape(50)).background(Color(0xFFEAF1FA)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Person, null, tint = Color(0xFF52749D), modifier = Modifier.size(34.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (user.isNotBlank()) (prefs.getString("nickname", "").takeUnless { it.isNullOrBlank() } ?: user) else "欢迎来到影视猫",
-                    color = Color(0xFF1D2735), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(if (user.isNotBlank()) "账号：" + user else "登录后同步会员权益与观影记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(if (user.isNotBlank()) Color(0xFF35A879) else Color(0xFF9AA5B3)))
-                    Text(if (user.isNotBlank()) "已登录" else "未登录", color = if (user.isNotBlank()) Color(0xFF278A64) else ModernMuted, style = MaterialTheme.typography.labelSmall)
+    val recentProgress = remember(recentWatch, historyRefresh) {
+        recentWatch?.let { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE).getLong("progress_" + it.url, 0L) } ?: 0L
+    }
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFFF6F7F9))
+            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
+            Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE7F0FA)), contentAlignment = Alignment.Center) {
+                    Text(prefs.getString("nickname", "").orEmpty().ifBlank { user }.take(1),
+                        color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                 }
-            }
-            Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
-        }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly) {
-            ProfileStat(historyCount.toString(), "观看历史", onHistory, Modifier.weight(1f))
-            ProfileStat(favoriteCount.toString(), "我的收藏", {}, Modifier.weight(1f))
-            ProfileStat(downloads.size.toString(), "离线下载", onDownloads, Modifier.weight(1f))
-        }
-        if (user.isNotBlank()) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF172B43), Color(0xFF304966))))
-                .clickable { showMemberCenter = true }.padding(19.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Star, null, tint = Color(0xFFE7C77F), modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("会员中心", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text(when { memberLoading -> "同步中"; memberVip -> "权益生效中"; memberType == "expired" -> "会员已过期"; else -> "尚未开通" },
-                        color = Color(0xFFE7D6AD), style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
+                        color = Color(0xFF1D2735), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("账号 $user · 点击管理账号", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Text(when {
-                    memberLoading -> "正在获取会员信息…"
-                    memberVip -> (if (memberType == "experience") "体验会员" else "VIP 会员") + " · " + memberGroup
-                    memberType == "expired" -> "会员已到期，兑换卡密可重新开通"
-                    else -> "开通会员，解锁更多观影权益"
-                }, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (memberVip && memberExpires > 0L) "有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
-                        else "查看会员权益与卡密兑换", color = Color(0xFFCBD6E2), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Text("进入会员中心  ›", color = Color(0xFFE7C77F), fontWeight = FontWeight.SemiBold)
-                }
+                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
             }
-        } else {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFEAF1FA)).clickable(onClick = onSettings).padding(16.dp),
+            HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 16.dp))
+            Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp))
+                .background(if (memberVip) Color(0xFFFFF8EC) else Color(0xFFF3F6FA))
+                .clickable { showMemberCenter = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Star, null, tint = Color(0xFF52749D)); Spacer(Modifier.width(10.dp))
-                Text("登录后查看会员状态与专属权益", color = Color(0xFF34465C), modifier = Modifier.weight(1f))
-                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF71839A))
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Star, null, tint = if (memberVip) Color(0xFFB8860B) else ModernAccent)
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(when {
+                        memberLoading -> "同步中"
+                        memberVip && memberType == "experience" -> "体验会员"
+                        memberVip -> "VIP 会员"
+                        memberType == "expired" -> "会员已过期"
+                        else -> "普通用户"
+                    }, color = if (memberVip) Color(0xFFB8860B) else ModernAccent, fontWeight = FontWeight.Bold)
+                    Text(when {
+                        memberLoading -> "正在获取最新会员信息"
+                        memberVip && memberExpires > 0L -> memberGroup + " · 有效期至 " +
+                            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
+                        memberVip -> memberGroup.ifBlank { "会员权益已生效" }
+                        memberType == "expired" -> "会员已过期，可兑换卡密续期"
+                        else -> "兑换卡密即可开通会员"
+                    }, color = ModernMuted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Text(if (memberVip) "续期 / 兑换" else "兑换会员",
+                    color = if (memberVip) Color(0xFFB8860B) else ModernAccent, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium)
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(17.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("我的服务", color = Color(0xFF202B39), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ProfileService(Icons.Default.History, "观看历史", onHistory)
-                ProfileService(Icons.Default.FavoriteBorder, "我的收藏", {})
-                ProfileService(Icons.Default.Download, "离线下载", onDownloads)
-                ProfileService(Icons.Default.CardGiftcard, "卡密兑换") { if (user.isNotBlank()) showMemberCenter = true else onSettings() }
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            ProfileService(Icons.Default.History, "历史 $historyCount", onHistory)
+            ProfileService(Icons.Default.FavoriteBorder, "收藏 $favoriteCount") { }
+            ProfileService(Icons.Default.Download, "下载 ${downloads.size}", onDownloads)
+            ProfileService(Icons.Default.Campaign, "公告 $noticeCount", onAnnouncements)
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(17.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("最近观看", color = Color(0xFF202B39), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = onHistory, contentPadding = PaddingValues(0.dp)) { Text("全部记录  ›", color = Color(0xFF6684A8)) }
+                Text("继续观看", color = Color(0xFF202B39), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (historyCount > 0) TextButton(onClick = onHistory, contentPadding = PaddingValues(0.dp)) { Text("全部", color = ModernAccent) }
             }
             if (recentWatch == null) {
-                Box(Modifier.fillMaxWidth().height(86.dp), contentAlignment = Alignment.Center) { Text("还没有观看记录，去发现喜欢的影片吧", color = ModernMuted, style = MaterialTheme.typography.bodySmall) }
+                Text("还没有观看记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
             } else {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable {
-                    onResumeHistory(recentWatch)
-                }, verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(posterUrl(recentWatch.poster), recentWatch.title, Modifier.size(76.dp, 102.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-                    Spacer(Modifier.width(13.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(recentWatch.title, color = Color(0xFF202B39), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("看到：" + recentWatch.episode, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                        LinearProgressIndicator(progress = { (recentProgress.toFloat() / 3600000f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)), color = Color(0xFF6C91BA), trackColor = Color(0xFFE9EEF4))
-                        Text("点击继续播放", color = Color(0xFF6684A8), style = MaterialTheme.typography.labelSmall)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onResumeHistory(recentWatch) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(posterUrl(recentWatch.poster), recentWatch.title,
+                        Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(recentWatch.title, color = Color(0xFF202B39), fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(recentWatch.episode.ifBlank { "继续播放" }, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(if (recentProgress > 0L) "看到 " + formatWatchClock(recentProgress) else "点击继续播放",
+                            color = ModernAccent, style = MaterialTheme.typography.labelMedium)
                     }
-                    Icon(Icons.Default.PlayCircle, null, tint = Color(0xFF6684A8), modifier = Modifier.size(28.dp))
+                    Icon(Icons.Default.PlayCircle, null, tint = ModernAccent)
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 7.dp)) {
-            Text("其他功能", color = Color(0xFF202B39), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 2.dp, top = 10.dp, bottom = 7.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)
+            .padding(horizontal = 16.dp, vertical = 7.dp)) {
+            Text("其他功能", color = Color(0xFF202B39), fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
             ProfileSettingRow(Icons.Default.Campaign, "公告中心", if (noticeCount > 0) "有 $noticeCount 条可查看公告" else "查看站点公告", onAnnouncements)
             Divider(color = Color(0xFFF0F2F5))
-            ProfileSettingRow(Icons.Default.Security, "账号与安全", "个人资料、密码与登录管理", onSettings)
+            ProfileSettingRow(Icons.Default.Security, "账号与安全", "个人资料、邮箱与密码管理", onSettings)
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Info, "关于影视猫", "版本信息与应用说明", onSettings)
         }
@@ -2840,179 +2834,6 @@ private fun ModernAnnouncementsPage(onBack: () -> Unit) {
         confirmButton = { TextButton(onClick = { selected = null }) { Text("我知道了", color = ModernAccent) } },
         containerColor = Color.White
     )
-}
-
-@Composable
-private fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit, onCheckUpdates: () -> Unit) {
-    val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
-    val username = prefs.getString("username", "").orEmpty()
-    var nickname by remember { mutableStateOf(prefs.getString("nickname", "").orEmpty()) }
-    var currentEmail by remember { mutableStateOf("") }
-    var newEmail by remember { mutableStateOf("") }
-    var emailVerifyCode by remember { mutableStateOf("") }
-    var emailCooldown by remember { mutableIntStateOf(0) }
-    var sendingEmailCode by remember { mutableStateOf(false) }
-    var oldPassword by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var passwordVerifyMode by remember { mutableStateOf("old") }
-    var passwordEmailCode by remember { mutableStateOf("") }
-    var passwordCodeCooldown by remember { mutableIntStateOf(0) }
-    var sendingPasswordCode by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        runCatching { CmsClient.api.memberInfo() }.onSuccess { if (it.code == 1) currentEmail = it.data?.userEmail.orEmpty() }
-        runCatching { CmsClient.api.appConfig() }.onSuccess {
-            if (it.code == 1) passwordVerifyMode = it.data?.passwordChangeVerifyMode ?: "old"
-        }
-    }
-    LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
-    LaunchedEffect(passwordCodeCooldown) { if (passwordCodeCooldown > 0) { delay(1000); passwordCodeCooldown-- } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
-            Text("个人信息设置", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ModernCard).padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(nickname.ifBlank { username }, color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                Text("账号：$username", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        OutlinedButton(onClick = onCheckUpdates, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Update, null); Spacer(Modifier.width(8.dp)); Text("检查应用更新")
-        }
-        OutlinedTextField(nickname, { nickname = it }, Modifier.fillMaxWidth(), label = { Text("会员昵称（可选）") }, singleLine = true)
-        Text("邮箱绑定", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-        Text(if (currentEmail.isBlank()) "当前尚未绑定邮箱" else "当前邮箱：${currentEmail.take(1)}****${currentEmail.substringAfter("@", "")}",
-            color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(newEmail, { newEmail = it }, Modifier.fillMaxWidth(), label = { Text("新邮箱地址") }, singleLine = true)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(emailVerifyCode, { emailVerifyCode = it }, Modifier.weight(1f), label = { Text("邮箱验证码") }, singleLine = true)
-            OutlinedButton(onClick = {
-                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches()) message = "请输入正确的新邮箱"
-                else {
-                    sendingEmailCode = true
-                    scope.launch {
-                        runCatching { CmsClient.api.sendBindEmailCode("email", newEmail.trim()) }.onSuccess { response ->
-                            val body = response.body()
-                            message = body?.msg ?: "验证码发送失败"
-                            if (response.isSuccessful && body?.code == 1) {
-                                val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
-                                emailCooldown = wait.coerceIn(30, 600)
-                            }
-                        }.onFailure { message = it.message ?: "验证码发送失败" }
-                        sendingEmailCode = false
-                    }
-                }
-            }, enabled = !sendingEmailCode && emailCooldown == 0 && !loading) {
-                Text(when { sendingEmailCode -> "发送中"; emailCooldown > 0 -> "${emailCooldown}s"; else -> "获取验证码" })
-            }
-        }
-        Button(onClick = {
-            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches() || emailVerifyCode.isBlank()) message = "请填写正确的新邮箱和验证码"
-            else {
-                loading = true
-                scope.launch {
-                    runCatching { CmsClient.api.bindEmail("email", newEmail.trim(), emailVerifyCode.trim()) }.onSuccess { response ->
-                        val body = response.body()
-                        if (response.isSuccessful && body?.code == 1) {
-                            currentEmail = newEmail.trim()
-                            newEmail = ""; emailVerifyCode = ""
-                            message = body.msg ?: "邮箱更换成功"
-                        } else message = body?.msg ?: "邮箱更换失败"
-                    }.onFailure { message = it.message ?: "网络请求失败" }
-                    loading = false
-                }
-            }
-        }, modifier = Modifier.fillMaxWidth(), enabled = !loading && newEmail.isNotBlank() && emailVerifyCode.isNotBlank()) { Text("验证并更换邮箱") }
-        Text("修改密码", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-        Text(if (passwordVerifyMode == "email") "验证方式由后台设置：绑定邮箱验证码" else "验证方式由后台设置：旧密码",
-            color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-        if (passwordVerifyMode == "old") {
-            OutlinedTextField(oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(), label = { Text("当前密码") },
-                singleLine = true, visualTransformation = PasswordVisualTransformation())
-        } else {
-            Text(if (currentEmail.isBlank()) "账号尚未绑定邮箱，请先完成邮箱绑定。" else "验证码将发送至：${currentEmail.take(1)}****${currentEmail.substringAfter("@", "")}",
-                color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(passwordEmailCode, { passwordEmailCode = it }, Modifier.weight(1f),
-                    label = { Text("邮箱验证码") }, singleLine = true)
-                OutlinedButton(onClick = {
-                    if (currentEmail.isBlank()) message = "请先绑定邮箱"
-                    else {
-                        sendingPasswordCode = true
-                        scope.launch {
-                            runCatching { CmsClient.api.sendPasswordCode() }.onSuccess { response ->
-                                val body = response.body()
-                                message = body?.msg ?: "验证码发送失败"
-                                if (response.isSuccessful && body?.code == 1) {
-                                    val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
-                                    passwordCodeCooldown = wait.coerceIn(30, 600)
-                                }
-                            }.onFailure { message = it.message ?: "验证码发送失败" }
-                            sendingPasswordCode = false
-                        }
-                    }
-                }, enabled = !sendingPasswordCode && passwordCodeCooldown == 0 && !loading) {
-                    Text(when { sendingPasswordCode -> "发送中"; passwordCodeCooldown > 0 -> "${passwordCodeCooldown}s"; else -> "获取验证码" })
-                }
-            }
-        }
-        OutlinedTextField(newPassword, { newPassword = it }, Modifier.fillMaxWidth(), label = { Text("新密码（至少6位）") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        OutlinedTextField(confirmPassword, { confirmPassword = it }, Modifier.fillMaxWidth(), label = { Text("确认新密码") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        Button(onClick = {
-            if (nickname.isBlank()) message = "昵称不能为空"
-            else if (newPassword.isNotBlank() && newPassword.length < 6) message = "新密码至少需要6位"
-            else if (newPassword.isNotBlank() && newPassword != confirmPassword) message = "两次新密码不一致"
-            else if (newPassword.isNotBlank() && passwordVerifyMode == "old" && oldPassword.isBlank()) message = "请输入当前密码"
-            else if (newPassword.isNotBlank() && passwordVerifyMode == "email" && passwordEmailCode.isBlank()) message = "请输入邮箱验证码"
-            else {
-                loading = true
-                scope.launch {
-                    try {
-                        if (newPassword.isNotBlank()) {
-                            val response = CmsClient.api.changePassword(
-                                passwordVerifyMode, oldPassword, passwordEmailCode, newPassword, confirmPassword
-                            )
-                            val body = response.body()
-                            if (response.isSuccessful && body?.code == 1) {
-                                message = body.msg ?: "密码修改成功"
-                                oldPassword = ""; passwordEmailCode = ""; newPassword = ""; confirmPassword = ""
-                            } else message = body?.msg ?: "密码修改失败"
-                        }
-                        val profileResponse = CmsClient.api.updateNickname(nickname.trim())
-                        val profileBody = profileResponse.body()
-                        if (profileResponse.isSuccessful && profileBody?.code == 1) {
-                            prefs.edit().putString("nickname", nickname.trim()).apply()
-                            if (newPassword.isBlank()) message = profileBody.msg ?: "昵称修改成功"
-                        } else if (newPassword.isBlank()) message = profileBody?.msg ?: "昵称保存失败"
-                    } catch (e: Exception) {
-                        message = e.message ?: "网络请求失败"
-                    }
-                    loading = false
-                }
-            }
-        }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(13.dp)) {
-            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("保存资料与密码")
-        }
-        if (message.isNotBlank()) Text(message, color = ModernAccent)
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Icon(Icons.Default.Logout, null)
-            Spacer(Modifier.width(8.dp))
-            Text("退出登录")
-        }
-    }
 }
 
 @Composable
