@@ -798,6 +798,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     durationSeconds = ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
                     skipEnabled = splashConfig.splashSkipEnabled == 1,
                     skipAfterSeconds = splashConfig.splashSkipAfter,
+                    clickUrl = splashClickUrl,
                     onFinished = { splashVisible = false }
                 )
             } else if (!splash.isNullOrBlank() && !(splashConfig?.splashVipFree == 1 && splashMemberIsVip)) {
@@ -1439,9 +1440,16 @@ private fun ModernAdPlayback(
     durationSeconds: Int,
     skipEnabled: Boolean,
     skipAfterSeconds: Int,
+    clickUrl: String = "",
     onFinished: () -> Unit
 ) {
     val context = LocalContext.current
+    fun openAdLink() {
+        if (clickUrl.isNotBlank()) runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
     val adPlayer = remember(mediaType, mediaUrl) {
         if (mediaType == "video" && mediaUrl.isNotBlank()) {
             ExoPlayer.Builder(context.applicationContext).build()
@@ -1501,13 +1509,20 @@ private fun ModernAdPlayback(
             }, modifier = Modifier.fillMaxSize())
         } else if (mediaUrl.isNotBlank()) {
             AsyncImage(model = mediaUrl, contentDescription = "广告",
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                modifier = Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) { openAdLink() },
+                contentScale = ContentScale.Fit)
         } else {
             Text("广告暂不可用", color = Color.White)
         }
         Row(Modifier.align(Alignment.TopEnd).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("广告", color = Color.White, modifier = Modifier
                 .clip(RoundedCornerShape(20.dp)).background(Color(0x88000000)).padding(horizontal = 10.dp, vertical = 6.dp))
+            if (clickUrl.isNotBlank() && adPlayer != null) {
+                TextButton(onClick = { openAdLink() },
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))) {
+                    Text("查看", color = Color.White)
+                }
+            }
             if (skipEnabled) {
                 Spacer(Modifier.width(8.dp))
                 TextButton(
@@ -1980,6 +1995,7 @@ private fun ModernPlayer(
                 durationSeconds = 300,
                 skipEnabled = true,
                 skipAfterSeconds = 0,
+                clickUrl = adConfig.pauseAdLink,
                 onFinished = {
                     pauseAdVisible = false
                     pauseAdDismissed = true
@@ -4168,6 +4184,7 @@ private fun ModernDetail(
                         durationSeconds = adConfig.prerollDuration,
                         skipEnabled = adConfig.prerollSkipEnabled == 1,
                         skipAfterSeconds = adConfig.prerollSkipAfter,
+                        clickUrl = adConfig.prerollClickUrl,
                         onFinished = { preRollComplete = true; preRollStarted = false }
                     )
                 } else if (player != null) {
