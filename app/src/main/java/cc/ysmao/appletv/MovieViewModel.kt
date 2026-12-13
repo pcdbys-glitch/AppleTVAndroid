@@ -40,6 +40,7 @@ class MovieViewModel : ViewModel() {
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
     private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
+    private var homeRefreshJob: Job? = null
     // Prevent repeated page entry / rapid refresh taps from repeatedly hitting the CMS.
     private var lastRandomRequestAt = 0L
     private val randomRequestCooldownMs = 60_000L
@@ -65,7 +66,8 @@ class MovieViewModel : ViewModel() {
     }
 
     fun loadHome(forceRefresh: Boolean = false) {
-        viewModelScope.launch {
+        if (homeRefreshJob?.isActive == true) return
+        homeRefreshJob = viewModelScope.launch {
             val cached = CmsClient.cachedHome()
             if (cached != null) {
                 _state.value = cached.copy(loading = false, error = null)
