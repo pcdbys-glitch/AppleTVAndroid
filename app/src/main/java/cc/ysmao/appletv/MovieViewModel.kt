@@ -215,9 +215,8 @@ class MovieViewModel : ViewModel() {
         }
     }
 
-    fun loadRandomDiscover(forceRefresh: Boolean = false) {
-        if (_state.value.randomLoading) return
-        if (!forceRefresh && _state.value.randomMovies.isNotEmpty()) return
+    fun loadRandomDiscover() {
+        if (_state.value.randomLoading || _state.value.randomMovies.isNotEmpty()) return
         viewModelScope.launch {
             _state.value = _state.value.copy(randomLoading = true, randomError = null)
             try {
