@@ -127,11 +127,11 @@ return array (
     'tip' => '1允许，0限制。',
   ),
   18 => array (
-    'name' => 'default_member_device_limit',
-    'title' => '会员默认设备数量',
+    'name' => 'max_concurrent_sessions',
+    'title' => '同账号同时在线数',
     'type' => 'number',
     'value' => 2,
-    'tip' => '每个会员账号默认可绑定设备数；0表示不限，单个账号可在会员管理中单独设置覆盖。',
+    'tip' => '同一账号允许同时在线的客户端数量；超过后最早登录的会话失效；0表示不限。',
   ),
   19 => array (
     'name' => 'registration_email_enabled',
