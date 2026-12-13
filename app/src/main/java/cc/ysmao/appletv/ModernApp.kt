@@ -3643,7 +3643,9 @@ private fun ModernDetail(
     onLogin: () -> Unit
 ) {
     val detail by vm.detail.collectAsState()
-    LaunchedEffect(movie.vodId, movie.vodName) { vm.loadDetail(movie.vodId, movie.vodName) }
+    LaunchedEffect(movie.vodId, movie.vodName, offlineEpisode?.url) {
+        if (offlineEpisode == null) vm.loadDetail(movie.vodId, movie.vodName)
+    }
     // A shared ViewModel can briefly expose the previous movie while the next detail request starts.
     // Never let another movie's detail payload drive this page or its player lifecycle.
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
@@ -3685,9 +3687,9 @@ private fun ModernDetail(
             onResumeHistoryHandled()
         }
     }
-    var fullScreen by remember { mutableStateOf(false) }
+    var fullScreen by remember(offlineEpisode?.url) { mutableStateOf(offlineEpisode != null) }
     var landscapeMode by remember { mutableStateOf(true) }
-    BackHandler(fullScreen) { fullScreen = false }
+    BackHandler(fullScreen && offlineEpisode == null) { fullScreen = false }
     PlayerWindowMode(fullScreen = fullScreen, landscapeMode = landscapeMode)
     val player = remember(data.vodId, offlineEpisode?.url) {
         val renderersFactory = DefaultRenderersFactory(context.applicationContext)
@@ -3926,16 +3928,23 @@ private fun ModernDetail(
                             .fillMaxWidth().aspectRatio(16f / 9f)
                             .clip(RoundedCornerShape(20.dp)).background(Color.Black),
                     episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
-                    player = player, onEpisodeSelected = { selectedEpisodeIndex = it },
-                    onBack = { if (fullScreen) fullScreen = false else onBack() },
+                    player = player, permissionGranted = if (offlineEpisode != null) true else permissionGranted,
+                    onEpisodeSelected = { selectedEpisodeIndex = it },
+                    offlineOnly = offlineEpisode != null,
+                    onBack = {
+                        if (offlineEpisode != null) onBack()
+                        else if (fullScreen) fullScreen = false else onBack()
+                    },
                     onDownload = onDownload, permissionGranted = permissionGranted,
                     embedded = !fullScreen,
                     sourceOptions = sources, selectedSourceIndex = sourceIndex,
                     onSourceSelected = { newIndex -> sourceIndex = newIndex; selectedEpisodeIndex = 0 },
                     onToggleFullscreen = { videoLandscape ->
-                        if (fullScreen) fullScreen = false else {
-                            fullScreen = true
-                            landscapeMode = videoLandscape
+                        if (offlineEpisode == null) {
+                            if (fullScreen) fullScreen = false else {
+                                fullScreen = true
+                                landscapeMode = videoLandscape
+                            }
                         }
                     },
                     onToggleOrientation = {
