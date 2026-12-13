@@ -129,7 +129,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var tab by remember { mutableStateOf(0) }
     var movie by remember { mutableStateOf<Movie?>(null) }
     var category by remember { mutableStateOf<MovieCategory?>(null) }
-    var episodes by remember { mutableStateOf<List<PlayEpisode>>(emptyList()) }
+    var offlineEpisode by remember { mutableStateOf<PlayEpisode?>(null) }
     var pendingHistoryResume by remember { mutableStateOf<WatchHistoryEntry?>(null) }
     var episodeIndex by remember { mutableIntStateOf(0) }
     var playbackSources by remember { mutableStateOf<List<PlaySource>>(emptyList()) }
@@ -312,16 +312,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var lastHomeBackAt by remember { mutableLongStateOf(0L) }
     BackHandler {
         when {
-            episodes.isNotEmpty() -> {
-                episodes = emptyList()
-                playbackSources = emptyList()
-                playbackSourceIndex = 0
-                offlinePlayback = false
-                playbackPermission = null
-            }
             movie != null -> {
+                val wasOffline = offlineEpisode != null
                 movie = null
+                offlineEpisode = null
                 playbackPermission = null
+                if (wasOffline && tab == 4) profilePage = "downloads"
             }
             category != null -> category = null
             tab == 4 && profilePage != "main" -> profilePage = "main"
@@ -343,45 +339,25 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     val routeStateHolder = rememberSaveableStateHolder()
     val routeStateKey = when {
-        episodes.isNotEmpty() -> "playback:${episodes.firstOrNull()?.url.orEmpty()}"
-        movie != null -> "detail:${movie?.vodId?.takeIf { it > 0 } ?: movie?.vodName ?: "unknown"}"
+        movie != null -> "detail:" + (if (offlineEpisode != null) "offline:" + offlineEpisode?.url else movie?.vodId?.takeIf { it > 0 }?.toString() ?: movie?.vodName ?: "unknown")
         tab == 4 -> "tab:4:$profilePage"
         else -> "tab:$tab"
     }
     Box(Modifier.fillMaxSize()) {
         routeStateHolder.SaveableStateProvider(routeStateKey) {
             when {
-        episodes.isNotEmpty() -> ModernOfflinePlaybackPage(
-            episodes = episodes,
-            initialIndex = episodeIndex,
-            sourceOptions = playbackSources,
-            initialSourceIndex = playbackSourceIndex,
-            onBack = { episodes = emptyList(); playbackSources = emptyList(); playbackSourceIndex = 0; offlinePlayback = false; playbackPermission = null },
-            onDownload = { episode ->
-                permissionScope.launch {
-                    if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
-                    else permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
-                }
-            },
-            offlineOnly = offlinePlayback,
-            permissionGranted = playbackPermission,
-            permissionCheckFailed = permissionCheckFailed,
-            onRetryPermission = {
-                permissionScope.launch {
-                    permissionCheckFailed = false
-                    playbackPermission = null
-                    val result = checkFeaturePermission("play")
-                    playbackPermission = result
-                    permissionCheckFailed = result == null
-                    if (result == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
-                }
-            }
-        )
         movie != null -> ModernDetail(
             movie = movie!!,
             vm = vm,
-            permissionGranted = playbackPermission,
-            onBack = { movie = null; playbackPermission = null },
+            permissionGranted = if (offlineEpisode != null) true else playbackPermission,
+            offlineEpisode = offlineEpisode,
+            onBack = {
+                val wasOffline = offlineEpisode != null
+                movie = null
+                offlineEpisode = null
+                playbackPermission = null
+                if (wasOffline && tab == 4) profilePage = "downloads"
+            },
             onDownload = { episode ->
                 permissionScope.launch {
                     if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
@@ -417,18 +393,19 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies) { movie = it }
-                    3 -> ModernDownloads(onBack = { tab = 4 }) { episode -> playbackSources = emptyList(); playbackSourceIndex = 0; episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
+                    3 -> ModernDownloads(onBack = { tab = 4 }) { episode ->
+                        offlineEpisode = episode
+                        movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
+                    }
                     else -> when (profilePage) {
                         "history" -> ModernHistoryPage(onBack = { profilePage = "main" }) { record ->
                             pendingHistoryResume = record
-                            episodes = emptyList()
-                            playbackSources = emptyList()
-                            playbackSourceIndex = 0
-                            offlinePlayback = false
+                            offlineEpisode = null
                             movie = Movie(vodId = record.movieId, vodName = record.title, vodPic = record.poster)
                         }
                         "downloads" -> ModernDownloads(onBack = { profilePage = "main" }) { episode ->
-                            episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true
+                            offlineEpisode = episode
+                            movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                         }
                         "announcements" -> ModernAnnouncementsPage(onBack = { profilePage = "main" })
                         "settings" -> ModernProfileSettings(
@@ -462,11 +439,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     if (permissionMessage.isNotBlank()) {
         AlertDialog(
-            onDismissRequest = { permissionMessage = ""; episodes = emptyList(); playbackPermission = null },
+            onDismissRequest = { permissionMessage = ""; playbackPermission = null },
             title = { Text("会员权限提示", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
             text = { Text(permissionMessage, color = Color(0xFF303846)) },
-            confirmButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); movie = null; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
-            dismissButton = { TextButton(onClick = { permissionMessage = ""; episodes = emptyList(); playbackPermission = null }) { Text("稍后", color = ModernMuted) } },
+            confirmButton = { TextButton(onClick = { permissionMessage = ""; offlineEpisode = null; movie = null; tab = 4; profilePage = "main" }) { Text("前往会员中心", color = ModernAccent) } },
+            dismissButton = { TextButton(onClick = { permissionMessage = ""; playbackPermission = null }) { Text("稍后", color = ModernMuted) } },
             containerColor = Color.White
         )
     }
@@ -889,7 +866,9 @@ private fun ModernDetailLegacy(movie: Movie, vm: MovieViewModel, onBack: () -> U
                          onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
                          onLogin: () -> Unit) {
     val detail by vm.detail.collectAsState()
-    LaunchedEffect(movie.vodId, movie.vodName) { vm.loadDetail(movie.vodId, movie.vodName) }
+    LaunchedEffect(movie.vodId, movie.vodName, offlineEpisode?.url) {
+        if (offlineEpisode == null) vm.loadDetail(movie.vodId, movie.vodName)
+    }
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
     val context = LocalContext.current
     val fav = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
@@ -2948,8 +2927,8 @@ private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(
-    movie: Movie, vm: MovieViewModel, permissionGranted: Boolean? = null, onBack: () -> Unit,
-    onDownload: (PlayEpisode) -> Unit,
+    movie: Movie, vm: MovieViewModel, permissionGranted: Boolean? = null, offlineEpisode: PlayEpisode? = null,
+    onBack: () -> Unit, onDownload: (PlayEpisode) -> Unit,
     resumeHistory: WatchHistoryEntry? = null,
     onResumeHistoryHandled: () -> Unit = {},
     onLogin: () -> Unit
@@ -2969,12 +2948,14 @@ private fun ModernDetail(
     var showDownloads by remember { mutableStateOf(false) }
     var downloadSelection by remember { mutableStateOf(setOf<String>()) }
     var loginPrompt by remember { mutableStateOf(false) }
-    val sources = remember(data.vodPlayFrom, data.vodPlayUrl, CmsClient.playerRemarks) {
-        parsePlaySources(data, CmsClient.playerRemarks)
+    val sources = remember(data.vodPlayFrom, data.vodPlayUrl, CmsClient.playerRemarks, offlineEpisode?.url) {
+        offlineEpisode?.let { listOf(PlaySource("离线缓存", listOf(it))) }
+            ?: parsePlaySources(data, CmsClient.playerRemarks)
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
     var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
-    LaunchedEffect(sources, resumeHistory?.url, resumeHistory?.episode, detail.loading, detail.error) {
+    LaunchedEffect(sources, resumeHistory?.url, resumeHistory?.episode, detail.loading, detail.error, offlineEpisode?.url) {
+        if (offlineEpisode != null) return@LaunchedEffect
         val target = resumeHistory ?: return@LaunchedEffect
         if (detail.loading) return@LaunchedEffect
         if (sources.isEmpty()) {
@@ -2998,11 +2979,11 @@ private fun ModernDetail(
     var landscapeMode by remember { mutableStateOf(true) }
     BackHandler(fullScreen) { fullScreen = false }
     PlayerWindowMode(fullScreen = fullScreen, landscapeMode = landscapeMode)
-    val player = remember(data.vodId) {
+    val player = remember(data.vodId, offlineEpisode?.url) {
         val renderersFactory = DefaultRenderersFactory(context.applicationContext)
             .setEnableDecoderFallback(true)
         ExoPlayer.Builder(context.applicationContext, renderersFactory)
-            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false)).build()
+            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineEpisode != null)).build()
     }
     DisposableEffect(player) { onDispose { player.release() } }
     val ordered = if (descending) eps.asReversed() else eps
@@ -3270,219 +3251,5 @@ private fun ModernDetail(
         text = { Text("登录网站会员账号后即可收藏影片。") },
         confirmButton = { TextButton(onClick = { loginPrompt = false; onLogin() }) { Text("去登录") } },
         dismissButton = { TextButton(onClick = { loginPrompt = false }) { Text("取消") } }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ModernOfflinePlaybackPage(
-    episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit,
-    onDownload: (PlayEpisode) -> Unit, offlineOnly: Boolean = false,
-    permissionGranted: Boolean? = null,
-    permissionCheckFailed: Boolean = false,
-    onRetryPermission: () -> Unit = {},
-    sourceOptions: List<PlaySource> = emptyList(),
-    initialSourceIndex: Int = 0
-) {
-    if (episodes.isEmpty()) return
-    val context = LocalContext.current
-    val activity = context as? android.app.Activity
-    val availableSources = remember(sourceOptions, episodes) {
-        sourceOptions.ifEmpty { listOf(PlaySource("当前线路", episodes)) }
-    }
-    var activeSourceIndex by remember(availableSources) { mutableIntStateOf(initialSourceIndex.coerceIn(0, availableSources.lastIndex)) }
-    val activeEpisodes = availableSources[activeSourceIndex].episodes.ifEmpty { episodes }
-    var selectedIndex by remember { mutableIntStateOf(initialIndex.coerceIn(0, activeEpisodes.lastIndex)) }
-    LaunchedEffect(activeEpisodes) { selectedIndex = selectedIndex.coerceIn(0, activeEpisodes.lastIndex) }
-    var fullScreen by remember { mutableStateOf(false) }
-    var landscapeMode by remember { mutableStateOf(false) }
-    var descending by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
-    var showDownloads by remember { mutableStateOf(false) }
-    var selectedDownloads by remember(activeEpisodes) { mutableStateOf(setOf(activeEpisodes.getOrNull(initialIndex.coerceIn(0, activeEpisodes.lastIndex))?.url.orEmpty())) }
-    val current = activeEpisodes[selectedIndex.coerceIn(0, activeEpisodes.lastIndex)]
-    val player = remember(offlineOnly) {
-        val renderersFactory = DefaultRenderersFactory(context.applicationContext)
-            .setEnableDecoderFallback(true)
-        ExoPlayer.Builder(context.applicationContext, renderersFactory)
-            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly)).build()
-    }
-    DisposableEffect(player) { onDispose { player.release() } }
-    BackHandler(fullScreen) { fullScreen = false }
-    PlayerWindowMode(fullScreen = fullScreen, landscapeMode = landscapeMode)
-    Scaffold(containerColor = Color(0xFFF5F5F3), topBar = {
-        if (!fullScreen) {
-            TopAppBar(
-                title = { Column {
-                    Text(current.movieName.ifBlank { current.name }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (offlineOnly) "离线观看" else "正在播放 · " + current.name,
-                        color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
-                } },
-                navigationIcon = { IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color(0xFF1D1D1F))
-                } },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFFF5F5F3),
-                    titleContentColor = Color(0xFF1D1D1F),
-                    navigationIconContentColor = Color(0xFF1D1D1F)
-                )
-            )
-        }
-    }) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            if (!fullScreen) {
-                LazyColumn(Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) }
-                item {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { if (selectedIndex > 0) selectedIndex-- }, enabled = selectedIndex > 0,
-                            modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) {
-                            Icon(Icons.Default.SkipPrevious, null); Spacer(Modifier.width(3.dp)); Text("上一集")
-                        }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(current.name, color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
-                            Text("正在播放", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
-                        }
-                        Button(onClick = { if (selectedIndex < activeEpisodes.lastIndex) selectedIndex++ },
-                            enabled = selectedIndex < activeEpisodes.lastIndex, modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D1D1F))) {
-                            Text("下一集"); Spacer(Modifier.width(3.dp)); Icon(Icons.Default.SkipNext, null)
-                        }
-                    }
-                }
-                item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(15.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium)
-                                Text("共 " + activeEpisodes.size + " 集", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
-                            }
-                        if (availableSources.size > 1) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                availableSources.forEachIndexed { idx, src ->
-                                    FilterChip(selected = idx == activeSourceIndex, onClick = {
-                                        activeSourceIndex = idx
-                                        selectedIndex = 0
-                                        selectedDownloads = setOf(availableSources[idx].episodes.firstOrNull()?.url.orEmpty())
-                                        descending = false
-                                        expanded = false
-                                    }, colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Color(0xFF1D1D1F), selectedLabelColor = Color.White,
-                                        containerColor = Color(0xFFF1F1EF), labelColor = Color(0xFF414141)
-                                    ), label = { Text(src.name, maxLines = 1) })
-                                }
-                            }
-                        }
-                            TextButton(onClick = { descending = !descending }) {
-                                Icon(Icons.Default.SwapVert, null, modifier = Modifier.size(17.dp))
-                                Text(if (descending) "倒序" else "正序")
-                            }
-                            if (!offlineOnly) TextButton(onClick = {
-                                selectedDownloads = setOf(current.url); showDownloads = true
-                            }) {
-                                Icon(Icons.Default.Download, null, modifier = Modifier.size(17.dp)); Text("下载")
-                            }
-                        }
-                        val ordered = if (descending) activeEpisodes.asReversed() else activeEpisodes
-                        val shown = if (expanded) ordered else ordered.take(15)
-                        shown.chunked(5).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { ep ->
-                                    val index = activeEpisodes.indexOf(ep)
-                                    val active = index == selectedIndex
-                                    Surface(
-                                        modifier = Modifier.weight(1f).height(44.dp).clickable { selectedIndex = index },
-                                        shape = RoundedCornerShape(11.dp),
-                                        color = if (active) Color(0xFF1D1D1F) else Color(0xFFF1F1EF),
-                                        border = null
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(ep.name, color = if (active) Color.White else Color(0xFF414141),
-                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    }
-                                }
-                                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                        if (activeEpisodes.size > 15) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (expanded) "收起集数" else "查看全部 " + activeEpisodes.size + " 集", color = Color(0xFF1D1D1F))
-                        }
-                    }
-                }
-
-                }
-            }
-            ModernPlayer(
-                modifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
-                    else Modifier.align(Alignment.TopCenter)
-                        .padding(top = padding.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp)
-                        .fillMaxWidth().aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(20.dp)).background(Color.Black),
-                episodes = activeEpisodes, initialIndex = selectedIndex, selectedIndex = selectedIndex, player = player,
-                onEpisodeSelected = { selectedIndex = it }, onBack = { if (fullScreen) fullScreen = false else onBack() },
-                onDownload = onDownload, offlineOnly = offlineOnly, permissionGranted = permissionGranted,
-                sourceOptions = availableSources, selectedSourceIndex = activeSourceIndex,
-                onSourceSelected = { newSource ->
-                    val episodeName = activeEpisodes.getOrNull(selectedIndex)?.name
-                    val nextEpisodes = availableSources[newSource].episodes.ifEmpty { episodes }
-                    activeSourceIndex = newSource
-                    selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
-                        ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
-                },
-                embedded = !fullScreen, onToggleFullscreen = { videoLandscape ->
-                    if (fullScreen) fullScreen = false else {
-                        fullScreen = true
-                        landscapeMode = videoLandscape
-                    }
-                },
-                onToggleOrientation = {
-                    if (!fullScreen) { fullScreen = true; landscapeMode = true }
-                    else landscapeMode = !landscapeMode
-                },
-                onSetOrientation = { landscape ->
-                    fullScreen = true
-                    landscapeMode = landscape
-                },
-                permissionCheckFailed = permissionCheckFailed, onRetryPermission = onRetryPermission
-            )
-        }
-    }
-    if (showDownloads && !offlineOnly) AlertDialog(
-        onDismissRequest = { showDownloads = false }, title = { Text("选择下载的视频") },
-        text = {
-            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = selectedDownloads.size == activeEpisodes.size, onCheckedChange = {
-                        selectedDownloads = if (it) activeEpisodes.map { ep -> ep.url }.toSet() else emptySet()
-                    })
-                    Text("全选（" + activeEpisodes.size + " 集）")
-                }
-                (if (descending) activeEpisodes.asReversed() else activeEpisodes).forEach { ep ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        selectedDownloads = if (ep.url in selectedDownloads) selectedDownloads - ep.url else selectedDownloads + ep.url
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = ep.url in selectedDownloads, onCheckedChange = {
-                            selectedDownloads = if (it) selectedDownloads + ep.url else selectedDownloads - ep.url
-                        })
-                        Text(ep.name, modifier = Modifier.weight(1f))
-                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) Text("已下载", color = Color(0xFF777777))
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(enabled = selectedDownloads.isNotEmpty(), onClick = {
-            activeEpisodes.filter { it.url in selectedDownloads }.forEach(onDownload)
-            showDownloads = false; selectedDownloads = emptySet()
-        }) { Text("加入下载 " + selectedDownloads.size + " 集") } },
-        dismissButton = { TextButton(onClick = { showDownloads = false }) { Text("取消") } }
     )
 }
