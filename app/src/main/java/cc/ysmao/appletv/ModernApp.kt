@@ -234,6 +234,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var profilePage by remember { mutableStateOf("main") }
     var splashVisible by remember { mutableStateOf(true) }
     var splashSkipCountdown by remember { mutableIntStateOf(0) }
+    var splashMemberIsVip by remember { mutableStateOf(false) }
+    var splashVipChecked by remember { mutableStateOf(false) }
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
     var permissionCheckFailed by remember { mutableStateOf(false) }
@@ -402,6 +404,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             delay(700)
             checkAppUpdate(false)
         }
+    }
+    LaunchedEffect(state.adConfig?.splashVipFree) {
+        val checkVip = state.adConfig?.splashVipFree == 1
+        if (checkVip) splashMemberIsVip = runCatching {
+            CmsClient.api.memberInfo().data?.isVip == true
+        }.getOrDefault(false)
+        splashVipChecked = true
     }
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter) {
         val splashAdConfig = state.adConfig
@@ -780,9 +789,20 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splash = posterUrl(state.splashImageUrl)
             val splashConfig = state.adConfig
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
-            if (!splash.isNullOrBlank()) {
+            val splashAdVisible = splashConfig?.splashAdEnabled == 1 &&
+                !(splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
+            if (splashAdVisible && splashConfig?.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
+                ModernAdPlayback(
+                    mediaType = "video",
+                    mediaUrl = splashConfig.splashVideo,
+                    durationSeconds = ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
+                    skipEnabled = splashConfig.splashSkipEnabled == 1,
+                    skipAfterSeconds = splashConfig.splashSkipAfter,
+                    onFinished = { splashVisible = false }
+                )
+            } else if (!splash.isNullOrBlank() && !(splashConfig?.splashVipFree == 1 && splashMemberIsVip)) {
                 AsyncImage(splash, "影视猫开屏图片",
-                    Modifier.fillMaxSize().clickable(enabled = splashConfig?.splashAdEnabled == 1 && splashClickUrl.isNotBlank()) {
+                    Modifier.fillMaxSize().clickable(enabled = splashAdVisible && splashClickUrl.isNotBlank()) {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -792,7 +812,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
             }
-            if (splashConfig?.splashAdEnabled == 1 && splashConfig.splashSkipEnabled == 1) {
+            if (splashAdVisible && splashConfig?.splashMediaType != "video" && splashConfig.splashSkipEnabled == 1) {
                 TextButton(
                     onClick = { splashVisible = false },
                     enabled = splashSkipCountdown <= 0,
