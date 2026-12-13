@@ -90,6 +90,16 @@ private val ModernRaised = Color(0xFFE9EDF2)
 private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
+private fun formatUpdateBytes(bytes: Long): String {
+    val value = bytes.coerceAtLeast(0L)
+    return when {
+        value >= 1024L * 1024L * 1024L -> String.format(java.util.Locale.US, "%.2f GB", value / (1024.0 * 1024.0 * 1024.0))
+        value >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB", value / (1024.0 * 1024.0))
+        value >= 1024L -> String.format(java.util.Locale.US, "%.0f KB", value / 1024.0)
+        else -> "$value B"
+    }
+}
+
 private fun appUpdateDeviceKey(context: Context): String {
     val prefs = context.getSharedPreferences("app_device", Context.MODE_PRIVATE)
     return prefs.getString("device_key", null) ?: run {
@@ -224,6 +234,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var updateStatus by remember { mutableStateOf("") }
     var downloadId by remember { mutableStateOf<Long?>(null) }
     var downloadProgress by remember { mutableIntStateOf(0) }
+    var downloadProgressDetail by remember { mutableStateOf("") }
     var downloadComplete by remember { mutableStateOf(false) }
     var forceUpdateRequired by remember { mutableStateOf(false) }
     var updateDownloadStarting by remember { mutableStateOf(false) }
@@ -297,6 +308,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 }
                 downloadId = manager.enqueue(request)
                 downloadProgress = 0
+                downloadProgressDetail = ""
                 downloadComplete = false
                 updateStatus = "正在下载…"
             }.onFailure { updateStatus = it.message ?: "无法开始下载。" }
@@ -359,6 +371,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                 val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                 val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                downloadProgressDetail = if (total > 0L) "${formatUpdateBytes(done)} / ${formatUpdateBytes(total)}" else "已下载 ${formatUpdateBytes(done)}（总大小暂不可知）"
                 if (total > 0L) downloadProgress = ((done * 100L) / total).toInt().coerceIn(0, 100)
                 if (status == DownloadManager.STATUS_SUCCESSFUL) {
                     downloadProgress = 100
@@ -571,7 +584,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     }
                     if (downloadId != null && !downloadComplete) {
                         LinearProgressIndicator(progress = downloadProgress / 100f, modifier = Modifier.fillMaxWidth(), color = ModernAccent)
-                        Text("下载进度：$downloadProgress%", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        Text("下载进度：$downloadProgress% · $downloadProgressDetail", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (updateStatus.isNotBlank()) Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
