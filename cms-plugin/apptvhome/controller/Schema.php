@@ -59,6 +59,53 @@ class Schema
             detail text, created_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
             KEY idx_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_release (
+            id tinyint(1) NOT NULL, version_name varchar(40) NOT NULL DEFAULT '',
+            version_code bigint(20) NOT NULL DEFAULT 0, apk_path varchar(512) NOT NULL DEFAULT '',
+            apk_sha256 char(64) NOT NULL DEFAULT '', apk_size bigint(20) NOT NULL DEFAULT 0,
+            release_notes mediumtext, force_update tinyint(1) NOT NULL DEFAULT 0,
+            min_version_code bigint(20) NOT NULL DEFAULT 0, status tinyint(1) NOT NULL DEFAULT 0,
+            published_at int(11) NOT NULL DEFAULT 0, updated_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (id), KEY idx_status_version (status,version_code)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_token (
+            id bigint(20) NOT NULL AUTO_INCREMENT, token_hash char(64) NOT NULL,
+            release_id tinyint(1) NOT NULL DEFAULT 1, device_hash char(64) NOT NULL,
+            expires_at int(11) NOT NULL DEFAULT 0, active_until int(11) NOT NULL DEFAULT 0,
+            request_count int(11) NOT NULL DEFAULT 0, bytes_reserved bigint(20) NOT NULL DEFAULT 0,
+            status tinyint(1) NOT NULL DEFAULT 1, created_at int(11) NOT NULL DEFAULT 0,
+            last_seen int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
+            UNIQUE KEY uk_token_hash (token_hash), KEY idx_device_active (device_hash,status,active_until),
+            KEY idx_expires (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_usage (
+            usage_day char(10) NOT NULL, scope_type varchar(12) NOT NULL,
+            scope_key char(64) NOT NULL, bytes_reserved bigint(20) NOT NULL DEFAULT 0,
+            request_count int(11) NOT NULL DEFAULT 0, updated_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (usage_day,scope_type,scope_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_log (
+            id bigint(20) NOT NULL AUTO_INCREMENT, event varchar(32) NOT NULL DEFAULT '',
+            ip_hash char(64) NOT NULL DEFAULT '', device_hash char(64) NOT NULL DEFAULT '',
+            bytes bigint(20) NOT NULL DEFAULT 0, detail varchar(255) NOT NULL DEFAULT '',
+            created_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
+            KEY idx_event_ip_time (event,ip_hash,created_at),
+            KEY idx_event_device_time (event,device_hash,created_at),
+            KEY idx_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_policy (
+            id tinyint(1) NOT NULL, enabled tinyint(1) NOT NULL DEFAULT 1,
+            check_ip_10m int(11) NOT NULL DEFAULT 3, grant_ip_1m int(11) NOT NULL DEFAULT 5,
+            grant_device_10m int(11) NOT NULL DEFAULT 3, ip_daily_bytes bigint(20) NOT NULL DEFAULT 524288000,
+            device_daily_bytes bigint(20) NOT NULL DEFAULT 1073741824,
+            global_daily_bytes bigint(20) NOT NULL DEFAULT 21474836480,
+            max_ip_concurrent int(11) NOT NULL DEFAULT 2, max_global_concurrent int(11) NOT NULL DEFAULT 20,
+            token_ttl int(11) NOT NULL DEFAULT 300, updated_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        try {
+            Db::name('apptvhome_update_policy')->insert(array('id'=>1));
+        } catch (\\Exception $e) { }
         Cache::set('apptvhome_schema_ready', 1, 86400);
         $ready = true;
     }
