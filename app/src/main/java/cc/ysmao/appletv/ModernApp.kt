@@ -1063,9 +1063,6 @@ private fun ModernPlayer(
     var speedDialog by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
-    var firstVideoFrameRendered by remember(current.url) { mutableStateOf(false) }
-    var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
-    var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
@@ -1097,6 +1094,9 @@ private fun ModernPlayer(
         mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
     }
     val current = episodes[index]
+    var firstVideoFrameRendered by remember(current.url) { mutableStateOf(false) }
+    var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
+    var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
@@ -1258,9 +1258,6 @@ private fun ModernPlayer(
             ) {
                 android.util.Log.d("YSMaoPlayer", "videoDecoder=$decoderName init=${initializationDurationMs}ms")
             }
-            override fun onVideoDecoderError(eventTime: AnalyticsListener.EventTime, videoDecoderException: Exception) {
-                android.util.Log.e("YSMaoPlayer", "videoDecoderError", videoDecoderException)
-            }
         }
         player.addListener(listener)
         player.addAnalyticsListener(analyticsListener)
@@ -1293,8 +1290,6 @@ private fun ModernPlayer(
                     this.player = player
                     useController = false
                     resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    // TextureView avoids SurfaceView z-order/clipping issues inside Compose's rounded player container.
-                    useTextureView = true
                     // Compose owns the single loading/error overlay; avoid a second PlayerView spinner.
                     setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
