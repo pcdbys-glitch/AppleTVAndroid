@@ -236,19 +236,28 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
     var permissionCheckFailed by remember { mutableStateOf(false) }
+    val updatePrefs = remember(context) { context.getSharedPreferences("app_update_state", Context.MODE_PRIVATE) }
+    val cachedForceUpdate = remember(context) {
+        val prefs = updatePrefs
+        val requiredVersion = prefs.getLong("force_version_code", 0L)
+        val installedVersion = runCatching {
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
+        }.getOrDefault(Long.MAX_VALUE)
+        prefs.getBoolean("force_required", false) && installedVersion < requiredVersion
+    }
     var updateInfo by remember { mutableStateOf<AppUpdateData?>(null) }
-    var updateAvailable by remember { mutableStateOf(false) }
-    var showUpdateDialog by remember { mutableStateOf(false) }
+    var updateAvailable by remember(context) { mutableStateOf(cachedForceUpdate) }
+    var showUpdateDialog by remember(context) { mutableStateOf(cachedForceUpdate) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("") }
-    val updatePrefs = remember(context) { context.getSharedPreferences("app_update_state", Context.MODE_PRIVATE) }
     var downloadId by remember(context) {
         mutableStateOf(updatePrefs.getLong("download_id", -1L).takeIf { it >= 0L })
     }
     var downloadProgress by remember { mutableIntStateOf(0) }
     var downloadProgressDetail by remember { mutableStateOf("") }
     var downloadComplete by remember { mutableStateOf(false) }
-    var forceUpdateRequired by remember { mutableStateOf(false) }
+    var forceUpdateRequired by remember(context) { mutableStateOf(cachedForceUpdate) }
     var updateDownloadStarting by remember { mutableStateOf(false) }
     val updateDeviceKey = remember(context) { appUpdateDeviceKey(context) }
     val permissionScope = rememberCoroutineScope()
@@ -266,11 +275,16 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             updateInfo = info
             forceUpdateRequired = (info.forceUpdate && info.versionCode > installedCode) ||
                 info.minVersionCode > installedCode
+            updatePrefs.edit()
+                .putBoolean("force_required", forceUpdateRequired)
+                .putLong("force_version_code", maxOf(info.versionCode, info.minVersionCode))
+                .apply()
             updateAvailable = info.versionCode > installedCode || forceUpdateRequired
             if (updateAvailable) {
                 showUpdateDialog = true
             } else {
-                updatePrefs.edit().remove("download_id").remove("download_version").apply()
+                updatePrefs.edit().remove("force_required").remove("force_version_code")
+                    .remove("download_id").remove("download_version").apply()
                 downloadId = null
                 downloadComplete = false
                 if (showLatestMessage) {
