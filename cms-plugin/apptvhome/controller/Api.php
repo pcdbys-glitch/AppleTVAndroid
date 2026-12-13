@@ -391,6 +391,35 @@ class Api extends Controller
     }
 
 
+    /** Server-side authorization for protected app features. Guests are always denied. */
+    public function checkPermission()
+    {
+        $feature = strtolower(trim((string)$this->request->get('feature', $this->request->post('feature', 'play'))));
+        if (!in_array($feature, array('play','download','cast'), true)) return json(array('code'=>0,'msg'=>'无效的权限类型。','data'=>array('allowed'=>false)));
+        $check = $this->currentUser();
+        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。','data'=>array('allowed'=>false)));
+        $info = $check['info'];
+        $groupIds = array_map('intval', explode(',', (string)(isset($info['group_id']) ? $info['group_id'] : '1')));
+        $groupId = empty($groupIds) ? 1 : max($groupIds);
+        $endTime = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
+        $meta = Db::name('apptvhome_member')->where('user_id', intval($info['user_id']))->find();
+        $isVip = $groupId > 2 && $endTime > time();
+        $memberType = $isVip && $meta && isset($meta['member_type']) ? (string)$meta['member_type'] : ($isVip ? 'vip' : 'none');
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        if ($isVip && $memberType !== 'experience') $allowed = true;
+        else {
+            $key = $feature === 'play' ? ($isVip ? 'allow_experience_play' : 'allow_nonmember_play')
+                : ($feature === 'download' ? ($isVip ? 'allow_experience_download' : 'allow_nonmember_download') : 'allow_nonmember_cast');
+            $allowed = isset($cfg[$key]) ? intval($cfg[$key]) === 1 : false;
+        }
+        return json(array('code'=>1,'msg'=>$allowed ? '允许使用。' : '当前账号暂无此项权限。','data'=>array(
+            'allowed'=>$allowed,'is_login'=>true,'is_vip'=>$isVip,'member_type'=>$memberType,
+            'user_id'=>intval($info['user_id']),'expires_at'=>$endTime
+        )));
+    }
+
+
     public function checkRegistration()
     {
         Schema::ensure();
