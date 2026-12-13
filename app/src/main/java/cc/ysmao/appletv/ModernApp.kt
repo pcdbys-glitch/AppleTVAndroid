@@ -3935,7 +3935,7 @@ private fun ModernDetail(
                         if (offlineEpisode != null) onBack()
                         else if (fullScreen) fullScreen = false else onBack()
                     },
-                    onDownload = onDownload, permissionGranted = permissionGranted,
+                    onDownload = onDownload,
                     embedded = !fullScreen,
                     sourceOptions = sources, selectedSourceIndex = sourceIndex,
                     onSourceSelected = { newIndex -> sourceIndex = newIndex; selectedEpisodeIndex = 0 },
