@@ -798,7 +798,46 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         }
                     }
                     if (updateInfo != null) {
-                        Text("新版本  v${updateInfo!!.versionName}", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFFF5F7FA))
+                                .padding(horizontal = 15.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFFE8F0FF)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.SystemUpdate,
+                                    contentDescription = null,
+                                    tint = Color(0xFF477BEA),
+                                    modifier = Modifier.size(23.dp)
+                                )
+                            }
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text("更新版本", color = Color(0xFF8993A2),
+                                    style = MaterialTheme.typography.labelSmall)
+                                Text("v${updateInfo!!.versionName}", color = Color(0xFF303846),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium)
+                            }
+                            Box(
+                                Modifier.clip(RoundedCornerShape(7.dp))
+                                    .background(Color(0xFFEAF2FF))
+                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                            ) {
+                                Text("NEW", color = Color(0xFF477BEA),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                         if (forceUpdateRequired) {
                             Text("为了保证正常使用，请完成本次更新后再继续。", color = Color(0xFFB45309),
                                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
