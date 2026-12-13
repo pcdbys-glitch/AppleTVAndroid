@@ -408,6 +408,7 @@ class Api extends Controller
     /** Server-side authorization for protected app features. Guests are always denied. */
     public function checkPermission()
     {
+        Schema::ensure();
         $feature = strtolower(trim((string)$this->request->get('feature', $this->request->post('feature', 'play'))));
         if (!in_array($feature, array('play','download','cast'), true)) return json(array('code'=>0,'msg'=>'无效的权限类型。','data'=>array('allowed'=>false)));
         $check = $this->currentUser();
