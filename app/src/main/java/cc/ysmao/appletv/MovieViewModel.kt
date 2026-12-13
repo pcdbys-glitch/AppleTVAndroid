@@ -67,8 +67,15 @@ class MovieViewModel : ViewModel() {
     fun loadHome() {
         viewModelScope.launch {
             val cached = CmsClient.cachedHome()
-            if (_state.value.movies.isEmpty() && cached != null) _state.value = cached.copy(loading = true, error = null)
-            else _state.value = _state.value.copy(loading = true, error = null)
+            if (cached != null) {
+                _state.value = cached.copy(loading = false, error = null)
+                // A recent successful snapshot is shown immediately without another
+                // request. Once stale, keep rendering it while the background refresh runs.
+                if (CmsClient.isHomeCacheFresh()) return@launch
+            } else {
+                _state.value = _state.value.copy(loading = true, error = null)
+            }
+            if (cached != null) _state.value = _state.value.copy(loading = true, error = null)
             try {
                 // 首页只请求一次首页列表和分类目录，不再同步遍历全部分类及分页。
                 // 旧逻辑可能触发数十/数百次连续请求，弱网时加载动画会持续很久。
@@ -96,6 +103,7 @@ class MovieViewModel : ViewModel() {
                 )
                 _state.value = result
                 CmsClient.saveHomeCache(result)
+                CmsClient.markHomeCacheFresh()
                 val pluginData = pluginTask.await().getOrNull()?.takeIf { it.code == 1 }
                 if (pluginData != null) {
                     CmsClient.playerRemarks = pluginData.playerRemarks
@@ -130,7 +138,9 @@ class MovieViewModel : ViewModel() {
                     val updated = _state.value.copy(categories = catalog, loading = false)
                     _state.value = updated
                     CmsClient.saveHomeCache(updated)
-                    catalog.filter { it.typePid == 0 }.forEach { loadCategory(it.typeId, forceRefresh = true) }
+                    catalog.filter { it.typePid == 0 }.forEach { root ->
+                        loadCategory(root.typeId, forceRefresh = !CmsClient.isCategoryCacheFresh(root.typeId))
+                    }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -141,7 +151,9 @@ class MovieViewModel : ViewModel() {
 
     fun loadCategory(typeId: Int, forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            if (typeId in _state.value.loadingCategoryIds || (!forceRefresh && !_state.value.categoryMovies[typeId].isNullOrEmpty())) return@launch
+            if (typeId in _state.value.loadingCategoryIds) return@launch
+            if (!forceRefresh && !_state.value.categoryMovies[typeId].isNullOrEmpty() &&
+                CmsClient.isCategoryCacheFresh(typeId)) return@launch
             val categories = _state.value.categories
             _state.value = _state.value.copy(
                 loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
@@ -156,6 +168,7 @@ class MovieViewModel : ViewModel() {
                     categoryMovies = _state.value.categoryMovies + (typeId to result)
                 )
                 CmsClient.saveHomeCache(_state.value)
+                CmsClient.markCategoryCacheFresh(typeId)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.value = _state.value.copy(
@@ -183,13 +196,11 @@ class MovieViewModel : ViewModel() {
                     try {
                         withTimeout(8_500L) {
                             val response = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
-                            if (response.code == 1) response.list else emptyList()
+                            if (response.code != 1) {
+                                throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
+                            }
+                            response.list
                         }
-                    } catch (e: CancellationException) {
-                        if (e !is TimeoutCancellationException) throw e
-                        emptyList()
-                    } catch (_: Exception) {
-                        emptyList()
                     } finally {
                         categorySemaphore.release()
                     }
