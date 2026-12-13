@@ -63,6 +63,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.C
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -2901,7 +2902,9 @@ private fun ModernDetail(
     BackHandler(fullScreen) { fullScreen = false }
     PlayerWindowMode(fullScreen = fullScreen, landscapeMode = landscapeMode)
     val player = remember(data.vodId) {
-        ExoPlayer.Builder(context.applicationContext)
+        val renderersFactory = DefaultRenderersFactory(context.applicationContext)
+            .setEnableDecoderFallback(true)
+        ExoPlayer.Builder(context.applicationContext, renderersFactory)
             .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false)).build()
     }
     DisposableEffect(player) { onDispose { player.release() } }
@@ -3199,7 +3202,9 @@ private fun ModernPlaybackPage(
     var selectedDownloads by remember(activeEpisodes) { mutableStateOf(setOf(activeEpisodes.getOrNull(initialIndex.coerceIn(0, activeEpisodes.lastIndex))?.url.orEmpty())) }
     val current = activeEpisodes[selectedIndex.coerceIn(0, activeEpisodes.lastIndex)]
     val player = remember(offlineOnly) {
-        ExoPlayer.Builder(context.applicationContext)
+        val renderersFactory = DefaultRenderersFactory(context.applicationContext)
+            .setEnableDecoderFallback(true)
+        ExoPlayer.Builder(context.applicationContext, renderersFactory)
             .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineOnly)).build()
     }
     DisposableEffect(player) { onDispose { player.release() } }
