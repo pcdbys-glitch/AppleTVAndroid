@@ -96,18 +96,19 @@ a:hover{color:#1f5fb5}
 
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>公告管理</h2><div class="muted">发布 APP 首页公告、重要通知和维护公告。</div></div><a href="/addons/apptvhome/admin/index">返回首页配置</a></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
-<div class="panel"><h3>发布新公告</h3><form method="post"><input type="hidden" name="action" value="save"><div class="grid">
-<div class="field"><label>公告标题</label><input name="title" required maxlength="200"></div>
-<div class="field"><label>公告类型</label><select name="notice_type"><option value="normal">普通公告</option><option value="important">重要通知</option><option value="activity">活动公告</option><option value="maintenance">维护公告</option></select></div>
-<div class="field"><label>展示对象</label><select name="audience"><option value="all">所有用户</option><option value="nonmember">非会员</option><option value="experience">体验会员</option><option value="vip">正式 VIP</option></select></div>
-<div class="field"><label>状态</label><select name="status"><option value="1">立即发布</option><option value="0">保存为草稿</option></select></div>
-<div class="field"><label>开始时间（留空立即）</label><input type="datetime-local" name="start_at"></div>
-<div class="field"><label>结束时间（留空不过期）</label><input type="datetime-local" name="end_at"></div>
-<div class="field"><label>是否置顶</label><select name="is_top"><option value="0">不置顶</option><option value="1">置顶</option></select></div>
-<div class="field" style="grid-column:1/-1"><label>公告内容</label><textarea name="content" required></textarea></div>
-</div><button type="submit" style="margin-top:14px">发布公告</button></form></div>
+<div class="panel"><h3>{if condition="!empty($edit_notice)"}编辑公告 #{$edit_notice.id}{else/}发布新公告{/if}</h3>
+<form method="post"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="{$edit_notice.id|default=0}"><div class="grid">
+<div class="field"><label>公告标题</label><input name="title" required maxlength="200" value="{$edit_notice.title|default=''}"></div>
+<div class="field"><label>公告类型</label><select name="notice_type"><option value="normal" {if condition="!empty($edit_notice) && $edit_notice.notice_type eq 'normal'"}selected{/if}>普通公告</option><option value="important" {if condition="!empty($edit_notice) && $edit_notice.notice_type eq 'important'"}selected{/if}>重要通知</option><option value="activity" {if condition="!empty($edit_notice) && $edit_notice.notice_type eq 'activity'"}selected{/if}>活动公告</option><option value="maintenance" {if condition="!empty($edit_notice) && $edit_notice.notice_type eq 'maintenance'"}selected{/if}>维护公告</option></select></div>
+<div class="field"><label>展示对象</label><select name="audience"><option value="all" {if condition="!empty($edit_notice) && $edit_notice.audience eq 'all'"}selected{/if}>所有用户</option><option value="nonmember" {if condition="!empty($edit_notice) && $edit_notice.audience eq 'nonmember'"}selected{/if}>非会员</option><option value="experience" {if condition="!empty($edit_notice) && $edit_notice.audience eq 'experience'"}selected{/if}>体验会员</option><option value="vip" {if condition="!empty($edit_notice) && $edit_notice.audience eq 'vip'"}selected{/if}>正式 VIP</option></select></div>
+<div class="field"><label>状态</label><select name="status"><option value="1" {if condition="!isset($edit_notice.status) || $edit_notice.status eq 1"}selected{/if}>立即发布</option><option value="0" {if condition="isset($edit_notice.status) && $edit_notice.status eq 0"}selected{/if}>保存为草稿</option></select></div>
+<div class="field"><label>开始时间（留空立即）</label><input type="datetime-local" name="start_at" value="{$edit_notice.start_at_input|default=''}"></div>
+<div class="field"><label>有效期</label><select name="expiry_mode" id="notice-expiry-mode"><option value="permanent" {if condition="empty($edit_notice) || $edit_notice.end_at eq 0"}selected{/if}>长期有效（不过期）</option><option value="scheduled" {if condition="!empty($edit_notice) && $edit_notice.end_at gt 0"}selected{/if}>设置结束时间</option></select><input type="datetime-local" id="notice-end-at" name="end_at" value="{$edit_notice.end_at_input|default=''}" style="margin-top:8px;width:100%"><small class="hint">选择长期有效后，公告不会因时间到期而自动隐藏。</small></div>
+<div class="field"><label>是否置顶</label><select name="is_top"><option value="0" {if condition="empty($edit_notice) || $edit_notice.is_top eq 0"}selected{/if}>不置顶</option><option value="1" {if condition="!empty($edit_notice) && $edit_notice.is_top eq 1"}selected{/if}>置顶</option></select></div>
+<div class="field" style="grid-column:1/-1"><label>公告内容</label><textarea name="content" required>{$edit_notice.content|default=''}</textarea></div>
+</div><div class="actions"><button type="submit">{if condition="!empty($edit_notice)"}保存修改{else/}发布公告{/if}</button>{if condition="!empty($edit_notice)"}<a class="btn" href="/addons/apptvhome/admin/announcements" style="background:#e9eef6!important;color:#34445c!important">取消编辑</a>{/if}</div></form></div>
 <div class="panel"><h3>已发布 / 草稿</h3><div class="tablewrap"><table><thead><tr><th>ID</th><th>标题</th><th>类型</th><th>对象</th><th>状态</th><th>置顶</th><th>发布时间</th><th>操作</th></tr></thead><tbody>
-{volist name="notices" id="vo"}<tr><td>{$vo.id}</td><td>{$vo.title|htmlspecialchars}</td><td>{$vo.notice_type}</td><td>{$vo.audience}</td><td>{if condition="$vo.status eq 1"}已发布{else/}草稿{/if}</td><td>{if condition="$vo.is_top eq 1"}是{else/}否{/if}</td><td>{$vo.created_at|date="Y-m-d H:i",###}</td><td><form method="post"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{$vo.id}"><button onclick="return confirm('确定删除此公告？')">删除</button></form></td></tr>{/volist}
+{volist name="notices" id="vo"}<tr><td>{$vo.id}</td><td>{$vo.title|htmlspecialchars}</td><td>{$vo.notice_type}</td><td>{$vo.audience}</td><td>{if condition="$vo.status eq 1"}已发布{else/}草稿{/if}</td><td>{if condition="$vo.is_top eq 1"}是{else/}否{/if}</td><td>{$vo.created_at|date="Y-m-d H:i",###}</td><td><div class="actions" style="margin:0"><a class="btn" href="/addons/apptvhome/admin/announcements?id={$vo.id}">编辑</a><form method="post"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{$vo.id}"><button onclick="return confirm('确定删除此公告？')">删除</button></form></div></td></tr>{/volist}
 {if condition="count($notices) eq 0"}<tr><td colspan="8" class="muted">暂无公告。</td></tr>{/if}
 </tbody></table></div></div>
 </div><script>
@@ -130,6 +131,14 @@ a:hover{color:#1f5fb5}
     alignActiveAdminNav();
   }
   window.addEventListener('pageshow', alignActiveAdminNav);
+})();
+</script>
+<script>
+(function(){
+ var mode=document.getElementById('notice-expiry-mode');
+ var end=document.getElementById('notice-end-at');
+ function sync(){if(!mode||!end)return;end.disabled=mode.value==='permanent';end.style.opacity=end.disabled?'.55':'1';}
+ if(mode){mode.addEventListener('change',sync);sync();}
 })();
 </script>
 </body></html>
