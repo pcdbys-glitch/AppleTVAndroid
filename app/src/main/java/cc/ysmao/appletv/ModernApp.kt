@@ -124,7 +124,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var profilePage by remember { mutableStateOf("main") }
     var splashVisible by remember { mutableStateOf(true) }
     var permissionMessage by remember { mutableStateOf("") }
-    var playbackPermission by remember { mutableStateOf<Boolean?>(true) }
+    var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
     var permissionCheckFailed by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<AppUpdateData?>(null) }
     var updateAvailable by remember { mutableStateOf(false) }
