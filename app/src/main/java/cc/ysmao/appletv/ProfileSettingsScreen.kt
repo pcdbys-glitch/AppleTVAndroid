@@ -35,7 +35,7 @@ private val SettingsMuted = Color(0xFF687383)
 private val SettingsInk = Color(0xFF17202D)
 
 @Composable
-fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
+fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val username = prefs.getString("username", "").orEmpty()
@@ -106,7 +106,7 @@ fun ModernProfileSettings(onBack: () -> Unit, onLogout: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(SettingsBg).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(SettingsBg).verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
