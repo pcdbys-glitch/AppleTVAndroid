@@ -949,22 +949,32 @@ class Admin extends Controller
                 else {
                     $noticeType = (string)$this->request->post('notice_type','normal');
                     $audience = (string)$this->request->post('audience','all');
-                    if (!in_array($noticeType,array('normal','important','activity','maintenance'),true)) $noticeType = 'normal';
+                    if (!in_array($noticeType,array('normal','important','activity','maintenance','card'),true)) $noticeType = 'normal';
                     if (!in_array($audience,array('all','nonmember','experience','vip'),true)) $audience = 'all';
                     $startInput = str_replace('T',' ',trim((string)$this->request->post('start_at','')));
                     $endInput = str_replace('T',' ',trim((string)$this->request->post('end_at','')));
                     $startAt = $startInput !== '' ? strtotime($startInput) : 0;
                     $permanent = (string)$this->request->post('expiry_mode','permanent') === 'permanent';
                     $endAt = $permanent || $endInput === '' ? 0 : (strtotime($endInput) ?: 0);
+                    $forcePopup = intval($this->request->post('force_popup',0)) === 1 ? 1 : 0;
+                    $popupInterval = max(0,min(2592000,intval($this->request->post('popup_interval',0))));
+                    $cardCode = $noticeType === 'card' ? trim((string)$this->request->post('card_code','')) : '';
+                    if ($noticeType === 'card' && $cardCode === '') $message = '卡密公告必须填写独立的卡密内容。';
+                    else {
                     $data = array(
-                        'title' => $title, 'content' => $content,
+                        'title' => $title, 'content' => $content, 'card_code' => $cardCode,
                         'notice_type' => $noticeType, 'audience' => $audience,
                         'is_top' => intval($this->request->post('is_top',0)) ? 1 : 0,
+                        'force_popup' => $forcePopup, 'popup_interval' => $popupInterval,
                         'status' => intval($this->request->post('status',1)) ? 1 : 0,
                         'start_at' => $startAt ?: 0, 'end_at' => $endAt
                     );
-                    if ($id > 0) Db::name('apptvhome_notice')->where('id',$id)->update($data);
-                    else { $data['created_at'] = time(); Db::name('apptvhome_notice')->insert($data); }
+                    if ($id > 0) {
+                        $data['notice_version'] = Db::name('apptvhome_notice')->where('id',$id)->value('notice_version') + 1;
+                        Db::name('apptvhome_notice')->where('id',$id)->update($data);
+                    } else { $data['notice_version'] = 1; $data['created_at'] = time(); Db::name('apptvhome_notice')->insert($data); }
+                    $message = $id > 0 ? '公告修改已保存。' : '公告已发布。';
+                    }
                     $message = $id > 0 ? '公告修改已保存。' : '公告已发布。';
                 }
             }
