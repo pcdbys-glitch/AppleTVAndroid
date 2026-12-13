@@ -8,7 +8,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v5')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v6')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -34,8 +34,9 @@ class Schema
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_notice (
             id int(11) NOT NULL AUTO_INCREMENT, title varchar(200) NOT NULL DEFAULT '',
-            content mediumtext, notice_type varchar(30) NOT NULL DEFAULT 'normal',
+            content mediumtext, card_code varchar(120) NOT NULL DEFAULT '', notice_type varchar(30) NOT NULL DEFAULT 'normal',
             audience varchar(30) NOT NULL DEFAULT 'all', is_top tinyint(1) NOT NULL DEFAULT 0,
+            force_popup tinyint(1) NOT NULL DEFAULT 0, popup_interval int(11) NOT NULL DEFAULT 0, notice_version int(11) NOT NULL DEFAULT 1,
             status tinyint(1) NOT NULL DEFAULT 1, start_at int(11) NOT NULL DEFAULT 0,
             end_at int(11) NOT NULL DEFAULT 0, created_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id), KEY idx_status_time (status,start_at,end_at)
@@ -120,6 +121,17 @@ class Schema
             max_ip_concurrent int(11) NOT NULL DEFAULT 2, max_global_concurrent int(11) NOT NULL DEFAULT 3,
             token_ttl int(11) NOT NULL DEFAULT 300, updated_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Announcement upgrades: keep existing notices and add versioned popup/card fields safely.
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN card_code varchar(120) NOT NULL DEFAULT '' AFTER content"); } catch (\\Exception $e) { }
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN force_popup tinyint(1) NOT NULL DEFAULT 0 AFTER is_top"); } catch (\\Exception $e) { }
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN popup_interval int(11) NOT NULL DEFAULT 0 AFTER force_popup"); } catch (\\Exception $e) { }
+        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN notice_version int(11) NOT NULL DEFAULT 1 AFTER popup_interval"); } catch (\\Exception $e) { }
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_notice_ack (
+            id bigint(20) NOT NULL AUTO_INCREMENT, notice_id int(11) NOT NULL, user_id int(11) NOT NULL,
+            notice_version int(11) NOT NULL DEFAULT 1, acknowledged_at int(11) NOT NULL DEFAULT 0,
+            next_popup_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
+            UNIQUE KEY uk_notice_user (notice_id,user_id), KEY idx_user_next (user_id,next_popup_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Migration: separate real authenticated app activity from the older login/bind timestamp.
         try {
