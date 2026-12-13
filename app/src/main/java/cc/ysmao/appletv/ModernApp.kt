@@ -388,6 +388,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                     }
                     else -> when (profilePage) {
+                        "favorites" -> ModernFavoritesPage(onBack = { profilePage = "main" }) { movie = it }
+                        "member" -> ModernMemberPage(onBack = { profilePage = "main" })
+                        "about" -> ModernAboutPage(onBack = { profilePage = "main" })
                         "history" -> ModernHistoryPage(onBack = { profilePage = "main" }) { record ->
                             pendingHistoryResume = record
                             offlineEpisode = null
@@ -413,9 +416,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                 movie = Movie(vodId = record.movieId, vodName = record.title, vodPic = record.poster)
                             },
                             onHistory = { profilePage = "history" },
+                            onFavorites = { profilePage = "favorites" },
                             onDownloads = { profilePage = "downloads" },
                             onSettings = { profilePage = "settings" },
-                            onAnnouncements = { profilePage = "announcements" }
+                            onAnnouncements = { profilePage = "announcements" },
+                            onMember = { profilePage = "member" },
+                            onAbout = { profilePage = "about" },
+                            onCheckUpdates = { updateScope.launch { checkAppUpdate(true) } }
                         )
                     }
                 }
@@ -2112,12 +2119,49 @@ private fun readWatchHistory(context: Context): List<WatchHistoryEntry> {
 }
 
 @Composable
+private fun formatEpochDate(epochSeconds: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+        .format(java.util.Date(epochSeconds * 1000L))
+
+private fun writeFavorite(context: Context, movie: Movie, saved: Boolean) {
+    val id = movie.vodId.toString()
+    val fav = context.getSharedPreferences("favorites", Context.MODE_PRIVATE)
+    val meta = context.getSharedPreferences("favorite_meta", Context.MODE_PRIVATE)
+    if (saved) {
+        val line = listOf(movie.vodName, movie.vodPic.orEmpty(), movie.vodRemarks.orEmpty())
+            .joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
+        fav.edit().putBoolean(id, true).apply()
+        meta.edit().putString(id, line).apply()
+    } else {
+        fav.edit().remove(id).apply()
+        meta.edit().remove(id).apply()
+    }
+}
+
+private data class FavoriteSnapshot(val id: Int, val name: String, val poster: String, val remarks: String)
+
+private fun readFavoriteSnapshots(context: Context): List<FavoriteSnapshot> {
+    val fav = context.getSharedPreferences("favorites", Context.MODE_PRIVATE)
+    val meta = context.getSharedPreferences("favorite_meta", Context.MODE_PRIVATE)
+    return fav.all.filterValues { it == true }.keys.mapNotNull { key ->
+        val id = key.toIntOrNull() ?: return@mapNotNull null
+        val parts = meta.getString(key, "").orEmpty().split('\t')
+        FavoriteSnapshot(id, parts.getOrNull(0).orEmpty(), parts.getOrNull(1).orEmpty(), parts.getOrNull(2).orEmpty())
+    }.sortedByDescending { it.id }
+}
+
+
+@Composable
 private fun ModernProfile(
     onResumeHistory: (WatchHistoryEntry) -> Unit,
     onHistory: () -> Unit,
+    onFavorites: () -> Unit,
     onDownloads: () -> Unit,
     onSettings: () -> Unit,
-    onAnnouncements: () -> Unit
+    onAnnouncements: () -> Unit,
+    onMember: () -> Unit,
+    onAbout: () -> Unit,
+    onCheckUpdates: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
@@ -2216,7 +2260,6 @@ private fun ModernProfile(
             resetCodeCooldown = (resetCodeCooldown - 1).coerceAtLeast(0)
         }
     }
-    var showMemberCenter by remember { mutableStateOf(false) }
     if (user.isNotBlank()) {
     val recentWatch = remember(historyRefresh) { readWatchHistory(context).firstOrNull() }
     val recentProgress = remember(recentWatch, historyRefresh) {
@@ -2245,7 +2288,7 @@ private fun ModernProfile(
             HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp))
                 .background(if (memberVip) Color(0xFFFFF8EC) else Color(0xFFF3F6FA))
-                .clickable { showMemberCenter = true }.padding(horizontal = 14.dp, vertical = 12.dp),
+                .clickable(onClick = onMember).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Star, null, tint = if (memberVip) Color(0xFFB8860B) else ModernAccent)
@@ -2273,11 +2316,11 @@ private fun ModernProfile(
                     style = MaterialTheme.typography.labelMedium)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            ProfileService(Icons.Default.History, "历史 $historyCount", onHistory)
-            ProfileService(Icons.Default.FavoriteBorder, "收藏 $favoriteCount") { }
-            ProfileService(Icons.Default.Download, "下载 ${downloads.size}", onDownloads)
-            ProfileService(Icons.Default.Campaign, "公告 $noticeCount", onAnnouncements)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProfileTile(Icons.Default.History, historyCount.toString(), "历史", onHistory, Modifier.weight(1f))
+            ProfileTile(Icons.Default.FavoriteBorder, favoriteCount.toString(), "收藏", onFavorites, Modifier.weight(1f))
+            ProfileTile(Icons.Default.Download, downloads.size.toString(), "下载", onDownloads, Modifier.weight(1f))
+            ProfileTile(Icons.Default.Campaign, noticeCount.toString(), "公告", onAnnouncements, Modifier.weight(1f))
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2302,6 +2345,28 @@ private fun ModernProfile(
                     }
                     Icon(Icons.Default.PlayCircle, null, tint = ModernAccent)
                 }
+                val historyRail = remember(historyRefresh) {
+                    readWatchHistory(context).drop(1).distinctBy { it.title.ifBlank { it.url } }.take(8)
+                }
+                if (historyRail.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(historyRail, key = { it.url }) { item ->
+                            Column(Modifier.width(72.dp).clickable { onResumeHistory(item) },
+                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box {
+                                    AsyncImage(posterUrl(item.poster), item.title,
+                                        Modifier.size(72.dp, 100.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                                    Text(item.episode.ifBlank { java.text.SimpleDateFormat("MM-dd", java.util.Locale.getDefault()).format(java.util.Date(item.timestamp)) },
+                                        color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x99000000)).padding(horizontal = 4.dp, vertical = 2.dp))
+                                }
+                                Text(item.title, color = Color(0xFF202B39), style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
             }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)
@@ -2312,75 +2377,11 @@ private fun ModernProfile(
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Security, "账号与安全", "个人资料、邮箱与密码管理", onSettings)
             Divider(color = Color(0xFFF0F2F5))
-            ProfileSettingRow(Icons.Default.Info, "关于影视猫", "版本信息与应用说明", onSettings)
+            ProfileSettingRow(Icons.Default.Update, "检查更新", "检查影视猫是否有新版本", onCheckUpdates)
+            Divider(color = Color(0xFFF0F2F5))
+            ProfileSettingRow(Icons.Default.Info, "关于影视猫", "版本信息与应用说明", onAbout)
         }
         Spacer(Modifier.height(12.dp))
-    }
-    if (showMemberCenter) {
-        AlertDialog(onDismissRequest = { showMemberCenter = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = Color.White,
-            tonalElevation = 0.dp,
-            title = { Text("会员中心", color = Color(0xFF202B39), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text(when { memberLoading -> "会员状态同步中"; memberVip -> (if (memberType == "experience") "体验会员" else "VIP 会员") + " · " + memberGroup; memberType == "expired" -> "会员已过期"; else -> "当前为普通用户" },
-                        color = Color(0xFF34465C), fontWeight = FontWeight.SemiBold)
-                    if (memberVip && memberExpires > 0L) Text("有效期至 " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L)), color = ModernMuted)
-                    OutlinedTextField(cardCode, { cardCode = it.uppercase() }, Modifier.fillMaxWidth(),
-                        label = { Text("会员卡密 / 体验卡密") }, singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
-                            focusedLabelColor = ModernAccent, unfocusedLabelColor = ModernMuted,
-                            focusedBorderColor = ModernAccent, unfocusedBorderColor = Color(0xFFD8DEE8),
-                            cursorColor = ModernAccent, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
-                        ))
-                    if (redeemMessage.isNotBlank()) Text(redeemMessage, color = ModernAccent, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { scope.launch {
-                        runCatching { CmsClient.api.redeemHistory() }.onSuccess { redeemRecords = it.data; showRedeemHistory = true }
-                            .onFailure { redeemMessage = it.message ?: "读取兑换记录失败" }
-                    } }) { Text("查看 / 刷新兑换记录", color = ModernAccent) }
-                    if (showRedeemHistory) {
-                        if (redeemRecords.isEmpty()) Text("暂无兑换记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                        redeemRecords.take(5).forEach { record ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text((if (record.cardType == "experience") "体验卡" else "VIP 卡") + " · " + record.days + " 天", color = Color(0xFF34465C), style = MaterialTheme.typography.bodySmall)
-                                Text(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(record.createdAt * 1000L)), color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { Button(onClick = {
-                if (cardCode.isBlank()) redeemMessage = "请先输入卡密" else {
-                    redeemLoading = true
-                    scope.launch {
-                        runCatching { CmsClient.api.redeemCard(cardCode.trim()) }.onSuccess { response ->
-                            val body = response.body()
-                            if (response.isSuccessful && body?.code == 1) {
-                                redeemMessage = body.msg ?: "兑换成功"; cardCode = ""
-                                runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
-                                    if (member.code == 1 && member.data != null) {
-                                        memberVip = member.data.isVip; memberGroup = member.data.groupName
-                                        memberType = member.data.memberType; memberExpires = member.data.expiresAt
-                                        memberPrefs.edit().putBoolean("vip_" + user, memberVip).putString("group_" + user, memberGroup)
-                                            .putString("type_" + user, memberType).putLong("expires_" + user, memberExpires)
-                                            .putLong("sync_" + user, System.currentTimeMillis()).apply()
-                                    }
-                                }
-                                showRedeemHistory = false
-                            } else redeemMessage = body?.msg ?: "兑换失败"
-                        }.onFailure { redeemMessage = it.message ?: "网络请求失败" }
-                        redeemLoading = false
-                    }
-                }
-            }, enabled = !redeemLoading,
-                colors = ButtonDefaults.buttonColors(containerColor = ModernAccent, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp)) {
-                if (redeemLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
-                else Text("立即兑换")
-            } },
-            dismissButton = { TextButton(onClick = { showMemberCenter = false }) { Text("关闭") } })
     }
     } else {
             val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -2681,6 +2682,183 @@ private fun ProfileQuickAction(
 }
 
 @Composable
+@Composable
+private fun ModernMemberPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+    val user = prefs.getString("username", "").orEmpty()
+    val memberPrefs = remember(context) { context.getSharedPreferences("member_cache", Context.MODE_PRIVATE) }
+    var memberVip by remember { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
+    var memberGroup by remember { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
+    var memberType by remember { mutableStateOf(memberPrefs.getString("type_$user", "").orEmpty()) }
+    var memberExpires by remember { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
+    var memberLoading by remember { mutableStateOf(true) }
+    var cardCode by remember { mutableStateOf("") }
+    var redeemMessage by remember { mutableStateOf("") }
+    var redeemLoading by remember { mutableStateOf(false) }
+    var records by remember { mutableStateOf<List<RedeemRecord>>(emptyList()) }
+    val scope = rememberCoroutineScope()
+    fun cacheMember() {
+        memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
+            .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
+            .putLong("sync_$user", System.currentTimeMillis()).apply()
+    }
+    LaunchedEffect(Unit) {
+        memberLoading = true
+        runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
+            if (member.code == 1 && member.data != null) {
+                memberVip = member.data.isVip
+                memberGroup = member.data.groupName
+                memberType = member.data.memberType
+                memberExpires = member.data.expiresAt
+                cacheMember()
+            }
+        }
+        runCatching { CmsClient.api.redeemHistory() }.onSuccess { records = it.data }
+        memberLoading = false
+    }
+    Column(
+        Modifier.fillMaxSize().background(ModernBg).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
+            Text("会员中心", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF17304A), Color(0xFF2C5278)))).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(when {
+                memberLoading -> "正在同步"
+                memberVip && memberType == "experience" -> "体验会员"
+                memberVip -> "VIP 会员"
+                memberType == "expired" -> "会员已过期"
+                else -> "普通用户"
+            }, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text(when {
+                memberLoading -> "正在获取会员信息"
+                memberGroup.isNotBlank() -> memberGroup
+                else -> "兑换卡密后立即生效"
+            }, color = Color(0xFFD5E0EA), style = MaterialTheme.typography.bodySmall)
+            if (memberVip && memberExpires > 0L) Text("有效期至 " + formatEpochDate(memberExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("卡密兑换", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
+            OutlinedTextField(cardCode, { cardCode = it.uppercase() }, Modifier.fillMaxWidth(), label = { Text("会员卡密 / 体验卡密") }, singleLine = true)
+            Button(onClick = {
+                if (cardCode.isBlank()) redeemMessage = "请先输入卡密" else {
+                    redeemLoading = true
+                    scope.launch {
+                        runCatching { CmsClient.api.redeemCard(cardCode.trim()) }.onSuccess { response ->
+                            val body = response.body()
+                            if (response.isSuccessful && body?.code == 1) {
+                                redeemMessage = body.msg ?: "兑换成功"
+                                cardCode = ""
+                                runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
+                                    if (member.code == 1 && member.data != null) {
+                                        memberVip = member.data.isVip
+                                        memberGroup = member.data.groupName
+                                        memberType = member.data.memberType
+                                        memberExpires = member.data.expiresAt
+                                        cacheMember()
+                                    }
+                                }
+                                runCatching { CmsClient.api.redeemHistory() }.onSuccess { records = it.data }
+                            } else redeemMessage = body?.msg ?: "兑换失败"
+                        }.onFailure { redeemMessage = it.message ?: "网络请求失败" }
+                        redeemLoading = false
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth().height(48.dp), enabled = !redeemLoading, shape = RoundedCornerShape(12.dp)) {
+                if (redeemLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("立即兑换")
+            }
+            if (redeemMessage.isNotBlank()) Text(redeemMessage, color = ModernAccent, style = MaterialTheme.typography.bodySmall)
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("兑换记录", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
+            if (records.isEmpty()) Text(if (memberLoading) "正在读取" else "暂无兑换记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+            records.take(8).forEach { record ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text((if (record.cardType == "experience") "体验卡" else "VIP 卡") + " · " + record.days + " 天", color = Color(0xFF34465C), style = MaterialTheme.typography.bodySmall)
+                    Text(formatEpochDate(record.createdAt), color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun ModernFavoritesPage(onBack: () -> Unit, onOpen: (Movie) -> Unit) {
+    val context = LocalContext.current
+    var saved by remember { mutableStateOf(readFavoriteSnapshots(context)) }
+    var loadingIds by remember { mutableStateOf(saved.filter { it.name.isBlank() }.map { it.id }.toSet()) }
+    LaunchedEffect(Unit) {
+        saved.filter { it.name.isBlank() }.forEach { snapshot ->
+            val movie = runCatching { CmsClient.api.detail(ids = snapshot.id).list.firstOrNull() }.getOrNull()
+            if (movie != null) writeFavorite(context, movie, true)
+            loadingIds = loadingIds - snapshot.id
+        }
+        saved = readFavoriteSnapshots(context)
+        loadingIds = emptySet()
+    }
+    Column(Modifier.fillMaxSize().background(ModernBg)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
+            Text("我的收藏", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        if (saved.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("还没有收藏", color = ModernMuted) }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(saved, key = { it.id }) { item ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+                            .clickable {
+                                onOpen(Movie(vodId = item.id, vodName = item.name.ifBlank { "影片" }, vodPic = item.poster.ifBlank { null }, vodRemarks = item.remarks.ifBlank { null }))
+                            }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AsyncImage(posterUrl(item.poster), item.name, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.name.ifBlank { if (item.id in loadingIds) "正在读取" else "影片 " + item.id }, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (item.remarks.isNotBlank()) Text(item.remarks, color = ModernMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = {
+                            writeFavorite(context, Movie(vodId = item.id, vodName = item.name, vodPic = item.poster), false)
+                            saved = readFavoriteSnapshots(context)
+                        }) { Icon(Icons.Default.DeleteOutline, "取消收藏", tint = ModernMuted) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernAboutPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val versionName = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty().ifBlank { "1.0" }
+    }
+    Column(Modifier.fillMaxSize().background(ModernBg).padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
+            Text("关于影视猫", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("影视猫", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text("版本 $versionName", color = ModernMuted)
+            Text("影片数据来自站点 ysmao.cc。账号、会员和卡密与网站会员中心同步。", color = Color(0xFF34465C), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
 private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (WatchHistoryEntry) -> Unit) {
     val context = LocalContext.current
     val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
@@ -2843,6 +3021,26 @@ private fun ProfileStat(value: String, label: String, onClick: () -> Unit, modif
         Text(label, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
     }
 }
+@Composable
+private fun ProfileTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    value: String,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White)
+            .clickable(onClick = onClick).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, null, tint = ModernAccent, modifier = Modifier.size(20.dp))
+        Text(value, color = Color(0xFF25364A), fontWeight = FontWeight.Bold)
+        Text(label, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
 @Composable
 private fun ProfileService(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Column(Modifier.width(66.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
