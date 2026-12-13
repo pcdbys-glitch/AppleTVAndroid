@@ -1539,6 +1539,9 @@ private fun ModernPlayer(
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
+    var pauseAdVisible by remember { mutableStateOf(false) }
+    var pauseAdDismissed by remember { mutableStateOf(false) }
+    var pauseAdShownCount by remember { mutableIntStateOf(0) }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
@@ -1690,6 +1693,29 @@ private fun ModernPlayer(
         if (controlsVisible && isPlaying && playerPanel.isBlank()) {
             delay(3500)
             if (playerPanel.isBlank()) controlsVisible = false
+        }
+    }
+    LaunchedEffect(isPlaying, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
+        adConfig?.pauseAdDelay, adConfig?.pauseAdFrequency, isVip, offlineOnly) {
+        if (isPlaying) {
+            pauseAdVisible = false
+            pauseAdDismissed = false
+        } else {
+            val cfg = adConfig
+            val frequency = cfg?.pauseAdFrequency ?: 0
+            val underLimit = frequency == 0 || pauseAdShownCount < frequency
+            val eligible = !offlineOnly && hasStartedPlayback && playbackState != Player.STATE_ENDED &&
+                cfg?.pauseAdEnabled == 1 && cfg.pauseAdMediaType == "image" &&
+                cfg.pauseAdMediaUrl.isNotBlank() && !(cfg.pauseAdVipFree == 1 && isVip) &&
+                !pauseAdDismissed && underLimit
+            if (eligible) {
+                delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
+                if (!isPlaying && !pauseAdDismissed) {
+                    pauseAdVisible = true
+                    pauseAdShownCount += 1
+                    controlsVisible = false
+                }
+            }
         }
     }
 
@@ -1925,6 +1951,29 @@ private fun ModernPlayer(
             )
         }
 
+        if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true) {
+            Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
+                AsyncImage(
+                    model = adConfig.pauseAdMediaUrl,
+                    contentDescription = "暂停广告",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                        .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp)),
+                    contentScale = ContentScale.Fit
+                )
+                Row(Modifier.align(Alignment.TopEnd).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("广告", color = Color.White, modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp)).background(Color(0xAA17191D))
+                        .padding(horizontal = 10.dp, vertical = 6.dp))
+                    IconButton(onClick = {
+                        pauseAdVisible = false
+                        pauseAdDismissed = true
+                        controlsVisible = true
+                    }) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭广告", tint = Color.White)
+                    }
+                }
+            }
+        }
         if (playbackError.isNotBlank()) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp))
                 .background(Color(0xE6222933)).padding(18.dp),
