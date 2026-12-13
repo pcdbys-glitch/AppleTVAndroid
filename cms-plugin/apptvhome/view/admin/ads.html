@@ -36,6 +36,7 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="field"><label>素材类型</label><select name="preroll_media_type"><option value="video" {if condition="$cfg.preroll_media_type eq 'video'"}selected{/if}>视频</option><option value="image" {if condition="$cfg.preroll_media_type eq 'image'"}selected{/if}>图片</option></select></div>
 <div class="field"><label>素材地址</label><input name="preroll_media_url" value="{$cfg.preroll_media_url|htmlspecialchars}" placeholder="https://.../ad.mp4"></div>
 <div class="field"><label>广告时长（秒）</label><input type="number" min="1" max="300" name="preroll_duration" value="{$cfg.preroll_duration|intval}"></div>
+<div class="field"><label>点击跳转链接</label><input name="preroll_click_url" value="{$cfg.preroll_click_url|htmlspecialchars}" placeholder="https://..."></div>
 <div class="field"><label>允许跳过</label><select name="preroll_skip_enabled"><option value="1" {if condition="$cfg.preroll_skip_enabled eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.preroll_skip_enabled eq 0"}selected{/if}>不允许</option></select></div>
 <div class="field"><label>跳过等待（秒）</label><input type="number" min="0" max="120" name="preroll_skip_after" value="{$cfg.preroll_skip_after|intval}"></div>
 <div class="field"><label>VIP 免播放前广告</label><select name="preroll_vip_free"><option value="1" {if condition="$cfg.preroll_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.preroll_vip_free eq 0"}selected{/if}>否</option></select></div>
