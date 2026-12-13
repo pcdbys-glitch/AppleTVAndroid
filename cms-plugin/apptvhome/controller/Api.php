@@ -489,7 +489,9 @@ class Api extends Controller
             'cms_email_registration'=>isset($userCfg['reg_email_sms']) ? intval($userCfg['reg_email_sms']) : 0,
             'cms_phone_registration'=>isset($userCfg['reg_phone_sms']) ? intval($userCfg['reg_phone_sms']) : 0,
             'cms_registration_open'=>isset($userCfg['reg_open']) ? intval($userCfg['reg_open']) : 1,
-            'cms_user_status'=>isset($userCfg['status']) ? intval($userCfg['status']) : 1
+            'cms_user_status'=>isset($userCfg['status']) ? intval($userCfg['status']) : 1,
+            'contact_email'=>isset($cfg['contact_email_enabled']) && intval($cfg['contact_email_enabled']) === 1 ? trim((string)(isset($cfg['contact_email']) ? $cfg['contact_email'] : '')) : '',
+            'vip_avatar_enabled'=>isset($cfg['vip_avatar_enabled']) ? intval($cfg['vip_avatar_enabled']) : 1
         )));
     }
 
