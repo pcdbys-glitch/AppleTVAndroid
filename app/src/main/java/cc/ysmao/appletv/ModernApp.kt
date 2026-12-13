@@ -120,12 +120,12 @@ private fun verifyDownloadedUpdate(
     uri: Uri,
     expectedSha256: String,
     expectedVersionCode: Long
-): Boolean {
+): String? {
     val temp = runCatching { java.io.File.createTempFile("ysmao-update-", ".apk", context.cacheDir) }.getOrNull()
-        ?: return false
+        ?: return "无法创建校验临时文件"
     return try {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
-        context.contentResolver.openInputStream(uri)?.use { input ->
+        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
             java.io.FileOutputStream(temp).use { output ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
@@ -135,14 +135,12 @@ private fun verifyDownloadedUpdate(
                     output.write(buffer, 0, count)
                 }
             }
-        } ?: return false
-        if (expectedSha256.matches(Regex("(?i)[a-f0-9]{64}"))) {
-            val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            if (!actual.equals(expectedSha256, true)) return false
-        } else {
-            // Still consume the digest stream; managed releases always provide SHA-256.
-            digest.digest()
-        }
+        } ?: return "无法读取下载文件"
+        if (temp.length() <= 0L) return "下载文件为空"
+        if (!expectedSha256.matches(Regex("(?i)[a-f0-9]{64}"))) return "后台未提供有效的 SHA256"
+        val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        if (!actual.equals(expectedSha256, true)) return "SHA256 不匹配：下载文件与后台发布文件不同"
+
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
             else android.content.pm.PackageManager.GET_SIGNATURES
@@ -151,10 +149,12 @@ private fun verifyDownloadedUpdate(
         } else {
             @Suppress("DEPRECATION")
             pm.getPackageArchiveInfo(temp.absolutePath, flags)
-        } ?: return false
-        if (archive.packageName != context.packageName) return false
+        } ?: return "APK 解析失败：文件不是有效的 Android 安装包"
+        if (archive.packageName != context.packageName) return "包名不匹配：安装包不是当前影视猫应用"
         val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
-        if (expectedVersionCode > 0 && archiveCode != expectedVersionCode) return false
+        if (expectedVersionCode > 0 && archiveCode != expectedVersionCode) {
+            return "版本号不匹配：后台填写 $expectedVersionCode，APK 内部实际为 $archiveCode"
+        }
         val installed = if (Build.VERSION.SDK_INT >= 33) {
             pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
@@ -171,9 +171,11 @@ private fun verifyDownloadedUpdate(
         }
         val downloadedSigners = signers(archive)
         val installedSigners = signers(installed)
-        downloadedSigners.isNotEmpty() && installedSigners.isNotEmpty() && downloadedSigners == installedSigners
-    } catch (_: Exception) {
-        false
+        if (downloadedSigners.isEmpty() || installedSigners.isEmpty()) return "无法读取 APK 签名证书"
+        if (downloadedSigners != installedSigners) return "签名不一致：新 APK 与手机当前安装版本不是同一签名证书"
+        null
+    } catch (e: Exception) {
+        "校验过程异常：${e.javaClass.simpleName}"
     } finally {
         temp.delete()
     }
@@ -376,20 +378,20 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 if (status == DownloadManager.STATUS_SUCCESSFUL) {
                     downloadProgress = 100
                     val info = updateInfo
-                    val verified = if (info == null) false else withContext(Dispatchers.IO) {
+                    val verificationError = if (info == null) "未获取到更新版本信息" else withContext(Dispatchers.IO) {
                         runCatching {
-                            val uri = manager.getUriForDownloadedFile(id) ?: return@runCatching false
+                            val uri = manager.getUriForDownloadedFile(id) ?: return@runCatching "系统未返回下载文件"
                             verifyDownloadedUpdate(context, uri, info.apkSha256, info.versionCode)
-                        }.getOrDefault(false)
+                        }.getOrElse { "校验过程异常：${it.javaClass.simpleName}" }
                     }
-                    if (verified) {
+                    if (verificationError == null) {
                         downloadComplete = true
-                        updateStatus = "下载完成，SHA256、版本号和签名校验通过。"
+                        updateStatus = "下载完成，SHA256、包名、版本号和签名校验均通过。"
                     } else {
                         manager.remove(id)
                         downloadId = null
                         downloadComplete = false
-                        updateStatus = "安装包完整性、版本号或签名校验失败，已删除文件，请重新检查更新。"
+                        updateStatus = "校验失败：$verificationError。已删除安装包，请检查后台发布文件。"
                     }
                     finished = true
                 } else if (status == DownloadManager.STATUS_FAILED) {
