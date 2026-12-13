@@ -56,6 +56,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var messageOk by remember { mutableStateOf(true) }
+    var vipAppearance by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
@@ -75,6 +76,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         }
         runCatching { CmsClient.api.appConfig() }.onSuccess {
             if (it.code == 1) passwordVerifyMode = it.data?.passwordChangeVerifyMode ?: "old"
+            val vipEnabled = it.code == 1 && (it.data?.vipAvatarEnabled ?: 1) == 1
+            if (vipEnabled) {
+                runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
+                    vipAppearance = member.code == 1 && member.data?.isVip == true &&
+                        member.data?.memberType != "experience"
+                }
+            }
         }
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
@@ -122,28 +130,43 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE7F0FA)),
+                    Modifier.size(58.dp).clip(RoundedCornerShape(50))
+                        .background(if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA))
+                        .then(if (vipAppearance) Modifier.padding(2.dp).background(Color(0xFFFFE8B8), RoundedCornerShape(50)) else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        displayName.take(1).ifBlank { "用" },
-                        color = SettingsAccent,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    if (vipAppearance) {
+                        Icon(Icons.Default.Star, contentDescription = "VIP专属头像",
+                            tint = Color(0xFFB77B1C), modifier = Modifier.size(30.dp))
+                    } else {
+                        Text(
+                            displayName.take(1).ifBlank { "用" },
+                            color = SettingsAccent,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             displayName,
-                            color = Color(0xFF1D2735),
+                            color = if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
+                        if (vipAppearance) {
+                            Spacer(Modifier.width(6.dp))
+                            Surface(color = Color(0xFFFFF1D2), shape = RoundedCornerShape(20.dp)) {
+                                Text("VIP", color = Color(0xFF9B6415), fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                            }
+                        }
                         Spacer(Modifier.width(6.dp))
                         Icon(
                             Icons.Default.Edit,
@@ -256,9 +279,15 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                             }
                         }
                     },
-                    enabled = !sendingEmailCode && emailCooldown == 0 && !loading
+                    enabled = !sendingEmailCode && emailCooldown == 0 && !loading,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Color(0xFF315E8A),
+                        disabledContentColor = Color(0xFF52647A),
+                        containerColor = Color(0xFFEAF1FA)
+                    )
                 ) {
-                    Text(when { sendingEmailCode -> "发送中"; emailCooldown > 0 -> "${emailCooldown}s"; else -> "获取验证码" })
+                    Text(when { sendingEmailCode -> "发送中"; emailCooldown > 0 -> "${emailCooldown}s"; else -> "获取验证码" },
+                        color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
                 }
             }
             Button(
@@ -336,9 +365,15 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                 }
                             }
                         },
-                        enabled = !sendingPasswordCode && passwordCodeCooldown == 0 && !loading
+                        enabled = !sendingPasswordCode && passwordCodeCooldown == 0 && !loading,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color(0xFF315E8A),
+                            disabledContentColor = Color(0xFF52647A),
+                            containerColor = Color(0xFFEAF1FA)
+                        )
                     ) {
-                        Text(when { sendingPasswordCode -> "发送中"; passwordCodeCooldown > 0 -> "${passwordCodeCooldown}s"; else -> "获取验证码" })
+                        Text(when { sendingPasswordCode -> "发送中"; passwordCodeCooldown > 0 -> "${passwordCodeCooldown}s"; else -> "获取验证码" },
+                            color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
