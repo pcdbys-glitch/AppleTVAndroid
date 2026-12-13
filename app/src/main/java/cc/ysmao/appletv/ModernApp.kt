@@ -3317,6 +3317,12 @@ private fun ModernProfile(
                                     if (register) {
                                         val loginResult = runCatching { CmsClient.api.login(name.trim(), password) }.getOrNull()
                                         if (loginResult?.isSuccessful == true && loginResult.body()?.code == 1) {
+                                            val sessionResult = runCatching { CmsClient.api.sessionStart(android.os.Build.MODEL) }.getOrNull()
+                                            val sessionToken = sessionResult?.body()?.data?.token.orEmpty()
+                                            if (sessionResult?.isSuccessful != true || sessionResult.body()?.code != 1 || sessionToken.isBlank()) {
+                                                throw IllegalStateException(sessionResult?.body()?.msg ?: "登录会话创建失败，请重试")
+                                            }
+                                            prefs.edit().putString("session_token", sessionToken).apply()
                                             val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                             prefs.edit()
                                                 .putString("username", registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim())
@@ -3331,8 +3337,13 @@ private fun ModernProfile(
                                             password = ""; confirm = ""; emailCode = ""
                                         } else message = "注册成功，请使用新账号登录"
                                     } else {
-                                        // 账号设备数量限制已停用：密码验证成功后直接登录，不再依赖设备绑定接口。
-                                        // Fetch the canonical account name and nickname immediately after authentication.
+                                        // Create the independent server session after AppleCMS validates the password.
+                                        val sessionResult = runCatching { CmsClient.api.sessionStart(android.os.Build.MODEL) }.getOrNull()
+                                        val sessionToken = sessionResult?.body()?.data?.token.orEmpty()
+                                        if (sessionResult?.isSuccessful != true || sessionResult.body()?.code != 1 || sessionToken.isBlank()) {
+                                            throw IllegalStateException(sessionResult?.body()?.msg ?: "登录会话创建失败，请重试")
+                                        }
+                                        prefs.edit().putString("session_token", sessionToken).apply()
                                         val loginProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                         val canonicalUsername = loginProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
                                         prefs.edit()
