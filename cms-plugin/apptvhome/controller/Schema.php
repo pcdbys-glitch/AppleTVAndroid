@@ -100,7 +100,7 @@ class Schema
             grant_device_10m int(11) NOT NULL DEFAULT 3, ip_daily_bytes bigint(20) NOT NULL DEFAULT 524288000,
             device_daily_bytes bigint(20) NOT NULL DEFAULT 1073741824,
             global_daily_bytes bigint(20) NOT NULL DEFAULT 21474836480,
-            max_ip_concurrent int(11) NOT NULL DEFAULT 2, max_global_concurrent int(11) NOT NULL DEFAULT 20,
+            max_ip_concurrent int(11) NOT NULL DEFAULT 2, max_global_concurrent int(11) NOT NULL DEFAULT 3,
             token_ttl int(11) NOT NULL DEFAULT 300, updated_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
