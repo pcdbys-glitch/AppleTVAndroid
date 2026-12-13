@@ -745,7 +745,8 @@ class Api extends Controller
                 'published_at'=>date('c',intval($managed['published_at'])),
                 'force_update'=>intval($managed['force_update']) === 1,
                 'min_version_code'=>intval($managed['min_version_code']),
-                'download_mode'=>'token'
+                'download_mode'=>'token',
+                'download_enabled'=>intval($updatePolicy['enabled']) === 1
             );
             // Legacy clients without a device key retain the previous public Release path.
             if ($deviceKey === '') {
