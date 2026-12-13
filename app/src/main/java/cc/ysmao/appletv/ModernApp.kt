@@ -189,16 +189,18 @@ private fun verifyDownloadedUpdate(
 }
 
 private fun newestOnly(items: List<Movie>): List<Movie> {
-    val years = items.mapNotNull { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() }
-    if (years.isEmpty()) return items
-    val newest = years.maxOrNull() ?: return items
-    // Keep records with missing/invalid year; otherwise one dated item can hide
-    // hundreds of valid records whose CMS year field is blank.
-    val filtered = items.filter { movie ->
-        val year = movie.vodYear?.filter(Char::isDigit)?.toIntOrNull()
-        year == null || year >= newest - 3
-    }.sortedByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
-    return filtered.ifEmpty { items }
+    val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    fun releaseYear(movie: Movie): Int? =
+        Regex("(?:19|20)\\d{2}").find(movie.vodYear.orEmpty())?.value?.toIntOrNull()
+
+    val eligibleYears = items.mapNotNull(::releaseYear).filter { it <= currentYear }
+    val newest = eligibleYears.maxOrNull()
+    // Future-dated records are never shown on homepage. Keep unknown years so
+    // incomplete CMS metadata does not hide otherwise valid titles.
+    return items.filter { movie ->
+        val year = releaseYear(movie)
+        year == null || (year <= currentYear && (newest == null || year >= newest - 3))
+    }.sortedByDescending { releaseYear(it) ?: 0 }
 }
 
 private fun posterUrl(raw: String?): String? {
