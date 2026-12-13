@@ -428,7 +428,7 @@ class Admin extends Controller
                                     }
                                 }
                                 unset($newItem);
-                                $configCode = "<?php\\nreturn " . var_export($newConfigSchema, true) . ";\\n";
+                                $configCode = "<?php\nreturn " . var_export($newConfigSchema, true) . ";\n";
                                 if (@file_put_contents($stagePlugin . DS . 'config.php', $configCode, LOCK_EX) === false) {
                                     $message = '无法迁移原有插件配置，已取消更新。';
                                 }
@@ -440,7 +440,7 @@ class Admin extends Controller
                                 if (is_string($newInfoText)) {
                                     $stateValue = preg_match('/^\\s*state\\s*=\\s*(.*)$/mi', $newInfoText)
                                         ? preg_replace('/^\\s*state\\s*=\\s*.*$/mi', 'state = ' . (intval($oldInfo['state']) ? '1' : '0'), $newInfoText, 1)
-                                        : rtrim($newInfoText) . "\\nstate = " . (intval($oldInfo['state']) ? '1' : '0') . "\\n";
+                                        : rtrim($newInfoText) . "\nstate = " . (intval($oldInfo['state']) ? '1' : '0') . "\n";
                                     if (@file_put_contents($stagePlugin . DS . 'info.ini', $stateValue, LOCK_EX) === false) {
                                         $message = '无法保留插件启用状态，已取消更新。';
                                     }
