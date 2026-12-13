@@ -175,6 +175,10 @@ class Admin extends Controller
         if (strlen($notes) > 30000) return '更新日志过长，请控制在 30000 字节以内。';
         if (!isset($_FILES['apk']) || !is_array($_FILES['apk']) || intval($_FILES['apk']['error']) !== UPLOAD_ERR_OK) return '请先选择 APK 文件并确认上传成功。';
         $upload = $_FILES['apk'];
+        $existingRelease = Db::name('apptvhome_update_release')->where('id',1)->find();
+        if ($existingRelease && $versionCode <= intval($existingRelease['version_code'])) {
+            return '新版本内部版本号必须大于当前已发布版本；如需回退，请先发布一个更高版本号的回退包。';
+        }
         $size = intval($upload['size']);
         if ($size < 1024 || $size > 200 * 1024 * 1024 || !is_uploaded_file($upload['tmp_name'])) return 'APK 文件大小无效，最大允许 200 MB。';
         $fp = @fopen($upload['tmp_name'],'rb');
@@ -192,7 +196,7 @@ class Admin extends Controller
         if (!is_dir($directory) && !@mkdir($directory,0750,true)) return '无法创建私有更新目录，请检查网站上级目录权限。';
         $realDirectory = realpath($directory);
         $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
-        if (!$realDirectory || ($documentRoot && strpos($realDirectory, $documentRoot) === 0)) return '更新文件目录未能确认位于网站公开目录之外，已拒绝上传。';
+        if (!$realDirectory || is_link($directory) || ($documentRoot && strpos($realDirectory, $documentRoot) === 0)) return '更新文件目录未能确认位于网站公开目录之外，已拒绝上传。';
         if (!is_writable($directory)) return '私有更新目录不可写。';
         try { $fileName = 'app-' . $versionCode . '-' . bin2hex(random_bytes(8)) . '.apk'; }
         catch (\Exception $e) { return '无法生成安全文件名。'; }
