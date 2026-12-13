@@ -3505,7 +3505,7 @@ private fun ModernAboutPage(
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("影视猫 · 用心做好观影体验", color = Color(0xFFA0A8B4),
                 style = MaterialTheme.typography.labelSmall)
-            Text("Copyright © 2026", color = Color(0xFFB5BAC2),
+            Text("Copyright © ${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)}", color = Color(0xFFB5BAC2),
                 style = MaterialTheme.typography.labelSmall)
         }
     }
