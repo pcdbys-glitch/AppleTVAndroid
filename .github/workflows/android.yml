@@ -25,33 +25,12 @@ jobs:
         id: changes
         shell: bash
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            APP_CHANGED=true
-            PLUGIN_CHANGED=true
-          else
-            BEFORE="${{ github.event.before }}"
-            if [[ "$BEFORE" =~ ^0+$ ]]; then
-              CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")"
-            else
-              CHANGED_FILES="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
-            fi
-            printf '%s\n' "$CHANGED_FILES"
-            APP_CHANGED=false
-            PLUGIN_CHANGED=false
-            if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(app/|build.gradle.kts$|settings.gradle.kts$|gradle.properties$|gradle/|gradlew$|\.github/workflows/android\.yml$)'; then
-              APP_CHANGED=true
-            fi
-            if printf '%s\n' "$CHANGED_FILES" | grep -q '^cms-plugin/'; then
-              PLUGIN_CHANGED=true
-            fi
-          fi
-          echo "app_changed=$APP_CHANGED" >> "$GITHUB_OUTPUT"
-          echo "plugin_changed=$PLUGIN_CHANGED" >> "$GITHUB_OUTPUT"
-          if [[ "$APP_CHANGED" == true || "$PLUGIN_CHANGED" == true ]]; then
-            echo "any_changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "any_changed=false" >> "$GITHUB_OUTPUT"
-          fi
+          # The build publishes a matched APK + CMS plugin release. Build both on
+          # every push so a burst of commits cannot cancel the plugin-only or
+          # app-only build and leave the release assets out of sync.
+          echo "app_changed=true" >> "$GITHUB_OUTPUT"
+          echo "plugin_changed=true" >> "$GITHUB_OUTPUT"
+          echo "any_changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Explain skipped build
         if: steps.changes.outputs.any_changed != 'true'
