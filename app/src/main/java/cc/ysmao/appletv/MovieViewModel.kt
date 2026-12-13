@@ -87,6 +87,9 @@ class MovieViewModel : ViewModel() {
                 }
                 val first = requestWithRetry { CmsClient.api.list(page = 1, pageSize = 100) }
                 if (first.code != 1) throw IllegalStateException("首页接口异常：" + (first.msg ?: "code=" + first.code))
+                if (first.list.isEmpty() && !cached?.movies.isNullOrEmpty()) {
+                    throw IllegalStateException("首页返回了空数据，已保留上次成功缓存")
+                }
                 val cachedCategoryMovies = cached?.categoryMovies.orEmpty()
                 // Replace the old homepage list with the newest server response. Cache is only a
                 // fast first paint and must never be merged forever into fresh results.
@@ -163,6 +166,9 @@ class MovieViewModel : ViewModel() {
                 val result = fetchCategoryTree(typeId, categories).distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
                         .thenByDescending { it.vodTime.orEmpty() })
+                if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
+                    throw IllegalStateException("分类返回了空数据，已保留上次成功缓存")
+                }
                 _state.value = _state.value.copy(
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
                     categoryMovies = _state.value.categoryMovies + (typeId to result)
