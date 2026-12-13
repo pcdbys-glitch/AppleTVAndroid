@@ -199,32 +199,15 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
         }.onFailure { updateStatus = it.message ?: "启动安装程序失败。" }
     }
-    suspend fun checkFeaturePermission(feature: String): Boolean? = coroutineScope {
-        val cfgTask = async { runCatching { CmsClient.api.appConfig() }.getOrNull() }
-        val memberTask = async { runCatching { CmsClient.api.memberInfo() }.getOrNull() }
-        val cfgResponse = cfgTask.await()
-        val memberResponse = memberTask.await()
-        val cfg = cfgResponse?.takeIf { it.code == 1 }?.data
-        val member = memberResponse?.takeIf { it.code == 1 }?.data
-        // Failed requests are UNKNOWN, never a negative membership decision.
-        if (member == null) return@coroutineScope null
-        val isMember = member.isVip
-        val isExperience = member.memberType == "experience"
-        when (feature) {
-            "play" -> when {
-                isMember && isExperience -> cfg?.allowExperiencePlay?.let { it == 1 }
-                isMember -> true
-                else -> cfg?.allowNonmemberPlay?.let { it == 1 }
-            }
-            "download" -> when {
-                isMember && isExperience -> cfg?.allowExperienceDownload?.let { it == 1 }
-                isMember -> true
-                else -> cfg?.allowNonmemberDownload?.let { it == 1 }
-            }
-            "cast" -> if (isMember) true else cfg?.allowNonmemberCast?.let { it == 1 }
-            else -> true
-        }
+    suspend fun checkFeaturePermission(feature: String): Boolean? {
+        // CMS is authoritative: explicit guest/denied responses fail closed;
+        // transport failures remain UNKNOWN and trigger the retry UI.
+        val response = runCatching { CmsClient.api.checkPermission(feature) }.getOrNull() ?: return null
+        if (response.code == 1401) return false
+        if (response.code != 1 || response.data == null) return false
+        return response.data.allowed
     }
+
     val state by vm.state.collectAsState()
     LaunchedEffect(movie?.vodId) {
         if (movie != null) {
@@ -1118,8 +1101,9 @@ private fun ModernPlayer(
         playbackError = ""
         hasSelectedVideoTrack = false
         renderedVideoSize = ""
-        if (permissionGranted == false) {
+        if (permissionGranted != true && !offlineOnly) {
             player.pause()
+            player.playWhenReady = false
             showResumeDialog = false
             return@LaunchedEffect
         }
@@ -1147,7 +1131,7 @@ private fun ModernPlayer(
                 player.seekTo(pendingResumePosition)
                 showResumeDialog = true
             } else {
-                player.playWhenReady = permissionGranted != false
+                player.playWhenReady = permissionGranted == true || offlineOnly
                 showResumeDialog = false
             }
         } else {
@@ -1455,7 +1439,7 @@ private fun ModernPlayer(
                 TextButton(onClick = {
                     playbackError = ""
                     player.prepare()
-                    player.playWhenReady = permissionGranted != false
+                    player.playWhenReady = permissionGranted == true || offlineOnly
                 }) { Text("重试", color = Color.White) }
             }
         } else if (permissionGranted == true && playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
