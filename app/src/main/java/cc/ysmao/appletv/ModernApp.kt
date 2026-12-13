@@ -4240,10 +4240,10 @@ private fun ModernDetail(
                 )
                 } else {
                     Box(playbackSurfaceModifier, contentAlignment = Alignment.Center) {
-                        if (permissionGranted == null) {
+                        if (permissionGranted == null || permissionGranted == true) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CircularProgressIndicator(color = Color.White)
-                                Text(if (permissionCheckFailed) "会员验证暂时没有响应" else "正在验证会员身份…", color = Color.White)
+                                Text(if (permissionGranted == null) "正在验证会员身份…" else "正在准备广告…", color = Color.White)
                             }
                         } else {
                             Text("当前账号暂无播放权限", color = Color.White)
