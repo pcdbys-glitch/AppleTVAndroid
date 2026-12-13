@@ -107,6 +107,7 @@ data class MemberInfoData(
     @SerializedName("is_vip") val isVip: Boolean = false,
     @SerializedName("user_id") val userId: Int = 0,
     @SerializedName("user_name") val userName: String = "",
+    @SerializedName("user_nick_name") val nickname: String = "",
     @SerializedName("user_email") val userEmail: String = "",
     @SerializedName("group_id") val groupId: Int = 1,
     @SerializedName("group_name") val groupName: String = "普通用户",
