@@ -831,7 +831,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         updateAvailable -> if (updateStatus.contains("失败") || updateStatus.contains("校验")) "重新下载" else "立即下载"
                         else -> "知道了"
                     }
-                    val actionEnabled = !updateDownloadStarting && downloadId == null && !updateChecking &&
+                    // Keep the DownloadManager ID after verification so the installer can
+                    // retrieve the completed APK. A retained ID must not disable installation.
+                    val actionEnabled = !updateDownloadStarting && (downloadComplete || downloadId == null) && !updateChecking &&
                         (downloadComplete || (updateAvailable && updateInfo?.downloadEnabled == true) ||
                             (forceUpdateRequired && downloadUnavailable) || (!forceUpdateRequired && !updateAvailable))
                     Box(
