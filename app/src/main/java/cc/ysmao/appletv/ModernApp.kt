@@ -1065,6 +1065,7 @@ private fun ModernPlayer(
     var speedDialog by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
+    var hasStartedPlayback by remember(current.url) { mutableStateOf(false) }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
@@ -1224,7 +1225,10 @@ private fun ModernPlayer(
     DisposableEffect(activity, player) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+                if (playing) hasStartedPlayback = true
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
                 android.util.Log.d("YSMaoPlayer", "state=$state url=${current.url}")
@@ -1444,6 +1448,22 @@ private fun ModernPlayer(
                     player.prepare()
                     player.playWhenReady = permissionGranted != false
                 }) { Text("重试", color = Color.White) }
+            }
+        } else if (permissionGranted == true && playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+            Column(Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(38.dp),
+                    color = Color.White,
+                    strokeWidth = 3.dp
+                )
+                Text(
+                    if (hasStartedPlayback) "视频缓冲中…" else "正在连接视频源…",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
             }
         } else if (permissionGranted == null && !isPlaying) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
