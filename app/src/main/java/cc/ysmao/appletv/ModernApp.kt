@@ -847,15 +847,10 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                         Text("发现好片 · 享受每一刻", color = Color(0xFF8993A2),
                             style = MaterialTheme.typography.labelMedium)
                     }
-                }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
-                    .clickable(onClick = onSearch).padding(horizontal = 15.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8993A2))
-                    Spacer(Modifier.width(10.dp))
-                    Text("搜索电影、电视剧、综艺…", color = Color(0xFF9AA3AF),
-                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text("搜索", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = onSearch) {
+                        Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent,
+                            modifier = Modifier.size(27.dp))
+                    }
                 }
             }
         }
