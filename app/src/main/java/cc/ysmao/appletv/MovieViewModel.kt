@@ -35,6 +35,21 @@ data class HomeState(
 )
 data class DetailState(val loading: Boolean = false, val movie: Movie? = null, val error: String? = null)
 
+private fun Movie.releaseYearOrNull(): Int? =
+    Regex("(?:19|20)\\d{2}").find(vodYear.orEmpty())?.value?.toIntOrNull()
+
+private fun List<Movie>.forHomeDisplay(): List<Movie> {
+    val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    return asSequence()
+        .filter { movie -> movie.releaseYearOrNull()?.let { it <= currentYear } ?: true }
+        .distinctBy { it.vodId }
+        .sortedWith(
+            compareByDescending<Movie> { it.releaseYearOrNull() ?: 0 }
+                .thenByDescending { it.vodTime.orEmpty() }
+        )
+        .toList()
+}
+
 class MovieViewModel : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
@@ -67,7 +82,7 @@ class MovieViewModel : ViewModel() {
         homeRefreshJob = viewModelScope.launch {
             val cached = CmsClient.cachedHome()
             if (cached != null) {
-                _state.value = cached.copy(loading = false, error = null)
+                _state.value = cached.copy(loading = false, error = null, movies = cached.movies.forHomeDisplay(), featuredMovies = cached.featuredMovies.forHomeDisplay())
                 // A recent successful snapshot is shown immediately without another
                 // request. Once stale, keep rendering it while the background refresh runs.
                 if (!forceRefresh && CmsClient.isHomeCacheFresh()) return@launch
@@ -92,9 +107,7 @@ class MovieViewModel : ViewModel() {
                 val cachedCategoryMovies = cached?.categoryMovies.orEmpty()
                 // Replace the old homepage list with the newest server response. Cache is only a
                 // fast first paint and must never be merged forever into fresh results.
-                val latest = first.list.distinctBy { it.vodId }
-                    .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
-                        .thenByDescending { it.vodTime.orEmpty() })
+                val latest = first.list.forHomeDisplay()
                 val result = HomeState(
                     loading = false,
                     movies = latest,
@@ -111,7 +124,7 @@ class MovieViewModel : ViewModel() {
                     CmsClient.playerRemarks = pluginData.playerRemarks
                     val updated = _state.value.copy(
                         categories = pluginData.allCategories.ifEmpty { _state.value.categories },
-                        featuredMovies = pluginData.featured,
+                        featuredMovies = pluginData.featured.forHomeDisplay(),
                         categoryLimit = (pluginData.config?.categoryLimit ?: 12).coerceIn(1, 50),
                         splashImageUrl = pluginData.config?.splashImage,
                         splashDuration = (pluginData.config?.splashDuration ?: 2200).coerceIn(1000, 30000),
@@ -128,7 +141,7 @@ class MovieViewModel : ViewModel() {
                                 .awaitAll().flatten().filter { it.vodLevel == 9 && !it.vodPicSlide.isNullOrBlank() }
                                 .distinctBy { it.vodId }
                         }.onSuccess { slides ->
-                            val updated = _state.value.copy(featuredMovies = slides)
+                            val updated = _state.value.copy(featuredMovies = slides.forHomeDisplay())
                             _state.value = updated
                             CmsClient.saveHomeCache(updated)
                         }
