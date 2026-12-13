@@ -197,6 +197,51 @@ class Admin extends Controller
         return false;
     }
 
+    private function inspectManagedApk($path, $expectedName, $expectedCode, $previousPath = '')
+    {
+        $warnings = array();
+        $analyzer = trim((string)@shell_exec('command -v apkanalyzer 2>/dev/null'));
+        $aapt = trim((string)@shell_exec('command -v aapt 2>/dev/null'));
+        $metadata = array();
+        if ($analyzer !== '') {
+            $metadata['package'] = trim((string)@shell_exec(escapeshellarg($analyzer).' manifest application-id '.escapeshellarg($path).' 2>/dev/null'));
+            $metadata['versionCode'] = trim((string)@shell_exec(escapeshellarg($analyzer).' manifest version-code '.escapeshellarg($path).' 2>/dev/null'));
+            $metadata['versionName'] = trim((string)@shell_exec(escapeshellarg($analyzer).' manifest version-name '.escapeshellarg($path).' 2>/dev/null'));
+        } elseif ($aapt !== '') {
+            $badging = (string)@shell_exec(escapeshellarg($aapt).' dump badging '.escapeshellarg($path).' 2>/dev/null');
+            if (preg_match('/^package: name=\'([^\']+)\' versionCode=\'([^\']+)\' versionName=\'([^\']*)\'/m', $badging, $match)) {
+                $metadata = array('package'=>$match[1], 'versionCode'=>$match[2], 'versionName'=>$match[3]);
+            }
+        }
+        if ($metadata) {
+            if (isset($metadata['package']) && $metadata['package'] !== 'cc.ysmao.appletv') return array('error'=>'APK 包名不正确：检测到 '.$metadata['package'].'，要求 cc.ysmao.appletv。');
+            if (isset($metadata['versionCode']) && intval($metadata['versionCode']) !== intval($expectedCode)) return array('error'=>'APK 内部 versionCode 为 '.$metadata['versionCode'].'，与填写的 '.$expectedCode.' 不一致。');
+            if (isset($metadata['versionName']) && $metadata['versionName'] !== '' && $metadata['versionName'] !== (string)$expectedName) return array('error'=>'APK 内部 versionName 为 '.$metadata['versionName'].'，与填写的 '.$expectedName.' 不一致。');
+        } else {
+            $warnings[] = '服务器未安装 apkanalyzer/aapt，暂时无法在上传端读取 APK 内部版本信息；APP 下载后仍会进行严格校验';
+        }
+
+        $apksigner = trim((string)@shell_exec('command -v apksigner 2>/dev/null'));
+        if ($apksigner !== '') {
+            $output = (string)@shell_exec(escapeshellarg($apksigner).' verify --print-certs '.escapeshellarg($path).' 2>&1');
+            if (stripos($output, 'Verifies') === false) return array('error'=>'APK 签名验证失败：'.substr(trim($output),0,240));
+            $fingerprint = '';
+            if (preg_match('/Signer #1 certificate SHA-256 digest:\s*([a-f0-9]{64})/i', $output, $match)) $fingerprint = strtolower($match[1]);
+            if ($fingerprint === '') return array('error'=>'无法从 APK 签名信息中读取 SHA-256 证书指纹。');
+            if ($previousPath !== '' && is_file($previousPath)) {
+                $oldOutput = (string)@shell_exec(escapeshellarg($apksigner).' verify --print-certs '.escapeshellarg($previousPath).' 2>&1');
+                if (preg_match('/Signer #1 certificate SHA-256 digest:\s*([a-f0-9]{64})/i', $oldOutput, $oldMatch)
+                    && strtolower($oldMatch[1]) !== $fingerprint) {
+                    return array('error'=>'签名证书与当前发布 APK 不一致；为避免用户无法覆盖安装，已拒绝发布。');
+                }
+            }
+            $metadata['signing_sha256'] = $fingerprint;
+        } else {
+            $warnings[] = '服务器未安装 apksigner，无法在上传端验证签名证书；APP 仍会与手机已安装版本比对签名';
+        }
+        return array('metadata'=>$metadata, 'warning'=>implode('；',$warnings));
+    }
+
     private function publishManagedAppUpdate()
     {
         $versionName = trim((string)$this->request->post('version_name',''));
@@ -238,6 +283,9 @@ class Admin extends Controller
         @chmod($target,0640);
         $digest = hash_file('sha256',$target);
         if (!$digest || !preg_match('/^[a-f0-9]{64}$/i',$digest)) { @unlink($target); return '无法计算 APK SHA256，发布已取消。'; }
+        $previousPath = $existingRelease && !empty($existingRelease['apk_path']) ? $existingRelease['apk_path'] : '';
+        $inspection = $this->inspectManagedApk($target,$versionName,$versionCode,$previousPath);
+        if (!empty($inspection['error'])) { @unlink($target); return $inspection['error']; }
         $now = time();
         $data = array(
             'version_name'=>$versionName,'version_code'=>$versionCode,'apk_path'=>$target,
@@ -253,7 +301,7 @@ class Admin extends Controller
         }
         else Db::name('apptvhome_update_release')->insert(array_merge(array('id'=>1),$data));
         UpdateSecurity::logEvent('publish',UpdateSecurity::ipHash(),'',0,'管理员发布 APP v'.$versionName.'（'.$versionCode.'）');
-        return 'APP v'.$versionName.' 已发布，SHA256 已生成，APK 存放在网站公开目录之外。';
+        return 'APP v'.$versionName.' 已发布，SHA256 已生成，APK 存放在网站公开目录之外。'.(!empty($inspection['warning']) ? ' 注意：'.$inspection['warning'].'。' : ' APK 元数据与签名检查已通过。');
     }
 
 
@@ -270,7 +318,7 @@ class Admin extends Controller
         return true;
     }
 
-    private function receiveUpdateApk($versionCode)
+    private function receiveUpdateApk($versionCode, $versionName = '', $previousPath = '')
     {
         if (!isset($_FILES['apk']) || !is_array($_FILES['apk']) || intval($_FILES['apk']['error']) !== UPLOAD_ERR_OK) return array('error'=>'请先选择 APK 文件并确认上传成功。');
         $upload = $_FILES['apk'];
@@ -299,7 +347,9 @@ class Admin extends Controller
         @chmod($target,0640);
         $digest = hash_file('sha256',$target);
         if (!$digest || !preg_match('/^[a-f0-9]{64}$/i',$digest)) { @unlink($target); return array('error'=>'无法计算 APK SHA256。'); }
-        return array('path'=>$target,'sha256'=>$digest,'size'=>$size);
+        $inspection = $this->inspectManagedApk($target,$versionName,$versionCode,$previousPath);
+        if (!empty($inspection['error'])) { @unlink($target); return array('error'=>$inspection['error']); }
+        return array('path'=>$target,'sha256'=>$digest,'size'=>$size,'warning'=>isset($inspection['warning']) ? $inspection['warning'] : '');
     }
 
     private function manageAppRelease($action)
@@ -328,13 +378,13 @@ class Admin extends Controller
             return '当前版本已撤回，APP 将不再收到该托管版本的更新推送。';
         }
         if ($action === 'replace_apk') {
-            $file = $this->receiveUpdateApk(intval($current['version_code']));
+            $file = $this->receiveUpdateApk(intval($current['version_code']), (string)$current['version_name'], isset($current['apk_path']) ? $current['apk_path'] : '');
             if (!empty($file['error'])) return $file['error'];
             try { $this->archiveAppRelease($current,'replace_apk'); }
             catch (\Exception $e) { @unlink($file['path']); return '保存历史版本失败，未替换当前安装包。'; }
             Db::name('apptvhome_update_release')->where('id',1)->update(array('apk_path'=>$file['path'],'apk_sha256'=>$file['sha256'],'apk_size'=>$file['size'],'updated_at'=>time()));
             UpdateSecurity::logEvent('replace_apk',UpdateSecurity::ipHash(),'',0,'管理员替换 APP v'.$current['version_name'].' 安装包');
-            return 'APK 已替换，SHA256 已重新计算；旧安装包已保留在版本历史中。';
+            return 'APK 已替换，SHA256 已重新计算；旧安装包已保留在版本历史中。'.(!empty($file['warning']) ? ' 注意：'.$file['warning'].'。' : ' APK 元数据与签名检查已通过。');
         }
         if ($action === 'restore_history') {
             $id = intval($this->request->post('history_id',0));
