@@ -634,8 +634,9 @@ class Api extends Controller
         if (!in_array($feature, array('play','download','cast'), true)) return json(array('code'=>0,'msg'=>'无效的权限类型。','data'=>array('allowed'=>false)));
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) {
-            $failure = $this->authFailure($check,'请先登录。');
-            return json(array('code'=>1409,'msg'=>'账号已在其他设备登录，当前登录状态已失效。','data'=>array('allowed'=>false)));
+            $code = is_array($check) && isset($check['code']) && intval($check['code']) === 1409 ? 1409 : 1401;
+            $msg = $code === 1409 ? $check['msg'] : '请先登录。';
+            return json(array('code'=>$code,'msg'=>$msg,'data'=>array('allowed'=>false)));
         }
         $info = $check['info'];
         $groupIds = array_map('intval', explode(',', (string)(isset($info['group_id']) ? $info['group_id'] : '1')));
