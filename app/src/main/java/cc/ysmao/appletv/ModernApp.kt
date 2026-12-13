@@ -780,7 +780,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splashConfig = state.adConfig
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
             if (!splash.isNullOrBlank()) {
-                AsyncImage(splash, "影视猫开屏图片", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(splash, "影视猫开屏图片",
+                    Modifier.fillMaxSize().clickable(enabled = splashConfig?.splashAdEnabled == 1 && splashClickUrl.isNotBlank()) {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }, contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xAA17202B)))))
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
@@ -795,14 +801,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     Text(if (splashSkipCountdown > 0) "跳过 ${splashSkipCountdown}s" else "跳过",
                         color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
-            }
-            if (splashConfig?.splashAdEnabled == 1 && splashClickUrl.isNotBlank()) {
-                Box(Modifier.fillMaxSize().clickable {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                })
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
