@@ -734,7 +734,7 @@ class Api extends Controller
 
         // 新版 APP 优先使用后台托管的私有 APK 和短时授权下载。
         $managed = Db::name('apptvhome_update_release')->where('id',1)->where('status',1)->find();
-        if ($managed && !empty($managed['apk_path']) && is_file($managed['apk_path'])) {
+        if ($managed && $deviceKey !== '' && !empty($managed['apk_path']) && is_file($managed['apk_path'])) {
             $data = array(
                 'version_name'=>(string)$managed['version_name'],
                 'version_code'=>intval($managed['version_code']),
