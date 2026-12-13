@@ -90,6 +90,21 @@ private val ModernRaised = Color(0xFFE9EDF2)
 private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
+private fun appUpdateDeviceKey(context: Context): String {
+    val prefs = context.getSharedPreferences("app_device", Context.MODE_PRIVATE)
+    return prefs.getString("device_key", null) ?: run {
+        val androidId = android.provider.Settings.Secure.getString(
+            context.contentResolver, android.provider.Settings.Secure.ANDROID_ID
+        ).orEmpty()
+        val source = if (androidId.isNotBlank()) androidId + ":" + context.packageName
+            else java.util.UUID.randomUUID().toString()
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(source.toByteArray())
+        digest.joinToString("") { byte -> "%02x".format(byte) }.also {
+            prefs.edit().putString("device_key", it).apply()
+        }
+    }
+}
+
 private fun newestOnly(items: List<Movie>): List<Movie> {
     val years = items.mapNotNull { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() }
     if (years.isEmpty()) return items
@@ -146,6 +161,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var downloadId by remember { mutableStateOf<Long?>(null) }
     var downloadProgress by remember { mutableIntStateOf(0) }
     var downloadComplete by remember { mutableStateOf(false) }
+    var forceUpdateRequired by remember { mutableStateOf(false) }
+    val updateDeviceKey = remember(context) { appUpdateDeviceKey(context) }
     val permissionScope = rememberCoroutineScope()
     val updateScope = rememberCoroutineScope()
 
@@ -153,13 +170,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         updateChecking = true
         updateStatus = ""
         runCatching {
-            val response = CmsClient.api.appUpdate()
+            val response = CmsClient.api.appUpdate(updateDeviceKey)
             if (response.code != 1 || response.data == null) throw IllegalStateException(response.msg ?: "获取更新信息失败")
             val info = response.data
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
             updateInfo = info
             updateAvailable = info.versionCode > installedCode
+            forceUpdateRequired = updateAvailable && (info.forceUpdate || info.minVersionCode > installedCode)
             if (updateAvailable) {
                 showUpdateDialog = true
             } else if (showLatestMessage) {
@@ -179,20 +197,41 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
 
     fun startApkDownload() {
         val info = updateInfo ?: return
-        if (info.apkUrl.isBlank()) { updateStatus = "安装包地址暂不可用。"; return }
-        runCatching {
-            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val request = DownloadManager.Request(Uri.parse(info.apkUrl))
-                .setTitle("影视猫 ${info.versionName}")
-                .setDescription("正在下载新版本安装包")
-                .setMimeType("application/vnd.android.package-archive")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "YSMao-${info.versionName}.apk")
-            downloadId = manager.enqueue(request)
-            downloadProgress = 0
-            downloadComplete = false
-            updateStatus = "正在下载…"
-        }.onFailure { updateStatus = it.message ?: "无法开始下载。" }
+        updateScope.launch {
+            runCatching {
+                val downloadUrl: String
+                val token: String?
+                if (info.downloadMode == "token") {
+                    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                    val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
+                    val grant = CmsClient.api.requestUpdateDownload(updateDeviceKey, installedCode)
+                    if (grant.code != 1 || grant.data == null || grant.data.token.isBlank() || grant.data.downloadPath.isBlank()) {
+                        throw IllegalStateException(grant.msg ?: "获取下载授权失败，请稍后重试。")
+                    }
+                    downloadUrl = "https://ysmao.cc/" + grant.data.downloadPath.trimStart('/')
+                    token = grant.data.token
+                } else {
+                    if (info.apkUrl.isBlank()) throw IllegalStateException("安装包地址暂不可用。")
+                    downloadUrl = info.apkUrl
+                    token = null
+                }
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                val request = DownloadManager.Request(Uri.parse(downloadUrl))
+                    .setTitle("影视猫 ${info.versionName}")
+                    .setDescription("正在下载新版本安装包")
+                    .setMimeType("application/vnd.android.package-archive")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "YSMao-${info.versionName}.apk")
+                if (token != null) {
+                    request.addRequestHeader("X-Update-Token", token)
+                    request.addRequestHeader("X-Device-Key", updateDeviceKey)
+                }
+                downloadId = manager.enqueue(request)
+                downloadProgress = 0
+                downloadComplete = false
+                updateStatus = "正在下载…"
+            }.onFailure { updateStatus = it.message ?: "无法开始下载。" }
+        }
     }
 
     fun installDownloadedApk() {
@@ -459,7 +498,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     if (showUpdateDialog) {
         AlertDialog(
-            onDismissRequest = { showUpdateDialog = false },
+            onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false },
             title = { Text(if (updateAvailable) "发现新版本" else "检查更新", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -484,7 +523,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 }
             },
             dismissButton = {
-                if (updateInfo != null || updateChecking) TextButton(onClick = { showUpdateDialog = false }) { Text("稍后", color = ModernMuted) }
+                if (!forceUpdateRequired && (updateInfo != null || updateChecking)) TextButton(onClick = { showUpdateDialog = false }) { Text("稍后", color = ModernMuted) }
             },
             containerColor = Color.White
         )
