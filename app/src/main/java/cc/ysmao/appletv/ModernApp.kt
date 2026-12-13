@@ -60,6 +60,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.C
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
@@ -1127,7 +1128,14 @@ private fun ModernPlayer(
         val sameMediaAlreadyLoaded = loadedUri == current.url
         player.setPlaybackSpeed(speed)
         if (!sameMediaAlreadyLoaded) {
-            player.setMediaItem(MediaItem.fromUri(current.url))
+            player.setMediaItem(
+                MediaItem.Builder()
+                    .setUri(current.url)
+                    // AppleCMS player URLs are HLS playlists. Do not rely on the
+                    // URL suffix: signed/CDN URLs may hide the .m3u8 extension.
+                    .setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .build()
+            )
             player.prepare()
             val savedPosition = progressPrefs.getLong("progress_" + current.url, 0L)
             pendingResumePosition = if (savedPosition > 15_000L) savedPosition else 0L
@@ -1244,7 +1252,7 @@ private fun ModernPlayer(
             }
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error.message ?: "视频加载失败，请重试或返回详情页更换线路。"
-                android.util.Log.e("YSMaoPlayer", "playbackError=${error.errorCodeName}", error)
+                android.util.Log.e("YSMaoPlayer", "playbackError=${error.errorCodeName} message=${error.message} cause=${error.cause?.javaClass?.name}:${error.cause?.message}", error)
             }
         }
         val analyticsListener = object : AnalyticsListener {
