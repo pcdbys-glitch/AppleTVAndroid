@@ -404,8 +404,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter) {
-        if (splashVisible && state.adConfig?.splashAdEnabled == 1 && state.adConfig.splashSkipEnabled == 1) {
-            var remaining = state.adConfig.splashSkipAfter.coerceIn(0, 30)
+        val splashAdConfig = state.adConfig
+        if (splashVisible && splashAdConfig?.splashAdEnabled == 1 && splashAdConfig.splashSkipEnabled == 1) {
+            var remaining = splashAdConfig.splashSkipAfter.coerceIn(0, 30)
             splashSkipCountdown = remaining
             while (remaining > 0 && splashVisible) {
                 delay(1000)
