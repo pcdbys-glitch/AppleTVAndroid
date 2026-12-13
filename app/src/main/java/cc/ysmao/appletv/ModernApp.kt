@@ -2682,7 +2682,6 @@ private fun ProfileQuickAction(
 }
 
 @Composable
-@Composable
 private fun ModernMemberPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
