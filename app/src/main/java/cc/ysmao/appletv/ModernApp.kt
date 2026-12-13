@@ -2468,16 +2468,43 @@ private fun ModernProfile(
                         Text("想起密码了？返回登录", color = ModernAccent)
                     }
                 } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(if (register) "创建会员账号" else "欢迎回来", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-                        Text("登录网站会员，管理你的账号", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0 &&
+                    appConfig?.cmsUserStatus != 0 && (appConfig?.registrationEmailEnabled == 1 || appConfig?.registrationUsernameEnabled == 1)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFF1F4F8)).padding(4.dp)) {
+                        listOf(false to "账号登录", true to "注册账号").forEach { (isRegister, label) ->
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                .background(if (register == isRegister) Color.White else Color.Transparent)
+                                .clickable {
+                                    register = isRegister
+                                    message = ""
+                                    if (register) emailRegister = appConfig?.registrationEmailEnabled == 1 &&
+                                        appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1
+                                }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                Text(label, color = if (register == isRegister) ModernAccent else ModernMuted,
+                                    fontWeight = if (register == isRegister) FontWeight.Bold else FontWeight.Medium)
+                            }
+                        }
                     }
                 }
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true, colors = fieldColors)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEAF2FD)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(if (register) Icons.Default.PersonAddAlt1 else Icons.Default.AccountCircle, null,
+                            tint = ModernAccent, modifier = Modifier.size(24.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column {
+                        Text(if (register) "创建会员账号" else "欢迎回来", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(if (register) "填写信息，开启观影体验" else "登录账号，同步会员与观影记录",
+                            color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") },
+                    leadingIcon = { Icon(Icons.Default.PersonOutline, null, tint = Color(0xFF8292A7)) },
+                    singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors)
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
+                    leadingIcon = { Icon(Icons.Default.Lock, null, tint = Color(0xFF8292A7)) },
                     singleLine = true,
                     trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -2508,7 +2535,8 @@ private fun ModernProfile(
                     }
                     if (emailRegister && appConfig?.registrationEmailEnabled == 1) {
                         OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("邮箱地址") },
-                            singleLine = true, colors = fieldColors)
+                            leadingIcon = { Icon(Icons.Default.MailOutline, null, tint = Color(0xFF8292A7)) },
+                            singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(emailCode, { emailCode = it }, Modifier.weight(1f), label = { Text("邮箱验证码") },
                                 singleLine = true, colors = fieldColors)
@@ -2603,11 +2631,8 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(if (register) "注册" else "登录")
                 }
-                if (appConfig?.registrationEnabled != 0 && appConfig?.cmsRegistrationOpen != 0 && appConfig?.cmsUserStatus != 0 && (appConfig?.registrationEmailEnabled == 1 || appConfig?.registrationUsernameEnabled == 1)) {
-                    TextButton(onClick = { register = !register; if (register) emailRegister = appConfig?.registrationEmailEnabled == 1 && appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(if (register) "已有账号？返回登录" else "没有账号？立即注册", color = ModernAccent)
-                    }
-                } else {
+                if (appConfig?.registrationEnabled == 0 || appConfig?.cmsRegistrationOpen == 0 ||
+                    appConfig?.cmsUserStatus == 0 || (appConfig?.registrationEmailEnabled != 1 && appConfig?.registrationUsernameEnabled != 1)) {
                     Text("暂未开放注册", color = ModernMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 if (message.isNotBlank()) Text(message, color = ModernAccent)
