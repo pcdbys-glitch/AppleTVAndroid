@@ -77,6 +77,31 @@ jobs:
           print(f"Original icon downloaded and PNG signature verified ({len(data)} bytes).")
           PY
 
+      - name: Prepare adaptive launcher icon safe area
+        if: steps.changes.outputs.app_changed == 'true'
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Path("app/src/main/res/drawable-nodpi/ysmao_logo.png")
+          target = Path("app/src/main/res/drawable-nodpi/ysmao_launcher_foreground.png")
+          original = Image.open(source).convert("RGBA")
+          # Android adaptive icons use a 108dp canvas but only the centered
+          # 66dp safe zone is guaranteed visible. Fit the complete original
+          # artwork inside a 72dp area and extend its corner background.
+          canvas_size = 432
+          safe_art_size = 288
+          background = original.getpixel((0, 0))
+          canvas = Image.new("RGBA", (canvas_size, canvas_size), background)
+          original.thumbnail((safe_art_size, safe_art_size), Image.Resampling.LANCZOS)
+          x = (canvas_size - original.width) // 2
+          y = (canvas_size - original.height) // 2
+          canvas.alpha_composite(original, (x, y))
+          canvas.save(target, format="PNG", optimize=True)
+          print(f"Adaptive icon generated: {target}, {canvas_size}x{canvas_size}; full artwork fitted inside safe area.")
+          PY
+
       - name: Set up PHP for AppleCMS plugin validation
         if: steps.changes.outputs.plugin_changed == 'true'
         uses: shivammathur/setup-php@v2
