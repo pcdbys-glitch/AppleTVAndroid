@@ -2,6 +2,7 @@ package cc.ysmao.appletv
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.runtime.mutableStateListOf
 import androidx.media3.common.MimeTypes
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -15,6 +16,7 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,9 +29,11 @@ data class DownloadEntry(
     val poster: String? = null,
     val episodeNumber: Int = 0,
     val state: Int = Download.STATE_QUEUED,
-    val percent: Float = 0f,
+    // Media3 returns a negative percentage when the total length is unknown.
+    val percent: Float = -1f,
     val bytesDownloaded: Long = 0L,
     val contentLength: Long = -1L,
+    val speedBytesPerSecond: Long = 0L,
     val errorMessage: String? = null
 )
 
@@ -38,21 +42,40 @@ object OfflineDownloads {
     @Volatile private var manager: DownloadManager? = null
     @Volatile private var offlineCache: SimpleCache? = null
     @Volatile private var streamCache: SimpleCache? = null
-    private var appContext: Context? = null
+    private val progressSamples = mutableMapOf<String, Pair<Long, Long>>()
+
+    private fun stableId(url: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(url.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun updateEntry(download: Download, finalException: Exception?) {
+        val index = entries.indexOfFirst { it.id == download.request.id }
+        if (index < 0) return
+        val now = SystemClock.elapsedRealtime()
+        val previous = progressSamples[download.request.id]
+        val speed = if (previous != null && now > previous.first &&
+            download.bytesDownloaded >= previous.second) {
+            ((download.bytesDownloaded - previous.second) * 1000L / (now - previous.first))
+        } else 0L
+        progressSamples[download.request.id] = now to download.bytesDownloaded
+        entries[index] = entries[index].copy(
+            state = if (finalException != null) Download.STATE_FAILED else download.state,
+            percent = if (download.state == Download.STATE_COMPLETED) 100f else download.percentDownloaded,
+            bytesDownloaded = download.bytesDownloaded,
+            contentLength = download.contentLength,
+            speedBytesPerSecond = speed,
+            errorMessage = finalException?.message
+        )
+    }
 
     private val listener = object : DownloadManager.Listener {
         override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
-            val index = entries.indexOfFirst { it.id == download.request.id }
-            if (index >= 0) entries[index] = entries[index].copy(
-                state = if (finalException != null) Download.STATE_FAILED else download.state,
-                percent = download.percentDownloaded,
-                bytesDownloaded = download.bytesDownloaded,
-                contentLength = download.contentLength,
-                errorMessage = finalException?.message
-            )
+            updateEntry(download, finalException)
         }
         override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
             entries.removeAll { it.id == download.request.id }
+            progressSamples.remove(download.request.id)
         }
     }
 
@@ -61,11 +84,8 @@ object OfflineDownloads {
         synchronized(this) {
             if (manager != null) return
             val app = context.applicationContext
-            appContext = app
             val database = StandaloneDatabaseProvider(app)
-            // Keep the existing offline_media directory and its download index intact.
-            // Online playback gets a separate bounded cache so LRU eviction can never
-            // remove a user's explicitly downloaded episodes.
+            // Explicit downloads stay in app-private storage. Streaming cache is separate.
             val downloadsCache = SimpleCache(
                 File(app.filesDir, "offline_media"),
                 NoOpCacheEvictor(),
@@ -86,26 +106,30 @@ object OfflineDownloads {
             val downloadManager = DownloadManager(
                 app, database, downloadsCache, downloadCacheFactory, Executors.newFixedThreadPool(3)
             )
-            downloadManager.maxParallelDownloads = 3
+            downloadManager.maxParallelDownloads = 2
             downloadManager.addListener(listener)
             manager = downloadManager
 
-            val raw = app.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE).getString("entries", "[]")
+            val raw = app.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
+                .getString("entries", "[]")
             runCatching {
                 val array = JSONArray(raw)
                 for (i in 0 until array.length()) {
                     val item = array.getJSONObject(i)
                     val id = item.getString("id")
                     val download = runCatching { downloadManager.downloadIndex.getDownload(id) }.getOrNull()
+                    // Do not invent an active queue entry when the Media3 index has no task.
+                    if (download == null) continue
                     entries.add(DownloadEntry(
                         id, item.getString("name"), item.getString("url"),
-                        item.optString("movieName", ""), item.optString("poster").takeIf { it.isNotBlank() }, item.optInt("episodeNumber", 0),
-                        download?.state ?: Download.STATE_QUEUED,
-                        download?.percentDownloaded ?: 0f,
-                        download?.bytesDownloaded ?: 0L,
-                        download?.contentLength ?: -1L
+                        item.optString("movieName", ""),
+                        item.optString("poster").takeIf { it.isNotBlank() },
+                        item.optInt("episodeNumber", 0),
+                        download.state, download.percentDownloaded, download.bytesDownloaded,
+                        download.contentLength, 0L, null
                     ))
                 }
+                persist(app)
             }
         }
     }
@@ -122,9 +146,7 @@ object OfflineDownloads {
         initialize(context)
         val selectedCache = if (offlineOnly) checkNotNull(offlineCache) else checkNotNull(streamCache)
         val factory = CacheDataSource.Factory().setCache(selectedCache)
-        if (!offlineOnly) {
-            factory.setUpstreamDataSourceFactory(upstreamDataSourceFactory())
-        }
+        if (!offlineOnly) factory.setUpstreamDataSourceFactory(upstreamDataSourceFactory())
         return DefaultMediaSourceFactory(factory)
     }
 
@@ -135,22 +157,85 @@ object OfflineDownloads {
 
     fun enqueue(context: Context, episode: PlayEpisode): Boolean {
         initialize(context)
-        val id = episode.url.hashCode().toString()
+        // Preserve an existing legacy hashCode ID for the same URL, if present.
+        if (entries.any { it.url == episode.url }) return false
+        val id = stableId(episode.url)
         if (entries.any { it.id == id }) return false
         val request = DownloadRequest.Builder(id, Uri.parse(episode.url))
             .setMimeType(if (episode.url.contains(".m3u8", true)) MimeTypes.APPLICATION_M3U8 else null)
             .build()
-        manager?.addDownload(request)
-        manager?.resumeDownloads()
+        val target = manager ?: return false
+        target.addDownload(request)
+        target.resumeDownloads()
         entries.add(DownloadEntry(id, episode.name, episode.url, episode.movieName, episode.poster, episode.episodeNumber))
         persist(context)
         return true
     }
 
+    fun pauseAll() {
+        manager?.pauseDownloads()
+    }
+
+    fun resumeAll() {
+        manager?.resumeDownloads()
+    }
+
+    fun retry(context: Context, entry: DownloadEntry): Boolean {
+        val target = manager ?: return false
+        if (entry.state != Download.STATE_FAILED) return false
+        val request = DownloadRequest.Builder(entry.id, Uri.parse(entry.url))
+            .setMimeType(if (entry.url.contains(".m3u8", true)) MimeTypes.APPLICATION_M3U8 else null)
+            .build()
+        target.removeDownload(entry.id)
+        target.addDownload(request)
+        target.resumeDownloads()
+        val index = entries.indexOfFirst { it.id == entry.id }
+        if (index >= 0) entries[index] = entry.copy(
+            state = Download.STATE_QUEUED, percent = -1f, bytesDownloaded = 0L,
+            contentLength = -1L, speedBytesPerSecond = 0L, errorMessage = null
+        )
+        persist(context)
+        return true
+    }
+
     fun remove(context: Context, entry: DownloadEntry) {
+        // Media3 removes this task's cache spans from offline_media. Never delete the
+        // whole cache directory: that would damage other downloads and the cache index.
         manager?.removeDownload(entry.id)
         entries.removeAll { it.id == entry.id }
+        progressSamples.remove(entry.id)
         persist(context)
+    }
+
+    fun removeMany(context: Context, selectedIds: Set<String>) {
+        selectedIds.toList().forEach { id ->
+            val entry = entries.firstOrNull { it.id == id } ?: return@forEach
+            remove(context, entry)
+        }
+    }
+
+    fun storageBytes(): Long {
+        val root = File(appFilesDir(), "offline_media")
+        return root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    private fun appFilesDir(): File = File(
+        entries.firstOrNull()?.let { "" } ?: "",
+        ""
+    ).let { offlineCache?.let { cache -> runCatching {
+        val field = SimpleCache::class.java.getDeclaredField("cacheDir")
+        field.isAccessible = true
+        field.get(cache) as? File
+    }.getOrNull() } ?: File("") }
+
+    fun formatBytes(bytes: Long): String {
+        if (bytes < 0L) return "未知"
+        if (bytes < 1024L) return "$bytes B"
+        val units = arrayOf("KB", "MB", "GB", "TB")
+        var value = bytes.toDouble()
+        var unit = -1
+        do { value /= 1024.0; unit++ } while (value >= 1024.0 && unit < units.lastIndex)
+        return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[unit])
     }
 
     private fun persist(context: Context) {
