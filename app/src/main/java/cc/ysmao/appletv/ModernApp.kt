@@ -58,7 +58,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
+import androidx.media3.common.C
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
@@ -1060,6 +1063,9 @@ private fun ModernPlayer(
     var speedDialog by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
+    var firstVideoFrameRendered by remember(current.url) { mutableStateOf(false) }
+    var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
+    var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var dlnaDialog by remember { mutableStateOf(false) }
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
@@ -1107,6 +1113,9 @@ private fun ModernPlayer(
     }
     LaunchedEffect(current.url, player, permissionGranted) {
         playbackError = ""
+        firstVideoFrameRendered = false
+        hasSelectedVideoTrack = false
+        renderedVideoSize = ""
         if (permissionGranted == false) {
             player.pause()
             showResumeDialog = false
@@ -1144,6 +1153,19 @@ private fun ModernPlayer(
             }
         }
     }
+    LaunchedEffect(current.url, isPlaying, firstVideoFrameRendered, hasSelectedVideoTrack) {
+        if (permissionGranted == true && isPlaying && !firstVideoFrameRendered) {
+            delay(10000L)
+            if (isPlaying && !firstVideoFrameRendered && playbackError.isBlank()) {
+                playbackError = when {
+                    !hasSelectedVideoTrack -> "音频可能已开始，但播放器没有选中可用的视频轨道。请尝试切换线路或更换片源。"
+                    else -> "视频已开始播放但未能渲染首帧。可能是视频解码或画面输出异常，请尝试切换线路或重试。"
+                }
+                android.util.Log.e("YSMaoPlayer", "firstFrameTimeout videoTrack=$hasSelectedVideoTrack size=$renderedVideoSize")
+            }
+        }
+    }
+
     LaunchedEffect(index) {
         autoNextCancelled = false
         autoNextCountdown = 0
@@ -1204,14 +1226,47 @@ private fun ModernPlayer(
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-            override fun onPlaybackStateChanged(state: Int) { playbackState = state }
+            override fun onPlaybackStateChanged(state: Int) {
+                playbackState = state
+                android.util.Log.d("YSMaoPlayer", "state=$state url=${current.url}")
+            }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                hasSelectedVideoTrack = tracks.groups.any { group ->
+                    group.type == C.TRACK_TYPE_VIDEO && group.isSelected
+                }
+                android.util.Log.d("YSMaoPlayer", "videoTrackSelected=$hasSelectedVideoTrack tracks=$tracks")
+            }
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                renderedVideoSize = "${videoSize.width}x${videoSize.height}"
+                android.util.Log.d("YSMaoPlayer", "videoSize=$renderedVideoSize")
+            }
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error.message ?: "视频加载失败，请重试或返回详情页更换线路。"
+                android.util.Log.e("YSMaoPlayer", "playbackError=${error.errorCodeName}", error)
+            }
+        }
+        val analyticsListener = object : AnalyticsListener {
+            override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                firstVideoFrameRendered = true
+                android.util.Log.d("YSMaoPlayer", "firstFrame renderedAt=$renderTimeMs")
+            }
+            override fun onVideoDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long
+            ) {
+                android.util.Log.d("YSMaoPlayer", "videoDecoder=$decoderName init=${initializationDurationMs}ms")
+            }
+            override fun onVideoDecoderError(eventTime: AnalyticsListener.EventTime, videoDecoderException: Exception) {
+                android.util.Log.e("YSMaoPlayer", "videoDecoderError", videoDecoderException)
             }
         }
         player.addListener(listener)
+        player.addAnalyticsListener(analyticsListener)
         onDispose {
             player.removeListener(listener)
+            player.removeAnalyticsListener(analyticsListener)
             val lastPosition = player.currentPosition.coerceAtLeast(0L)
             val totalDuration = player.duration
             if (lastPosition > 0L && totalDuration > 0L && lastPosition < totalDuration - 30_000L) {
@@ -1238,7 +1293,10 @@ private fun ModernPlayer(
                     this.player = player
                     useController = false
                     resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    // TextureView avoids SurfaceView z-order/clipping issues inside Compose's rounded player container.
+                    useTextureView = true
+                    // Compose owns the single loading/error overlay; avoid a second PlayerView spinner.
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 }
             },
@@ -1399,13 +1457,17 @@ private fun ModernPlayer(
         } else if (permissionGranted == false) {
             Text("当前账号暂无播放权限", Modifier.align(Alignment.Center)
                 .clip(RoundedCornerShape(14.dp)).background(Color(0xD9222933)).padding(18.dp), color = Color.White)
-        } else if (permissionGranted == true && playbackState != Player.STATE_READY && playbackState != Player.STATE_ENDED) {
+        } else if (permissionGranted == true && !firstVideoFrameRendered &&
+            playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
                 .background(Color(0xC9222933)).padding(horizontal = 22.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(25.dp), color = Color.White, strokeWidth = 2.dp)
-                Text("正在加载视频…", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                Text("正在连接视频画面…", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                if (renderedVideoSize.isNotBlank()) {
+                    Text(renderedVideoSize, color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
         if (gestureSeeking || seekFeedbackVisible) {
