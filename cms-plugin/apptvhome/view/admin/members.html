@@ -128,13 +128,13 @@ a:hover{color:#1f5fb5}
  <div class="panel">
   <div class="muted" style="margin-bottom:12px">当前筛选共 {$total_users} 个账号，每页显示 20 条。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用或恢复。</div>
   <div class="tablewrap"><table class="member-table">
-   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组 / 设备</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead>
+   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>
     {volist name="users" id="vo"}
     <tr>
      <td><input type="checkbox" name="user_ids[]" value="{$vo.user_id}" form="bulk"></td>
      <td>{$vo.user_id}</td><td><strong>{$vo.user_name|htmlspecialchars}</strong><div class="muted member-email">{$vo.user_email|htmlspecialchars}</div></td>
-     <td>{$vo.group_name|htmlspecialchars}<div class="status">设备 {$vo.device_count} / {if condition="$vo.device_limit gt 0"}{$vo.device_limit}{else/}默认{/if}</div></td>
+     <td>{$vo.group_name|htmlspecialchars}</td>
      <td>{if condition="$vo.user_end_time gt 0"}{$vo.user_end_time|date="Y-m-d H:i",###}{else/}—{/if}</td>
      <td><span class="status">{if condition="$vo.user_status eq 1"}正常{else/}已禁用{/if}</span></td>
      <td class="member-actions">
