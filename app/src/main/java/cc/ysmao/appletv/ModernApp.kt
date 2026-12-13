@@ -896,8 +896,8 @@ private fun ModernDetailLegacy(movie: Movie, vm: MovieViewModel, onBack: () -> U
                          onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
                          onLogin: () -> Unit) {
     val detail by vm.detail.collectAsState()
-    LaunchedEffect(movie.vodId, movie.vodName, offlineEpisode?.url) {
-        if (offlineEpisode == null) vm.loadDetail(movie.vodId, movie.vodName)
+    LaunchedEffect(movie.vodId, movie.vodName) {
+        vm.loadDetail(movie.vodId, movie.vodName)
     }
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
     val context = LocalContext.current
