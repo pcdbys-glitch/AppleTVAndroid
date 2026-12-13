@@ -2008,7 +2008,13 @@ private fun ModernPlayer(
                     model = adConfig.pauseAdMediaUrl,
                     contentDescription = "暂停广告",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                        .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp)),
+                        .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = adConfig.pauseAdLink.isNotBlank()) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adConfig.pauseAdLink))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        },
                     contentScale = ContentScale.Fit
                 )
                 Row(Modifier.align(Alignment.TopEnd).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
