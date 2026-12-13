@@ -54,6 +54,8 @@ data class MovieCategory(
 data class NicknameUpdateData(@SerializedName("nickname") val nickname: String = "")
 data class NicknameUpdateResponse(val code: Int = 0, val msg: String? = null, val data: NicknameUpdateData? = null)
 data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
+data class SessionStartData(val token: String = "", @SerializedName("max_sessions") val maxSessions: Int = 0)
+data class SessionStartResponse(val code: Int = 0, val msg: String? = null, val data: SessionStartData? = null)
 data class RedeemData(
     @SerializedName("member_type") val memberType: String = "vip",
     @SerializedName("device_limit") val deviceLimit: Int = 0,
@@ -184,6 +186,13 @@ data class HomePluginResponse(
 )
 
 interface CmsApi {
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/sessionStart")
+    suspend fun sessionStart(@Field("device_name") deviceName: String): Response<SessionStartResponse>
+
+    @POST("index.php/addons/apptvhome/api/sessionLogout")
+    suspend fun sessionLogout(): Response<CmsUserResponse>
+
     @GET("index.php/addons/apptvhome/api/appUpdate")
     suspend fun appUpdate(@Query("device_key") deviceKey: String): AppUpdateResponse
 
@@ -418,7 +427,14 @@ object CmsClient {
                         .getSharedPreferences("app_device", Context.MODE_PRIVATE)
                         .getString("device_key", null)
                     if (!deviceKey.isNullOrBlank()) requestBuilder.header("X-Device-Key", deviceKey)
-                    chain.proceed(requestBuilder.build())
+                    val sessionToken = prefs.getString("session_token", null)
+                    if (!sessionToken.isNullOrBlank()) requestBuilder.header("X-App-Session", sessionToken)
+                    val response = chain.proceed(requestBuilder.build())
+                    val payload = runCatching { response.peekBody(2048).string() }.getOrDefault("")
+                    if (payload.contains("\"code\":1409") || payload.contains("\"code\": 1409")) {
+                        prefs.edit().remove("session_token").remove("username").remove("nickname").remove("cookies").apply()
+                    }
+                    response
                 }
                 .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
                 .writeTimeout(12, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS)
