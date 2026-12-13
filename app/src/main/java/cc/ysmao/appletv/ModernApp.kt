@@ -223,7 +223,15 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             playbackPermission = true
         }
     }
-    LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
+    LaunchedEffect(vm) {
+        if (state.movies.isEmpty()) vm.loadHome()
+        // Check the persisted TTL periodically while the app remains open.
+        // loadHome() is a no-op until the 30-minute freshness window expires.
+        while (true) {
+            delay(5 * 60 * 1000L)
+            vm.loadHome()
+        }
+    }
     LaunchedEffect(splashVisible) {
         if (!splashVisible) {
             delay(700)
@@ -527,7 +535,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
     val topCategories = categories.filter { it.typePid == 0 }.ifEmpty { categories }
     PullToRefreshBox(
         isRefreshing = state.loading,
-        onRefresh = { vm.loadHome() },
+        onRefresh = { vm.loadHome(forceRefresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
