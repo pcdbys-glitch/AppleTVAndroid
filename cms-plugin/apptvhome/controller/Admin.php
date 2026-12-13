@@ -171,7 +171,7 @@ class Admin extends Controller
         $notes = trim((string)$this->request->post('release_notes',''));
         $force = intval($this->request->post('force_update',0)) === 1 ? 1 : 0;
         $minimum = max(0,intval($this->request->post('min_version_code',0)));
-        if (!preg_match('/^[0-9]+(?:\\.[0-9]+){1,3}$/',$versionName) || $versionCode < 1) return '版本名称或内部版本号格式不正确。';
+        if (!preg_match('/^[0-9]+(?:\\.[0-9]+){1,3}$/',$versionName) || $versionCode < 1 || $minimum > $versionCode) return '版本名称、内部版本号或最低允许版本号不正确。';
         if (strlen($notes) > 30000) return '更新日志过长，请控制在 30000 字节以内。';
         if (!isset($_FILES['apk']) || !is_array($_FILES['apk']) || intval($_FILES['apk']['error']) !== UPLOAD_ERR_OK) return '请先选择 APK 文件并确认上传成功。';
         $upload = $_FILES['apk'];
@@ -233,7 +233,7 @@ class Admin extends Controller
                     'global_daily_bytes'=>max(1,min(2048,intval($this->request->post('global_daily_gb',20))))*1024*1024*1024,
                     'max_ip_concurrent'=>max(1,min(10,intval($this->request->post('max_ip_concurrent',2)))),
                     'max_global_concurrent'=>max(1,min(100,intval($this->request->post('max_global_concurrent',20)))),
-                    'token_ttl'=>max(60,min(900,intval($this->request->post('token_ttl',300)))),
+                    'token_ttl'=>max(300,min(3600,intval($this->request->post('token_ttl',1800)))),
                     'updated_at'=>time()
                 );
                 Db::name('apptvhome_update_policy')->where('id',1)->update($values);
@@ -261,7 +261,7 @@ class Admin extends Controller
             'release'=>$release, 'has_package'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']),
             'update_available'=>$latest !== '' && version_compare($latest,$current,'>'),
             'message'=>$message, 'app_release'=>$appRelease ?: array(),
-            'update_policy'=>$policy, 'today_update_usage'=>$todayUsage ?: array(),
+            'update_policy'=>$policy, 'today_update_usage'=>$todayUsage ?: array(), 'today_usage_gb'=>$todayUsageGb,
             'update_logs'=>$updateLogs ?: array()
         ));
     }
