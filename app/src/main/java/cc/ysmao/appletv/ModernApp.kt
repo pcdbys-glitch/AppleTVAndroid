@@ -757,29 +757,36 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF1767B7), Color(0xFF3199D6), Color(0xFF53C3D1))))
-                            .padding(18.dp),
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFFF6F8FB))
+                            .padding(horizontal = 16.dp, vertical = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Box(
-                            Modifier.size(58.dp).clip(RoundedCornerShape(18.dp))
-                                .background(Color.White.copy(alpha = 0.18f)),
+                            Modifier.size(54.dp).clip(RoundedCornerShape(17.dp))
+                                .background(Color(0xFFE8F0FA)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(31.dp))
+                            Icon(
+                                Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = Color(0xFF4779B8),
+                                modifier = Modifier.size(29.dp)
+                            )
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(
                                 if (forceUpdateRequired) "需要立即更新" else if (updateAvailable) "发现新版本" else "检查更新",
-                                color = Color.White, fontWeight = FontWeight.Bold,
+                                color = Color(0xFF202733),
+                                fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                if (forceUpdateRequired) "必须完成更新后才能继续使用"
+                                if (forceUpdateRequired) "完成更新后即可继续使用"
                                 else "影视猫 · 为你带来更好的观影体验",
-                                color = Color.White.copy(alpha = 0.88f),
+                                color = Color(0xFF7B8796),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
