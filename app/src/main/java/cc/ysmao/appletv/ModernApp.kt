@@ -13,6 +13,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.ViewGroup
 import android.view.TextureView
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -1006,6 +1007,105 @@ private fun ModernPoster(movie: Movie, width: Int = 116, onClick: () -> Unit) {
 }
 
 @Composable
+private fun ModernAnnouncementDialog(
+    notice: CmsAnnouncement,
+    forced: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    BackHandler(enabled = forced) { }
+    Dialog(
+        onDismissRequest = { if (!forced) onDismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = !forced,
+            dismissOnClickOutside = !forced,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 460.dp),
+            shape = RoundedCornerShape(26.dp),
+            color = Color.White,
+            shadowElevation = 18.dp
+        ) {
+            Column {
+                Box(
+                    Modifier.fillMaxWidth().background(
+                        Brush.linearGradient(listOf(Color(0xFF6B63D9), Color(0xFF9B78E8)))
+                    ).padding(horizontal = 22.dp, vertical = 22.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Icon(Icons.Default.Campaign, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Text(
+                                when {
+                                    notice.type == "card" -> "专属兑换福利"
+                                    forced -> "重要通知 · 请确认"
+                                    notice.type == "maintenance" -> "服务维护通知"
+                                    notice.type == "activity" -> "活动公告"
+                                    notice.type == "important" -> "重要公告"
+                                    else -> "站点公告"
+                                },
+                                color = Color.White.copy(alpha = 0.92f),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(notice.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                                .format(java.util.Date(notice.createdAt * 1000L)),
+                            color = Color.White.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(notice.content, color = Color(0xFF344054), style = MaterialTheme.typography.bodyMedium)
+                    if (notice.type == "card" && notice.cardCode.isNotBlank()) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                                .background(Color(0xFFF0FAF5))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(notice.cardCode))
+                                    Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+                                }.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("兑换卡密", color = Color(0xFF23845D), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(notice.cardCode, color = Color(0xFF185C43), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            Text(
+                                if (forced) "点击卡密区域即可复制" else "点击卡密区域复制 · 复制成功会提示“已复制”",
+                                color = Color(0xFF5D8B78), style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    if (forced) {
+                        Button(
+                            onClick = onConfirm,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(15.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7568DB))
+                        ) { Text("我知道了", fontWeight = FontWeight.Bold) }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = onDismiss) { Text("关闭", color = ModernMuted) }
+                            TextButton(onClick = onConfirm) { Text("我知道了", color = ModernAccent, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -1022,11 +1122,17 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     val state by vm.state.collectAsState()
     var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
+    var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     val homeScope = rememberCoroutineScope()
     fun refreshHomeNotices() {
         homeScope.launch {
             runCatching { CmsClient.api.announcements() }
-                .onSuccess { response -> notices = if (response.code == 1) response.data else emptyList() }
+                .onSuccess { response ->
+                    notices = if (response.code == 1) response.data else emptyList()
+                    if (response.code == 1 && forceNotice == null) {
+                        forceNotice = response.data.firstOrNull { it.forcePopup == 1 && it.shouldPopup == 1 }
+                    }
+                }
                 .onFailure { notices = emptyList() }
         }
     }
@@ -1167,22 +1273,31 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         }
     }
     if (selectedNotice != null) {
-        AlertDialog(
-            onDismissRequest = { selectedNotice = null },
-            title = { Text(selectedNotice?.title.orEmpty(), color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-            text = {
-                SelectionContainer { Text(selectedNotice?.content.orEmpty(), color = Color(0xFF303846)) }
-            },
-            confirmButton = {
-                val clipboard = LocalClipboardManager.current
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(selectedNotice?.content.orEmpty())) }) {
-                        Text("复制内容", color = ModernAccent)
+        ModernAnnouncementDialog(
+            notice = selectedNotice!!,
+            forced = false,
+            onDismiss = { selectedNotice = null },
+            onConfirm = { selectedNotice = null }
+        )
+    }
+    if (forceNotice != null) {
+        ModernAnnouncementDialog(
+            notice = forceNotice!!,
+            forced = true,
+            onDismiss = {},
+            onConfirm = {
+                val notice = forceNotice ?: return@ModernAnnouncementDialog
+                homeScope.launch {
+                    val result = runCatching { CmsClient.api.acknowledgeAnnouncement(notice.id, notice.noticeVersion) }
+                    if (result.isSuccess && result.getOrNull()?.isSuccessful == true &&
+                        result.getOrNull()?.body()?.code == 1) {
+                        forceNotice = null
+                        refreshHomeNotices()
+                    } else {
+                        Toast.makeText(CmsClientContextHolder.contextOrNull(), "确认失败，请检查网络后重试", Toast.LENGTH_SHORT).show()
                     }
-                    TextButton(onClick = { selectedNotice = null }) { Text("我知道了", color = ModernAccent) }
                 }
-            },
-            containerColor = Color.White
+            }
         )
     }
 }
@@ -3972,22 +4087,11 @@ private fun ModernAnnouncementsPage(listState: androidx.compose.foundation.lazy.
             }
         }
     }
-    if (selected != null) AlertDialog(
-        onDismissRequest = { selected = null },
-        title = { Text(selected?.title.orEmpty(), color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-        text = {
-            SelectionContainer { Text(selected?.content.orEmpty(), color = Color(0xFF303846)) }
-        },
-        confirmButton = {
-            val clipboard = LocalClipboardManager.current
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { clipboard.setText(AnnotatedString(selected?.content.orEmpty())) }) {
-                    Text("复制内容", color = ModernAccent)
-                }
-                TextButton(onClick = { selected = null }) { Text("我知道了", color = ModernAccent) }
-            }
-        },
-        containerColor = Color.White
+    if (selected != null) ModernAnnouncementDialog(
+        notice = selected!!,
+        forced = false,
+        onDismiss = { selected = null },
+        onConfirm = { selected = null }
     )
 }
 
