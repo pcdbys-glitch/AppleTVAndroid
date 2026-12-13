@@ -131,10 +131,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var category by remember { mutableStateOf<MovieCategory?>(null) }
     var offlineEpisode by remember { mutableStateOf<PlayEpisode?>(null) }
     var pendingHistoryResume by remember { mutableStateOf<WatchHistoryEntry?>(null) }
-    var episodeIndex by remember { mutableIntStateOf(0) }
-    var playbackSources by remember { mutableStateOf<List<PlaySource>>(emptyList()) }
-    var playbackSourceIndex by remember { mutableIntStateOf(0) }
-    var offlinePlayback by remember { mutableStateOf(false) }
     var profilePage by remember { mutableStateOf("main") }
     var splashVisible by remember { mutableStateOf(true) }
     var permissionMessage by remember { mutableStateOf("") }
@@ -222,23 +218,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             playbackPermission = allowed
             permissionCheckFailed = allowed == null
             if (allowed == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
-        }
-    }
-    // The standalone player can also be opened from history/profile without a
-    // movie detail screen. Authorize that route independently instead of
-    // depending on the detail-page effect (which may never run).
-    LaunchedEffect(episodes.firstOrNull()?.url, offlinePlayback) {
-        if (episodes.isNotEmpty()) {
-            permissionCheckFailed = false
-            if (offlinePlayback) {
-                playbackPermission = true
-            } else {
-                playbackPermission = null
-                val allowed = checkFeaturePermission("play")
-                playbackPermission = allowed
-                permissionCheckFailed = allowed == null
-                if (allowed == false) permissionMessage = "当前账号暂无在线播放权限，请前往会员中心查看会员状态或兑换会员卡。"
-            }
         }
     }
     LaunchedEffect(vm) { if (state.movies.isEmpty()) vm.loadHome() }
@@ -420,10 +399,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         else -> ModernProfile(
                             onResumeHistory = { record ->
                                 pendingHistoryResume = record
-                                episodes = emptyList()
-                                playbackSources = emptyList()
-                                playbackSourceIndex = 0
-                                offlinePlayback = false
+                                offlineEpisode = null
                                 movie = Movie(vodId = record.movieId, vodName = record.title, vodPic = record.poster)
                             },
                             onHistory = { profilePage = "history" },
