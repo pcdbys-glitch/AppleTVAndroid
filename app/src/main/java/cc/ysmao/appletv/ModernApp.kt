@@ -1102,8 +1102,8 @@ private fun ModernPlayer(
     val current = episodes[index]
     // Loading/error/end overlays must be exclusive with interactive player chrome.
     val playerOverlayBlocking = playbackError.isNotBlank() ||
-        (permissionGranted == null && !isPlaying) ||
-        (permissionGranted == true && playbackState == Player.STATE_BUFFERING && player.playWhenReady) ||
+        (permissionGranted == null && !offlineOnly && !isPlaying) ||
+        ((permissionGranted == true || offlineOnly) && playbackState == Player.STATE_BUFFERING && player.playWhenReady) ||
         playbackState == Player.STATE_ENDED
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
