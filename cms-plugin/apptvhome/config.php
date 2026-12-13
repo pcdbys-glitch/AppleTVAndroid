@@ -175,4 +175,25 @@ return array (
     'value' => 60,
     'tip' => '建议60秒；服务端按账号和IP进行频率限制。',
   ),
+  25 => array (
+    'name' => 'contact_email',
+    'title' => 'APP 联系邮箱',
+    'type' => 'text',
+    'value' => '',
+    'tip' => '显示在 APP 关于页面；留空时不显示联系方式。',
+  ),
+  26 => array (
+    'name' => 'contact_email_enabled',
+    'title' => '显示 APP 联系邮箱',
+    'type' => 'number',
+    'value' => 1,
+    'tip' => '1显示，0隐藏；邮箱为空时自动隐藏。',
+  ),
+  27 => array (
+    'name' => 'vip_avatar_enabled',
+    'title' => '启用 VIP 专属头像与昵称样式',
+    'type' => 'number',
+    'value' => 1,
+    'tip' => '1开启，0关闭；根据服务器同步的有效会员状态显示。',
+  ),
 );
