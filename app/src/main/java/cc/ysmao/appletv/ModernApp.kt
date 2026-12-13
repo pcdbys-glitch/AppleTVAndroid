@@ -119,7 +119,8 @@ private fun verifyDownloadedUpdate(
     context: Context,
     uri: Uri,
     expectedSha256: String,
-    expectedVersionCode: Long
+    expectedVersionCode: Long,
+    expectedVersionName: String
 ): String? {
     val temp = runCatching { java.io.File.createTempFile("ysmao-update-", ".apk", context.cacheDir) }.getOrNull()
         ?: return "无法创建校验临时文件"
@@ -153,7 +154,11 @@ private fun verifyDownloadedUpdate(
         if (archive.packageName != context.packageName) return "包名不匹配：安装包不是当前影视猫应用"
         val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
         if (expectedVersionCode > 0 && archiveCode != expectedVersionCode) {
-            return "版本号不匹配：后台填写 $expectedVersionCode，APK 内部实际为 $archiveCode"
+            return "versionCode 不匹配：后台填写 $expectedVersionCode，APK 内部实际为 $archiveCode"
+        }
+        val archiveName = archive.versionName.orEmpty()
+        if (expectedVersionName.isNotBlank() && archiveName != expectedVersionName) {
+            return "versionName 不匹配：后台填写 $expectedVersionName，APK 内部实际为 ${archiveName.ifBlank { "空" }}"
         }
         val installed = if (Build.VERSION.SDK_INT >= 33) {
             pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(flags.toLong()))
@@ -381,7 +386,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     val verificationError = if (info == null) "未获取到更新版本信息" else withContext(Dispatchers.IO) {
                         runCatching {
                             val uri = manager.getUriForDownloadedFile(id) ?: return@runCatching "系统未返回下载文件"
-                            verifyDownloadedUpdate(context, uri, info.apkSha256, info.versionCode)
+                            verifyDownloadedUpdate(context, uri, info.apkSha256, info.versionCode, info.versionName)
                         }.getOrElse { "校验过程异常：${it.javaClass.simpleName}" }
                     }
                     if (verificationError == null) {
