@@ -6,6 +6,7 @@ use think\Db;
 use think\Cache;
 
 require_once __DIR__ . '/Schema.php';
+require_once __DIR__ . '/UpdateSecurity.php';
 require_once __DIR__ . '/UserValidateCompat.php';
 require_once __DIR__ . '/MsgModelCompat.php';
 
@@ -717,6 +718,43 @@ class Api extends Controller
 
     public function appUpdate()
     {
+        Schema::ensure();
+        $deviceKey = trim((string)$this->request->get('device_key',''));
+        $ipHash = UpdateSecurity::ipHash();
+        $deviceHash = $deviceKey !== '' ? UpdateSecurity::deviceHash($deviceKey) : '';
+        if (UpdateSecurity::recentCount('check','ip_hash',$ipHash,600) >= 3) {
+            UpdateSecurity::logEvent('blocked',$ipHash,$deviceHash,0,'版本检查超过 IP 频率限制');
+            return json(array('code'=>0,'msg'=>'检查更新过于频繁，请稍后再试。'));
+        }
+        if ($deviceHash !== '' && UpdateSecurity::recentCount('check','device_hash',$deviceHash,600) >= 10) {
+            UpdateSecurity::logEvent('blocked',$ipHash,$deviceHash,0,'版本检查超过设备频率限制');
+            return json(array('code'=>0,'msg'=>'此设备检查更新过于频繁，请稍后再试。'));
+        }
+        UpdateSecurity::logEvent('check',$ipHash,$deviceHash,0,'APP 检查更新');
+
+        // 新版 APP 优先使用后台托管的私有 APK 和短时授权下载。
+        $managed = Db::name('apptvhome_update_release')->where('id',1)->where('status',1)->find();
+        if ($managed && !empty($managed['apk_path']) && is_file($managed['apk_path'])) {
+            $data = array(
+                'version_name'=>(string)$managed['version_name'],
+                'version_code'=>intval($managed['version_code']),
+                'apk_url'=>'',
+                'apk_sha256'=>(string)$managed['apk_sha256'],
+                'release_notes'=>(string)$managed['release_notes'],
+                'published_at'=>date('c',intval($managed['published_at'])),
+                'force_update'=>intval($managed['force_update']) === 1,
+                'min_version_code'=>intval($managed['min_version_code']),
+                'download_mode'=>'token'
+            );
+            // Legacy clients without a device key retain the previous public Release path.
+            if ($deviceKey === '') {
+                $data['download_mode'] = 'legacy';
+                $data['apk_url'] = '';
+            }
+            return json(array('code'=>1,'msg'=>'ok','data'=>$data));
+        }
+
+        // Backward-compatible fallback until the administrator publishes a managed APK.
         $release = Cache::get('apptvhome_latest_release');
         if (!is_array($release) || empty($release['tag_name']) || empty($release['assets'])) {
             $url = 'https://api.github.com/repos/pcdbys-glitch/AppleTVAndroid/releases/latest';
@@ -732,7 +770,7 @@ class Api extends Controller
                 if ($status < 200 || $status >= 300) $raw = false;
             } else {
                 $context = stream_context_create(array('http'=>array('timeout'=>10,
-                    'header'=>"Accept: application/vnd.github+json\r\nUser-Agent: YSMao-AppleTV-Updater\r\n")));
+                    'header'=>"Accept: application/vnd.github+json\\r\\nUser-Agent: YSMao-AppleTV-Updater\\r\\n")));
                 $raw = @file_get_contents($url, false, $context);
             }
             $release = is_string($raw) ? json_decode($raw, true) : null;
@@ -750,19 +788,33 @@ class Api extends Controller
         }
         if (empty($assets['AppleTV.apk'])) return json(array('code'=>0,'msg'=>'最新版本尚未发布完整安装包。'));
         $apkDigest = isset($assets['AppleTV.apk']['digest']) ? preg_replace('/^sha256:/i','',(string)$assets['AppleTV.apk']['digest']) : '';
-        $pluginDigest = isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest']) ? preg_replace('/^sha256:/i','',(string)$assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['digest']) : '';
         if ($apkDigest === '') $apkDigest = $this->releaseChecksum($release,'AppleTV.apk');
-        if ($pluginDigest === '' && isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip'])) $pluginDigest = $this->releaseChecksum($release,'AppleTV-AppleCMS-Homepage-Plugin.zip');
         return json(array('code'=>1,'msg'=>'ok','data'=>array(
             'version_name'=>$version,'version_code'=>$versionCode,'apk_url'=>$assets['AppleTV.apk']['browser_download_url'],
             'apk_sha256'=>$apkDigest,
-            'plugin_url'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']) ? $assets['AppleTV-AppleCMS-Homepage-Plugin.zip']['browser_download_url'] : '',
-            'plugin_sha256'=>$pluginDigest,
             'release_notes'=>isset($release['body']) ? (string)$release['body'] : '',
             'published_at'=>isset($release['published_at']) ? $release['published_at'] : '',
             'release_url'=>isset($release['html_url']) ? $release['html_url'] : '',
-            'force_update'=>false
+            'force_update'=>false,'download_mode'=>'legacy'
         )));
+    }
+
+    public function requestUpdateDownload()
+    {
+        Schema::ensure();
+        $deviceKey = trim((string)$this->request->post('device_key',''));
+        $installedCode = intval($this->request->post('version_code',0));
+        $release = Db::name('apptvhome_update_release')->where('id',1)->where('status',1)->find();
+        if (!$release) return json(array('code'=>0,'msg'=>'当前没有已发布的更新。'));
+        if (intval($release['version_code']) <= $installedCode) return json(array('code'=>0,'msg'=>'当前版本已经是最新版本。'));
+        return json(UpdateSecurity::requestGrant($deviceKey));
+    }
+
+    public function downloadApk()
+    {
+        $token = (string)$this->request->header('x-update-token','');
+        $deviceKey = (string)$this->request->header('x-device-key','');
+        UpdateSecurity::streamApk($token,$deviceKey);
     }
 
     public function bindDevice()
