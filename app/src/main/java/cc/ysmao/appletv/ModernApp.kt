@@ -1124,6 +1124,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     val homeScope = rememberCoroutineScope()
+    val homeContext = LocalContext.current
     fun refreshHomeNotices() {
         homeScope.launch {
             runCatching { CmsClient.api.announcements() }
@@ -1286,15 +1287,15 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             forced = true,
             onDismiss = {},
             onConfirm = {
-                val notice = forceNotice ?: return@ModernAnnouncementDialog
-                homeScope.launch {
+                val notice = forceNotice
+                if (notice != null) homeScope.launch {
                     val result = runCatching { CmsClient.api.acknowledgeAnnouncement(notice.id, notice.noticeVersion) }
                     if (result.isSuccess && result.getOrNull()?.isSuccessful == true &&
                         result.getOrNull()?.body()?.code == 1) {
                         forceNotice = null
                         refreshHomeNotices()
                     } else {
-                        Toast.makeText(CmsClientContextHolder.contextOrNull(), "确认失败，请检查网络后重试", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(homeContext, "确认失败，请检查网络后重试", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
