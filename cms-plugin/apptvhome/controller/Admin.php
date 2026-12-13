@@ -36,7 +36,7 @@ class Admin extends Controller
                 'player_remarks' => trim((string)$this->request->post('player_remarks', '')),
                 'splash_image' => trim((string)$this->request->post('splash_image', isset($cfg['splash_image']) ? $cfg['splash_image'] : '')),
                 'splash_duration' => max(1000, min(10000, intval($this->request->post('splash_duration', 2200)))),
-                'contact_email' => trim((string)$this->request->post('contact_email', isset($cfg['contact_email']) ? $cfg['contact_email'] : '')),
+                'contact_email' => (filter_var(trim((string)$this->request->post('contact_email', isset($cfg['contact_email']) ? $cfg['contact_email'] : '')), FILTER_VALIDATE_EMAIL) ? trim((string)$this->request->post('contact_email', isset($cfg['contact_email']) ? $cfg['contact_email'] : '')) : ''),
                 'contact_email_enabled' => intval($this->request->post('contact_email_enabled', 0)) === 1 ? 1 : 0,
                 'vip_avatar_enabled' => intval($this->request->post('vip_avatar_enabled', 0)) === 1 ? 1 : 0,
             );
