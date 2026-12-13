@@ -54,38 +54,60 @@ a{color:#2878d0}
  .apptv-admin-nav a:before{display:none!important}
  .panel{padding:14px!important}
 }
-</style><style id="apptv-premium-admin">
-body{background:#f4f6fa!important;color:#202b3c!important;padding:28px 30px 40px 268px!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif!important}
-.wrap{width:auto!important;max-width:1420px!important;margin:0 auto!important}
-.apptv-admin-nav{position:fixed!important;left:22px!important;top:22px!important;bottom:22px!important;width:218px!important;height:auto!important;z-index:20!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;padding:20px 13px!important;background:#fff!important;border:1px solid #e9edf3!important;border-radius:22px!important;box-shadow:0 12px 34px rgba(35,55,85,.055)!important;overflow-y:auto!important}
-.apptv-admin-nav:before{content:"影视猫管理中心";display:block;padding:7px 10px 22px;color:#182437;font-size:18px;font-weight:800;letter-spacing:.2px}
-.apptv-admin-nav:after{content:"APPLECMS CONTROL PANEL";display:block;margin-top:auto;padding:22px 10px 5px;color:#a0a9b7;font-size:9px;font-weight:800;letter-spacing:1.2px}
-.apptv-admin-nav a{display:flex!important;align-items:center!important;width:100%!important;min-height:44px!important;padding:0 13px!important;border-radius:12px!important;color:#647187!important;font-size:13px!important;font-weight:650!important;text-decoration:none!important;transition:background .15s,color .15s!important}
-.apptv-admin-nav a.active{background:#edf4ff!important;color:#246ed0!important}
-.apptv-admin-nav a:hover{background:#f3f6fb!important;color:#246ed0!important}
-h2{font-size:25px!important;letter-spacing:-.5px!important;color:#182437!important;font-weight:800!important}
-h3{font-size:16px!important;color:#25344a!important;font-weight:750!important;margin:0 0 18px!important}
-.muted,small{color:#8994a5!important}
-.panel{background:#fff!important;border:1px solid #edf0f5!important;border-radius:18px!important;padding:23px!important;margin:18px 0!important;box-shadow:0 7px 24px rgba(30,50,80,.035)!important}
-.field{gap:8px!important}
-label{font-weight:700!important;color:#35445a!important}
-input,select,textarea{min-height:42px!important;border:1px solid #e4e9f0!important;border-radius:10px!important;background:#fbfcfe!important;padding:9px 12px!important;color:#26364b!important;outline:none!important;box-shadow:none!important}
-input:focus,select:focus,textarea:focus{border-color:#8db8f0!important;background:#fff!important}
-button,.btn{min-height:42px!important;padding:0 20px!important;border:0!important;border-radius:11px!important;background:linear-gradient(110deg,#397fdb,#2868c7)!important;color:#fff!important;font-weight:700!important;box-shadow:none!important}
-table{border-collapse:separate!important;border-spacing:0!important;border-radius:13px!important;overflow:hidden!important}
-th{background:#f5f8fc!important;color:#66758b!important;font-size:12px!important;text-transform:none!important}
-td,th{padding:13px 12px!important;border-bottom:1px solid #edf1f6!important}
-.notice{border-radius:12px!important;padding:13px 16px!important;background:#edf7f1!important;color:#24764c!important}
-.grid{gap:16px!important}
+</style><style id="apptv-admin-premium">
+:root{color-scheme:light;--ap-ink:#17243a;--ap-muted:#718096;--ap-line:#e7edf5;--ap-blue:#3478df;--ap-blue-soft:#edf4ff;--ap-bg:#f5f7fb}
+*{box-sizing:border-box}
+html{background:var(--ap-bg)}
+body{margin:0!important;padding:30px 28px!important;background:radial-gradient(ellipse at 8% 0%,#edf4ff 0,transparent 34%),var(--ap-bg)!important;color:var(--ap-ink)!important;font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif!important}
+.wrap{width:100%!important;max-width:1440px!important;margin:0 auto!important}
+.apptv-admin-nav,.nav{display:flex!important;align-items:center!important;gap:5px!important;min-height:66px!important;padding:10px 14px!important;margin:0 0 28px!important;background:rgba(255,255,255,.94)!important;border:1px solid #e8edf5!important;border-radius:16px!important;box-shadow:0 8px 28px rgba(25,49,82,.045)!important;white-space:nowrap!important;overflow-x:auto!important}
+.apptv-admin-nav:before,.nav:before{content:"影视猫  /  ADMIN";display:flex!important;align-items:center!important;flex:0 0 auto!important;height:38px!important;margin:0 14px 0 4px!important;padding:0 16px 0 4px!important;border-right:1px solid var(--ap-line)!important;color:#1f3554!important;font-size:13px!important;font-weight:850!important;letter-spacing:.7px!important}
+.apptv-admin-nav a,.nav a{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:38px!important;padding:0 14px!important;border-radius:10px!important;color:#63738a!important;font-size:13px!important;font-weight:650!important;text-decoration:none!important;transition:background .15s,color .15s!important}
+.apptv-admin-nav a:hover,.nav a:hover{background:#f4f7fc!important;color:#286dcc!important}
+.apptv-admin-nav a.active,.nav a.active{background:var(--ap-blue-soft)!important;color:#2368c5!important;font-weight:750!important}
+h1,h2{margin:0 0 7px!important;color:#17243a!important;font-size:26px!important;line-height:1.3!important;font-weight:800!important;letter-spacing:-.55px!important}
+h3{margin:0 0 17px!important;color:#263750!important;font-size:16px!important;line-height:1.4!important;font-weight:760!important}
+.head{margin:0 0 20px!important}
+.head h2{margin:0 0 7px!important}
+.muted,small,.field small{color:var(--ap-muted)!important}
+a{color:#2e73cf;text-decoration:none}
+a:hover{color:#1f5fb5}
+.panel{margin:18px 0!important;padding:24px!important;background:#fff!important;border:1px solid var(--ap-line)!important;border-radius:17px!important;box-shadow:0 8px 28px rgba(24,48,80,.045)!important}
+.grid{gap:18px!important}
+.field{min-width:0}
+.field label,label{display:block!important;margin:0 0 7px!important;color:#34445c!important;font-size:13px!important;font-weight:700!important}
+.field small{display:block!important;margin-top:6px!important;font-size:12px!important;line-height:1.55!important}
+input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:43px!important;padding:10px 13px!important;border:1px solid #dfe6ef!important;border-radius:10px!important;background:#fbfcfe!important;color:#26364c!important;font:inherit!important;outline:none!important;box-shadow:none!important;transition:border-color .15s,background .15s!important}
+textarea{min-height:112px!important;resize:vertical!important}
+input:focus,select:focus,textarea:focus{border-color:#8bb5ed!important;background:#fff!important;box-shadow:0 0 0 3px rgba(52,120,223,.09)!important}
+input[type=checkbox],input[type=radio]{accent-color:var(--ap-blue)}
+button,.btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:41px!important;padding:0 17px!important;border:1px solid transparent!important;border-radius:10px!important;background:linear-gradient(135deg,#4389e8,#2868c7)!important;color:#fff!important;font-size:13px!important;font-weight:750!important;line-height:1!important;box-shadow:0 4px 10px rgba(43,108,199,.13)!important;cursor:pointer!important}
+button:hover,.btn:hover{filter:brightness(1.04)!important}
+button:disabled{opacity:.55!important;cursor:not-allowed!important}
+table{width:100%!important;border-collapse:separate!important;border-spacing:0!important;border:1px solid var(--ap-line)!important;border-radius:12px!important;background:#fff!important;overflow:hidden!important}
+th{padding:13px 14px!important;background:#f6f8fc!important;color:#687991!important;font-size:12px!important;font-weight:750!important;text-align:left!important;white-space:nowrap!important;border-bottom:1px solid var(--ap-line)!important}
+td{padding:13px 14px!important;color:#35445a!important;font-size:13px!important;vertical-align:middle!important;border-bottom:1px solid #edf1f6!important}
+tbody tr:last-child td{border-bottom:0!important}
+tbody tr:hover td{background:#fafcff!important}
+.tablewrap{max-width:100%!important;overflow-x:auto!important;border-radius:12px!important}
+.notice{margin:16px 0!important;padding:13px 16px!important;border:1px solid #d7eee2!important;border-radius:11px!important;background:#f0faf5!important;color:#24764c!important;font-weight:600!important}
+.api,.code,.generated{border:1px solid var(--ap-line)!important;border-radius:10px!important;background:#f7f9fc!important}
+.status{font-weight:700!important}
 @media(max-width:900px){
- body{padding:12px!important}
- .wrap{width:100%!important;margin:0!important}
- .apptv-admin-nav{position:relative!important;left:auto!important;top:auto!important;bottom:auto!important;width:100%!important;height:auto!important;flex-direction:row!important;align-items:center!important;gap:5px!important;padding:10px!important;margin:0 0 18px!important;border-radius:15px!important;white-space:nowrap!important;overflow-x:auto!important}
- .apptv-admin-nav:before{content:"影视猫";padding:0 10px!important;font-size:14px!important;white-space:nowrap}
- .apptv-admin-nav:after{display:none!important}
- .apptv-admin-nav a{width:auto!important;min-height:38px!important;padding:0 12px!important;font-size:12px!important;flex:0 0 auto!important}
- .panel{padding:16px!important;margin:13px 0!important;border-radius:15px!important}
- h2{font-size:21px!important}
+ body{padding:14px!important}
+ .wrap{width:100%!important}
+ .apptv-admin-nav,.nav{min-height:0!important;gap:4px!important;padding:8px!important;margin-bottom:18px!important;border-radius:13px!important}
+ .apptv-admin-nav:before,.nav:before{content:"影视猫";height:34px!important;margin-right:5px!important;padding:0 10px!important;font-size:12px!important}
+ .apptv-admin-nav a,.nav a{min-height:35px!important;padding:0 10px!important;font-size:12px!important;flex:0 0 auto!important}
+ h1,h2{font-size:22px!important}
+ .panel{padding:17px!important;margin:13px 0!important;border-radius:14px!important}
+ .grid{grid-template-columns:1fr!important;gap:13px!important}
+}
+@media(max-width:560px){
+ body{padding:10px!important}
+ .panel{padding:14px!important}
+ .apptv-admin-nav:before,.nav:before{display:none!important}
+ th,td{padding:11px 10px!important}
 }
 </style>
 </head><body><div class="wrap">
