@@ -137,7 +137,7 @@ tbody tr:hover td{background:#fafcff!important}
 <div class="field"><label>全站每日流量上限（GB）</label><input type="number" name="global_daily_gb" min="1" max="2048" value="{$update_policy.global_daily_gb|default=20}"></div>
 <div class="field"><label>单 IP 最大并发下载</label><input type="number" name="max_ip_concurrent" min="1" max="10" value="{$update_policy.max_ip_concurrent|default=2}"></div>
 <div class="field"><label>全站最大并发下载</label><input type="number" name="max_global_concurrent" min="1" max="100" value="{$update_policy.max_global_concurrent|default=20}"></div>
-<div class="field"><label>下载令牌有效期（秒）</label><input type="number" name="token_ttl" min="60" max="900" value="{$update_policy.token_ttl|default=300}"></div>
+<div class="field"><label>下载令牌有效期（秒）</label><input type="number" name="token_ttl" min="300" max="3600" value="{$update_policy.token_ttl|default=1800}"></div>
 </div>
 <button type="submit">保存安全策略</button>
 </form>
