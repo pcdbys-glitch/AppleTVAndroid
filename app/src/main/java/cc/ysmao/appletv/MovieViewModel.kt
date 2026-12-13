@@ -41,10 +41,6 @@ class MovieViewModel : ViewModel() {
     val detail = _detail.asStateFlow()
     private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
     private var homeRefreshJob: Job? = null
-    // Prevent repeated page entry / rapid refresh taps from repeatedly hitting the CMS.
-    private var lastRandomRequestAt = 0L
-    private val randomRequestCooldownMs = 60_000L
-
     private suspend fun <T> requestWithRetry(block: suspend () -> T): T {
         var lastError: Exception? = null
         repeat(2) { attempt ->
@@ -222,18 +218,11 @@ class MovieViewModel : ViewModel() {
     fun loadRandomDiscover(forceRefresh: Boolean = false) {
         if (_state.value.randomLoading) return
         if (!forceRefresh && _state.value.randomMovies.isNotEmpty()) return
-        val now = System.currentTimeMillis()
-        if (forceRefresh && lastRandomRequestAt > 0L && now - lastRandomRequestAt < randomRequestCooldownMs) {
-            val remaining = ((randomRequestCooldownMs - (now - lastRandomRequestAt)) / 1000L).coerceAtLeast(1L)
-            _state.value = _state.value.copy(randomError = "操作太频繁，请 $remaining 秒后再换一批")
-            return
-        }
-        if (forceRefresh) lastRandomRequestAt = now
         viewModelScope.launch {
             _state.value = _state.value.copy(randomLoading = true, randomError = null)
             try {
                 // Search discovery is sourced only from the CMS catalogue API.
-                // It is cached in this ViewModel; manual refresh is rate-limited to once per minute.
+                // It is cached in this ViewModel and loaded only when no cached recommendations exist.
                 val firstPage = requestWithRetry { CmsClient.api.list(page = 1, pageSize = 60) }
                 if (firstPage.code != 1) throw IllegalStateException(firstPage.msg ?: "获取推荐影片失败")
                 val pageCount = firstPage.pagecount.coerceAtLeast(1)
