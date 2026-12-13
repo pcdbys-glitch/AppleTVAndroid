@@ -8,7 +8,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v2')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v3')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -67,6 +67,16 @@ class Schema
             min_version_code bigint(20) NOT NULL DEFAULT 0, status tinyint(1) NOT NULL DEFAULT 0,
             published_at int(11) NOT NULL DEFAULT 0, updated_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id), KEY idx_status_version (status,version_code)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_history (
+            id bigint(20) NOT NULL AUTO_INCREMENT, version_name varchar(40) NOT NULL DEFAULT '',
+            version_code bigint(20) NOT NULL DEFAULT 0, apk_path varchar(512) NOT NULL DEFAULT '',
+            apk_sha256 char(64) NOT NULL DEFAULT '', apk_size bigint(20) NOT NULL DEFAULT 0,
+            release_notes mediumtext, force_update tinyint(1) NOT NULL DEFAULT 0,
+            min_version_code bigint(20) NOT NULL DEFAULT 0, status tinyint(1) NOT NULL DEFAULT 0,
+            published_at int(11) NOT NULL DEFAULT 0, updated_at int(11) NOT NULL DEFAULT 0,
+            archive_reason varchar(80) NOT NULL DEFAULT '', archived_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (id), KEY idx_version (version_code), KEY idx_archived (archived_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_token (
             id bigint(20) NOT NULL AUTO_INCREMENT, token_hash char(64) NOT NULL,
