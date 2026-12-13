@@ -22,6 +22,14 @@ class Api extends Controller
      * This avoids the legacy model('User') / model('Group') loader path in
      * plugin requests while retaining AppleCMS' native user_check signature.
      */
+    private function authFailure($check, $fallback = '请先登录。')
+    {
+        if (is_array($check) && isset($check['code']) && intval($check['code']) === 1409) {
+            return json(array('code'=>1409,'msg'=>isset($check['msg']) ? $check['msg'] : '账号已在其他设备登录，当前登录状态已失效。'));
+        }
+        return json(array('code'=>1401,'msg'=>$fallback));
+    }
+
     private function currentUser($allowNoSession = false)
     {
         $userId = intval(cookie('user_id'));
@@ -281,7 +289,7 @@ class Api extends Controller
             return json(array('code'=>0,'msg'=>'后台当前设置为旧密码验证。'));
         }
         $check = $this->currentUser();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $email = trim((string)(isset($check['info']['user_email']) ? $check['info']['user_email'] : ''));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
@@ -383,7 +391,7 @@ class Api extends Controller
         header('Pragma: no-cache');
         header('Expires: 0');
         $check = $this->currentUser();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $nickname = trim((string)$this->request->post('nickname', ''));
         if ($nickname === '') return json(array('code'=>0,'msg'=>'昵称不能为空。'));
         if (function_exists('mb_strlen')) $length = mb_strlen($nickname, 'UTF-8'); else $length = strlen($nickname);
@@ -404,7 +412,7 @@ class Api extends Controller
         $cfg = is_array($cfg) ? $cfg : array();
         $mode = isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old';
         $check = $this->currentUser();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $info = $check['info'];
         $newPassword = trim((string)$this->request->post('new_password',''));
         $confirmPassword = trim((string)$this->request->post('confirm_password',''));
@@ -440,7 +448,7 @@ class Api extends Controller
         Schema::ensure();
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) {
-            return json(array('code' => 1401, 'msg' => '请先登录网站会员账号。'));
+            return $this->authFailure($check,'请先登录网站会员账号。');
         }
         $info = $check['info'];
         // Re-read profile fields for every member response to avoid stale user snapshots.
@@ -479,7 +487,7 @@ class Api extends Controller
     {
         Schema::ensure();
         $check = $this->currentUser();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $info = $check['info'];
         $userId = intval($info['user_id']);
         $code = strtoupper(trim((string)$this->request->post('card_code', '')));
@@ -537,7 +545,7 @@ class Api extends Controller
     {
         Schema::ensure();
         $check = $this->currentUser();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $userId = intval($check['info']['user_id']);
         $rows = Db::name('apptvhome_redeem')->where('user_id',$userId)->order('id desc')->limit(100)->select();
         return json(array('code'=>1,'msg'=>'ok','data'=>$rows ?: array()));
@@ -554,6 +562,9 @@ class Api extends Controller
         Schema::ensure();
         $audience = 'nonmember';
         $check = $this->currentUser();
+        if (is_array($check) && intval($check['code']) === 1409 && intval(cookie('user_id')) > 0) {
+            return $this->authFailure($check);
+        }
         if (is_array($check) && intval($check['code']) === 1) {
             $info = $check['info'];
             $meta = Db::name('apptvhome_member')->where('user_id',intval($info['user_id']))->find();
@@ -622,7 +633,10 @@ class Api extends Controller
         $feature = strtolower(trim((string)$this->request->get('feature', $this->request->post('feature', 'play'))));
         if (!in_array($feature, array('play','download','cast'), true)) return json(array('code'=>0,'msg'=>'无效的权限类型。','data'=>array('allowed'=>false)));
         $check = $this->currentUser();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。','data'=>array('allowed'=>false)));
+        if (!is_array($check) || intval($check['code']) !== 1) {
+            $failure = $this->authFailure($check,'请先登录。');
+            return json(array('code'=>1409,'msg'=>'账号已在其他设备登录，当前登录状态已失效。','data'=>array('allowed'=>false)));
+        }
         $info = $check['info'];
         $groupIds = array_map('intval', explode(',', (string)(isset($info['group_id']) ? $info['group_id'] : '1')));
         $groupId = empty($groupIds) ? 1 : max($groupIds);
@@ -745,7 +759,7 @@ class Api extends Controller
     {
         Schema::ensure();
         $check = $this->currentUser();
-        if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $info = $check['info']; $userId = intval($info['user_id']);
         $deviceKey = trim((string)$this->request->post('device_key',''));
         $deviceName = trim((string)$this->request->post('device_name',''));
@@ -949,7 +963,7 @@ class Api extends Controller
         // 兼容旧版 APP：设备数量限制已停用，登录不再受设备绑定数量影响。
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) {
-            return json(array('code'=>1401,'msg'=>'请先登录。'));
+            return $this->authFailure($check,'请先登录。');
         }
         return json(array(
             'code'=>1,
