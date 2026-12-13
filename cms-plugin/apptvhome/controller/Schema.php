@@ -8,7 +8,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v4')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v5')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -46,6 +46,13 @@ class Schema
             status tinyint(1) NOT NULL DEFAULT 1, first_seen int(11) NOT NULL DEFAULT 0,
             last_seen int(11) NOT NULL DEFAULT 0, last_active int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
             UNIQUE KEY uk_user_device (user_id,device_key), KEY idx_device (device_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_session (
+            id bigint(20) NOT NULL AUTO_INCREMENT, user_id int(11) NOT NULL,
+            token_hash char(64) NOT NULL, device_name varchar(120) NOT NULL DEFAULT '',
+            created_at int(11) NOT NULL DEFAULT 0, last_seen int(11) NOT NULL DEFAULT 0,
+            status tinyint(1) NOT NULL DEFAULT 1, PRIMARY KEY (id),
+            UNIQUE KEY uk_token_hash (token_hash), KEY idx_user_active (user_id,status,created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_registration (
             user_id int(11) NOT NULL, device_key varchar(128) NOT NULL DEFAULT '',
