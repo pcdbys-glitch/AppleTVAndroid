@@ -53,7 +53,8 @@ data class MovieCategory(
     @SerializedName("type_name") val typeName: String = ""
 )
 data class NicknameUpdateData(@SerializedName("nickname") val nickname: String = "")
-data class CmsUserResponse(val code: Int = 0, val msg: String? = null, val data: NicknameUpdateData? = null)
+data class NicknameUpdateResponse(val code: Int = 0, val msg: String? = null, val data: NicknameUpdateData? = null)
+data class CmsUserResponse(val code: Int = 0, val msg: String? = null)
 data class RedeemData(
     @SerializedName("member_type") val memberType: String = "vip",
     @SerializedName("device_limit") val deviceLimit: Int = 0,
@@ -257,7 +258,7 @@ interface CmsApi {
 
     @FormUrlEncoded
     @POST("index.php/addons/apptvhome/api/updateNickname")
-    suspend fun updateNickname(@Field("nickname") nickname: String): Response<CmsUserResponse>
+    suspend fun updateNickname(@Field("nickname") nickname: String): Response<NicknameUpdateResponse>
 
     @FormUrlEncoded
     @POST("index.php/user/info")
