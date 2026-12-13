@@ -268,6 +268,32 @@ interface CmsApi {
 object CmsClient {
     private const val CACHE_PREFS = "home_cache"
     private const val CACHE_KEY = "home_state"
+    private const val HOME_UPDATED_KEY = "home_updated_at"
+    private const val CATEGORY_UPDATED_PREFIX = "category_updated_"
+    private const val HOME_REFRESH_INTERVAL_MS = 30L * 60L * 1000L
+    private const val CATEGORY_REFRESH_INTERVAL_MS = 20L * 60L * 1000L
+
+    fun isHomeCacheFresh(now: Long = System.currentTimeMillis()): Boolean {
+        val updatedAt = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.getLong(HOME_UPDATED_KEY, 0L) ?: 0L
+        return updatedAt > 0L && now - updatedAt in 0..HOME_REFRESH_INTERVAL_MS
+    }
+
+    fun markHomeCacheFresh(now: Long = System.currentTimeMillis()) {
+        appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putLong(HOME_UPDATED_KEY, now)?.apply()
+    }
+
+    fun isCategoryCacheFresh(typeId: Int, now: Long = System.currentTimeMillis()): Boolean {
+        val updatedAt = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.getLong(CATEGORY_UPDATED_PREFIX + typeId, 0L) ?: 0L
+        return updatedAt > 0L && now - updatedAt in 0..CATEGORY_REFRESH_INTERVAL_MS
+    }
+
+    fun markCategoryCacheFresh(typeId: Int, now: Long = System.currentTimeMillis()) {
+        appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putLong(CATEGORY_UPDATED_PREFIX + typeId, now)?.apply()
+    }
     @Volatile private var appContext: Context? = null
     private val gson = Gson()
 
