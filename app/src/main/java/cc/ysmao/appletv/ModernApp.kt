@@ -868,7 +868,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(state.randomError ?: "暂时没有推荐内容", color = ModernMuted)
-                            TextButton(onClick = { vm.loadRandomDiscover(forceRefresh = true) }) {
+                            TextButton(onClick = { vm.loadRandomDiscover() }) {
                                 Text("重新加载", color = ModernAccent)
                             }
                         }
