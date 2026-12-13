@@ -144,6 +144,7 @@ class Admin extends Controller
 
     private function latestGithubRelease()
     {
+        // Plugin updater follows the newest plugin-bearing release, never the global APP release tag.
         // APP-only releases must not advance the CMS plugin version. Select the
         // newest published release that actually contains a plugin package.
         $cached = Cache::get('apptvhome_latest_plugin_release_v2');
