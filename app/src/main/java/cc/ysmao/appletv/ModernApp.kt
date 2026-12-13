@@ -2379,7 +2379,7 @@ private fun ModernProfile(
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Update, "检查更新", "检查影视猫是否有新版本", onCheckUpdates)
             Divider(color = Color(0xFFF0F2F5))
-            ProfileSettingRow(Icons.Default.Info, "关于影视猫", "版本信息与应用说明", onAbout)
+            ProfileSettingRow(Icons.Default.Info, "关于", "版本信息与应用说明", onAbout)
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -2495,7 +2495,7 @@ private fun ModernProfile(
                             color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") },
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(if (register) "用户名" else "用户名或邮箱") },
                     leadingIcon = { Icon(Icons.Default.PersonOutline, null, tint = Color(0xFF8292A7)) },
                     singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors)
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
@@ -2842,18 +2842,67 @@ private fun ModernFavoritesPage(onBack: () -> Unit, onOpen: (Movie) -> Unit) {
 private fun ModernAboutPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val versionName = remember(context) {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty().ifBlank { "1.0" }
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+            .getOrNull().orEmpty().ifBlank { "1.0" }
     }
-    Column(Modifier.fillMaxSize().background(ModernBg).padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxSize().background(ModernBg)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
-            Text("关于影视猫", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B))
+            }
+            Text("关于", color = Color(0xFF20242B),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("影视猫", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-            Text("版本 $versionName", color = ModernMuted)
-            Text("影片数据来自站点 ysmao.cc。账号、会员和卡密与网站会员中心同步。", color = Color(0xFF34465C), style = MaterialTheme.typography.bodyMedium)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(Color.White).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFFEAF2FD)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.PlayArrow, null, tint = ModernAccent,
+                    modifier = Modifier.size(32.dp))
+            }
+            Text("影视猫", color = Color(0xFF20242B),
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+            Text("版本 $versionName", color = ModernMuted,
+                style = MaterialTheme.typography.labelLarge)
+            HorizontalDivider(color = Color(0xFFF0F2F5))
+            Text("应用简介", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+            Text(
+                "影视猫是一款连接 ysmao.cc 的影视客户端，提供影片浏览、在线播放、收藏、观看历史和离线下载等功能。",
+                color = Color(0xFF526071), style = MaterialTheme.typography.bodyMedium
+            )
         }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(Color.White).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("服务信息", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("内容服务", color = ModernMuted, modifier = Modifier.weight(1f))
+                Text("ysmao.cc", color = Color(0xFF34465C), fontWeight = FontWeight.Medium)
+            }
+            HorizontalDivider(color = Color(0xFFF0F2F5))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("账号与会员", color = ModernMuted, modifier = Modifier.weight(1f))
+                Text("与网站会员系统同步", color = Color(0xFF34465C),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text(
+            "影片信息、播放线路及会员服务以站点实际提供内容为准。",
+            color = ModernMuted, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
     }
 }
 
@@ -3201,6 +3250,29 @@ private fun ModernDetail(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (data.vodId > 0) {
+                            IconButton(
+                                onClick = {
+                                    val loggedIn = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                                        .getString("username", "").orEmpty().isNotBlank()
+                                    if (!loggedIn) {
+                                        loginPrompt = true
+                                    } else {
+                                        val nextSaved = !favorite
+                                        favorite = nextSaved
+                                        writeFavorite(context, data, nextSaved)
+                                    }
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    contentDescription = if (favorite) "取消收藏" else "收藏",
+                                    tint = if (favorite) Color(0xFFE45B78) else Color(0xFF858585),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                         if (eps.isNotEmpty()) {
                             IconButton(
                                 onClick = { if (selectedEpisodeIndex > 0) selectedEpisodeIndex-- },
