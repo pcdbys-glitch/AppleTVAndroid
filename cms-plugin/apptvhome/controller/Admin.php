@@ -248,12 +248,17 @@ class Admin extends Controller
         if ($release) foreach ($release['assets'] as $asset) if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
         $appRelease = Db::name('apptvhome_update_release')->where('id',1)->find();
         $policy = UpdateSecurity::policy();
+        $todayUsage = Db::name('apptvhome_update_usage')->where(array(
+            'usage_day'=>date('Y-m-d'),'scope_type'=>'global','scope_key'=>hash('sha256','global')
+        ))->find();
+        $updateLogs = Db::name('apptvhome_update_log')->order('id desc')->limit(50)->select();
         return $this->fetch('admin/updates', array(
             'current_version'=>$current, 'latest_version'=>$latest,
             'release'=>$release, 'has_package'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']),
             'update_available'=>$latest !== '' && version_compare($latest,$current,'>'),
             'message'=>$message, 'app_release'=>$appRelease ?: array(),
-            'update_policy'=>$policy
+            'update_policy'=>$policy, 'today_update_usage'=>$todayUsage ?: array(),
+            'update_logs'=>$updateLogs ?: array()
         ));
     }
 
