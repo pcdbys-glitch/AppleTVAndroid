@@ -22,6 +22,7 @@ data class HomeState(
     val categoryLimit: Int = 12,
     val splashImageUrl: String? = null,
     val splashDuration: Int = 2200,
+    val adConfig: HomePluginConfig? = null,
     val searchMovies: List<Movie> = emptyList(),
     val randomMovies: List<Movie> = emptyList(),
     val randomLoading: Boolean = false,
@@ -113,7 +114,8 @@ class MovieViewModel : ViewModel() {
                         featuredMovies = pluginData.featured,
                         categoryLimit = (pluginData.config?.categoryLimit ?: 12).coerceIn(1, 50),
                         splashImageUrl = pluginData.config?.splashImage,
-                        splashDuration = (pluginData.config?.splashDuration ?: 2200).coerceIn(1000, 10000),
+                        splashDuration = (pluginData.config?.splashDuration ?: 2200).coerceIn(1000, 30000),
+                        adConfig = pluginData.config,
                         loading = false
                     )
                     _state.value = updated
