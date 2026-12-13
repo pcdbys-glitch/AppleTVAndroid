@@ -34,12 +34,12 @@ class Apptvhome extends Addons
             $allowed = false;
             try {
                 require_once __DIR__ . '/controller/Schema.php';
-                \\addons\\apptvhome\\controller\\Schema::ensure();
+                \addons\apptvhome\controller\Schema::ensure();
                 $userId = intval(cookie('user_id'));
                 $userName = htmlspecialchars(urldecode(trim((string)cookie('user_name'))));
                 $userCheck = htmlspecialchars(urldecode(trim((string)cookie('user_check'))));
                 if ($userId > 0 && $userName !== '' && $userCheck !== '') {
-                    $user = \\think\\Db::name('user')->where(array(
+                    $user = \think\Db::name('user')->where(array(
                         'user_id'=>$userId, 'user_name'=>$userName, 'user_status'=>1
                     ))->find();
                     if ($user) {
@@ -48,7 +48,7 @@ class Apptvhome extends Addons
                             $groupIds = array_map('intval', explode(',', (string)$user['group_id']));
                             $groupId = empty($groupIds) ? 1 : max($groupIds);
                             $endTime = isset($user['user_end_time']) ? intval($user['user_end_time']) : 0;
-                            $member = \\think\\Db::name('apptvhome_member')->where('user_id', $userId)->find();
+                            $member = \think\Db::name('apptvhome_member')->where('user_id', $userId)->find();
                             $isVip = $groupId > 2 && $endTime > time();
                             $memberType = $member && isset($member['member_type']) ? (string)$member['member_type'] : 'vip';
                             $cfg = get_addon_config('apptvhome');
