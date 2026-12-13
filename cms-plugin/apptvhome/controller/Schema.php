@@ -107,6 +107,9 @@ class Schema
         try {
             Db::name('apptvhome_update_policy')->insert(array('id'=>1));
         } catch (\Exception $e) { }
+        Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
+        Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
+        Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
         Cache::set('apptvhome_schema_ready_v2', 1, 86400);
         $ready = true;
     }
