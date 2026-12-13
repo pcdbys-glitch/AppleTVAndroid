@@ -177,7 +177,7 @@ interface CmsApi {
 
     @Headers("Cache-Control: no-cache, no-store, max-age=0", "Pragma: no-cache")
     @GET("index.php/addons/apptvhome/api/member")
-    suspend fun memberInfo(@Query("_profile_refresh") refreshToken: Long): MemberInfoResponse
+    suspend fun memberInfo(@Query("_profile_refresh") refreshToken: Long = System.currentTimeMillis()): MemberInfoResponse
 
     @GET("index.php/addons/apptvhome/api/checkPermission")
     suspend fun checkPermission(@Query("feature") feature: String): PermissionResponse

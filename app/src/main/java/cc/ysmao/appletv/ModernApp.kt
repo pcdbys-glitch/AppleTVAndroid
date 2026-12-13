@@ -2916,8 +2916,12 @@ private fun ModernProfile(
                                     if (register) {
                                         val loginResult = runCatching { CmsClient.api.login(name.trim(), password) }.getOrNull()
                                         if (loginResult?.isSuccessful == true && loginResult.body()?.code == 1) {
-                                            prefs.edit().putString("username", name.trim()).apply()
-                                            user = name.trim()
+                                            val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
+                                            prefs.edit()
+                                                .putString("username", registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim())
+                                                .putString("nickname", registeredProfile?.nickname.orEmpty())
+                                                .apply()
+                                            user = registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
                                             val complete = runCatching { CmsClient.api.registrationComplete(deviceKey, android.os.Build.MODEL) }.getOrNull()
                                             val completeBody = complete?.body()
                                             message = if (complete?.isSuccessful == true && completeBody?.code == 1) {
@@ -2927,10 +2931,13 @@ private fun ModernProfile(
                                         } else message = "注册成功，请使用新账号登录"
                                     } else {
                                         // 账号设备数量限制已停用：密码验证成功后直接登录，不再依赖设备绑定接口。
-                                        // AppleCMS accepts an email in user_name; keep the canonical account name in local profile state.
-                                        val canonicalUsername = runCatching { CmsClient.api.memberInfo().data?.userName }
-                                            .getOrNull()?.takeIf { it.isNotBlank() } ?: name.trim()
-                                        prefs.edit().putString("username", canonicalUsername).apply()
+                                        // Fetch the canonical account name and nickname immediately after authentication.
+                                        val loginProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
+                                        val canonicalUsername = loginProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
+                                        prefs.edit()
+                                            .putString("username", canonicalUsername)
+                                            .putString("nickname", loginProfile?.nickname.orEmpty())
+                                            .apply()
                                         user = canonicalUsername
                                         message = "登录成功"
                                         password = ""
