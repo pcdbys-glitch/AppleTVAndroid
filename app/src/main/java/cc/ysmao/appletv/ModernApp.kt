@@ -622,7 +622,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         }
                     }
                     if (downloadId != null && !downloadComplete) {
-                        LinearProgressIndicator(progress = { downloadProgress / 100f },
+                        LinearProgressIndicator(progress = downloadProgress / 100f,
                             modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)),
                             color = ModernAccent, trackColor = Color(0xFFE7EDF5))
                         Text("下载进度：$downloadProgress% · $downloadProgressDetail",
