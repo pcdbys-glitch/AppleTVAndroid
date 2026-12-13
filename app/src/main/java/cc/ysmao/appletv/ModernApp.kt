@@ -26,10 +26,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -328,6 +330,20 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     val routeStateHolder = rememberSaveableStateHolder()
+    // Keep each screen's scroll position alive while another route (such as the player) is shown.
+    val homeListState = rememberLazyListState()
+    val categoriesListState = rememberLazyListState()
+    val categoryGridState = rememberLazyGridState()
+    val searchResultsGridState = rememberLazyGridState()
+    val searchDiscoverGridState = rememberLazyGridState()
+    val profileScrollState = rememberScrollState()
+    val memberScrollState = rememberScrollState()
+    val aboutScrollState = rememberScrollState()
+    val settingsScrollState = rememberScrollState()
+    val favoritesListState = rememberLazyListState()
+    val historyListState = rememberLazyListState()
+    val downloadsListState = rememberLazyListState()
+    val announcementsListState = rememberLazyListState()
     val routeStateKey = when {
         movie != null -> "detail:" + (if (offlineEpisode != null) "offline:" + offlineEpisode?.url else movie?.vodId?.takeIf { it > 0 }?.toString() ?: movie?.vodName ?: "unknown")
         tab == 4 -> "tab:4:$profilePage"
@@ -379,29 +395,30 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
-                    0 -> ModernHome(vm, { movie = it }, { category = it; vm.loadCategory(it.typeId); tab = 1 }, { tab = 2 })
-                    1 -> ModernCategories(state, category, { category = it; vm.loadCategory(it.typeId) },
+                    0 -> ModernHome(vm, homeListState, { movie = it }, { category = it; vm.loadCategory(it.typeId); tab = 1 }, { tab = 2 })
+                    1 -> ModernCategories(state, category, categoriesListState, categoryGridState, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
-                    2 -> ModernSearch(vm, state.searchMovies) { movie = it }
-                    3 -> ModernDownloads(onBack = { tab = 4 }) { episode ->
+                    2 -> ModernSearch(vm, state.searchMovies, searchResultsGridState, searchDiscoverGridState) { movie = it }
+                    3 -> ModernDownloads(downloadsListState, onBack = { tab = 4 }) { episode ->
                         offlineEpisode = episode
                         movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                     }
                     else -> when (profilePage) {
-                        "favorites" -> ModernFavoritesPage(onBack = { profilePage = "main" }) { movie = it }
-                        "member" -> ModernMemberPage(onBack = { profilePage = "main" })
-                        "about" -> ModernAboutPage(onBack = { profilePage = "main" })
-                        "history" -> ModernHistoryPage(onBack = { profilePage = "main" }) { record ->
+                        "favorites" -> ModernFavoritesPage(favoritesListState, onBack = { profilePage = "main" }) { movie = it }
+                        "member" -> ModernMemberPage(memberScrollState, onBack = { profilePage = "main" })
+                        "about" -> ModernAboutPage(aboutScrollState, onBack = { profilePage = "main" })
+                        "history" -> ModernHistoryPage(historyListState, onBack = { profilePage = "main" }) { record ->
                             pendingHistoryResume = record
                             offlineEpisode = null
                             movie = Movie(vodId = record.movieId, vodName = record.title, vodPic = record.poster)
                         }
-                        "downloads" -> ModernDownloads(onBack = { profilePage = "main" }) { episode ->
+                        "downloads" -> ModernDownloads(downloadsListState, onBack = { profilePage = "main" }) { episode ->
                             offlineEpisode = episode
                             movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                         }
-                        "announcements" -> ModernAnnouncementsPage(onBack = { profilePage = "main" })
+                        "announcements" -> ModernAnnouncementsPage(announcementsListState, onBack = { profilePage = "main" })
                         "settings" -> ModernProfileSettings(
+                            scrollState = settingsScrollState,
                             onBack = { profilePage = "main" },
                             onLogout = {
                                 CmsClient.clearSession(context)
@@ -410,6 +427,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             }
                         )
                         else -> ModernProfile(
+                            scrollState = profileScrollState,
                             onResumeHistory = { record ->
                                 pendingHistoryResume = record
                                 offlineEpisode = null
@@ -528,7 +546,7 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit) {
+private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundation.lazy.LazyListState, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit) {
     val state by vm.state.collectAsState()
     var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
@@ -544,7 +562,7 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
         onRefresh = { vm.loadHome(forceRefresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
@@ -680,13 +698,16 @@ private fun ModernHome(vm: MovieViewModel, onMovie: (Movie) -> Unit, onCategory:
 
 @Composable
 private fun ModernCategories(
-    state: HomeState, selected: MovieCategory?, onSelect: (MovieCategory) -> Unit,
+    state: HomeState, selected: MovieCategory?,
+    rootListState: androidx.compose.foundation.lazy.LazyListState,
+    categoryGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    onSelect: (MovieCategory) -> Unit,
     onBack: () -> Unit, onMovie: (Movie) -> Unit
 ) {
     val categories = if (state.categories.isNotEmpty()) state.categories.filter { it.typePid == 0 }
         else state.movies.distinctBy { it.typeId }.map { MovieCategory(it.typeId, 0, it.typeName.orEmpty()) }
     if (selected == null) {
-        LazyColumn(Modifier.fillMaxSize().background(ModernBg),
+        LazyColumn(state = rootListState, modifier = Modifier.fillMaxSize().background(ModernBg),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp)) {
             item {
@@ -752,7 +773,7 @@ private fun ModernCategories(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无影片数据", color = ModernMuted) }
             } else {
                 if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
+                LazyVerticalGrid(state = categoryGridState, columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
                 }
@@ -762,7 +783,12 @@ private fun ModernCategories(
 }
 
 @Composable
-private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movie) -> Unit) {
+private fun ModernSearch(
+    vm: MovieViewModel, movies: List<Movie>,
+    resultsGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    discoverGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    onMovie: (Movie) -> Unit
+) {
     val state by vm.state.collectAsState()
     // Reuse the ViewModel-cached recommendations when returning to Search; do not refetch on every entry.
     LaunchedEffect(Unit) { vm.loadRandomDiscover() }
@@ -844,7 +870,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                 movies.isNotEmpty() -> {
                     Text("“$submittedKeyword” · 找到 ${movies.size} 部影片", color = Color(0xFF303844),
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
-                    LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(14.dp),
+                    LazyVerticalGrid(state = resultsGridState, columns = GridCells.Fixed(2), contentPadding = PaddingValues(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         gridItems(movies, key = { it.vodId }) { ModernPoster(it, 150) { onMovie(it) } }
                     }
@@ -881,7 +907,7 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                     }
                 } else {
                     if (state.randomLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
+                    LazyVerticalGrid(state = discoverGridState, columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(top = 8.dp, bottom = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -2153,6 +2179,7 @@ private fun readFavoriteSnapshots(context: Context): List<FavoriteSnapshot> {
 
 @Composable
 private fun ModernProfile(
+    scrollState: androidx.compose.foundation.ScrollState,
     onResumeHistory: (WatchHistoryEntry) -> Unit,
     onHistory: () -> Unit,
     onFavorites: () -> Unit,
@@ -2267,7 +2294,7 @@ private fun ModernProfile(
     }
     Column(
         Modifier.fillMaxSize().background(Color(0xFFF6F7F9))
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+            .verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
@@ -2612,8 +2639,11 @@ private fun ModernProfile(
                                         } else message = "注册成功，请使用新账号登录"
                                     } else {
                                         // 账号设备数量限制已停用：密码验证成功后直接登录，不再依赖设备绑定接口。
-                                        prefs.edit().putString("username", name.trim()).apply()
-                                        user = name.trim()
+                                        // AppleCMS accepts an email in user_name; keep the canonical account name in local profile state.
+                                        val canonicalUsername = runCatching { CmsClient.api.memberInfo().data?.userName }
+                                            .getOrNull()?.takeIf { it.isNotBlank() } ?: name.trim()
+                                        prefs.edit().putString("username", canonicalUsername).apply()
+                                        user = canonicalUsername
                                         message = "登录成功"
                                         password = ""
                                     }
@@ -2682,7 +2712,7 @@ private fun ProfileQuickAction(
 }
 
 @Composable
-private fun ModernMemberPage(onBack: () -> Unit) {
+private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val user = prefs.getString("username", "").orEmpty()
@@ -2717,7 +2747,7 @@ private fun ModernMemberPage(onBack: () -> Unit) {
         memberLoading = false
     }
     Column(
-        Modifier.fillMaxSize().background(ModernBg).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().background(ModernBg).verticalScroll(scrollState).padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2790,7 +2820,7 @@ private fun ModernMemberPage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ModernFavoritesPage(onBack: () -> Unit, onOpen: (Movie) -> Unit) {
+private fun ModernFavoritesPage(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onOpen: (Movie) -> Unit) {
     val context = LocalContext.current
     var saved by remember { mutableStateOf(readFavoriteSnapshots(context)) }
     var loadingIds by remember { mutableStateOf(saved.filter { it.name.isBlank() }.map { it.id }.toSet()) }
@@ -2811,7 +2841,7 @@ private fun ModernFavoritesPage(onBack: () -> Unit, onOpen: (Movie) -> Unit) {
         if (saved.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("还没有收藏", color = ModernMuted) }
         } else {
-            LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(saved, key = { it.id }) { item ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
@@ -2839,14 +2869,14 @@ private fun ModernFavoritesPage(onBack: () -> Unit, onOpen: (Movie) -> Unit) {
 }
 
 @Composable
-private fun ModernAboutPage(onBack: () -> Unit) {
+private fun ModernAboutPage(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit) {
     val context = LocalContext.current
     val versionName = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
             .getOrNull().orEmpty().ifBlank { "1.0" }
     }
     Column(
-        Modifier.fillMaxSize().background(ModernBg)
+        Modifier.fillMaxSize().background(ModernBg).verticalScroll(scrollState)
             .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2907,7 +2937,7 @@ private fun ModernAboutPage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (WatchHistoryEntry) -> Unit) {
+private fun ModernHistoryPage(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onPlay: (WatchHistoryEntry) -> Unit) {
     val context = LocalContext.current
     val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
     val progress = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
@@ -2925,7 +2955,7 @@ private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (WatchHistoryEntry) ->
         }
         if (records.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无观看记录", color = ModernMuted)
-        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+        } else LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(records, key = { it.url }) { record ->
                 val watched = progress.getLong("progress_" + record.url, 0L)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
@@ -2954,7 +2984,7 @@ private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (WatchHistoryEntry) ->
 }
 
 @Composable
-private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
+private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
     Column(Modifier.fillMaxSize().background(ModernBg).padding(18.dp)) {
@@ -2966,7 +2996,7 @@ private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
         Spacer(Modifier.height(16.dp))
         if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
-        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        } else LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(entries, key = { it.id }) { entry ->
                 val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
                 val percent = entry.percent.coerceIn(0f, 100f)
@@ -3008,7 +3038,7 @@ private fun ModernDownloads(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
 
 
 @Composable
-private fun ModernAnnouncementsPage(onBack: () -> Unit) {
+private fun ModernAnnouncementsPage(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit) {
     var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -3034,7 +3064,7 @@ private fun ModernAnnouncementsPage(onBack: () -> Unit) {
             notices.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(error.ifBlank { "暂无公告" }, color = ModernMuted)
             }
-            else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            else -> LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(notices, key = { it.id }) { notice ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White)
                         .clickable { selected = notice }.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -3161,6 +3191,7 @@ private fun ModernDetail(
     // Never let another movie's detail payload drive this page or its player lifecycle.
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
     val context = LocalContext.current
+    val detailListState = rememberLazyListState()
     val prefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var favorite by remember(data.vodId) { mutableStateOf(prefs.getBoolean(data.vodId.toString(), false)) }
     var sourceIndex by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableIntStateOf(0) }
@@ -3224,7 +3255,8 @@ private fun ModernDetail(
         Box(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else Color(0xFFF5F5F3))) {
             if (!fullScreen) {
                 LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
+            state = detailListState,
+            modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
