@@ -2461,8 +2461,14 @@ private fun ModernProfile(
                                 }
                             }
                         }, enabled = !sendingResetCode && resetCodeCooldown == 0 && !loading,
-                            shape = RoundedCornerShape(11.dp)) {
-                            Text(when { sendingResetCode -> "发送中"; resetCodeCooldown > 0 -> "${resetCodeCooldown}s"; else -> "获取验证码" })
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color(0xFF315E8A),
+                                disabledContentColor = Color(0xFF52647A),
+                                containerColor = Color(0xFFEAF1FA)
+                            )) {
+                            Text(when { sendingResetCode -> "发送中"; resetCodeCooldown > 0 -> "${resetCodeCooldown}s"; else -> "获取验证码" },
+                                color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
                         }
                     }
                     OutlinedTextField(resetNewPassword, { resetNewPassword = it }, Modifier.fillMaxWidth(),
