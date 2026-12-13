@@ -2,6 +2,8 @@
 namespace addons\apptvhome;
 
 use think\Addons;
+use Exception;
+use think\Log;
 
 class Apptvhome extends Addons
 {
@@ -59,8 +61,8 @@ class Apptvhome extends Addons
                         }
                     }
                 }
-            } catch (\Exception $e) {
-                \think\Log::record('apptvhome vod API authorization: '.$e->getMessage(), 'error');
+            } catch (Exception $e) {
+                Log::record('apptvhome vod API authorization: '.$e->getMessage(), 'error');
                 $allowed = false;
             }
 
