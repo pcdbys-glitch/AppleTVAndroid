@@ -878,9 +878,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     }
                     // Keep the DownloadManager ID after verification so the installer can
                     // retrieve the completed APK. A retained ID must not disable installation.
-                    val actionEnabled = !updateDownloadStarting && (downloadComplete || downloadId == null) && !updateChecking &&
-                        (downloadComplete || (updateAvailable && updateInfo?.downloadEnabled == true) ||
-                            (forceUpdateRequired && downloadUnavailable) || (!forceUpdateRequired && !updateAvailable))
+                    // A verified APK must always be installable, even if a stale checking/
+                    // download-starting flag remains set from the preceding async operation.
+                    val actionEnabled = downloadComplete || (
+                        !updateDownloadStarting && downloadId == null && !updateChecking &&
+                            ((updateAvailable && updateInfo?.downloadEnabled == true) ||
+                                (forceUpdateRequired && downloadUnavailable) ||
+                                (!forceUpdateRequired && !updateAvailable))
+                    )
                     Box(
                         modifier = Modifier.fillMaxWidth().height(56.dp)
                             .shadow(12.dp, RoundedCornerShape(18.dp))
