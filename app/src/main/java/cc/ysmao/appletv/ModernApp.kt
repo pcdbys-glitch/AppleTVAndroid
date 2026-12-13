@@ -1043,7 +1043,7 @@ private fun ModernPlayer(
     selectedIndex: Int = initialIndex,
     onEpisodeSelected: (Int) -> Unit = {},
     embedded: Boolean = false,
-    onToggleFullscreen: () -> Unit = {},
+    onToggleFullscreen: (Boolean) -> Unit = {},
     onToggleOrientation: () -> Unit = {},
     onSetOrientation: (Boolean) -> Unit = {},
     sourceOptions: List<PlaySource> = emptyList(),
@@ -1096,7 +1096,6 @@ private fun ModernPlayer(
         mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
     }
     val current = episodes[index]
-    var firstVideoFrameRendered by remember(current.url) { mutableStateOf(false) }
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
@@ -1115,7 +1114,6 @@ private fun ModernPlayer(
     }
     LaunchedEffect(current.url, player, permissionGranted) {
         playbackError = ""
-        firstVideoFrameRendered = false
         hasSelectedVideoTrack = false
         renderedVideoSize = ""
         if (permissionGranted == false) {
@@ -1163,18 +1161,6 @@ private fun ModernPlayer(
             val total = player.duration
             if (at > 0L && total > 0L && at < total - 30_000L) {
                 progressPrefs.edit().putLong("progress_" + current.url, at).apply()
-            }
-        }
-    }
-    LaunchedEffect(current.url, isPlaying, firstVideoFrameRendered, hasSelectedVideoTrack) {
-        if (permissionGranted == true && isPlaying && !firstVideoFrameRendered) {
-            delay(10000L)
-            if (isPlaying && !firstVideoFrameRendered && playbackError.isBlank()) {
-                playbackError = when {
-                    !hasSelectedVideoTrack -> "音频可能已开始，但播放器没有选中可用的视频轨道。请尝试切换线路或更换片源。"
-                    else -> "视频已开始播放但未能渲染首帧。可能是视频解码或画面输出异常，请尝试切换线路或重试。"
-                }
-                android.util.Log.e("YSMaoPlayer", "firstFrameTimeout videoTrack=$hasSelectedVideoTrack size=$renderedVideoSize")
             }
         }
     }
@@ -1266,7 +1252,6 @@ private fun ModernPlayer(
         }
         val analyticsListener = object : AnalyticsListener {
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
-                firstVideoFrameRendered = true
                 android.util.Log.d("YSMaoPlayer", "firstFrame renderedAt=$renderTimeMs")
             }
             override fun onVideoDecoderInitialized(
@@ -1476,18 +1461,6 @@ private fun ModernPlayer(
         } else if (permissionGranted == false) {
             Text("当前账号暂无播放权限", Modifier.align(Alignment.Center)
                 .clip(RoundedCornerShape(14.dp)).background(Color(0xD9222933)).padding(18.dp), color = Color.White)
-        } else if (permissionGranted == true && !firstVideoFrameRendered &&
-            playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED) {
-            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
-                .background(Color(0xC9222933)).padding(horizontal = 22.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(25.dp), color = Color.White, strokeWidth = 2.dp)
-                Text("正在连接视频画面…", color = Color.White, style = MaterialTheme.typography.bodySmall)
-                if (renderedVideoSize.isNotBlank()) {
-                    Text(renderedVideoSize, color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall)
-                }
-            }
         }
         if (gestureSeeking || seekFeedbackVisible) {
             Row(
@@ -1898,7 +1871,11 @@ private fun ModernPlayer(
                                 }
                             }
                             IconButton(
-                                onClick = onToggleFullscreen,
+                                onClick = {
+                                    val width = renderedVideoSize.substringBefore("x").toIntOrNull()
+                                    val height = renderedVideoSize.substringAfter("x").toIntOrNull()
+                                    onToggleFullscreen(width != null && height != null && width > height)
+                                },
                                 modifier = Modifier.size(if (embedded) 36.dp else 38.dp)
                             ) {
                                 Icon(
@@ -3137,8 +3114,11 @@ private fun ModernDetail(
                     embedded = !fullScreen,
                     sourceOptions = sources, selectedSourceIndex = sourceIndex,
                     onSourceSelected = { newIndex -> sourceIndex = newIndex; selectedEpisodeIndex = 0 },
-                    onToggleFullscreen = {
-                        if (fullScreen) fullScreen = false else { fullScreen = true; landscapeMode = true }
+                    onToggleFullscreen = { videoLandscape ->
+                        if (fullScreen) fullScreen = false else {
+                            fullScreen = true
+                            landscapeMode = videoLandscape
+                        }
                     },
                     onToggleOrientation = {
                         if (!fullScreen) { fullScreen = true; landscapeMode = true }
@@ -3355,8 +3335,11 @@ private fun ModernPlaybackPage(
                     selectedIndex = nextEpisodes.indexOfFirst { it.name == episodeName }.takeIf { it >= 0 }
                         ?: selectedIndex.coerceIn(0, nextEpisodes.lastIndex)
                 },
-                embedded = !fullScreen, onToggleFullscreen = {
-                    if (fullScreen) fullScreen = false else { fullScreen = true; landscapeMode = true }
+                embedded = !fullScreen, onToggleFullscreen = { videoLandscape ->
+                    if (fullScreen) fullScreen = false else {
+                        fullScreen = true
+                        landscapeMode = videoLandscape
+                    }
                 },
                 onToggleOrientation = {
                     if (!fullScreen) { fullScreen = true; landscapeMode = true }
