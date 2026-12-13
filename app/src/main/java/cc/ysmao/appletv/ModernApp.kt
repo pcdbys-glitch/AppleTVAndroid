@@ -241,7 +241,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
             updateInfo = info
             updateAvailable = info.versionCode > installedCode
-            forceUpdateRequired = updateAvailable && (info.forceUpdate || info.minVersionCode > installedCode)
+            forceUpdateRequired = updateAvailable && info.downloadEnabled && (info.forceUpdate || info.minVersionCode > installedCode)
             if (updateAvailable) {
                 showUpdateDialog = true
             } else if (showLatestMessage) {
@@ -560,6 +560,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     if (updateInfo != null) {
                         Text("影视猫 v${updateInfo!!.versionName}", color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
+                        if (forceUpdateRequired) Text("此版本为必需更新，请完成更新后继续使用。", color = Color(0xFFB45309), style = MaterialTheme.typography.bodySmall)
                         if (updateInfo!!.releaseNotes.isNotBlank()) Text(updateInfo!!.releaseNotes.take(1200),
                             color = Color(0xFF566273), style = MaterialTheme.typography.bodySmall, maxLines = 9, overflow = TextOverflow.Ellipsis)
                     }
