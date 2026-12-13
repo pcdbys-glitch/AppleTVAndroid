@@ -212,7 +212,7 @@ class MovieViewModel : ViewModel() {
         viewModelScope.launch {
             _detail.value = DetailState(loading = true)
             try {
-                val byId = runCatching { requestWithRetry { CmsClient.api.detail(ids = id).list.firstOrNull() } }.getOrNull()
+                val byId = if (id > 0) runCatching { requestWithRetry { CmsClient.api.detail(ids = id).list.firstOrNull() } }.getOrNull() else null
                 val completeById = byId?.takeIf { !it.vodPlayFrom.isNullOrBlank() && !it.vodPlayUrl.isNullOrBlank() }
                 val byName = if (completeById == null) requestWithRetry { CmsClient.api.detailByName(keyword = name).list } else emptyList()
                 val result = completeById ?: byName.firstOrNull { it.vodId == id } ?: byName.firstOrNull()
