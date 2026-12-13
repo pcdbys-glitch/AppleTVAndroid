@@ -110,6 +110,8 @@ data class MemberInfoData(
     @SerializedName("expires_at") val expiresAt: Long = 0L
 )
 data class MemberInfoResponse(val code: Int = 0, val msg: String? = null, val data: MemberInfoData? = null)
+data class PermissionData(val allowed: Boolean = false, @SerializedName("is_login") val isLogin: Boolean = false, @SerializedName("is_vip") val isVip: Boolean = false, @SerializedName("member_type") val memberType: String = "none")
+data class PermissionResponse(val code: Int = 0, val msg: String? = null, val data: PermissionData? = null)
 
 data class AppUpdateData(
     @SerializedName("version_name") val versionName: String = "",
@@ -149,6 +151,9 @@ interface CmsApi {
 
     @GET("index.php/addons/apptvhome/api/member")
     suspend fun memberInfo(): MemberInfoResponse
+
+    @GET("index.php/addons/apptvhome/api/checkPermission")
+    suspend fun checkPermission(@Query("feature") feature: String): PermissionResponse
 
     @POST("index.php/addons/apptvhome/api/sendPasswordCode")
     suspend fun sendPasswordCode(): Response<CmsUserResponse>
