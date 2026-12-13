@@ -875,30 +875,50 @@ class Admin extends Controller
             $action = $this->request->post('action', 'save');
             $id = intval($this->request->post('id', 0));
             if ($action === 'delete') {
-                Db::name('apptvhome_notice')->where('id',$id)->delete();
+                if ($id > 0) Db::name('apptvhome_notice')->where('id',$id)->delete();
                 $message = '公告已删除。';
             } else {
                 $title = trim((string)$this->request->post('title',''));
                 $content = trim((string)$this->request->post('content',''));
                 if ($title === '' || $content === '') $message = '公告标题和内容不能为空。';
+                elseif ($id > 0 && !Db::name('apptvhome_notice')->where('id',$id)->find()) $message = '要编辑的公告不存在，可能已被删除。';
                 else {
+                    $noticeType = (string)$this->request->post('notice_type','normal');
+                    $audience = (string)$this->request->post('audience','all');
+                    if (!in_array($noticeType,array('normal','important','activity','maintenance'),true)) $noticeType = 'normal';
+                    if (!in_array($audience,array('all','nonmember','experience','vip'),true)) $audience = 'all';
+                    $startInput = str_replace('T',' ',trim((string)$this->request->post('start_at','')));
+                    $endInput = str_replace('T',' ',trim((string)$this->request->post('end_at','')));
+                    $startAt = $startInput !== '' ? strtotime($startInput) : 0;
+                    $permanent = (string)$this->request->post('expiry_mode','permanent') === 'permanent';
+                    $endAt = $permanent || $endInput === '' ? 0 : (strtotime($endInput) ?: 0);
                     $data = array(
                         'title' => $title, 'content' => $content,
-                        'notice_type' => $this->request->post('notice_type','normal'),
-                        'audience' => $this->request->post('audience','all'),
+                        'notice_type' => $noticeType, 'audience' => $audience,
                         'is_top' => intval($this->request->post('is_top',0)) ? 1 : 0,
                         'status' => intval($this->request->post('status',1)) ? 1 : 0,
-                        'start_at' => strtotime(str_replace('T',' ',(string)$this->request->post('start_at',''))) ?: 0,
-                        'end_at' => strtotime(str_replace('T',' ',(string)$this->request->post('end_at',''))) ?: 0
+                        'start_at' => $startAt ?: 0, 'end_at' => $endAt
                     );
-                    if ($id > 0) Db::name('apptvhome_notice')->where('id',$id)->update($data + array('created_at'=>time()));
+                    if ($id > 0) Db::name('apptvhome_notice')->where('id',$id)->update($data);
                     else { $data['created_at'] = time(); Db::name('apptvhome_notice')->insert($data); }
-                    $message = '公告已保存。';
+                    $message = $id > 0 ? '公告修改已保存。' : '公告已发布。';
                 }
             }
         }
         $notices = Db::name('apptvhome_notice')->order('is_top desc,id desc')->limit(100)->select();
-        return $this->fetch('admin/announcements',array('notices'=>$notices ?: array(),'message'=>$message));
+        $editId = intval($this->request->get('id',0));
+        if ($this->request->isPost() && intval($this->request->post('id',0)) > 0 && $this->request->post('action','save') === 'save') {
+            $editId = intval($this->request->post('id',0));
+        }
+        $editNotice = $editId > 0 ? Db::name('apptvhome_notice')->where('id',$editId)->find() : false;
+        if ($editNotice) {
+            $editNotice['start_at_input'] = intval($editNotice['start_at']) > 0 ? date('Y-m-d\\TH:i',intval($editNotice['start_at'])) : '';
+            $editNotice['end_at_input'] = intval($editNotice['end_at']) > 0 ? date('Y-m-d\\TH:i',intval($editNotice['end_at'])) : '';
+        }
+        return $this->fetch('admin/announcements',array(
+            'notices'=>$notices ?: array(),'message'=>$message,
+            'edit_notice'=>$editNotice ?: array()
+        ));
     }
 
 
