@@ -176,7 +176,7 @@ class Api extends Controller
                     'category_limit' => $categoryLimit,
                     'cache_seconds' => $cacheSeconds,
                     'splash_image' => isset($cfg['splash_image']) ? (string)$cfg['splash_image'] : '',
-                    'splash_duration' => isset($cfg['splash_duration']) ? max(1000, min(10000, intval($cfg['splash_duration']))) : 2200,
+                    'splash_duration' => isset($cfg['splash_duration']) ? max(1000, min(30000, intval($cfg['splash_duration']))) : 2200,
                     'splash_ad_enabled' => isset($cfg['splash_ad_enabled']) ? intval($cfg['splash_ad_enabled']) : 0,
                     'splash_media_type' => isset($cfg['splash_media_type']) ? (string)$cfg['splash_media_type'] : 'image',
                     'splash_video' => isset($cfg['splash_video']) ? (string)$cfg['splash_video'] : '',
