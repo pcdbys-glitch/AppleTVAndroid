@@ -118,7 +118,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             prefs.edit().remove("nickname").apply()
             return@LaunchedEffect
         }
-        runCatching { CmsClient.api.memberInfo() }.onSuccess {
+        runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()) }.onSuccess {
             if (it.code == 1) {
                 currentEmail = it.data?.userEmail.orEmpty()
                 // The server is authoritative, including an intentionally empty nickname.
@@ -131,7 +131,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             if (it.code == 1) passwordVerifyMode = it.data?.passwordChangeVerifyMode ?: "old"
             val vipEnabled = it.code == 1 && (it.data?.vipAvatarEnabled ?: 1) == 1
             if (vipEnabled) {
-                runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
+                runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()) }.onSuccess { member ->
                     vipAppearance = member.code == 1 && member.data?.isVip == true &&
                         member.data?.memberType != "experience"
                 }
@@ -158,10 +158,14 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 val profileBody = profileResponse.body()
                 if (profileResponse.isSuccessful && profileBody?.code == 1) {
                     val expectedNickname = nickname.trim()
-                    val freshProfile = CmsClient.api.memberInfo()
+                    val responseNickname = profileBody.data?.nickname.orEmpty()
+                    if (responseNickname != expectedNickname) {
+                        throw IllegalStateException("服务器保存结果与提交内容不一致，当前返回：${responseNickname.ifBlank { "（空）" }}")
+                    }
+                    val freshProfile = CmsClient.api.memberInfo(System.currentTimeMillis())
                     val confirmedNickname = freshProfile.data?.nickname.orEmpty()
                     if (freshProfile.code != 1 || confirmedNickname != expectedNickname) {
-                        throw IllegalStateException("昵称已提交，但服务器回读不一致，请重新进入页面核实。")
+                        throw IllegalStateException("昵称已写入，但会员资料接口回读不一致；请退出后重新登录再核实。服务器回读：${confirmedNickname.ifBlank { "（空）" }}")
                     }
                     nickname = confirmedNickname
                     prefs.edit().putString("nickname", confirmedNickname).apply()

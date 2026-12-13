@@ -297,6 +297,9 @@ class Api extends Controller
 
     public function updateNickname()
     {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: 0');
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return json(array('code'=>1401,'msg'=>'请先登录。'));
         $nickname = trim((string)$this->request->post('nickname', ''));
@@ -348,6 +351,10 @@ class Api extends Controller
 
     public function member()
     {
+        // Member profile is private and must never be served from a CDN/browser cache.
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: 0');
         Schema::ensure();
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) {

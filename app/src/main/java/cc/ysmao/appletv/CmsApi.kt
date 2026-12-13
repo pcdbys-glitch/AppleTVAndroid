@@ -15,6 +15,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
+import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
@@ -172,8 +173,9 @@ interface CmsApi {
     @GET("index.php/addons/apptvhome/api/index")
     suspend fun homePlugin(): HomePluginResponse
 
+    @Headers("Cache-Control: no-cache, no-store, max-age=0", "Pragma: no-cache")
     @GET("index.php/addons/apptvhome/api/member")
-    suspend fun memberInfo(): MemberInfoResponse
+    suspend fun memberInfo(@Query("_profile_refresh") refreshToken: Long): MemberInfoResponse
 
     @GET("index.php/addons/apptvhome/api/checkPermission")
     suspend fun checkPermission(@Query("feature") feature: String): PermissionResponse
