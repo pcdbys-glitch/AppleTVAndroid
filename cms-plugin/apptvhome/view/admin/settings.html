@@ -121,4 +121,26 @@ a:hover{color:#1f5fb5}
 <div class="field"><label>体验会员允许下载</label><select name="allow_experience_download"><option value="1" {if condition="$cfg.allow_experience_download eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_download eq 0"}selected{/if}>禁止</option></select></div>
 </div><p class="muted">提示：这些规则由APP接口读取并控制界面与操作；若要防止绕过客户端直接访问原始播放接口，还需在网站播放链路上做服务端鉴权。</p></div>
 <button type="submit">保存设置</button>
-</form></div></body></html>
+</form></div><script>
+(function () {
+  function alignActiveAdminNav() {
+    var nav = document.querySelector('.apptv-admin-nav');
+    if (!nav) return;
+    var active = nav.querySelector('a.active');
+    if (!active) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
+      var target = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+      nav.scrollLeft = Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth));
+    } else {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', alignActiveAdminNav, { once: true });
+  } else {
+    alignActiveAdminNav();
+  }
+  window.addEventListener('pageshow', alignActiveAdminNav);
+})();
+</script>
+</body></html>
