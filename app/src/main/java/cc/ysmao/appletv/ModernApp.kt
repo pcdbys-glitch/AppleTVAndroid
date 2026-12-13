@@ -13,7 +13,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.ViewGroup
 import android.view.TextureView
-import android.graphics.SurfaceTexture
 import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -1128,11 +1127,15 @@ private fun ModernPlayer(
         val sameMediaAlreadyLoaded = loadedUri == current.url
         player.setPlaybackSpeed(speed)
         if (!sameMediaAlreadyLoaded) {
+            // Fully tear down the previous playlist before installing the next one.
+            player.playWhenReady = false
+            player.stop()
+            player.clearMediaItems()
+            android.util.Log.d("YSMaoPlayer", "switchMedia old=$loadedUri new=${current.url}")
             player.setMediaItem(
                 MediaItem.Builder()
                     .setUri(current.url)
-                    // AppleCMS player URLs are HLS playlists. Do not rely on the
-                    // URL suffix: signed/CDN URLs may hide the .m3u8 extension.
+                    // Signed/CDN URLs may hide the .m3u8 extension.
                     .setMimeType(MimeTypes.APPLICATION_M3U8)
                     .build()
             )
@@ -1296,25 +1299,11 @@ private fun ModernPlayer(
     Box(modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
-                TextureView(ctx).apply {
-                    // Render directly into a TextureView. SurfaceView is a separate
-                    // compositor layer and can disappear or ignore Compose clipping
-                    // when hosted inside AndroidView/Compose containers.
-                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-                            player.setVideoTextureView(this@apply)
-                            android.util.Log.d("YSMaoPlayer", "TextureView surface available ${width}x${height}")
-                        }
-                        override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
-                            android.util.Log.d("YSMaoPlayer", "TextureView surface resized ${width}x${height}")
-                        }
-                        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-                            player.clearVideoTextureView(this@apply)
-                            android.util.Log.d("YSMaoPlayer", "TextureView surface destroyed")
-                            return true
-                        }
-                        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
-                    }
+                TextureView(ctx).also { textureView ->
+                    // Let Media3 own TextureView.SurfaceTextureListener. A second
+                    // listener replaces Media3's listener and can break surface lifecycle.
+                    player.setVideoTextureView(textureView)
+                    android.util.Log.d("YSMaoPlayer", "TextureView attached")
                 }
             },
             modifier = Modifier.fillMaxSize()
