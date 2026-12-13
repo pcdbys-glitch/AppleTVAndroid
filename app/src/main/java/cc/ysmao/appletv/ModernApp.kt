@@ -849,24 +849,11 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
             }
         } else {
             Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("随便看看", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge)
-                        Text("从片库随机挑选，每次都可能不一样", color = ModernMuted,
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    TextButton(onClick = { vm.loadRandomDiscover(forceRefresh = true) },
-                        enabled = !state.randomLoading) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("换一批")
-                    }
-                }
-                state.randomError?.takeIf { it.isNotBlank() && state.randomMovies.isNotEmpty() }?.let { error ->
-                    Text(error, color = ModernMuted, style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, bottom = 8.dp)) {
+                    Text("随便看看", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge)
+                    Text("从片库随机挑选", color = ModernMuted,
+                        style = MaterialTheme.typography.bodySmall)
                 }
                 if (state.randomLoading && state.randomMovies.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
