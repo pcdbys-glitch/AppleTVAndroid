@@ -303,7 +303,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             initialIndex = episodeIndex,
             sourceOptions = playbackSources,
             initialSourceIndex = playbackSourceIndex,
-            onBack = { episodes = emptyList(); playbackSources = emptyList(); playbackSourceIndex = 0; offlinePlayback = false; playbackPermission = true },
+            onBack = { episodes = emptyList(); playbackSources = emptyList(); playbackSourceIndex = 0; offlinePlayback = false; playbackPermission = null },
             onDownload = { episode ->
                 permissionScope.launch {
                     if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
@@ -328,7 +328,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             movie = movie!!,
             vm = vm,
             permissionGranted = playbackPermission,
-            onBack = { movie = null; playbackPermission = true },
+            onBack = { movie = null; playbackPermission = null },
             onDownload = { episode ->
                 permissionScope.launch {
                     if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
@@ -1022,7 +1022,7 @@ private fun ModernPlayer(
     onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit,
     offlineOnly: Boolean = false,
-    permissionGranted: Boolean? = true,
+    permissionGranted: Boolean? = null,
     selectedIndex: Int = initialIndex,
     onEpisodeSelected: (Int) -> Unit = {},
     embedded: Boolean = false,
@@ -1573,12 +1573,10 @@ private fun ModernPlayer(
                     if (!embedded && !offlineOnly) {
                         IconButton(onClick = {
                             scope.launch {
-                                val cfg = runCatching { CmsClient.api.appConfig().data }.getOrNull()
-                                val member = runCatching { CmsClient.api.memberInfo().data }.getOrNull()
-                                val allowed = member?.isVip == true || cfg?.allowNonmemberCast != 0
+                                val allowed = checkFeaturePermission("cast") == true
                                 dlnaDialog = true
                                 dlnaSearching = allowed
-                                dlnaMessage = if (allowed) "" else "投屏功能当前仅对会员开放。"
+                                dlnaMessage = if (allowed) "" else "当前账号暂无投屏权限，请先登录并检查会员状态。"
                                 if (allowed) {
                                     runCatching { DlnaRenderer.discover(context) }
                                         .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
