@@ -112,7 +112,12 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         messageOk = ok
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(username) {
+        if (username.isBlank()) {
+            nickname = ""
+            prefs.edit().remove("nickname").apply()
+            return@LaunchedEffect
+        }
         runCatching { CmsClient.api.memberInfo() }.onSuccess {
             if (it.code == 1) {
                 currentEmail = it.data?.userEmail.orEmpty()
