@@ -352,7 +352,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 usedGitHubFallback = true
                 null
             }
-            val info = if (response == null) {
+            val fetchedInfo = if (response == null) {
                 fetchGitHubLatestAppUpdate()
             } else {
                 if (response.code != 1 || response.data == null) {
@@ -360,6 +360,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 }
                 response.data
             }
+            // GitHub Release body may contain the download URL rather than human-readable notes.
+            // Hide release notes only for the fallback channel; keep CMS update notes unchanged.
+            val info = if (usedGitHubFallback) fetchedInfo.copy(releaseNotes = "") else fetchedInfo
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             val installedCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
             updateInfo = info
@@ -371,7 +374,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 .apply()
             updateAvailable = info.versionCode > installedCode || forceUpdateRequired
             if (updateAvailable) {
-                if (usedGitHubFallback) updateStatus = "主站暂不可用，已自动切换 GitHub 更新通道。"
+                if (usedGitHubFallback) updateStatus = "主站更新通道暂不可用，已为你切换至备用线路更新。"
                 showUpdateDialog = true
             } else {
                 updatePrefs.edit().remove("force_required").remove("force_version_code")
