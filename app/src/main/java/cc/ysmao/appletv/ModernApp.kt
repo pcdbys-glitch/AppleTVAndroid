@@ -12,6 +12,8 @@ import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.WindowManager
 import android.view.ViewGroup
+import android.view.TextureView
+import android.graphics.SurfaceTexture
 import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -67,7 +69,6 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -1286,13 +1287,25 @@ private fun ModernPlayer(
     Box(modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
-                    this.player = player
-                    useController = false
-                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    // Compose owns the single loading/error overlay; avoid a second PlayerView spinner.
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                TextureView(ctx).apply {
+                    // Render directly into a TextureView. SurfaceView is a separate
+                    // compositor layer and can disappear or ignore Compose clipping
+                    // when hosted inside AndroidView/Compose containers.
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                            player.setVideoTextureView(this@apply)
+                            android.util.Log.d("YSMaoPlayer", "TextureView surface available ${width}x${height}")
+                        }
+                        override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                            android.util.Log.d("YSMaoPlayer", "TextureView surface resized ${width}x${height}")
+                        }
+                        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                            player.clearVideoTextureView(this@apply)
+                            android.util.Log.d("YSMaoPlayer", "TextureView surface destroyed")
+                            return true
+                        }
+                        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+                    }
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -1314,7 +1327,6 @@ private fun ModernPlayer(
                             if (!controlsLocked) {
                                 temporaryBoost = true
                                 player.setPlaybackSpeed(boostSpeed)
-                                // Long-press boost must not reveal the transport controls or timeline.
                                 gestureHint = "${boostSpeed} 倍速播放中"
                             }
                         },
@@ -1322,8 +1334,6 @@ private fun ModernPlayer(
                             try {
                                 tryAwaitRelease()
                             } finally {
-                                // detectTapGestures can be cancelled when the pointer sequence is interrupted.
-                                // Always restore the user's selected speed, whether released or cancelled.
                                 if (temporaryBoost) {
                                     temporaryBoost = false
                                     player.setPlaybackSpeed(speed)
@@ -1400,8 +1410,6 @@ private fun ModernPlayer(
                                         gestureHint = "亮度 " + (attrs.screenBrightness * 100).toInt() + "%"
                                     }
                                 } else {
-                                    // Accumulate the whole gesture. Rounding each tiny pointer event independently
-                                    // caused most deltas to become zero, making the displayed volume appear stuck.
                                     accumulatedVolumeDrag += dragAmount
                                     val pixelsPerStep = (size.height.toFloat() * 0.65f / maxVolumeAtDragStart).coerceAtLeast(1f)
                                     val volumeSteps = (accumulatedVolumeDrag / pixelsPerStep).roundToInt()
@@ -1418,7 +1426,7 @@ private fun ModernPlayer(
                         onDragCancel = { gestureHint = "" }
                     )
                 },
-            onRelease = { it.player = null }
+            onRelease = { view -> player.clearVideoTextureView(view) }
         )
 
         if (playbackError.isNotBlank()) {
