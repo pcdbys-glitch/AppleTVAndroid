@@ -217,6 +217,10 @@ interface CmsApi {
     suspend fun login(@Field("user_name") username: String, @Field("user_pwd") password: String): Response<CmsUserResponse>
 
     @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/updateNickname")
+    suspend fun updateNickname(@Field("nickname") nickname: String): Response<CmsUserResponse>
+
+    @FormUrlEncoded
     @POST("index.php/user/info")
     suspend fun updateInfo(
         @Field("user_nick_name") nickname: String?,
