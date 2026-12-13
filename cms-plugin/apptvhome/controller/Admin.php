@@ -153,7 +153,12 @@ class Admin extends Controller
             if ($item === '.' || $item === '..') continue;
             $path = $dir . DIRECTORY_SEPARATOR . $item;
             if (is_dir($path) && !is_link($path)) $this->removeUpdateDirectory($path);
-            else @unlink($    private function appUpdateStorageDirectory()
+            else @unlink($path);
+        }
+        @rmdir($dir);
+    }
+
+    private function appUpdateStorageDirectory()
     {
         $base = defined('ROOT_PATH') ? dirname(rtrim(ROOT_PATH, '/\\\\')) : dirname(ADDON_PATH);
         return $base . DIRECTORY_SEPARATOR . 'apptvhome_private_updates';
@@ -166,18 +171,12 @@ class Admin extends Controller
         $notes = trim((string)$this->request->post('release_notes',''));
         $force = intval($this->request->post('force_update',0)) === 1 ? 1 : 0;
         $minimum = max(0,intval($this->request->post('min_version_code',0)));
-        if (!preg_match('/^[0-9]+(?:\\.[0-9]+){1,3}$/',$versionName) || $versionCode < 1) {
-            return '版本名称或内部版本号格式不正确。';
-        }
+        if (!preg_match('/^[0-9]+(?:\\.[0-9]+){1,3}$/',$versionName) || $versionCode < 1) return '版本名称或内部版本号格式不正确。';
         if (strlen($notes) > 30000) return '更新日志过长，请控制在 30000 字节以内。';
-        if (!isset($_FILES['apk']) || !is_array($_FILES['apk']) || intval($_FILES['apk']['error']) !== UPLOAD_ERR_OK) {
-            return '请先选择 APK 文件并确认上传成功。';
-        }
+        if (!isset($_FILES['apk']) || !is_array($_FILES['apk']) || intval($_FILES['apk']['error']) !== UPLOAD_ERR_OK) return '请先选择 APK 文件并确认上传成功。';
         $upload = $_FILES['apk'];
         $size = intval($upload['size']);
-        if ($size < 1024 || $size > 200 * 1024 * 1024 || !is_uploaded_file($upload['tmp_name'])) {
-            return 'APK 文件大小无效，最大允许 200 MB。';
-        }
+        if ($size < 1024 || $size > 200 * 1024 * 1024 || !is_uploaded_file($upload['tmp_name'])) return 'APK 文件大小无效，最大允许 200 MB。';
         $fp = @fopen($upload['tmp_name'],'rb');
         $magic = $fp ? fread($fp,4) : '';
         if ($fp) fclose($fp);
@@ -189,14 +188,11 @@ class Admin extends Controller
             return 'APK 文件结构校验失败，缺少 AndroidManifest.xml。';
         }
         $zip->close();
-
         $directory = $this->appUpdateStorageDirectory();
         if (!is_dir($directory) && !@mkdir($directory,0750,true)) return '无法创建私有更新目录，请检查网站上级目录权限。';
         $realDirectory = realpath($directory);
         $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
-        if (!$realDirectory || ($documentRoot && strpos($realDirectory, $documentRoot) === 0)) {
-            return '更新文件目录未能确认位于网站公开目录之外，已拒绝上传。';
-        }
+        if (!$realDirectory || ($documentRoot && strpos($realDirectory, $documentRoot) === 0)) return '更新文件目录未能确认位于网站公开目录之外，已拒绝上传。';
         if (!is_writable($directory)) return '私有更新目录不可写。';
         try { $fileName = 'app-' . $versionCode . '-' . bin2hex(random_bytes(8)) . '.apk'; }
         catch (\\Exception $e) { return '无法生成安全文件名。'; }
@@ -204,10 +200,7 @@ class Admin extends Controller
         if (!move_uploaded_file($upload['tmp_name'],$target)) return 'APK 保存失败，请检查目录权限。';
         @chmod($target,0640);
         $digest = hash_file('sha256',$target);
-        if (!$digest || !preg_match('/^[a-f0-9]{64}$/i',$digest)) {
-            @unlink($target);
-            return '无法计算 APK SHA256，发布已取消。';
-        }
+        if (!$digest || !preg_match('/^[a-f0-9]{64}$/i',$digest)) { @unlink($target); return '无法计算 APK SHA256，发布已取消。'; }
         $now = time();
         $data = array(
             'version_name'=>$versionName,'version_code'=>$versionCode,'apk_path'=>$target,
@@ -218,8 +211,7 @@ class Admin extends Controller
         $existing = Db::name('apptvhome_update_release')->where('id',1)->find();
         if ($existing) Db::name('apptvhome_update_release')->where('id',1)->update($data);
         else Db::name('apptvhome_update_release')->insert(array_merge(array('id'=>1),$data));
-        UpdateSecurity::logEvent('publish',UpdateSecurity::ipHash(),'',
-            0,'管理员发布 APP v'.$versionName.'（'.$versionCode.'）');
+        UpdateSecurity::logEvent('publish',UpdateSecurity::ipHash(),'',0,'管理员发布 APP v'.$versionName.'（'.$versionCode.'）');
         return 'APP v'.$versionName.' 已发布，SHA256 已生成，APK 存放在网站公开目录之外。';
     }
 
@@ -253,9 +245,7 @@ class Admin extends Controller
         $current = $this->currentPluginVersion();
         $latest = $release ? ltrim((string)$release['tag_name'], 'vV') : '';
         $assets = array();
-        if ($release) foreach ($release['assets'] as $asset) {
-            if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
-        }
+        if ($release) foreach ($release['assets'] as $asset) if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
         $appRelease = Db::name('apptvhome_update_release')->where('id',1)->find();
         $policy = UpdateSecurity::policy();
         return $this->fetch('admin/updates', array(
@@ -267,9 +257,6 @@ class Admin extends Controller
         ));
     }
 
-? $this->paramMessage : ''
-        ));
-    }
 
     public function installUpdate()
     {
