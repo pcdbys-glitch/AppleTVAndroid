@@ -80,6 +80,17 @@ a:hover{color:#1f5fb5}
  .stat-card{padding:13px}.stat-card .num{font-size:22px}
  .actions button,.actions .btn{max-width:100%}
 }
+
+.member-table{min-width:760px}.member-email{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.member-actions{white-space:nowrap}.inline-action{display:inline-block;margin:0 0 0 5px}.edit-btn,.state-btn{min-height:32px;padding:6px 10px;font-size:12px}
+.member-modal{display:none;position:fixed;inset:0;z-index:1000;align-items:center;justify-content:center;padding:16px}.member-modal.open{display:flex}
+.member-modal-backdrop{position:absolute;inset:0;background:rgba(12,24,42,.52)}
+.member-modal-dialog{position:relative;z-index:1;width:min(620px,100%);max-height:90vh;overflow:auto;padding:20px;background:#fff;border-radius:16px;box-shadow:0 20px 70px rgba(10,25,45,.25)}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}.modal-head h3{margin-bottom:3px!important}
+.modal-close{min-width:34px;min-height:34px;padding:3px 8px;font-size:22px;background:#edf2f8!important;color:#34445c!important}
+.modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.modal-grid input,.modal-grid select{width:100%}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.secondary-btn{background:#e9eef6!important;color:#34445c!important}
+@media(max-width:760px){.member-table{min-width:700px}.member-modal{padding:10px}.member-modal-dialog{padding:16px;border-radius:14px}.modal-grid{grid-template-columns:1fr}.member-actions button{min-height:30px;padding:5px 8px}}
 </style>
 
 </head>
@@ -114,34 +125,70 @@ a:hover{color:#1f5fb5}
   <div class="hint">增加时，已过期或普通账号从当前时间开始计算；减少时仅调整当前 VIP，扣至过期则自动恢复普通用户。全体用户操作请谨慎。</div>
  </div>
  <div class="panel">
-  <div class="muted" style="margin-bottom:12px">显示最近最多100个账号。勾选左侧复选框后可批量调整；每行可单独修改昵称、邮箱、会员组及到期时间。</div>
-  <div class="tablewrap"><table>
-   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>昵称 / 邮箱 / 会员资料</th><th>当前会员组 / 设备</th><th>状态</th></tr></thead>
+  <div class="muted" style="margin-bottom:12px">显示最近最多100个账号。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用或恢复。</div>
+  <div class="tablewrap"><table class="member-table">
+   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组 / 设备</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>
     {volist name="users" id="vo"}
     <tr>
      <td><input type="checkbox" name="user_ids[]" value="{$vo.user_id}" form="bulk"></td>
-     <td>{$vo.user_id}</td><td>{$vo.user_name|htmlspecialchars}</td>
-     <td>
-      <form class="rowform" method="post">
+     <td>{$vo.user_id}</td><td><strong>{$vo.user_name|htmlspecialchars}</strong><div class="muted member-email">{$vo.user_email|htmlspecialchars}</div></td>
+     <td>{$vo.group_name|htmlspecialchars}<div class="status">设备 {$vo.device_count} / {if condition="$vo.device_limit gt 0"}{$vo.device_limit}{else/}默认{/if}</div></td>
+     <td>{if condition="$vo.user_end_time gt 0"}{$vo.user_end_time|date="Y-m-d H:i",###}{else/}—{/if}</td>
+     <td><span class="status">{if condition="$vo.user_status eq 1"}正常{else/}已禁用{/if}</span></td>
+     <td class="member-actions">
+      <button type="button" class="edit-btn"
+       data-user-id="{$vo.user_id}"
+       data-user-name="{$vo.user_name|htmlspecialchars}"
+       data-nick="{$vo.user_nick_name|htmlspecialchars}"
+       data-email="{$vo.user_email|htmlspecialchars}"
+       data-group="{$vo.current_group_id}"
+       data-end="{$vo.user_end_time_input}"
+       data-device-limit="{$vo.device_limit}"
+       onclick="openMemberEditor(this)">编辑</button>
+      <form method="post" class="inline-action">
        <input type="hidden" name="user_id" value="{$vo.user_id}">
-       <input name="user_nick_name" value="{$vo.user_nick_name|htmlspecialchars}" placeholder="昵称">
-       <input class="email" type="email" name="user_email" value="{$vo.user_email|htmlspecialchars}" placeholder="邮箱">
-       <input type="password" name="new_password" value="" placeholder="重置密码（留空不修改）">
-       <input type="number" name="device_limit" min="0" max="100" value="{$vo.device_limit|intval}" placeholder="设备上限（0继承默认）">
-       <select name="group_id">
-        {volist name="groups" id="g"}<option value="{$g.group_id}" {if condition="$vo.current_group_id eq $g.group_id"}selected{/if}>{$g.group_name|htmlspecialchars}</option>{/volist}
-       </select>
-       <input type="datetime-local" name="user_end_time" value="{$vo.user_end_time_input}" aria-label="会员到期时间">
-       <button type="submit">保存</button>
+       <input type="hidden" name="action" value="{if condition="$vo.user_status eq 1"}disable{else/}enable{/if}">
+       <button type="submit" class="state-btn" onclick="return confirm('{if condition="$vo.user_status eq 1"}确定禁用该账号？禁用后将无法登录。{else/}确定恢复该账号？{/if}')">{if condition="$vo.user_status eq 1"}禁用{else/}启用{/if}</button>
       </form>
      </td>
-     <td>{$vo.group_name|htmlspecialchars}<div class="status">设备 {$vo.device_count} / {if condition="$vo.device_limit gt 0"}{$vo.device_limit}{else/}默认{/if}</div></td>
-     <td class="status">{if condition="$vo.user_status eq 1"}正常{else/}已禁用{/if}</td>
     </tr>
     {/volist}
-    {if condition="count($users) eq 0"}<tr><td colspan="6" class="muted">没有找到会员账号。</td></tr>{/if}
+    {if condition="count($users) eq 0"}<tr><td colspan="7" class="muted">没有找到会员账号。</td></tr>{/if}
    </tbody>
   </table></div>
  </div>
-</div></body></html>
+ <div id="memberEditModal" class="member-modal" aria-hidden="true">
+  <div class="member-modal-backdrop" onclick="closeMemberEditor()"></div>
+  <div class="member-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="memberEditTitle">
+   <div class="modal-head"><div><h3 id="memberEditTitle">编辑会员</h3><div class="muted" id="memberEditAccount"></div></div><button type="button" class="modal-close" onclick="closeMemberEditor()">×</button></div>
+   <form method="post" class="member-edit-form">
+    <input type="hidden" name="action" value="save"><input type="hidden" name="user_id" id="editUserId">
+    <div class="modal-grid">
+     <div class="field"><label>昵称</label><input name="user_nick_name" id="editNick" placeholder="昵称"></div>
+     <div class="field"><label>邮箱</label><input type="email" name="user_email" id="editEmail" placeholder="邮箱"></div>
+     <div class="field"><label>会员组</label><select name="group_id" id="editGroup">{volist name="groups" id="g"}<option value="{$g.group_id}">{$g.group_name|htmlspecialchars}</option>{/volist}</select></div>
+     <div class="field"><label>会员到期时间</label><input type="datetime-local" name="user_end_time" id="editEnd"></div>
+     <div class="field"><label>设备上限（0 继承默认）</label><input type="number" name="device_limit" id="editDeviceLimit" min="0" max="100"></div>
+     <div class="field"><label>重置密码（留空不修改）</label><input type="password" name="new_password" autocomplete="new-password" placeholder="至少6位"></div>
+    </div>
+    <div class="modal-actions"><button type="button" class="secondary-btn" onclick="closeMemberEditor()">取消</button><button type="submit">保存修改</button></div>
+   </form>
+  </div>
+ </div>
+</div>
+<script>
+function openMemberEditor(button){
+ var d=button.dataset;
+ document.getElementById('editUserId').value=d.userId||'';
+ document.getElementById('memberEditAccount').textContent=(d.userName||'')+' · ID '+(d.userId||'');
+ document.getElementById('editNick').value=d.nick||'';
+ document.getElementById('editEmail').value=d.email||'';
+ document.getElementById('editGroup').value=d.group||'2';
+ document.getElementById('editEnd').value=d.end||'';
+ document.getElementById('editDeviceLimit').value=d.deviceLimit||'0';
+ var modal=document.getElementById('memberEditModal');modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+}
+function closeMemberEditor(){var modal=document.getElementById('memberEditModal');modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMemberEditor();});
+</script></div></body></html>

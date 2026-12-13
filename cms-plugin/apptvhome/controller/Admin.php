@@ -664,7 +664,15 @@ class Admin extends Controller
         $message = '';
         if ($this->request->isPost()) {
             $action = trim((string)$this->request->post('action', 'save'));
-            if ($action === 'bulk_days') {
+            if ($action === 'disable' || $action === 'enable') {
+                $uid = intval($this->request->post('user_id',0));
+                if ($uid < 1) $message = '操作失败：用户编号无效。';
+                else {
+                    $status = $action === 'enable' ? 1 : 0;
+                    $updated = Db::name('user')->where('user_id',$uid)->update(array('user_status'=>$status));
+                    $message = $updated === false ? '操作失败，请检查数据库日志。' : ($status ? '账号已恢复启用。' : '账号已禁用，不能再登录。');
+                }
+            } elseif ($action === 'bulk_days') {
                 $scope = $this->request->post('scope', 'selected') === 'all' ? 'all' : 'selected';
                 $op = $this->request->post('operation', 'add') === 'subtract' ? 'subtract' : 'add';
                 $days = max(1, min(36500, intval($this->request->post('days', 0))));
@@ -926,13 +934,18 @@ class Admin extends Controller
                 $message = '设备已加入黑名单。';
             }
         }
-        $rows = Db::name('apptvhome_device')->order('last_seen desc')->limit(200)->select();
-        foreach ($rows ?: array() as &$row) {
-            $user = Db::name('user')->where('user_id',intval($row['user_id']))->field('user_name,user_email')->find();
-            $row['user_name'] = $user ? $user['user_name'] : '账号不存在';
-            $row['user_email'] = $user ? $user['user_email'] : '';
-            $row['first_seen_text'] = intval($row['first_seen']) > 0 ? date('Y-m-d H:i',intval($row['first_seen'])) : '暂无记录';
-            $row['last_seen_text'] = intval($row['last_seen']) > 0 ? date('Y-m-d H:i',intval($row['last_seen'])) : '暂无记录';
+        $rows = Db::name('apptvhome_device')->order('last_seen desc')->order('id desc')->limit(50)->select();
+        if (!is_array($rows)) $rows = array();
+        foreach ($rows as &$row) {
+            if (is_object($row) && method_exists($row,'toArray')) $row = $row->toArray();
+            $uid = isset($row['user_id']) ? intval($row['user_id']) : 0;
+            $user = $uid > 0 ? Db::name('user')->where('user_id',$uid)->field('user_id,user_name,user_email')->find() : false;
+            if (is_object($user) && method_exists($user,'toArray')) $user = $user->toArray();
+            $row['user_id'] = $uid;
+            $row['user_name'] = is_array($user) && isset($user['user_name']) ? (string)$user['user_name'] : '账号不存在';
+            $row['user_email'] = is_array($user) && isset($user['user_email']) ? (string)$user['user_email'] : '';
+            $row['first_seen_text'] = intval($row['first_seen']) > 0 ? date('Y-m-d H:i:s',intval($row['first_seen'])) : '无记录';
+            $row['last_seen_text'] = intval($row['last_seen']) > 0 ? date('Y-m-d H:i:s',intval($row['last_seen'])) : '无活跃记录';
         }
         unset($row);
         return $this->fetch('admin/devices',array('devices'=>$rows ?: array(),'message'=>$message));
