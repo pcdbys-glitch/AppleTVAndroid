@@ -1099,6 +1099,7 @@ private fun ModernPlayer(
     val current = episodes[index]
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
+    var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
@@ -1247,7 +1248,13 @@ private fun ModernPlayer(
             }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 renderedVideoSize = "${videoSize.width}x${videoSize.height}"
-                android.util.Log.d("YSMaoPlayer", "videoSize=$renderedVideoSize")
+                val rawRatio = if (videoSize.height > 0) {
+                    videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio / videoSize.height.toFloat()
+                } else 0f
+                videoAspectRatio = if (rawRatio > 0f) {
+                    if (videoSize.unappliedRotationDegrees % 180 != 0) 1f / rawRatio else rawRatio
+                } else null
+                android.util.Log.d("YSMaoPlayer", "videoSize=$renderedVideoSize aspectRatio=$videoAspectRatio rotation=${videoSize.unappliedRotationDegrees}")
             }
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error.message ?: "视频加载失败，请重试或返回详情页更换线路。"
@@ -1312,7 +1319,9 @@ private fun ModernPlayer(
                     android.util.Log.d("YSMaoPlayer", "TextureView attached")
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = (if (videoAspectRatio != null) {
+                Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(videoAspectRatio!!)
+            } else Modifier.fillMaxSize())
                 .pointerInput(player, controlsLocked, boostSpeed, speed) {
                     detectTapGestures(
                         onTap = { if (!controlsLocked) controlsVisible = !controlsVisible },
@@ -1562,7 +1571,6 @@ private fun ModernPlayer(
             )) {
                 Row(
                     Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.displayCutout)
                         .padding(start = 8.dp, end = 8.dp, top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1623,7 +1631,6 @@ private fun ModernPlayer(
                 }
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.displayCutout)
                         .padding(horizontal = if (embedded) 8.dp else 16.dp, vertical = 3.dp)
                 ) {
                     Row(
