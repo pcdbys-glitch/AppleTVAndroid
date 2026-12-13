@@ -182,7 +182,7 @@ class Admin extends Controller
         if ($fp) fclose($fp);
         if ($magic !== "PK\x03\x04") return '上传文件不是有效的 APK/ZIP 安装包。';
         if (!class_exists('ZipArchive')) return '服务器未启用 PHP ZipArchive，无法检查 APK 结构。';
-        $zip = new \\ZipArchive();
+        $zip = new \ZipArchive();
         if ($zip->open($upload['tmp_name']) !== true || $zip->locateName('AndroidManifest.xml') === false) {
             if (is_object($zip)) @$zip->close();
             return 'APK 文件结构校验失败，缺少 AndroidManifest.xml。';
@@ -195,7 +195,7 @@ class Admin extends Controller
         if (!$realDirectory || ($documentRoot && strpos($realDirectory, $documentRoot) === 0)) return '更新文件目录未能确认位于网站公开目录之外，已拒绝上传。';
         if (!is_writable($directory)) return '私有更新目录不可写。';
         try { $fileName = 'app-' . $versionCode . '-' . bin2hex(random_bytes(8)) . '.apk'; }
-        catch (\\Exception $e) { return '无法生成安全文件名。'; }
+        catch (\Exception $e) { return '无法生成安全文件名。'; }
         $target = $realDirectory . DIRECTORY_SEPARATOR . $fileName;
         if (!move_uploaded_file($upload['tmp_name'],$target)) return 'APK 保存失败，请检查目录权限。';
         @chmod($target,0640);
