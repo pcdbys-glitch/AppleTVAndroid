@@ -233,6 +233,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var pendingHistoryResume by remember { mutableStateOf<WatchHistoryEntry?>(null) }
     var profilePage by remember { mutableStateOf("main") }
     var splashVisible by remember { mutableStateOf(true) }
+    var splashSkipCountdown by remember { mutableIntStateOf(0) }
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
     var permissionCheckFailed by remember { mutableStateOf(false) }
@@ -400,6 +401,19 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         if (!splashVisible) {
             delay(700)
             checkAppUpdate(false)
+        }
+    }
+    LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter) {
+        if (splashVisible && state.adConfig?.splashAdEnabled == 1 && state.adConfig.splashSkipEnabled == 1) {
+            var remaining = state.adConfig.splashSkipAfter.coerceIn(0, 30)
+            splashSkipCountdown = remaining
+            while (remaining > 0 && splashVisible) {
+                delay(1000)
+                remaining -= 1
+                splashSkipCountdown = remaining
+            }
+        } else {
+            splashSkipCountdown = 0
         }
     }
     LaunchedEffect(downloadId, updateInfo) {
@@ -763,11 +777,32 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     if (splashVisible) {
         Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
             val splash = posterUrl(state.splashImageUrl)
+            val splashConfig = state.adConfig
+            val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
             if (!splash.isNullOrBlank()) {
                 AsyncImage(splash, "影视猫开屏图片", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xAA17202B)))))
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
+            }
+            if (splashConfig?.splashAdEnabled == 1 && splashConfig.splashSkipEnabled == 1) {
+                TextButton(
+                    onClick = { splashVisible = false },
+                    enabled = splashSkipCountdown <= 0,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 18.dp)
+                        .clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))
+                ) {
+                    Text(if (splashSkipCountdown > 0) "跳过 ${splashSkipCountdown}s" else "跳过",
+                        color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (splashConfig?.splashAdEnabled == 1 && splashClickUrl.isNotBlank()) {
+                Box(Modifier.fillMaxSize().clickable {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                })
             }
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
