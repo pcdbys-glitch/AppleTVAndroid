@@ -1184,7 +1184,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Campaign, null, tint = ModernAccent)
                 Spacer(Modifier.width(9.dp))
-                Text(if (notice.type == "maintenance") "维护通知" else if (notice.type == "important") "重要公告" else "公告",
+                Text(when (notice.type) { "card" -> "卡密福利"; "maintenance" -> "维护通知"; "important" -> "重要公告"; "activity" -> "活动公告"; else -> "公告" },
                     color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.width(9.dp))
                 Text(notice.title, modifier = Modifier.weight(1f), color = Color(0xFF20242B),
@@ -4074,7 +4074,7 @@ private fun ModernAnnouncementsPage(listState: androidx.compose.foundation.lazy.
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White)
                         .clickable { selected = notice }.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(when (notice.type) { "important" -> "重要"; "maintenance" -> "维护"; "activity" -> "活动"; else -> "公告" },
+                            Text(when (notice.type) { "card" -> "卡密福利"; "important" -> "重要"; "maintenance" -> "维护"; "activity" -> "活动"; else -> "公告" },
                                 color = ModernAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
                             Text(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(notice.createdAt * 1000L)),
