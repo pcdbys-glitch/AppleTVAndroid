@@ -144,9 +144,11 @@ class Admin extends Controller
 
     private function latestGithubRelease()
     {
-        $cached = Cache::get('apptvhome_latest_release');
+        // APP-only releases must not advance the CMS plugin version. Select the
+        // newest published release that actually contains a plugin package.
+        $cached = Cache::get('apptvhome_latest_plugin_release_v2');
         if (is_array($cached) && !empty($cached['tag_name']) && !empty($cached['assets'])) return $cached;
-        $url = 'https://api.github.com/repos/pcdbys-glitch/AppleTVAndroid/releases/latest';
+        $url = 'https://api.github.com/repos/pcdbys-glitch/AppleTVAndroid/releases?per_page=50';
         $raw = false;
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
@@ -162,10 +164,23 @@ class Admin extends Controller
                 'header'=>"Accept: application/vnd.github+json\r\nUser-Agent: YSMao-CMS-Updater\r\n")));
             $raw = @file_get_contents($url, false, $ctx);
         }
-        $data = is_string($raw) ? json_decode($raw, true) : null;
-        if (is_array($data) && !empty($data['tag_name']) && !empty($data['assets'])) {
-            Cache::set('apptvhome_latest_release',$data,900);
-            return $data;
+        $releases = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($releases)) {
+            foreach ($releases as $release) {
+                if (!is_array($release) || empty($release['tag_name']) || empty($release['assets']) ||
+                    !empty($release['draft']) || !empty($release['prerelease'])) continue;
+                $hasPlugin = false;
+                foreach ($release['assets'] as $asset) {
+                    if (isset($asset['name']) && $asset['name'] === 'AppleTV-AppleCMS-Homepage-Plugin.zip') {
+                        $hasPlugin = true;
+                        break;
+                    }
+                }
+                if ($hasPlugin) {
+                    Cache::set('apptvhome_latest_plugin_release_v2',$release,900);
+                    return $release;
+                }
+            }
         }
         return false;
     }
