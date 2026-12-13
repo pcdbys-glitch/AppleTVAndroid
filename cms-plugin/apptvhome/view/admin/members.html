@@ -198,4 +198,26 @@ function openMemberEditor(button){
 }
 function closeMemberEditor(){var modal=document.getElementById('memberEditModal');modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMemberEditor();});
-</script></body></html>
+</script><script>
+(function () {
+  function alignActiveAdminNav() {
+    var nav = document.querySelector('.apptv-admin-nav');
+    if (!nav) return;
+    var active = nav.querySelector('a.active');
+    if (!active) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
+      var target = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+      nav.scrollLeft = Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth));
+    } else {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', alignActiveAdminNav, { once: true });
+  } else {
+    alignActiveAdminNav();
+  }
+  window.addEventListener('pageshow', alignActiveAdminNav);
+})();
+</script>
+</body></html>
