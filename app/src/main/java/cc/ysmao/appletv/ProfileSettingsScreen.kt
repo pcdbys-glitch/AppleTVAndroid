@@ -114,7 +114,14 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
 
     LaunchedEffect(Unit) {
         runCatching { CmsClient.api.memberInfo() }.onSuccess {
-            if (it.code == 1) currentEmail = it.data?.userEmail.orEmpty()
+            if (it.code == 1) {
+                currentEmail = it.data?.userEmail.orEmpty()
+                val serverNickname = it.data?.nickname.orEmpty()
+                if (serverNickname.isNotBlank()) {
+                    nickname = serverNickname
+                    prefs.edit().putString("nickname", serverNickname).apply()
+                }
+            }
         }
         runCatching { CmsClient.api.appConfig() }.onSuccess {
             if (it.code == 1) passwordVerifyMode = it.data?.passwordChangeVerifyMode ?: "old"
