@@ -1443,6 +1443,7 @@ private fun ModernAdPlayback(
     skipEnabled: Boolean,
     skipAfterSeconds: Int,
     clickUrl: String = "",
+    muted: Boolean = false,
     onFinished: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1488,6 +1489,7 @@ private fun ModernAdPlayback(
         } else if (adPlayer != null) {
             runCatching {
                 adPlayer.setMediaItem(MediaItem.fromUri(mediaUrl))
+                adPlayer.volume = if (muted) 0f else 1f
                 adPlayer.prepare()
                 adPlayer.playWhenReady = true
             }.onFailure { finishAd() }
@@ -2001,6 +2003,7 @@ private fun ModernPlayer(
                 skipEnabled = true,
                 skipAfterSeconds = 0,
                 clickUrl = adConfig.pauseAdLink,
+                muted = true,
                 onFinished = {
                     pauseAdVisible = false
                     pauseAdDismissed = true
@@ -3904,6 +3907,7 @@ private fun ModernDetail(
         mutableStateOf(offlineEpisode != null)
     }
     var preRollStarted by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
+    var preRollReleasePending by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
     var memberIsVip by remember(data.vodId) { mutableStateOf(false) }
     var vipStatusLoaded by remember(data.vodId) { mutableStateOf(false) }
     LaunchedEffect(adConfig?.prerollVipFree, adConfig?.splashVipFree, adConfig?.pauseAdVipFree) {
@@ -3912,6 +3916,14 @@ private fun ModernDetail(
         if (needsVipCheck) {
             memberIsVip = runCatching { CmsClient.api.memberInfo().data?.isVip == true }.getOrDefault(false)
             vipStatusLoaded = true
+        }
+    }
+    LaunchedEffect(preRollReleasePending) {
+        if (preRollReleasePending) {
+            // Let Compose dispose and release the ad player before constructing the main player.
+            delay(180L)
+            preRollComplete = true
+            preRollReleasePending = false
         }
     }
     LaunchedEffect(eps.firstOrNull()?.url, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip, vipStatusLoaded) {
@@ -4203,7 +4215,7 @@ private fun ModernDetail(
                         skipEnabled = adConfig.prerollSkipEnabled == 1,
                         skipAfterSeconds = adConfig.prerollSkipAfter,
                         clickUrl = adConfig.prerollClickUrl,
-                        onFinished = { preRollComplete = true; preRollStarted = false }
+                        onFinished = { preRollStarted = false; preRollReleasePending = true }
                     )
                 } else if (player != null) {
                 ModernPlayer(
