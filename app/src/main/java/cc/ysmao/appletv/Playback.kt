@@ -6,7 +6,8 @@ data class PlayEpisode(
     val url: String,
     val movieName: String = "",
     val poster: String? = null,
-    val episodeNumber: Int = 0
+    val episodeNumber: Int = 0,
+    val movieId: Int = 0
 )
 
 /** Parses AppleCMS source blocks and their episode URL pairs. */
@@ -23,7 +24,7 @@ fun parsePlaySources(movie: Movie, playerRemarks: Map<String, String> = emptyMap
             val episodeName = item.substring(0, separator).trim().ifBlank { "第${index + 1}集" }
             val url = item.substring(separator + 1).trim().replace("&amp;", "&").trim('"')
             if (url.startsWith("http://", true) || url.startsWith("https://", true))
-                PlayEpisode(episodeName, url, movie.vodName, movie.vodPic, episodeIndex + 1) else null
+                PlayEpisode(episodeName, url, movie.vodName, movie.vodPic, episodeIndex + 1, movie.vodId) else null
         }.distinctBy { it.url }
         if (episodes.isEmpty()) null else {
             val playerKey = names.getOrNull(index)?.trim().orEmpty()
