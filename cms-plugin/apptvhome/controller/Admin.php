@@ -316,6 +316,12 @@ class Admin extends Controller
             UpdateSecurity::logEvent('edit_release',UpdateSecurity::ipHash(),'',0,'管理员编辑 APP v'.$name.' 更新信息');
             return '当前版本信息已保存；APK 文件未更改。';
         }
+        if ($action === 'republish_release') {
+            if (empty($current['apk_path']) || !is_file($current['apk_path'])) return '当前版本安装包不存在，无法重新发布。';
+            Db::name('apptvhome_update_release')->where('id',1)->update(array('status'=>1,'updated_at'=>time()));
+            UpdateSecurity::logEvent('republish',UpdateSecurity::ipHash(),'',0,'管理员重新发布 APP v'.$current['version_name']);
+            return '当前版本已重新发布。';
+        }
         if ($action === 'withdraw_release') {
             Db::name('apptvhome_update_release')->where('id',1)->update(array('status'=>0,'updated_at'=>time()));
             UpdateSecurity::logEvent('withdraw',UpdateSecurity::ipHash(),'',0,'管理员撤回 APP v'.$current['version_name']);
@@ -365,7 +371,7 @@ class Admin extends Controller
             $action = trim((string)$this->request->post('action',''));
             if ($action === 'publish_app') {
                 $message = $this->publishManagedAppUpdate();
-            } elseif (in_array($action,array('edit_release','replace_apk','withdraw_release','restore_history','delete_history'),true)) {
+            } elseif (in_array($action,array('edit_release','replace_apk','withdraw_release','republish_release','restore_history','delete_history'),true)) {
                 $message = $this->manageAppRelease($action);
             } elseif ($action === 'save_policy') {
                 $values = array(
