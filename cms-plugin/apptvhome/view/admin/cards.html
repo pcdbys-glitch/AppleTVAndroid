@@ -126,4 +126,26 @@ function copyOneCode(btn){var value=btn.getAttribute('data-code')||'';copyText(v
 function copyText(value){if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(value);return new Promise(function(resolve,reject){var ta=document.createElement('textarea');ta.value=value;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')?resolve():reject();}catch(e){reject(e);}ta.remove();});}
 function copyCodes(){var text=Array.from(document.querySelectorAll('.generated .code-chip')).map(function(el){return el.innerText;}).join('\n');copyText(text).then(function(){alert('已复制');}).catch(function(){alert('复制失败，请手动选择');});}
 function downloadCodes(){var text=Array.from(document.querySelectorAll('.generated .code-chip')).map(function(el){return el.innerText;}).join('\n');var blob=new Blob([text],{type:'text/plain;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='AppleTV-卡密.txt';a.click();URL.revokeObjectURL(url);}
-</script></body></html>
+</script><script>
+(function () {
+  function alignActiveAdminNav() {
+    var nav = document.querySelector('.apptv-admin-nav');
+    if (!nav) return;
+    var active = nav.querySelector('a.active');
+    if (!active) return;
+    if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
+      var target = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+      nav.scrollLeft = Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth));
+    } else {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', alignActiveAdminNav, { once: true });
+  } else {
+    alignActiveAdminNav();
+  }
+  window.addEventListener('pageshow', alignActiveAdminNav);
+})();
+</script>
+</body></html>
