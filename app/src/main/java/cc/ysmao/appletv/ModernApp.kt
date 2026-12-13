@@ -864,8 +864,8 @@ private fun ModernSearch(vm: MovieViewModel, movies: List<Movie>, onMovie: (Movi
                         Text("换一批")
                     }
                 }
-                if (!state.randomError.isNullOrBlank() && state.randomMovies.isNotEmpty()) {
-                    Text(state.randomError, color = ModernMuted, style = MaterialTheme.typography.bodySmall,
+                state.randomError?.takeIf { it.isNotBlank() && state.randomMovies.isNotEmpty() }?.let { error ->
+                    Text(error, color = ModernMuted, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
                 }
                 if (state.randomLoading && state.randomMovies.isEmpty()) {
