@@ -59,8 +59,8 @@ class Apptvhome extends Addons
                         }
                     }
                 }
-            } catch (\\Exception $e) {
-                \\think\\Log::record('apptvhome vod API authorization: '.$e->getMessage(), 'error');
+            } catch (\Exception $e) {
+                \think\Log::record('apptvhome vod API authorization: '.$e->getMessage(), 'error');
                 $allowed = false;
             }
 
