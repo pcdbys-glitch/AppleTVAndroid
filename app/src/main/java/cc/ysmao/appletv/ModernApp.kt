@@ -2909,6 +2909,7 @@ private fun ModernAboutPage(
             .getOrNull().orEmpty().ifBlank { "1.0" }
     }
     var contactEmail by remember { mutableStateOf("") }
+    var showAboutIntro by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         runCatching { CmsClient.api.appConfig() }.onSuccess { response ->
             if (response.code == 1) contactEmail = response.data?.contactEmail?.trim().orEmpty()
@@ -2944,7 +2945,7 @@ private fun ModernAboutPage(
                 .background(Color.White).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            Row(Modifier.fillMaxWidth().clickable { }.padding(vertical = 17.dp),
+            Row(Modifier.fillMaxWidth().clickable { showAboutIntro = true }.padding(vertical = 17.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Info, null, tint = ModernMuted)
                 Spacer(Modifier.width(13.dp))
@@ -2990,8 +2991,17 @@ private fun ModernAboutPage(
                 style = MaterialTheme.typography.labelSmall)
         }
     }
+    if (showAboutIntro) {
+        AlertDialog(
+            onDismissRequest = { showAboutIntro = false },
+            title = { Text("关于影视猫", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+            text = { Text("影视猫专注于提供简洁、流畅的影视浏览与观影体验，支持影片搜索、在线播放、收藏、观看历史、投屏和离线下载。", color = Color(0xFF526071)) },
+            confirmButton = { TextButton(onClick = { showAboutIntro = false }) { Text("知道了", color = ModernAccent) } },
+            containerColor = Color.White
+        )
+    }
 }
-
+ 
 @Composable
 private fun ModernHistoryPage(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onPlay: (WatchHistoryEntry) -> Unit) {
     val context = LocalContext.current
