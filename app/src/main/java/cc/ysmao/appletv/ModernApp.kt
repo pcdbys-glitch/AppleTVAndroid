@@ -1247,7 +1247,13 @@ private fun ModernPlayer(
                 hasSelectedVideoTrack = tracks.groups.any { group ->
                     group.type == C.TRACK_TYPE_VIDEO && group.isSelected
                 }
-                android.util.Log.d("YSMaoPlayer", "videoTrackSelected=$hasSelectedVideoTrack tracks=$tracks")
+                val audioSelected = tracks.groups.any { group ->
+                    group.type == C.TRACK_TYPE_AUDIO && group.isSelected
+                }
+                android.util.Log.d(
+                    "YSMaoPlayer",
+                    "tracksChanged videoSelected=$hasSelectedVideoTrack audioSelected=$audioSelected tracks=$tracks"
+                )
             }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 renderedVideoSize = "${videoSize.width}x${videoSize.height}"
@@ -1270,6 +1276,14 @@ private fun ModernPlayer(
                 initializationDurationMs: Long
             ) {
                 android.util.Log.d("YSMaoPlayer", "videoDecoder=$decoderName init=${initializationDurationMs}ms")
+            }
+            override fun onAudioDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long
+            ) {
+                android.util.Log.d("YSMaoPlayer", "audioDecoder=$decoderName init=${initializationDurationMs}ms")
             }
         }
         player.addListener(listener)
@@ -1297,7 +1311,10 @@ private fun ModernPlayer(
     }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
+        // AndroidView.factory is not rerun when the captured player changes.
+        // Key the View by the ExoPlayer instance so a new movie gets a fresh TextureView.
+        androidx.compose.runtime.key(player) {
+            AndroidView(
             factory = { ctx ->
                 TextureView(ctx).also { textureView ->
                     // Let Media3 own TextureView.SurfaceTextureListener. A second
@@ -1425,7 +1442,8 @@ private fun ModernPlayer(
                     )
                 },
             onRelease = { view -> player.clearVideoTextureView(view) }
-        )
+            )
+        }
 
         if (playbackError.isNotBlank()) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp))
@@ -2878,7 +2896,9 @@ private fun ModernDetail(
 ) {
     val detail by vm.detail.collectAsState()
     LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId, movie.vodName) }
-    val data = detail.movie ?: movie
+    // A shared ViewModel can briefly expose the previous movie while the next detail request starts.
+    // Never let another movie's detail payload drive this page or its player lifecycle.
+    val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var favorite by remember(data.vodId) { mutableStateOf(prefs.getBoolean(data.vodId.toString(), false)) }
