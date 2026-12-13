@@ -1,117 +1,98 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>公告管理</title>
-<style>*{box-sizing:border-box}body{margin:0;padding:22px;background:#f3f5f9;color:#263248;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:1100px;margin:auto}.panel{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 3px 16px rgba(30,50,80,.05)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;font-weight:600;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;border:1px solid #dce2eb;border-radius:7px;padding:9px;background:#fff}.field input,.field select{height:40px}.field textarea{min-height:120px}.muted{color:#788397}.notice{padding:10px;background:#eefaf5;color:#17835d;border-radius:8px}button{border:0;border-radius:7px;background:linear-gradient(110deg,#d799f7,#36d2e2);color:#fff;font-weight:700;padding:9px 16px;cursor:pointer}table{width:100%;border-collapse:collapse;min-width:780px}th,td{padding:10px;border-bottom:1px solid #edf0f4;text-align:left}th{background:#fafbfd;color:#697588}.tablewrap{overflow:auto}@media(max-width:700px){body{padding:12px}.grid{grid-template-columns:1fr}}
-/* AppleTV unified admin workspace */
-body{background:#f6f7f9!important;color:#202a38!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif!important}
-.wrap{max-width:1320px!important;margin:0 auto!important}
-h2{font-size:23px!important;line-height:1.35!important;letter-spacing:-.2px}
-h3{font-size:16px!important;color:#202a38!important;margin:0 0 14px!important}
-.muted,.hint{color:#7b8797!important}
-.panel{border:1px solid #edf0f4!important;border-radius:16px!important;box-shadow:0 5px 22px rgba(28,45,70,.045)!important;padding:20px!important;background:#fff!important}
-.apptv-admin-nav{display:flex;gap:7px;align-items:center;overflow-x:auto;white-space:nowrap;padding:7px;margin:0 0 20px;background:#fff;border:1px solid #edf0f4;border-radius:14px;scrollbar-width:none}
-.apptv-admin-nav::-webkit-scrollbar{display:none}
-.apptv-admin-nav a{display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border-radius:9px;color:#667386;text-decoration:none;font-weight:600;font-size:13px;flex:0 0 auto}
-.apptv-admin-nav a.active{background:#eaf3ff;color:#2878d0}
-.field input,.field select,.field textarea,.search input,.bulk input,.bulk select,td input,td select{border:1px solid #dfe5ed!important;border-radius:9px!important;background:#fff!important;color:#263248!important;outline:none}
-.field input:focus,.field select:focus,.field textarea:focus,.search input:focus,.bulk input:focus,.bulk select:focus{border-color:#8bb9ed!important;box-shadow:0 0 0 3px rgba(40,120,208,.09)}
-table{border-collapse:separate!important;border-spacing:0!important}
-th{background:#f7f9fc!important;color:#687589!important;font-weight:650!important}
-td,th{padding:12px 10px!important;border-bottom:1px solid #edf0f4!important}
-.notice{border-radius:10px!important;padding:12px 15px!important}
-button{border-radius:10px!important;min-height:38px}
-.tablewrap{border:1px solid #edf0f4;border-radius:12px}
-@media(max-width:720px){body{padding:12px!important}.panel{padding:15px!important}.apptv-admin-nav{margin-bottom:14px}.head h2,h2{font-size:20px!important}}
-
-
-/* Reference-matched AppleTV admin shell: fixed dark sidebar + light workspace */
-body{margin:0!important;padding:28px 34px 40px 258px!important;background:#f4f6fa!important;color:#263247!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif!important;min-height:100vh}
+<style id="apptv-admin-v2">
+:root{color-scheme:light;--adm-bg:#f4f6fa;--adm-surface:#fff;--adm-ink:#17243a;--adm-muted:#718096;--adm-line:#e7edf5;--adm-blue:#3478df;--adm-blue-soft:#edf4ff;--adm-shadow:0 8px 28px rgba(24,48,80,.045)}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--adm-bg)}
+body{margin:0!important;padding:30px 34px 48px 270px!important;min-height:100vh;background:radial-gradient(ellipse at 12% 0%,#edf4ff 0,transparent 32%),var(--adm-bg)!important;color:var(--adm-ink)!important;font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif!important}
 .wrap{width:100%!important;max-width:1480px!important;margin:0 auto!important}
-.apptv-admin-nav{position:fixed!important;z-index:30!important;left:0!important;top:0!important;bottom:0!important;width:224px!important;height:100vh!important;overflow-y:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;padding:22px 14px!important;margin:0!important;border:0!important;border-radius:0!important;background:#18263d!important;box-shadow:4px 0 20px rgba(22,38,61,.10)!important;white-space:normal!important}
-.apptv-admin-nav:before{content:"AppleTV 管理后台";display:block;color:#fff;font-size:19px;font-weight:800;letter-spacing:.2px;padding:8px 12px 28px}
-.apptv-admin-nav:after{content:"内容与会员管理";display:block;order:2;color:#8090a8;font-size:11px;letter-spacing:1px;padding:22px 12px 6px}
-.apptv-admin-nav a{display:flex!important;align-items:center!important;gap:11px!important;flex:0 0 auto!important;width:100%!important;min-height:44px!important;padding:0 13px!important;border-radius:9px!important;color:#c5d0df!important;font-size:14px!important;font-weight:550!important;text-decoration:none!important;background:transparent!important}
-.apptv-admin-nav a:before{display:inline-flex;width:19px;justify-content:center;font-size:16px;opacity:.9}
+.apptv-admin-nav{position:fixed!important;z-index:100!important;inset:0 auto 0 0!important;width:238px!important;height:100dvh!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;overflow-y:auto!important;overflow-x:hidden!important;padding:24px 15px 18px!important;margin:0!important;background:#17263f!important;border:0!important;border-radius:0!important;box-shadow:8px 0 30px rgba(18,35,59,.09)!important;white-space:normal!important}
+.admin-brand{display:flex;flex-direction:column;gap:2px;padding:5px 12px 25px;color:#fff;font-size:20px;font-weight:800;letter-spacing:.2px}
+.admin-brand small{color:#8fa2bd;font-size:9px;font-weight:700;letter-spacing:1.8px}
+.admin-nav-group{margin:12px 12px 5px;color:#8294ae;font-size:11px;font-weight:750;letter-spacing:1px}
+.apptv-admin-nav a{display:flex!important;align-items:center!important;gap:11px!important;flex:0 0 auto!important;width:100%!important;min-height:43px!important;padding:0 13px!important;border-radius:10px!important;background:transparent!important;color:#c5d0df!important;text-decoration:none!important;font-size:13px!important;font-weight:600!important;transition:background .15s,color .15s!important}
+.apptv-admin-nav a:before{display:inline-flex;width:20px;justify-content:center;font-size:15px;opacity:.9}
 .apptv-admin-nav a[href*="/admin/index"]:before{content:"⌂"}
 .apptv-admin-nav a[href*="/admin/members"]:before{content:"♙"}
 .apptv-admin-nav a[href*="/admin/cards"]:before{content:"▣"}
 .apptv-admin-nav a[href*="/admin/announcements"]:before{content:"▤"}
 .apptv-admin-nav a[href*="/admin/devices"]:before{content:"▦"}
 .apptv-admin-nav a[href*="/admin/settings"]:before{content:"⚙"}
-.apptv-admin-nav a.active{background:#2878d0!important;color:#fff!important;box-shadow:0 5px 14px rgba(40,120,208,.22)!important}
-.head,h2{color:#202b3b}
-.panel{border:1px solid #e8edf4!important;border-radius:14px!important;background:#fff!important;box-shadow:0 4px 18px rgba(29,48,76,.045)!important;padding:21px!important}
-table{border-collapse:separate!important;border-spacing:0!important}
-th{background:#f5f7fb!important;color:#65748a!important;font-weight:650!important}
-td,th{border-bottom:1px solid #edf1f6!important;padding:12px 10px!important}
-button{background:#2878d0!important;border-radius:8px!important;box-shadow:none!important}
-a{color:#2878d0}
-@media(max-width:760px){
- body{padding:12px!important}
- .wrap{width:100%!important;margin:0!important}
- .apptv-admin-nav{position:relative!important;left:auto!important;top:auto!important;bottom:auto!important;width:100%!important;height:auto!important;flex-direction:row!important;align-items:center!important;gap:5px!important;padding:9px!important;margin:0 0 16px!important;border-radius:12px!important;white-space:nowrap!important;overflow-x:auto!important}
- .apptv-admin-nav:before,.apptv-admin-nav:after{display:none!important}
- .apptv-admin-nav a{width:auto!important;min-height:38px!important;padding:0 11px!important;font-size:12px!important}
- .apptv-admin-nav a:before{display:none!important}
- .panel{padding:14px!important}
-}
-</style><style id="apptv-admin-premium">
-:root{color-scheme:light;--ap-ink:#17243a;--ap-muted:#718096;--ap-line:#e7edf5;--ap-blue:#3478df;--ap-blue-soft:#edf4ff;--ap-bg:#f5f7fb}
-*{box-sizing:border-box}
-html{background:var(--ap-bg)}
-body{margin:0!important;padding:30px 28px!important;background:radial-gradient(ellipse at 8% 0%,#edf4ff 0,transparent 34%),var(--ap-bg)!important;color:var(--ap-ink)!important;font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif!important}
-.wrap{width:100%!important;max-width:1440px!important;margin:0 auto!important}
-.apptv-admin-nav,.nav{display:flex!important;align-items:center!important;gap:5px!important;min-height:66px!important;padding:10px 14px!important;margin:0 0 28px!important;background:rgba(255,255,255,.94)!important;border:1px solid #e8edf5!important;border-radius:16px!important;box-shadow:0 8px 28px rgba(25,49,82,.045)!important;white-space:nowrap!important;overflow-x:auto!important}
-.apptv-admin-nav:before,.nav:before{content:"影视猫  /  ADMIN";display:flex!important;align-items:center!important;flex:0 0 auto!important;height:38px!important;margin:0 14px 0 4px!important;padding:0 16px 0 4px!important;border-right:1px solid var(--ap-line)!important;color:#1f3554!important;font-size:13px!important;font-weight:850!important;letter-spacing:.7px!important}
-.apptv-admin-nav a,.nav a{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:38px!important;padding:0 14px!important;border-radius:10px!important;color:#63738a!important;font-size:13px!important;font-weight:650!important;text-decoration:none!important;transition:background .15s,color .15s!important}
-.apptv-admin-nav a:hover,.nav a:hover{background:#f4f7fc!important;color:#286dcc!important}
-.apptv-admin-nav a.active,.nav a.active{background:var(--ap-blue-soft)!important;color:#2368c5!important;font-weight:750!important}
-h1,h2{margin:0 0 7px!important;color:#17243a!important;font-size:26px!important;line-height:1.3!important;font-weight:800!important;letter-spacing:-.55px!important}
-h3{margin:0 0 17px!important;color:#263750!important;font-size:16px!important;line-height:1.4!important;font-weight:760!important}
-.head{margin:0 0 20px!important}
-.head h2{margin:0 0 7px!important}
-.muted,small,.field small{color:var(--ap-muted)!important}
+.apptv-admin-nav a[href*="/admin/updates"]:before{content:"↻"}
+.apptv-admin-nav a:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}
+.apptv-admin-nav a.active{background:#3478df!important;color:#fff!important;box-shadow:0 6px 16px rgba(52,120,223,.25)!important}
+.admin-nav-foot{margin-top:auto;padding:18px 12px 5px;border-top:1px solid rgba(255,255,255,.1);color:#8192aa;font-size:11px}
+.head{margin:0 0 22px!important;padding:0!important}
+h1,h2,.head h2{margin:0 0 7px!important;color:var(--adm-ink)!important;font-size:25px!important;line-height:1.35!important;font-weight:800!important;letter-spacing:-.45px!important}
+h3{margin:0 0 16px!important;color:#263750!important;font-size:16px!important;line-height:1.4!important;font-weight:750!important}
+p{line-height:1.7}
+.muted,.hint,small{color:var(--adm-muted)}
+.panel{min-width:0;margin:18px 0!important;padding:23px!important;background:var(--adm-surface)!important;border:1px solid var(--adm-line)!important;border-radius:16px!important;box-shadow:var(--adm-shadow)!important}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px!important}
+.field{min-width:0}
+.field label,label{display:block;margin:0 0 7px;color:#34445c;font-size:13px;font-weight:700}
+.field small,.hint{display:block;margin-top:6px;font-size:12px;line-height:1.55}
+input:not([type=checkbox]):not([type=radio]),select,textarea,.search input,.bulk input,.bulk select,td input,td select{max-width:100%;min-height:40px;padding:8px 11px;border:1px solid #dfe6ef!important;border-radius:9px!important;background:#fff!important;color:#26364d!important;font:inherit;outline:none}
+textarea{min-height:100px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:#8db5ee!important;box-shadow:0 0 0 3px rgba(52,120,223,.10)!important}
+input[type=checkbox],input[type=radio]{accent-color:var(--adm-blue)}
+button,.btn{min-height:39px;padding:9px 17px;border:0!important;border-radius:9px!important;background:var(--adm-blue)!important;color:#fff!important;font:600 13px/1.4 inherit;cursor:pointer;box-shadow:none!important;transition:filter .15s}
+button:hover,.btn:hover{filter:brightness(.96)}
+.notice{margin:0 0 16px;padding:12px 15px;border:1px solid #dcefe6;border-radius:11px;background:#f0faf5;color:#187653}
+.warn{padding:12px 15px;border-radius:11px;background:#fff8e9;color:#95631a}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.search,.bulk{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:0 0 15px}
+.tablewrap{width:100%;overflow-x:auto;border:1px solid var(--adm-line);border-radius:12px;background:#fff}
+table{width:100%;border-collapse:separate!important;border-spacing:0!important;white-space:normal}
+th{background:#f6f8fb!important;color:#65748a!important;font-weight:700!important;text-align:left}
+td,th{padding:12px 11px!important;border-bottom:1px solid #edf1f6!important;vertical-align:middle}
+tr:last-child td{border-bottom:0!important}
+.stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;margin:0 0 20px}
+.stat-card{min-width:0;padding:17px;background:#fff;border:1px solid var(--adm-line);border-radius:14px;box-shadow:var(--adm-shadow)}
+.stat-card .num{color:var(--adm-ink);font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-.5px}
+.stat-card .label{margin-top:6px;color:var(--adm-muted);font-size:12px}
+.stat-card .dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--adm-blue)}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cat{display:flex;align-items:center;gap:8px;padding:11px;border:1px solid var(--adm-line);border-radius:10px;background:#fff}
+.player-list{display:flex;flex-wrap:wrap;gap:8px}
+.player-tag{padding:6px 11px;border-radius:20px;background:var(--adm-blue-soft);color:#286dcc;font-size:12px;font-weight:700}
+.api,.code,.key{overflow-wrap:anywhere;padding:11px 13px;border-radius:9px;background:#f5f7fb;color:#52627a}
+.status,.exp,.version{display:inline-flex;align-items:center;padding:4px 9px;border-radius:20px;background:#edf4ff;color:#286dcc;font-size:12px;font-weight:700}
+.generated,.versions,.rowform{min-width:0}
 a{color:#2e73cf;text-decoration:none}
 a:hover{color:#1f5fb5}
-.panel{margin:18px 0!important;padding:24px!important;background:#fff!important;border:1px solid var(--ap-line)!important;border-radius:17px!important;box-shadow:0 8px 28px rgba(24,48,80,.045)!important}
-.grid{gap:18px!important}
-.field{min-width:0}
-.field label,label{display:block!important;margin:0 0 7px!important;color:#34445c!important;font-size:13px!important;font-weight:700!important}
-.field small{display:block!important;margin-top:6px!important;font-size:12px!important;line-height:1.55!important}
-input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:43px!important;padding:10px 13px!important;border:1px solid #dfe6ef!important;border-radius:10px!important;background:#fbfcfe!important;color:#26364c!important;font:inherit!important;outline:none!important;box-shadow:none!important;transition:border-color .15s,background .15s!important}
-textarea{min-height:112px!important;resize:vertical!important}
-input:focus,select:focus,textarea:focus{border-color:#8bb5ed!important;background:#fff!important;box-shadow:0 0 0 3px rgba(52,120,223,.09)!important}
-input[type=checkbox],input[type=radio]{accent-color:var(--ap-blue)}
-button,.btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:41px!important;padding:0 17px!important;border:1px solid transparent!important;border-radius:10px!important;background:linear-gradient(135deg,#4389e8,#2868c7)!important;color:#fff!important;font-size:13px!important;font-weight:750!important;line-height:1!important;box-shadow:0 4px 10px rgba(43,108,199,.13)!important;cursor:pointer!important}
-button:hover,.btn:hover{filter:brightness(1.04)!important}
-button:disabled{opacity:.55!important;cursor:not-allowed!important}
-table{width:100%!important;border-collapse:separate!important;border-spacing:0!important;border:1px solid var(--ap-line)!important;border-radius:12px!important;background:#fff!important;overflow:hidden!important}
-th{padding:13px 14px!important;background:#f6f8fc!important;color:#687991!important;font-size:12px!important;font-weight:750!important;text-align:left!important;white-space:nowrap!important;border-bottom:1px solid var(--ap-line)!important}
-td{padding:13px 14px!important;color:#35445a!important;font-size:13px!important;vertical-align:middle!important;border-bottom:1px solid #edf1f6!important}
-tbody tr:last-child td{border-bottom:0!important}
-tbody tr:hover td{background:#fafcff!important}
-.tablewrap{max-width:100%!important;overflow-x:auto!important;border-radius:12px!important}
-.notice{margin:16px 0!important;padding:13px 16px!important;border:1px solid #d7eee2!important;border-radius:11px!important;background:#f0faf5!important;color:#24764c!important;font-weight:600!important}
-.api,.code,.generated{border:1px solid var(--ap-line)!important;border-radius:10px!important;background:#f7f9fc!important}
-.status{font-weight:700!important}
-@media(max-width:900px){
- body{padding:14px!important}
- .wrap{width:100%!important}
- .apptv-admin-nav,.nav{min-height:0!important;gap:4px!important;padding:8px!important;margin-bottom:18px!important;border-radius:13px!important}
- .apptv-admin-nav:before,.nav:before{content:"影视猫";height:34px!important;margin-right:5px!important;padding:0 10px!important;font-size:12px!important}
- .apptv-admin-nav a,.nav a{min-height:35px!important;padding:0 10px!important;font-size:12px!important;flex:0 0 auto!important}
- h1,h2{font-size:22px!important}
- .panel{padding:17px!important;margin:13px 0!important;border-radius:14px!important}
- .grid{grid-template-columns:1fr!important;gap:13px!important}
-}
-@media(max-width:560px){
- body{padding:10px!important}
- .panel{padding:14px!important}
- .apptv-admin-nav:before,.nav:before{display:none!important}
- th,td{padding:11px 10px!important}
+@media(max-width:1050px){body{padding-right:22px!important;padding-left:260px!important}.stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+ body{padding:12px 12px 28px!important}
+ .wrap{width:100%!important;margin:0!important}
+ .apptv-admin-nav{position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;flex-direction:row!important;align-items:center!important;gap:5px!important;padding:9px!important;margin:0 0 18px!important;border-radius:13px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important}
+ .admin-brand{display:none!important}.admin-nav-group,.admin-nav-foot{display:none!important}
+ .apptv-admin-nav a{width:auto!important;min-height:38px!important;padding:0 11px!important;flex:0 0 auto!important;font-size:12px!important}
+ .apptv-admin-nav a:before{display:none!important}
+ .head{margin-bottom:17px!important}
+ h1,h2,.head h2{font-size:21px!important}
+ .panel{margin:13px 0!important;padding:15px!important;border-radius:13px!important}
+ .grid,.cats{grid-template-columns:1fr!important}
+ .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px}
+ .stat-card{padding:13px}.stat-card .num{font-size:22px}
+ .actions button,.actions .btn{max-width:100%}
 }
 </style>
 </head><body><div class="wrap">
-<nav class="apptv-admin-nav"><a class="" href="/addons/apptvhome/admin/index">首页配置</a><a class="" href="/addons/apptvhome/admin/members">会员管理</a><a class="" href="/addons/apptvhome/admin/cards">卡密管理</a><a class="active" href="/addons/apptvhome/admin/announcements">公告管理</a><a class="" href="/addons/apptvhome/admin/devices">设备管理</a><a class="" href="/addons/apptvhome/admin/settings">注册设置</a><a class="" href="/addons/apptvhome/admin/updates">版本更新</a></nav>
+<nav class="apptv-admin-nav">
+<div class="admin-brand"><span>影视猫</span><small>ADMIN CONSOLE</small></div>
+<div class="admin-nav-group">工作台</div>
+<a class="" href="/addons/apptvhome/admin/index">首页配置</a>
+<div class="admin-nav-group">用户与运营</div>
+<a class="" href="/addons/apptvhome/admin/members">会员管理</a>
+<a class="" href="/addons/apptvhome/admin/cards">卡密管理</a>
+<a class="active" href="/addons/apptvhome/admin/announcements">公告管理</a>
+<a class="" href="/addons/apptvhome/admin/devices">设备管理</a>
+<div class="admin-nav-group">系统管理</div>
+<a class="" href="/addons/apptvhome/admin/settings">注册设置</a>
+<a class="" href="/addons/apptvhome/admin/updates">版本更新</a>
+<div class="admin-nav-foot">影视猫 · APP 管理中心</div>
+</nav>
 
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>公告管理</h2><div class="muted">发布 APP 首页公告、重要通知和维护公告。</div></div><a href="/addons/apptvhome/admin/index">返回首页配置</a></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
