@@ -2867,6 +2867,13 @@ private fun ModernProfile(
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var user by remember(context) { mutableStateOf(prefs.getString("username", "").orEmpty()) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "username") user = prefs.getString("username", "").orEmpty()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val memberPrefs = remember(context, user) { context.getSharedPreferences("member_cache", Context.MODE_PRIVATE) }
     var memberVip by remember(user) { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
     var memberGroup by remember(user) { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
