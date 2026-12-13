@@ -733,8 +733,13 @@ class Api extends Controller
         }
         UpdateSecurity::logEvent('check',$ipHash,$deviceHash,0,'APP 检查更新');
 
+        // A withdrawn managed release must not fall through to the public GitHub fallback.
+        $managedRecord = Db::name('apptvhome_update_release')->where('id',1)->find();
+        if ($managedRecord && intval($managedRecord['status']) !== 1) {
+            return json(array('code'=>0,'msg'=>'当前暂无可用的托管更新版本。'));
+        }
         // 新版 APP 优先使用后台托管的私有 APK 和短时授权下载。
-        $managed = Db::name('apptvhome_update_release')->where('id',1)->where('status',1)->find();
+        $managed = $managedRecord && intval($managedRecord['status']) === 1 ? $managedRecord : false;
         if ($managed && $deviceKey !== '' && !empty($managed['apk_path']) && is_file($managed['apk_path'])) {
             $data = array(
                 'version_name'=>(string)$managed['version_name'],
