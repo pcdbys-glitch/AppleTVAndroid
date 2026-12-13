@@ -160,6 +160,7 @@ data class HomePluginConfig(
     @SerializedName("preroll_enabled") val prerollEnabled: Int = 0,
     @SerializedName("preroll_media_type") val prerollMediaType: String = "video",
     @SerializedName("preroll_media_url") val prerollMediaUrl: String = "",
+    @SerializedName("preroll_click_url") val prerollClickUrl: String = "",
     @SerializedName("preroll_duration") val prerollDuration: Int = 15,
     @SerializedName("preroll_skip_enabled") val prerollSkipEnabled: Int = 1,
     @SerializedName("preroll_skip_after") val prerollSkipAfter: Int = 5,
