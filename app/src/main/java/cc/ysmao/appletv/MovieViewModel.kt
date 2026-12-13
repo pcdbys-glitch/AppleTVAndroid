@@ -64,14 +64,14 @@ class MovieViewModel : ViewModel() {
         )
     }
 
-    fun loadHome() {
+    fun loadHome(forceRefresh: Boolean = false) {
         viewModelScope.launch {
             val cached = CmsClient.cachedHome()
             if (cached != null) {
                 _state.value = cached.copy(loading = false, error = null)
                 // A recent successful snapshot is shown immediately without another
                 // request. Once stale, keep rendering it while the background refresh runs.
-                if (CmsClient.isHomeCacheFresh()) return@launch
+                if (!forceRefresh && CmsClient.isHomeCacheFresh()) return@launch
             } else {
                 _state.value = _state.value.copy(loading = true, error = null)
             }
