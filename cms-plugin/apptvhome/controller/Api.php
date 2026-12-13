@@ -722,7 +722,8 @@ class Api extends Controller
         $deviceKey = trim((string)$this->request->get('device_key',''));
         $ipHash = UpdateSecurity::ipHash();
         $deviceHash = $deviceKey !== '' ? UpdateSecurity::deviceHash($deviceKey) : '';
-        if (UpdateSecurity::recentCount('check','ip_hash',$ipHash,600) >= 3) {
+        $updatePolicy = UpdateSecurity::policy();
+        if (UpdateSecurity::recentCount('check','ip_hash',$ipHash,600) >= max(1,intval($updatePolicy['check_ip_10m']))) {
             UpdateSecurity::logEvent('blocked',$ipHash,$deviceHash,0,'版本检查超过 IP 频率限制');
             return json(array('code'=>0,'msg'=>'检查更新过于频繁，请稍后再试。'));
         }
