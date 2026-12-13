@@ -427,6 +427,7 @@ class Admin extends Controller
             } elseif (in_array($action,array('edit_release','replace_apk','withdraw_release','republish_release','restore_history','delete_history'),true)) {
                 $message = $this->manageAppRelease($action);
             } elseif ($action === 'save_policy') {
+                $currentPolicy = UpdateSecurity::policy();
                 $values = array(
                     'enabled'=>intval($this->request->post('enabled',0)) === 1 ? 1 : 0,
                     'check_ip_10m'=>max(1,min(30,intval($this->request->post('check_ip_10m',10)))),
@@ -434,7 +435,7 @@ class Admin extends Controller
                     'grant_device_10m'=>max(1,min(20,intval($this->request->post('grant_device_10m',3)))),
                     'ip_daily_bytes'=>max(10,min(10240,intval($this->request->post('ip_daily_mb',500))))*1024*1024,
                     'device_daily_bytes'=>max(10,min(20480,intval($this->request->post('device_daily_mb',1024))))*1024*1024,
-                    'global_daily_bytes'=>max(1,min(2048,intval($this->request->post('global_daily_gb',20))))*1024*1024*1024,
+                    'global_daily_bytes'=>max(1,min(2048,intval($this->request->post('global_daily_gb',max(1,round($currentPolicy['global_daily_bytes']/1073741824))))))*1024*1024*1024,
                     'max_ip_concurrent'=>max(1,min(10,intval($this->request->post('max_ip_concurrent',2)))),
                     'max_global_concurrent'=>max(1,min(100,intval($this->request->post('max_global_concurrent',3)))),
                     'token_ttl'=>max(300,min(3600,intval($this->request->post('token_ttl',1800)))),
