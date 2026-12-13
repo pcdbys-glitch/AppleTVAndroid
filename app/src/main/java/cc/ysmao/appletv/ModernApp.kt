@@ -130,6 +130,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var movie by remember { mutableStateOf<Movie?>(null) }
     var category by remember { mutableStateOf<MovieCategory?>(null) }
     var episodes by remember { mutableStateOf<List<PlayEpisode>>(emptyList()) }
+    var pendingHistoryResume by remember { mutableStateOf<WatchHistoryEntry?>(null) }
     var episodeIndex by remember { mutableIntStateOf(0) }
     var playbackSources by remember { mutableStateOf<List<PlaySource>>(emptyList()) }
     var playbackSourceIndex by remember { mutableIntStateOf(0) }
@@ -343,14 +344,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     val routeStateHolder = rememberSaveableStateHolder()
     val routeStateKey = when {
         episodes.isNotEmpty() -> "playback:${episodes.firstOrNull()?.url.orEmpty()}"
-        movie != null -> "detail:${movie?.vodId ?: "unknown"}"
+        movie != null -> "detail:${movie?.vodId?.takeIf { it > 0 } ?: movie?.vodName ?: "unknown"}"
         tab == 4 -> "tab:4:$profilePage"
         else -> "tab:$tab"
     }
     Box(Modifier.fillMaxSize()) {
         routeStateHolder.SaveableStateProvider(routeStateKey) {
             when {
-        episodes.isNotEmpty() -> ModernPlaybackPage(
+        episodes.isNotEmpty() -> ModernOfflinePlaybackPage(
             episodes = episodes,
             initialIndex = episodeIndex,
             sourceOptions = playbackSources,
@@ -387,6 +388,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     else permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
                 }
             },
+            resumeHistory = pendingHistoryResume,
+            onResumeHistoryHandled = { pendingHistoryResume = null },
             onLogin = { movie = null; tab = 4 }
         )
         else -> Scaffold(
@@ -416,8 +419,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     2 -> ModernSearch(vm, state.searchMovies) { movie = it }
                     3 -> ModernDownloads(onBack = { tab = 4 }) { episode -> playbackSources = emptyList(); playbackSourceIndex = 0; episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true }
                     else -> when (profilePage) {
-                        "history" -> ModernHistoryPage(onBack = { profilePage = "main" }) { episode ->
-                            playbackSources = emptyList(); playbackSourceIndex = 0; episodes = listOf(episode); episodeIndex = 0; offlinePlayback = false
+                        "history" -> ModernHistoryPage(onBack = { profilePage = "main" }) { record ->
+                            pendingHistoryResume = record
+                            episodes = emptyList()
+                            playbackSources = emptyList()
+                            playbackSourceIndex = 0
+                            offlinePlayback = false
+                            movie = Movie(vodId = record.movieId, vodName = record.title, vodPic = record.poster)
                         }
                         "downloads" -> ModernDownloads(onBack = { profilePage = "main" }) { episode ->
                             episodes = listOf(episode); episodeIndex = 0; offlinePlayback = true
@@ -433,12 +441,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             }
                         )
                         else -> ModernProfile(
-                            onPlay = { episode, offline ->
-                                permissionScope.launch {
-                                    if (offline || checkFeaturePermission("play") == true) {
-                                        episodes = listOf(episode); episodeIndex = 0; offlinePlayback = offline
-                                    } else permissionMessage = "在线播放仅对会员开放，请前往会员中心兑换体验卡或 VIP 卡。"
-                                }
+                            onResumeHistory = { record ->
+                                pendingHistoryResume = record
+                                episodes = emptyList()
+                                playbackSources = emptyList()
+                                playbackSourceIndex = 0
+                                offlinePlayback = false
+                                movie = Movie(vodId = record.movieId, vodName = record.title, vodPic = record.poster)
                             },
                             onHistory = { profilePage = "history" },
                             onDownloads = { profilePage = "downloads" },
@@ -880,7 +889,7 @@ private fun ModernDetailLegacy(movie: Movie, vm: MovieViewModel, onBack: () -> U
                          onPlay: (List<PlayEpisode>, Int) -> Unit, onDownload: (PlayEpisode) -> Unit,
                          onLogin: () -> Unit) {
     val detail by vm.detail.collectAsState()
-    LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId, movie.vodName) }
+    LaunchedEffect(movie.vodId, movie.vodName) { vm.loadDetail(movie.vodId, movie.vodName) }
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
     val context = LocalContext.current
     val fav = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
@@ -1149,7 +1158,7 @@ private fun ModernPlayer(
         val safeTitle = current.movieName.ifBlank { current.name }.replace("\t", " ")
         val safePoster = current.poster.orEmpty().replace("\t", " ")
         val safeEpisode = current.name.replace("\t", " ")
-        val record = listOf(safeTitle, safePoster, safeEpisode, current.url, System.currentTimeMillis().toString()).joinToString("\t")
+        val record = listOf(safeTitle, safePoster, safeEpisode, current.url, System.currentTimeMillis().toString(), current.movieId.toString()).joinToString("\t")
         val previous = history.getString("items", "").orEmpty().lineSequence()
             .filter { it.isNotBlank() && !it.contains("\t" + current.url + "\t") }.toList()
         history.edit().putString("items", (listOf(record) + previous).take(30).joinToString("\n"))
@@ -2071,13 +2080,17 @@ private fun ModernPlayer(
     )
 }
 
-private data class WatchHistoryEntry(val title: String, val poster: String, val episode: String, val url: String, val timestamp: Long)
+private data class WatchHistoryEntry(
+    val title: String, val poster: String, val episode: String, val url: String,
+    val timestamp: Long, val movieId: Int = 0
+)
 
 private fun readWatchHistory(context: Context): List<WatchHistoryEntry> {
     val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
     return history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
         val parts = line.split('\t')
         when {
+            parts.size >= 6 -> WatchHistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLongOrNull() ?: 0L, parts[5].toIntOrNull() ?: 0)
             parts.size >= 5 -> WatchHistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLongOrNull() ?: 0L)
             parts.size >= 3 -> WatchHistoryEntry(parts[0], "", parts[0], parts[1], parts[2].toLongOrNull() ?: 0L)
             else -> null
@@ -2087,7 +2100,7 @@ private fun readWatchHistory(context: Context): List<WatchHistoryEntry> {
 
 @Composable
 private fun ModernProfile(
-    onPlay: (PlayEpisode, Boolean) -> Unit,
+    onResumeHistory: (WatchHistoryEntry) -> Unit,
     onHistory: () -> Unit,
     onDownloads: () -> Unit,
     onSettings: () -> Unit,
@@ -2262,8 +2275,7 @@ private fun ModernProfile(
                 Box(Modifier.fillMaxWidth().height(86.dp), contentAlignment = Alignment.Center) { Text("还没有观看记录，去发现喜欢的影片吧", color = ModernMuted, style = MaterialTheme.typography.bodySmall) }
             } else {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable {
-                    onPlay(PlayEpisode(recentWatch.episode, recentWatch.url, recentWatch.title, recentWatch.poster,
-                        recentWatch.episode.filter(Char::isDigit).toIntOrNull() ?: 0), false)
+                    onResumeHistory(recentWatch)
                 }, verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(posterUrl(recentWatch.poster), recentWatch.title, Modifier.size(76.dp, 102.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
                     Spacer(Modifier.width(13.dp))
@@ -2541,7 +2553,7 @@ private fun ProfileQuickAction(
 }
 
 @Composable
-private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
+private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (WatchHistoryEntry) -> Unit) {
     val context = LocalContext.current
     val history = remember(context) { context.getSharedPreferences("play_history", Context.MODE_PRIVATE) }
     val progress = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
@@ -2563,8 +2575,7 @@ private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit)
             items(records, key = { it.url }) { record ->
                 val watched = progress.getLong("progress_" + record.url, 0L)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
-                    .clickable { onPlay(PlayEpisode(record.episode, record.url, record.title, record.poster,
-                        record.episode.filter(Char::isDigit).toIntOrNull() ?: 0)) }.padding(13.dp),
+                    .clickable { onPlay(record) }.padding(13.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(posterUrl(record.poster), record.title, Modifier.size(62.dp, 86.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
                     Spacer(Modifier.width(12.dp))
@@ -2577,7 +2588,7 @@ private fun ModernHistoryPage(onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit)
                     IconButton(onClick = {
                         val kept = records.filterNot { it.url == record.url }
                         history.edit().putString("items", kept.joinToString("\n") {
-                            listOf(it.title, it.poster, it.episode, it.url, it.timestamp.toString()).joinToString("\t")
+                            listOf(it.title, it.poster, it.episode, it.url, it.timestamp.toString(), it.movieId.toString()).joinToString("\t")
                         }).apply()
                         progress.edit().remove("progress_" + record.url).apply()
                         refresh++
@@ -2939,6 +2950,8 @@ private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
 private fun ModernDetail(
     movie: Movie, vm: MovieViewModel, permissionGranted: Boolean? = null, onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit,
+    resumeHistory: WatchHistoryEntry? = null,
+    onResumeHistoryHandled: () -> Unit = {},
     onLogin: () -> Unit
 ) {
     val detail by vm.detail.collectAsState()
@@ -2960,7 +2973,27 @@ private fun ModernDetail(
         parsePlaySources(data, CmsClient.playerRemarks)
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
-    var selectedEpisodeIndex by remember(data.vodId, sourceIndex) { mutableIntStateOf(0) }
+    var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
+    LaunchedEffect(sources, resumeHistory?.url, resumeHistory?.episode, detail.loading, detail.error) {
+        val target = resumeHistory ?: return@LaunchedEffect
+        if (detail.loading) return@LaunchedEffect
+        if (sources.isEmpty()) {
+            if (detail.error != null || detail.movie?.vodId == movie.vodId) onResumeHistoryHandled()
+            return@LaunchedEffect
+        }
+        val exactSource = sources.indexOfFirst { source -> source.episodes.any { it.url == target.url } }
+        val matchedSource = if (exactSource >= 0) exactSource else
+            sources.indexOfFirst { source -> source.episodes.any { it.name.equals(target.episode, true) } }
+        if (matchedSource >= 0) {
+            sourceIndex = matchedSource
+            val targetEpisodes = sources[matchedSource].episodes
+            selectedEpisodeIndex = targetEpisodes.indexOfFirst { it.url == target.url }.takeIf { it >= 0 }
+                ?: targetEpisodes.indexOfFirst { it.name.equals(target.episode, true) }.coerceAtLeast(0)
+            onResumeHistoryHandled()
+        } else if (detail.movie?.vodId == movie.vodId || detail.error != null) {
+            onResumeHistoryHandled()
+        }
+    }
     var fullScreen by remember { mutableStateOf(false) }
     var landscapeMode by remember { mutableStateOf(true) }
     BackHandler(fullScreen) { fullScreen = false }
@@ -3242,7 +3275,7 @@ private fun ModernDetail(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModernPlaybackPage(
+private fun ModernOfflinePlaybackPage(
     episodes: List<PlayEpisode>, initialIndex: Int, onBack: () -> Unit,
     onDownload: (PlayEpisode) -> Unit, offlineOnly: Boolean = false,
     permissionGranted: Boolean? = null,
