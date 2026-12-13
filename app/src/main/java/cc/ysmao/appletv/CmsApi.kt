@@ -129,7 +129,8 @@ data class AppUpdateData(
     @SerializedName("release_url") val releaseUrl: String = "",
     @SerializedName("force_update") val forceUpdate: Boolean = false,
     @SerializedName("min_version_code") val minVersionCode: Long = 0L,
-    @SerializedName("download_mode") val downloadMode: String = "legacy"
+    @SerializedName("download_mode") val downloadMode: String = "legacy",
+    @SerializedName("download_enabled") val downloadEnabled: Boolean = true
 )
 data class AppUpdateResponse(val code: Int = 0, val msg: String? = null, val data: AppUpdateData? = null)
 data class UpdateGrantData(
