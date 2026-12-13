@@ -561,19 +561,16 @@ class Api extends Controller
         }
         Schema::ensure();
         $audience = 'nonmember';
+        $userId = 0;
         $check = $this->currentUser();
-        if (is_array($check) && intval($check['code']) === 1409 && intval(cookie('user_id')) > 0) {
-            return $this->authFailure($check);
-        }
+        if (is_array($check) && intval($check['code']) === 1409 && intval(cookie('user_id')) > 0) return $this->authFailure($check);
         if (is_array($check) && intval($check['code']) === 1) {
-            $info = $check['info'];
-            $meta = Db::name('apptvhome_member')->where('user_id',intval($info['user_id']))->find();
+            $info = $check['info']; $userId = intval($info['user_id']);
+            $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
             $end = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
             $groups = array_map('intval',explode(',',(string)(isset($info['group_id']) ? $info['group_id'] : '1')));
             $groupId = empty($groups) ? 1 : max($groups);
-            if ($end > time() && $groupId > 2) {
-                $audience = ($meta && $meta['member_type'] === 'experience') ? 'experience' : 'vip';
-            }
+            if ($end > time() && $groupId > 2) $audience = ($meta && $meta['member_type'] === 'experience') ? 'experience' : 'vip';
         }
         $now = time();
         $rows = Db::name('apptvhome_notice')->where('status',1)->order('is_top desc,id desc')->limit(100)->select();
@@ -583,13 +580,43 @@ class Api extends Controller
             if (intval($row['end_at']) > 0 && intval($row['end_at']) < $now) continue;
             $target = isset($row['audience']) ? $row['audience'] : 'all';
             if ($target !== 'all' && $target !== $audience) continue;
+            $version = max(1,intval(isset($row['notice_version']) ? $row['notice_version'] : 1));
+            $ack = $userId > 0 ? Db::name('apptvhome_notice_ack')->where(array('notice_id'=>intval($row['id']),'user_id'=>$userId))->find() : false;
+            $ackVersion = $ack ? intval($ack['notice_version']) : 0;
+            $nextPopupAt = $ack ? intval($ack['next_popup_at']) : 0;
+            $force = intval(isset($row['force_popup']) ? $row['force_popup'] : 0) === 1;
             $items[] = array(
                 'id'=>intval($row['id']),'title'=>(string)$row['title'],'content'=>(string)$row['content'],
+                'card_code'=>(string)(isset($row['card_code']) ? $row['card_code'] : ''),
                 'type'=>(string)$row['notice_type'],'is_top'=>intval($row['is_top']),
-                'created_at'=>intval($row['created_at'])
+                'created_at'=>intval($row['created_at']),'force_popup'=>$force ? 1 : 0,
+                'popup_interval'=>max(0,intval(isset($row['popup_interval']) ? $row['popup_interval'] : 0)),
+                'notice_version'=>$version,
+                'should_popup'=>($force && ($ackVersion !== $version || $nextPopupAt <= $now)) ? 1 : 0
             );
         }
         return json(array('code'=>1,'msg'=>'ok','data'=>$items));
+    }
+
+    public function acknowledgeAnnouncement()
+    {
+        Schema::ensure();
+        $check = $this->currentUser();
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录后确认公告。');
+        $userId = intval($check['info']['user_id']);
+        $noticeId = intval($this->request->post('notice_id',0));
+        $version = max(1,intval($this->request->post('notice_version',1)));
+        $notice = Db::name('apptvhome_notice')->where(array('id'=>$noticeId,'status'=>1,'force_popup'=>1))->find();
+        if (!$notice || intval($notice['notice_version']) !== $version) return json(array('code'=>0,'msg'=>'公告已更新，请刷新后重新确认。'));
+        $interval = max(0,min(2592000,intval($notice['popup_interval'])));
+        $now = time();
+        $next = $interval === 0 ? 2147483647 : $now + $interval;
+        Db::name('apptvhome_notice_ack')->where(array('notice_id'=>$noticeId,'user_id'=>$userId))->delete();
+        Db::name('apptvhome_notice_ack')->insert(array(
+            'notice_id'=>$noticeId,'user_id'=>$userId,'notice_version'=>$version,
+            'acknowledged_at'=>$now,'next_popup_at'=>$next
+        ));
+        return json(array('code'=>1,'msg'=>'已确认','data'=>array('next_popup_at'=>$next)));
     }
 
 
