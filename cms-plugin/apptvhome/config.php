@@ -161,4 +161,18 @@ return array (
     'value' => 'old',
     'tip' => 'old表示旧密码验证，email表示绑定邮箱验证码验证。',
   ),
+  23 => array (
+    'name' => 'password_reset_enabled',
+    'title' => 'APP找回密码',
+    'type' => 'number',
+    'value' => 1,
+    'tip' => '1开启，0关闭；仅允许通过账号已绑定邮箱找回。',
+  ),
+  24 => array (
+    'name' => 'password_reset_send_interval',
+    'title' => '找回密码验证码发送间隔（秒）',
+    'type' => 'number',
+    'value' => 60,
+    'tip' => '建议60秒；服务端按账号和IP进行频率限制。',
+  ),
 );
