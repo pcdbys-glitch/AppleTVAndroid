@@ -2178,6 +2178,15 @@ private fun ModernProfile(
     var email by remember { mutableStateOf("") }
     var emailCode by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }
+    var forgotPassword by remember { mutableStateOf(false) }
+    var resetAccount by remember { mutableStateOf("") }
+    var resetCode by remember { mutableStateOf("") }
+    var resetNewPassword by remember { mutableStateOf("") }
+    var resetConfirmPassword by remember { mutableStateOf("") }
+    var sendingResetCode by remember { mutableStateOf(false) }
+    var resetCodeCooldown by remember { mutableIntStateOf(0) }
+    var showPassword by remember { mutableStateOf(false) }
+    var showConfirmPassword by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var sendingCode by remember { mutableStateOf(false) }
     val registrationCooldownPrefs = remember { context.getSharedPreferences("registration_cooldown", Context.MODE_PRIVATE) }
@@ -2192,6 +2201,12 @@ private fun ModernProfile(
         if (codeCooldown > 0) {
             delay(1000)
             codeCooldown = remainingRegistrationCooldown()
+        }
+    }
+    LaunchedEffect(resetCodeCooldown) {
+        if (resetCodeCooldown > 0) {
+            delay(1000)
+            resetCodeCooldown = (resetCodeCooldown - 1).coerceAtLeast(0)
         }
     }
     var showMemberCenter by remember { mutableStateOf(false) }
@@ -2383,6 +2398,76 @@ private fun ModernProfile(
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White))).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                if (forgotPassword) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { forgotPassword = false; message = "" }) {
+                            Icon(Icons.Default.ArrowBack, "返回登录", tint = Color(0xFF52647A))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("找回密码", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                            Text("通过账号绑定邮箱验证身份", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    OutlinedTextField(resetAccount, { resetAccount = it }, Modifier.fillMaxWidth(),
+                        label = { Text("用户名或邮箱") }, singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(resetCode, { resetCode = it }, Modifier.weight(1f),
+                            label = { Text("邮箱验证码") }, singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors)
+                        OutlinedButton(onClick = {
+                            if (resetAccount.isBlank()) message = "请先输入用户名或邮箱"
+                            else {
+                                sendingResetCode = true
+                                scope.launch {
+                                    runCatching { CmsClient.api.sendPasswordResetCode(resetAccount.trim()) }
+                                        .onSuccess { response ->
+                                            message = response.body()?.msg ?: "若账号已绑定邮箱，请查收验证码"
+                                            if (response.isSuccessful && response.body()?.code == 1)
+                                                resetCodeCooldown = (appConfig?.passwordResetSendInterval ?: 60).coerceIn(30, 600)
+                                        }.onFailure { message = it.message ?: "验证码发送失败" }
+                                    sendingResetCode = false
+                                }
+                            }
+                        }, enabled = !sendingResetCode && resetCodeCooldown == 0 && !loading,
+                            shape = RoundedCornerShape(11.dp)) {
+                            Text(when { sendingResetCode -> "发送中"; resetCodeCooldown > 0 -> "${resetCodeCooldown}s"; else -> "获取验证码" })
+                        }
+                    }
+                    OutlinedTextField(resetNewPassword, { resetNewPassword = it }, Modifier.fillMaxWidth(),
+                        label = { Text("新密码（至少6位）") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(13.dp), colors = fieldColors)
+                    OutlinedTextField(resetConfirmPassword, { resetConfirmPassword = it }, Modifier.fillMaxWidth(),
+                        label = { Text("确认新密码") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(13.dp), colors = fieldColors)
+                    Button(onClick = {
+                        when {
+                            resetAccount.isBlank() || resetCode.isBlank() -> message = "请填写账号和邮箱验证码"
+                            resetNewPassword.length < 6 -> message = "新密码至少需要6位"
+                            resetNewPassword != resetConfirmPassword -> message = "两次输入的新密码不一致"
+                            else -> {
+                                loading = true
+                                scope.launch {
+                                    runCatching { CmsClient.api.resetPassword(resetAccount.trim(), resetCode.trim(), resetNewPassword, resetConfirmPassword) }
+                                        .onSuccess { response ->
+                                            val body = response.body()
+                                            if (response.isSuccessful && body?.code == 1) {
+                                                message = body.msg ?: "密码重置成功，请使用新密码登录"
+                                                name = resetAccount.trim()
+                                                password = ""; resetCode = ""; resetNewPassword = ""; resetConfirmPassword = ""
+                                                forgotPassword = false; register = false
+                                            } else message = body?.msg ?: "密码重置失败，请检查验证码"
+                                        }.onFailure { message = it.message ?: "网络请求失败" }
+                                    loading = false
+                                }
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(13.dp)) {
+                        if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text("确认重置密码")
+                    }
+                    TextButton(onClick = { forgotPassword = false; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("想起密码了？返回登录", color = ModernAccent)
+                    }
+                } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.AccountCircle, null, tint = ModernAccent, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(10.dp))
@@ -2393,9 +2478,20 @@ private fun ModernProfile(
                 }
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("用户名") }, singleLine = true, colors = fieldColors)
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
-                    singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
+                    singleLine = true,
+                    trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) {
+                        Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            if (showPassword) "隐藏密码" else "显示密码")
+                    } },
+                    visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(13.dp), colors = fieldColors)
                 if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
-                    label = { Text("确认密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = fieldColors)
+                    label = { Text("确认密码") }, singleLine = true,
+                    trailingIcon = { IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
+                        Icon(if (showConfirmPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, "切换密码显示")
+                    } },
+                    visualTransformation = if (showConfirmPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(13.dp), colors = fieldColors)
                 if (register) {
                     if (appConfig?.registrationEmailEnabled == 1 && appConfig?.registrationUsernameEnabled == 1 && appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2454,6 +2550,12 @@ private fun ModernProfile(
                         }
                     }
                 }
+                if (!register && appConfig?.passwordResetEnabled != 0) {
+                    TextButton(onClick = { forgotPassword = true; resetAccount = name; resetCode = ""; resetNewPassword = ""; resetConfirmPassword = ""; message = "" },
+                        modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) {
+                        Text("忘记密码？", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 Button(onClick = {
                     if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
                     else if (register && emailRegister && (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || emailCode.isBlank())) message = "请填写邮箱和验证码"
@@ -2509,6 +2611,7 @@ private fun ModernProfile(
                     Text("暂未开放注册", color = ModernMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 if (message.isNotBlank()) Text(message, color = ModernAccent)
+                }
             }
         }
     }
