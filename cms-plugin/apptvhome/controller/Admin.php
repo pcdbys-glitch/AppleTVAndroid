@@ -248,7 +248,7 @@ class Admin extends Controller
         $existing = Db::name('apptvhome_update_release')->where('id',1)->find();
         if ($existing) {
             try { $this->archiveAppRelease($existing,'new_publish'); }
-            catch (\\Exception $e) { @unlink($target); return '保存历史版本失败，发布已取消。'; }
+            catch (\Exception $e) { @unlink($target); return '保存历史版本失败，发布已取消。'; }
             Db::name('apptvhome_update_release')->where('id',1)->update($data);
         }
         else Db::name('apptvhome_update_release')->insert(array_merge(array('id'=>1),$data));
@@ -279,9 +279,9 @@ class Admin extends Controller
         $fp = @fopen($upload['tmp_name'],'rb');
         $magic = $fp ? fread($fp,4) : '';
         if ($fp) fclose($fp);
-        if ($magic !== "PK\\x03\\x04") return array('error'=>'上传文件不是有效的 APK/ZIP 安装包。');
+        if ($magic !== "PK\x03\x04") return array('error'=>'上传文件不是有效的 APK/ZIP 安装包。');
         if (!class_exists('ZipArchive')) return array('error'=>'服务器未启用 PHP ZipArchive，无法检查 APK 结构。');
-        $zip = new \\ZipArchive();
+        $zip = new \ZipArchive();
         if ($zip->open($upload['tmp_name']) !== true || $zip->locateName('AndroidManifest.xml') === false) {
             if (is_object($zip)) @$zip->close();
             return array('error'=>'APK 文件结构校验失败，缺少 AndroidManifest.xml。');
@@ -311,7 +311,7 @@ class Admin extends Controller
             $notes = trim((string)$this->request->post('release_notes',''));
             $minimum = max(0,intval($this->request->post('min_version_code',0)));
             $force = intval($this->request->post('force_update',0)) === 1 ? 1 : 0;
-            if (!preg_match('/^[0-9]+(?:\\\\.[0-9]+){1,3}$/',$name) || $minimum > intval($current['version_code']) || strlen($notes) > 30000) return '版本名称、最低允许版本号或更新日志不正确。';
+            if (!preg_match('/^[0-9]+(?:\.[0-9]+){1,3}$/',$name) || $minimum > intval($current['version_code']) || strlen($notes) > 30000) return '版本名称、最低允许版本号或更新日志不正确。';
             Db::name('apptvhome_update_release')->where('id',1)->update(array('version_name'=>$name,'release_notes'=>$notes,'min_version_code'=>$minimum,'force_update'=>$force,'updated_at'=>time()));
             UpdateSecurity::logEvent('edit_release',UpdateSecurity::ipHash(),'',0,'管理员编辑 APP v'.$name.' 更新信息');
             return '当前版本信息已保存；APK 文件未更改。';
