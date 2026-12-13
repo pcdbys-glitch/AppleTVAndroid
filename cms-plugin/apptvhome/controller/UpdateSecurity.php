@@ -144,6 +144,8 @@ class UpdateSecurity
             self::logEvent('download_denied',$ipHash,$deviceHash,0,'令牌不存在、设备不匹配或已过期');
             self::deny(403,'下载授权已过期，请重新检查更新。');
         }
+        $policy = self::policy();
+        if (intval($policy['enabled']) !== 1) self::deny(403,'管理员已暂停更新下载。');
 
         $release = Db::name('apptvhome_update_release')->where('id',intval($row['release_id']))->where('status',1)->find();
         if (!$release || !is_file($release['apk_path'])) self::deny(404,'更新安装包不存在。');
@@ -169,7 +171,6 @@ class UpdateSecurity
             $partial = true;
         }
         $length = $end - $start + 1;
-        $policy = self::policy();
         $day = date('Y-m-d');
         $globalKey = hash('sha256','global');
         self::ensureUsageRow($day,'global',$globalKey);
@@ -257,7 +258,7 @@ class UpdateSecurity
             $sent += strlen($chunk);
             @flush();
             if ($sent - $lastHeartbeatBytes >= 4 * 1024 * 1024 || time() - $lastHeartbeatAt >= 15) {
-                Db::name('apptvhome_update_token')->where('id',intval($row['id']))->update(array('active_until'=>time()+120,'last_seen'=>time()));
+                Db::name('apptvhome_update_token')->where('id',intval($row['id']))->update(array('active_until'=>time()+120,'expires_at'=>time()+max(300,intval($policy['token_ttl'])),'last_seen'=>time()));
                 $lastHeartbeatBytes = $sent;
                 $lastHeartbeatAt = time();
             }
