@@ -816,6 +816,8 @@ class Api extends Controller
     {
         $token = (string)$this->request->header('x-update-token','');
         $deviceKey = (string)$this->request->header('x-device-key','');
+        if ($token === '' && isset($_SERVER['HTTP_X_UPDATE_TOKEN'])) $token = (string)$_SERVER['HTTP_X_UPDATE_TOKEN'];
+        if ($deviceKey === '' && isset($_SERVER['HTTP_X_DEVICE_KEY'])) $deviceKey = (string)$_SERVER['HTTP_X_DEVICE_KEY'];
         UpdateSecurity::streamApk($token,$deviceKey);
     }
 
