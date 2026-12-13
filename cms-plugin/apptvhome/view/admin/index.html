@@ -185,6 +185,15 @@ tbody tr:hover td{background:#fafcff!important}
    {if condition="count($categories) eq 0"}<p class="muted">暂时没有读取到启用的一级分类，请确认 AppleCMS 分类数据表。</p>{/if}
    <div class="actions"><button type="submit">保存首页配置</button><span class="muted">保存后 APP 下次请求接口时使用新设置。</span></div>
   </div>
+ <div class="panel">
+   <h3>APP 关于页面与会员外观</h3>
+   <div class="grid">
+    <div class="field"><label>联系邮箱</label><input type="email" name="contact_email" value="{$cfg.contact_email|default=''|htmlspecialchars}" placeholder="请输入用于用户联系的邮箱"><div class="hint">显示在 APP「关于」页面；留空时 APP 自动隐藏联系入口。</div></div>
+    <div class="field"><label>显示联系邮箱</label><select name="contact_email_enabled"><option value="1" {if condition="intval($cfg.contact_email_enabled|default=1) eq 1"}selected{/if}>开启</option><option value="0" {if condition="intval($cfg.contact_email_enabled|default=1) eq 0"}selected{/if}>关闭</option></select><div class="hint">关闭后 APP 不显示邮箱地址。</div></div>
+    <div class="field"><label>VIP 专属头像与昵称样式</label><select name="vip_avatar_enabled"><option value="1" {if condition="intval($cfg.vip_avatar_enabled|default=1) eq 1"}selected{/if}>开启</option><option value="0" {if condition="intval($cfg.vip_avatar_enabled|default=1) eq 0"}selected{/if}>关闭</option></select><div class="hint">仅有效 VIP 会员显示金色专属头像和昵称样式；会员到期后自动恢复普通样式。</div></div>
+   </div>
+   <div class="actions"><button type="submit">保存关于页与会员外观设置</button></div>
+  </div>
  </form>
  <div class="panel"><h3>客户端数据接口</h3><div class="api">{$api_url|htmlspecialchars}</div></div>
 </div>
