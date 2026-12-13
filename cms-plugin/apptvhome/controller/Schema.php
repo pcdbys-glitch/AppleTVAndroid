@@ -71,11 +71,12 @@ class Schema
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_token (
             id bigint(20) NOT NULL AUTO_INCREMENT, token_hash char(64) NOT NULL,
             release_id tinyint(1) NOT NULL DEFAULT 1, device_hash char(64) NOT NULL,
+            ip_hash char(64) NOT NULL DEFAULT '', active_requests int(11) NOT NULL DEFAULT 0,
             expires_at int(11) NOT NULL DEFAULT 0, active_until int(11) NOT NULL DEFAULT 0,
             request_count int(11) NOT NULL DEFAULT 0, bytes_reserved bigint(20) NOT NULL DEFAULT 0,
             status tinyint(1) NOT NULL DEFAULT 1, created_at int(11) NOT NULL DEFAULT 0,
             last_seen int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
-            UNIQUE KEY uk_token_hash (token_hash), KEY idx_device_active (device_hash,status,active_until),
+            UNIQUE KEY uk_token_hash (token_hash), KEY idx_device_active (device_hash,status,active_until), KEY idx_ip_active (ip_hash,status,active_until),
             KEY idx_expires (expires_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_usage (
