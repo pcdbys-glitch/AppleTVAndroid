@@ -246,10 +246,116 @@ class Admin extends Controller
             'published_at'=>$now,'updated_at'=>$now
         );
         $existing = Db::name('apptvhome_update_release')->where('id',1)->find();
-        if ($existing) Db::name('apptvhome_update_release')->where('id',1)->update($data);
+        if ($existing) {
+            try { $this->archiveAppRelease($existing,'new_publish'); }
+            catch (\\Exception $e) { @unlink($target); return '保存历史版本失败，发布已取消。'; }
+            Db::name('apptvhome_update_release')->where('id',1)->update($data);
+        }
         else Db::name('apptvhome_update_release')->insert(array_merge(array('id'=>1),$data));
         UpdateSecurity::logEvent('publish',UpdateSecurity::ipHash(),'',0,'管理员发布 APP v'.$versionName.'（'.$versionCode.'）');
         return 'APP v'.$versionName.' 已发布，SHA256 已生成，APK 存放在网站公开目录之外。';
+    }
+
+
+    private function archiveAppRelease($release, $reason)
+    {
+        if (!is_array($release) || empty($release['version_code'])) return true;
+        $snapshot = array();
+        foreach (array('version_name','version_code','apk_path','apk_sha256','apk_size','release_notes','force_update','min_version_code','status','published_at','updated_at') as $field) {
+            $snapshot[$field] = isset($release[$field]) ? $release[$field] : '';
+        }
+        $snapshot['archive_reason'] = substr((string)$reason, 0, 80);
+        $snapshot['archived_at'] = time();
+        Db::name('apptvhome_update_history')->insert($snapshot);
+        return true;
+    }
+
+    private function receiveUpdateApk($versionCode)
+    {
+        if (!isset($_FILES['apk']) || !is_array($_FILES['apk']) || intval($_FILES['apk']['error']) !== UPLOAD_ERR_OK) return array('error'=>'请先选择 APK 文件并确认上传成功。');
+        $upload = $_FILES['apk'];
+        $size = intval($upload['size']);
+        if ($size < 1024 || $size > 200 * 1024 * 1024 || !is_uploaded_file($upload['tmp_name'])) return array('error'=>'APK 文件大小无效，最大允许 200 MB。');
+        $fp = @fopen($upload['tmp_name'],'rb');
+        $magic = $fp ? fread($fp,4) : '';
+        if ($fp) fclose($fp);
+        if ($magic !== "PK\\x03\\x04") return array('error'=>'上传文件不是有效的 APK/ZIP 安装包。');
+        if (!class_exists('ZipArchive')) return array('error'=>'服务器未启用 PHP ZipArchive，无法检查 APK 结构。');
+        $zip = new \\ZipArchive();
+        if ($zip->open($upload['tmp_name']) !== true || $zip->locateName('AndroidManifest.xml') === false) {
+            if (is_object($zip)) @$zip->close();
+            return array('error'=>'APK 文件结构校验失败，缺少 AndroidManifest.xml。');
+        }
+        $zip->close();
+        $directory = $this->appUpdateStorageDirectory();
+        if (!$directory) return array('error'=>'无法创建网站公开目录之外的私有更新目录，请检查 runtime/tmp 权限。');
+        $realDirectory = realpath($directory);
+        $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        if (!$realDirectory || is_link($directory) || ($documentRoot && ($realDirectory === $documentRoot || strpos($realDirectory, rtrim($documentRoot,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR) === 0))) return array('error'=>'更新文件目录未能确认位于网站公开目录之外，已拒绝上传。');
+        try { $fileName = 'app-' . intval($versionCode) . '-' . bin2hex(random_bytes(8)) . '.apk'; }
+        catch (\\Exception $e) { return array('error'=>'无法生成安全文件名。'); }
+        $target = $realDirectory . DIRECTORY_SEPARATOR . $fileName;
+        if (!move_uploaded_file($upload['tmp_name'],$target)) return array('error'=>'APK 保存失败，请检查目录权限。');
+        @chmod($target,0640);
+        $digest = hash_file('sha256',$target);
+        if (!$digest || !preg_match('/^[a-f0-9]{64}$/i',$digest)) { @unlink($target); return array('error'=>'无法计算 APK SHA256。'); }
+        return array('path'=>$target,'sha256'=>$digest,'size'=>$size);
+    }
+
+    private function manageAppRelease($action)
+    {
+        $current = Db::name('apptvhome_update_release')->where('id',1)->find();
+        if (!$current) return '当前没有可管理的已发布版本。';
+        if ($action === 'edit_release') {
+            $name = trim((string)$this->request->post('version_name',''));
+            $notes = trim((string)$this->request->post('release_notes',''));
+            $minimum = max(0,intval($this->request->post('min_version_code',0)));
+            $force = intval($this->request->post('force_update',0)) === 1 ? 1 : 0;
+            if (!preg_match('/^[0-9]+(?:\\\\.[0-9]+){1,3}$/',$name) || $minimum > intval($current['version_code']) || strlen($notes) > 30000) return '版本名称、最低允许版本号或更新日志不正确。';
+            Db::name('apptvhome_update_release')->where('id',1)->update(array('version_name'=>$name,'release_notes'=>$notes,'min_version_code'=>$minimum,'force_update'=>$force,'updated_at'=>time()));
+            UpdateSecurity::logEvent('edit_release',UpdateSecurity::ipHash(),'',0,'管理员编辑 APP v'.$name.' 更新信息');
+            return '当前版本信息已保存；APK 文件未更改。';
+        }
+        if ($action === 'withdraw_release') {
+            Db::name('apptvhome_update_release')->where('id',1)->update(array('status'=>0,'updated_at'=>time()));
+            UpdateSecurity::logEvent('withdraw',UpdateSecurity::ipHash(),'',0,'管理员撤回 APP v'.$current['version_name']);
+            return '当前版本已撤回，APP 将不再收到该托管版本的更新推送。';
+        }
+        if ($action === 'replace_apk') {
+            $file = $this->receiveUpdateApk(intval($current['version_code']));
+            if (!empty($file['error'])) return $file['error'];
+            try { $this->archiveAppRelease($current,'replace_apk'); }
+            catch (\\Exception $e) { @unlink($file['path']); return '保存历史版本失败，未替换当前安装包。'; }
+            Db::name('apptvhome_update_release')->where('id',1)->update(array('apk_path'=>$file['path'],'apk_sha256'=>$file['sha256'],'apk_size'=>$file['size'],'updated_at'=>time()));
+            UpdateSecurity::logEvent('replace_apk',UpdateSecurity::ipHash(),'',0,'管理员替换 APP v'.$current['version_name'].' 安装包');
+            return 'APK 已替换，SHA256 已重新计算；旧安装包已保留在版本历史中。';
+        }
+        if ($action === 'restore_history') {
+            $id = intval($this->request->post('history_id',0));
+            $old = Db::name('apptvhome_update_history')->where('id',$id)->find();
+            if (!$old || empty($old['apk_path']) || !is_file($old['apk_path'])) return '历史版本不存在或安装包文件已丢失。';
+            try { $this->archiveAppRelease($current,'before_restore'); }
+            catch (\\Exception $e) { return '无法备份当前版本，未执行恢复。'; }
+            $data = array();
+            foreach (array('version_name','version_code','apk_path','apk_sha256','apk_size','release_notes','force_update','min_version_code','published_at') as $field) $data[$field] = $old[$field];
+            $data['status'] = 1; $data['updated_at'] = time();
+            Db::name('apptvhome_update_release')->where('id',1)->update($data);
+            UpdateSecurity::logEvent('restore_release',UpdateSecurity::ipHash(),'',0,'管理员恢复历史 APP v'.$old['version_name'].'（versionCode '.$old['version_code'].'）');
+            return '已恢复历史版本信息。注意：较低 versionCode 的 APK 不会作为更高版本推送给已安装更高版本的用户。';
+        }
+        if ($action === 'delete_history') {
+            $id = intval($this->request->post('history_id',0));
+            $old = Db::name('apptvhome_update_history')->where('id',$id)->find();
+            if (!$old) return '历史记录不存在。';
+            Db::name('apptvhome_update_history')->where('id',$id)->delete();
+            $path = isset($old['apk_path']) ? (string)$old['apk_path'] : '';
+            $currentPath = isset($current['apk_path']) ? (string)$current['apk_path'] : '';
+            $referenced = $path !== '' && ($path === $currentPath || Db::name('apptvhome_update_history')->where('apk_path',$path)->count() > 0);
+            if ($path !== '' && !$referenced && is_file($path)) @unlink($path);
+            UpdateSecurity::logEvent('delete_history',UpdateSecurity::ipHash(),'',0,'管理员删除 APP 历史版本记录 #'.$id);
+            return $referenced ? '历史记录已删除；共享安装包仍被其他版本引用，因此未删除文件。' : '历史记录及其不再引用的安装包已删除。';
+        }
+        return '未知版本管理操作。';
     }
 
     public function updates()
@@ -259,6 +365,8 @@ class Admin extends Controller
             $action = trim((string)$this->request->post('action',''));
             if ($action === 'publish_app') {
                 $message = $this->publishManagedAppUpdate();
+            } elseif (in_array($action,array('edit_release','replace_apk','withdraw_release','restore_history','delete_history'),true)) {
+                $message = $this->manageAppRelease($action);
             } elseif ($action === 'save_policy') {
                 $values = array(
                     'enabled'=>intval($this->request->post('enabled',0)) === 1 ? 1 : 0,
@@ -284,6 +392,7 @@ class Admin extends Controller
         $assets = array();
         if ($release) foreach ($release['assets'] as $asset) if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
         $appRelease = Db::name('apptvhome_update_release')->where('id',1)->find();
+        $appHistory = Db::name('apptvhome_update_history')->order('archived_at desc,id desc')->limit(50)->select();
         $policy = UpdateSecurity::policy();
         $todayUsage = Db::name('apptvhome_update_usage')->where(array(
             'usage_day'=>date('Y-m-d'),'scope_type'=>'global','scope_key'=>hash('sha256','global')
@@ -297,7 +406,7 @@ class Admin extends Controller
             'current_version'=>$current, 'latest_version'=>$latest,
             'release'=>$release, 'has_package'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']),
             'update_available'=>$latest !== '' && version_compare($latest,$current,'>'),
-            'message'=>$message, 'app_release'=>$appRelease ?: array(),
+            'message'=>$message, 'app_release'=>$appRelease ?: array(), 'app_history'=>$appHistory ?: array(),
             'update_policy'=>$policy, 'today_update_usage'=>$todayUsage ?: array(), 'today_usage_gb'=>$todayUsageGb,
             'update_logs'=>$updateLogs ?: array()
         ));
