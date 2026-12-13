@@ -2657,13 +2657,26 @@ private fun ModernProfile(
                                         message = "登录成功"
                                         password = ""
                                     }
-                                } else message = body?.msg ?: "请求失败，请检查网站会员配置"
+                                } else if (!register && response.isSuccessful) {
+                                    // 登录凭据错误统一提示，避免暴露账号是否存在，也不直接透传 CMS 的内部错误文案。
+                                    message = "账号或密码不正确，请重新输入。"
+                                } else if (!response.isSuccessful) {
+                                    message = if (response.code() >= 500) {
+                                        "服务器暂时无法响应，请稍后再试。"
+                                    } else if (!register) {
+                                        "账号或密码不正确，请重新输入。"
+                                    } else {
+                                        body?.msg ?: "服务器暂时无法响应，请稍后再试。"
+                                    }
+                                } else {
+                                    message = body?.msg ?: "服务器暂时无法响应，请稍后再试。"
+                                }
                             }.onFailure { error ->
                                 message = when (error) {
                                     is java.net.SocketTimeoutException,
                                     is java.net.UnknownHostException,
-                                    is java.io.IOException -> "网络响应较慢，请检查网络后重试"
-                                    else -> error.message?.takeIf { it.isNotBlank() } ?: "请求失败，请稍后重试"
+                                    is java.io.IOException -> "网络连接较慢，请稍后重试。"
+                                    else -> "服务器暂时无法响应，请稍后再试。"
                                 }
                             }
                             loading = false
