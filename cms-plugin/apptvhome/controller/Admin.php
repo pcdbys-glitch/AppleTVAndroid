@@ -180,7 +180,7 @@ class Admin extends Controller
         $fp = @fopen($upload['tmp_name'],'rb');
         $magic = $fp ? fread($fp,4) : '';
         if ($fp) fclose($fp);
-        if ($magic !== "PK\\x03\\x04") return '上传文件不是有效的 APK/ZIP 安装包。';
+        if ($magic !== "PK\x03\x04") return '上传文件不是有效的 APK/ZIP 安装包。';
         if (!class_exists('ZipArchive')) return '服务器未启用 PHP ZipArchive，无法检查 APK 结构。';
         $zip = new \\ZipArchive();
         if ($zip->open($upload['tmp_name']) !== true || $zip->locateName('AndroidManifest.xml') === false) {
@@ -251,6 +251,10 @@ class Admin extends Controller
         $todayUsage = Db::name('apptvhome_update_usage')->where(array(
             'usage_day'=>date('Y-m-d'),'scope_type'=>'global','scope_key'=>hash('sha256','global')
         ))->find();
+        $policy['ip_daily_mb'] = intval($policy['ip_daily_bytes']/1048576);
+        $policy['device_daily_mb'] = intval($policy['device_daily_bytes']/1048576);
+        $policy['global_daily_gb'] = round($policy['global_daily_bytes']/1073741824,2);
+        $todayUsageGb = round((isset($todayUsage['bytes_reserved']) ? intval($todayUsage['bytes_reserved']) : 0)/1073741824,3);
         $updateLogs = Db::name('apptvhome_update_log')->order('id desc')->limit(50)->select();
         return $this->fetch('admin/updates', array(
             'current_version'=>$current, 'latest_version'=>$latest,
