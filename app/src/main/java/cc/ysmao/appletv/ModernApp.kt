@@ -3330,40 +3330,42 @@ private fun ModernProfile(
                                         if (loginResult?.isSuccessful == true && loginResult.body()?.code == 1) {
                                             val sessionResult = runCatching { CmsClient.api.sessionStart(android.os.Build.MODEL) }.getOrNull()
                                             val sessionToken = sessionResult?.body()?.data?.token.orEmpty()
-                                            if (sessionResult?.isSuccessful != true || sessionResult.body()?.code != 1 || sessionToken.isBlank()) {
-                                                throw IllegalStateException(sessionResult?.body()?.msg ?: "登录会话创建失败，请重试")
+                                            if (sessionResult?.isSuccessful != true || sessionResult?.body()?.code != 1 || sessionToken.isBlank()) {
+                                                message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
+                                            } else {
+                                                prefs.edit().putString("session_token", sessionToken).apply()
+                                                val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
+                                                prefs.edit()
+                                                    .putString("username", registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim())
+                                                    .putString("nickname", registeredProfile?.nickname.orEmpty())
+                                                    .apply()
+                                                user = registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
+                                                val complete = runCatching { CmsClient.api.registrationComplete(deviceKey, android.os.Build.MODEL) }.getOrNull()
+                                                val completeBody = complete?.body()
+                                                message = if (complete?.isSuccessful == true && completeBody?.code == 1) {
+                                                    completeBody.msg ?: "注册成功，已自动登录"
+                                                } else "注册成功，已自动登录；设备或奖励信息同步失败，请重新进入会员中心"
+                                                password = ""; confirm = ""; emailCode = ""
                                             }
-                                            prefs.edit().putString("session_token", sessionToken).apply()
-                                            val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
-                                            prefs.edit()
-                                                .putString("username", registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim())
-                                                .putString("nickname", registeredProfile?.nickname.orEmpty())
-                                                .apply()
-                                            user = registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
-                                            val complete = runCatching { CmsClient.api.registrationComplete(deviceKey, android.os.Build.MODEL) }.getOrNull()
-                                            val completeBody = complete?.body()
-                                            message = if (complete?.isSuccessful == true && completeBody?.code == 1) {
-                                                completeBody.msg ?: "注册成功，已自动登录"
-                                            } else "注册成功，已自动登录；设备或奖励信息同步失败，请重新进入会员中心"
-                                            password = ""; confirm = ""; emailCode = ""
                                         } else message = "注册成功，请使用新账号登录"
                                     } else {
                                         // Create the independent server session after AppleCMS validates the password.
                                         val sessionResult = runCatching { CmsClient.api.sessionStart(android.os.Build.MODEL) }.getOrNull()
                                         val sessionToken = sessionResult?.body()?.data?.token.orEmpty()
-                                        if (sessionResult?.isSuccessful != true || sessionResult.body()?.code != 1 || sessionToken.isBlank()) {
-                                            throw IllegalStateException(sessionResult?.body()?.msg ?: "登录会话创建失败，请重试")
+                                        if (sessionResult?.isSuccessful != true || sessionResult?.body()?.code != 1 || sessionToken.isBlank()) {
+                                            message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
+                                        } else {
+                                            prefs.edit().putString("session_token", sessionToken).apply()
+                                            val loginProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
+                                            val canonicalUsername = loginProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
+                                            prefs.edit()
+                                                .putString("username", canonicalUsername)
+                                                .putString("nickname", loginProfile?.nickname.orEmpty())
+                                                .apply()
+                                            user = canonicalUsername
+                                            message = "登录成功"
+                                            password = ""
                                         }
-                                        prefs.edit().putString("session_token", sessionToken).apply()
-                                        val loginProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
-                                        val canonicalUsername = loginProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
-                                        prefs.edit()
-                                            .putString("username", canonicalUsername)
-                                            .putString("nickname", loginProfile?.nickname.orEmpty())
-                                            .apply()
-                                        user = canonicalUsername
-                                        message = "登录成功"
-                                        password = ""
                                     }
                                 } else if (!register && response.isSuccessful) {
                                     // 登录凭据错误统一提示，避免暴露账号是否存在，也不直接透传 CMS 的内部错误文案。
