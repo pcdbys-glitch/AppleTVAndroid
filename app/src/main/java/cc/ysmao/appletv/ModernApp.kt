@@ -1131,7 +1131,12 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 .onSuccess { response ->
                     notices = if (response.code == 1) response.data else emptyList()
                     if (response.code == 1 && forceNotice == null) {
-                        forceNotice = response.data.firstOrNull { it.forcePopup == 1 && it.shouldPopup == 1 }
+                        val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                        val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
+                        forceNotice = response.data.firstOrNull { notice ->
+                            notice.forcePopup == 1 && notice.shouldPopup == 1 &&
+                                (loggedIn || sessionPrefs.getInt("guest_notice_ack_${notice.id}_${notice.noticeVersion}", 0) == 0)
+                        }
                     }
                 }
                 .onFailure { notices = emptyList() }
@@ -1288,14 +1293,22 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             onDismiss = {},
             onConfirm = {
                 val notice = forceNotice
-                if (notice != null) homeScope.launch {
-                    val result = runCatching { CmsClient.api.acknowledgeAnnouncement(notice.id, notice.noticeVersion) }
-                    if (result.isSuccess && result.getOrNull()?.isSuccessful == true &&
-                        result.getOrNull()?.body()?.code == 1) {
+                if (notice != null) {
+                    val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                    val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
+                    if (!loggedIn) {
+                        sessionPrefs.edit().putInt("guest_notice_ack_${notice.id}_${notice.noticeVersion}", 1).apply()
                         forceNotice = null
                         refreshHomeNotices()
-                    } else {
-                        Toast.makeText(homeContext, "确认失败，请检查网络后重试", Toast.LENGTH_SHORT).show()
+                    } else homeScope.launch {
+                        val result = runCatching { CmsClient.api.acknowledgeAnnouncement(notice.id, notice.noticeVersion) }
+                        if (result.isSuccess && result.getOrNull()?.isSuccessful == true &&
+                            result.getOrNull()?.body()?.code == 1) {
+                            forceNotice = null
+                            refreshHomeNotices()
+                        } else {
+                            Toast.makeText(homeContext, "确认失败，请检查网络后重试", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             }
