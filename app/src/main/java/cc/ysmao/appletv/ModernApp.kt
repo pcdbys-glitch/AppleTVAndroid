@@ -2955,7 +2955,7 @@ private fun ModernDetail(
     onLogin: () -> Unit
 ) {
     val detail by vm.detail.collectAsState()
-    LaunchedEffect(movie.vodId) { vm.loadDetail(movie.vodId, movie.vodName) }
+    LaunchedEffect(movie.vodId, movie.vodName) { vm.loadDetail(movie.vodId, movie.vodName) }
     // A shared ViewModel can briefly expose the previous movie while the next detail request starts.
     // Never let another movie's detail payload drive this page or its player lifecycle.
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
@@ -2978,7 +2978,7 @@ private fun ModernDetail(
         val target = resumeHistory ?: return@LaunchedEffect
         if (detail.loading) return@LaunchedEffect
         if (sources.isEmpty()) {
-            if (detail.error != null || detail.movie?.vodId == movie.vodId) onResumeHistoryHandled()
+            if (detail.error != null || detail.movie?.vodName == movie.vodName) onResumeHistoryHandled()
             return@LaunchedEffect
         }
         val exactSource = sources.indexOfFirst { source -> source.episodes.any { it.url == target.url } }
