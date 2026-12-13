@@ -1470,7 +1470,7 @@ private fun ModernPlayer(
                     player.playWhenReady = permissionGranted == true || offlineOnly
                 }) { Text("重试", color = Color.White) }
             }
-        } else if (permissionGranted == true && playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+        } else if ((permissionGranted == true || offlineOnly) && playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
             Column(Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1486,7 +1486,7 @@ private fun ModernPlayer(
                     fontWeight = FontWeight.Medium
                 )
             }
-        } else if (permissionGranted == null && !isPlaying) {
+        } else if (permissionGranted == null && !offlineOnly && !isPlaying) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
                 .background(Color(0xD9222933)).padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
