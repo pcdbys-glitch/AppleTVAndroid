@@ -3015,55 +3015,121 @@ private fun ModernHistoryPage(listState: androidx.compose.foundation.lazy.LazyLi
 private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var confirmDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
+    val allPaused = entries.isNotEmpty() && entries.all {
+        it.state == androidx.media3.exoplayer.offline.Download.STATE_STOPPED ||
+            it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED ||
+            it.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED
+    }
     Column(Modifier.fillMaxSize().background(ModernBg).padding(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
             Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            if (selectedIds.isNotEmpty()) TextButton(onClick = { confirmDeleteIds = selectedIds }) {
+                Text("删除 " + selectedIds.size, color = Color(0xFFD14D54))
+            }
         }
-        Text("下载完成后可直接离线观看", color = ModernMuted)
-        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("下载完成后可直接离线观看", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                Text("本地占用约 " + OfflineDownloads.formatBytes(OfflineDownloads.storageBytes()),
+                    color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+            }
+            TextButton(onClick = { if (allPaused) OfflineDownloads.resumeAll() else OfflineDownloads.pauseAll() }) {
+                Icon(if (allPaused) Icons.Default.PlayArrow else Icons.Default.Pause, null, modifier = Modifier.size(17.dp))
+                Text(if (allPaused) "全部继续" else "全部暂停")
+            }
+        }
+        Spacer(Modifier.height(12.dp))
         if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
         } else LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(entries, key = { it.id }) { entry ->
                 val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-                val percent = entry.percent.coerceIn(0f, 100f)
-                Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(15.dp),
+                val failed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED
+                val percentKnown = entry.percent >= 0f && entry.percent.isFinite()
+                val percent = if (completed) 100f else entry.percent.coerceIn(0f, 100f)
+                Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(13.dp),
                     verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = entry.id in selectedIds, onCheckedChange = { checked ->
+                        selectedIds = if (checked) selectedIds + entry.id else selectedIds - entry.id
+                    })
                     AsyncImage(posterUrl(entry.poster), entry.movieName.ifBlank { entry.name },
-                        Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Modifier.size(54.dp, 74.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(listOf(entry.movieName.ifBlank { entry.name }, entry.name).distinct().joinToString(" · "),
-                            color = Color(0xFF20242B), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            color = Color(0xFF20242B), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text(when (entry.state) {
                             androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> "下载完成 · 可离线观看"
-                            androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> if (percent > 0f) "正在下载 · ${percent.toInt()}%" else "正在下载 · ${entry.bytesDownloaded / (1024 * 1024)} MB"
+                            androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> "正在下载"
                             androidx.media3.exoplayer.offline.Download.STATE_QUEUED -> "等待下载"
                             androidx.media3.exoplayer.offline.Download.STATE_STOPPED -> "已暂停"
-                            androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败：" + (entry.errorMessage ?: "网络或播放源不支持下载")
+                            androidx.media3.exoplayer.offline.Download.STATE_FAILED -> "下载失败"
                             else -> "下载任务已创建"
-                        }, color = if (completed) Color(0xFF249B69) else ModernMuted, style = MaterialTheme.typography.labelSmall)
-                        if (!completed && entry.state != androidx.media3.exoplayer.offline.Download.STATE_FAILED) {
-                            if (percent > 0f) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        }, color = if (completed) Color(0xFF249B69) else if (failed) Color(0xFFB54747) else ModernMuted,
+                            style = MaterialTheme.typography.labelSmall)
+                        val downloaded = OfflineDownloads.formatBytes(entry.bytesDownloaded)
+                        val total = OfflineDownloads.formatBytes(entry.contentLength)
+                        Text(if (entry.contentLength > 0L) downloaded + " / " + total +
+                            (if (percentKnown || completed) " · " + percent.toInt() + "%" else "")
+                            else "已下载 " + downloaded + " · 总大小未知",
+                            color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING) {
+                            if (percentKnown) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                             else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text(if (entry.speedBytesPerSecond > 0L)
+                                "速度 " + OfflineDownloads.formatBytes(entry.speedBytesPerSecond) + "/s"
+                                else "正在获取下载速度…",
+                                color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        } else if (completed) {
+                            LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth())
                         }
-                        if (entry.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED && !entry.errorMessage.isNullOrBlank()) {
-                            Text(entry.errorMessage.orEmpty(), color = Color(0xFFB54747), style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        if (failed) Text("网络异常或播放源暂不支持下载，可尝试重试",
+                            color = Color(0xFFB54747), style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (completed) TextButton(onClick = {
+                                onPlay(PlayEpisode(entry.name, entry.url, entry.movieName, entry.poster, entry.episodeNumber))
+                            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Icon(Icons.Default.PlayCircleFilled, null, modifier = Modifier.size(17.dp), tint = ModernAccent)
+                                Text("离线播放")
+                            }
+                            if (failed) TextButton(onClick = { OfflineDownloads.retry(context, entry) },
+                                contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Icon(Icons.Default.Refresh, null, modifier = Modifier.size(17.dp))
+                                Text("重试")
+                            }
+                            TextButton(onClick = { confirmDeleteIds = setOf(entry.id) },
+                                contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(17.dp), tint = Color(0xFFD14D54))
+                                Text("删除", color = Color(0xFFD14D54))
+                            }
                         }
-                    }
-                    if (completed) IconButton(onClick = {
-                        onPlay(PlayEpisode(entry.name, entry.url, entry.movieName, entry.poster, entry.episodeNumber))
-                    }) { Icon(Icons.Default.PlayCircleFilled, "离线播放", tint = ModernAccent) }
-                    IconButton(onClick = { OfflineDownloads.remove(context, entry) }) {
-                        Icon(Icons.Default.DeleteOutline, "删除下载文件", tint = ModernMuted)
                     }
                 }
             }
         }
     }
+    val deleteIds = confirmDeleteIds
+    if (deleteIds != null) {
+        val bytes = entries.filter { it.id in deleteIds }.sumOf { it.bytesDownloaded.coerceAtLeast(0L) }
+        AlertDialog(
+            onDismissRequest = { confirmDeleteIds = null },
+            title = { Text("删除下载内容？") },
+            text = { Text("将删除所选 " + deleteIds.size + " 个下载任务及其对应本地缓存。已下载约 " +
+                OfflineDownloads.formatBytes(bytes) + "，实际释放空间以缓存清理结果为准。") },
+            confirmButton = { TextButton(onClick = {
+                OfflineDownloads.removeMany(context, deleteIds)
+                selectedIds = selectedIds - deleteIds
+                confirmDeleteIds = null
+            }) { Text("确认删除", color = Color(0xFFD14D54)) } },
+            dismissButton = { TextButton(onClick = { confirmDeleteIds = null }) { Text("取消") } }
+        )
+    }
 }
-
 
 @Composable
 private fun ModernAnnouncementsPage(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit) {
