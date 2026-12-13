@@ -42,6 +42,7 @@ object OfflineDownloads {
     @Volatile private var manager: DownloadManager? = null
     @Volatile private var offlineCache: SimpleCache? = null
     @Volatile private var streamCache: SimpleCache? = null
+    @Volatile private var offlineDirectory: File? = null
     private val progressSamples = mutableMapOf<String, Pair<Long, Long>>()
 
     private fun stableId(url: String): String =
@@ -86,8 +87,10 @@ object OfflineDownloads {
             val app = context.applicationContext
             val database = StandaloneDatabaseProvider(app)
             // Explicit downloads stay in app-private storage. Streaming cache is separate.
+            val downloadDirectory = File(app.filesDir, "offline_media")
+            offlineDirectory = downloadDirectory
             val downloadsCache = SimpleCache(
-                File(app.filesDir, "offline_media"),
+                downloadDirectory,
                 NoOpCacheEvictor(),
                 database
             )
@@ -151,7 +154,7 @@ object OfflineDownloads {
     }
 
     fun isCompleted(id: String): Boolean {
-        val entry = entries.firstOrNull { it.id == id } ?: return false
+        val entry = entries.firstOrNull { it.id == id || it.url.hashCode().toString() == id || it.url == id } ?: return false
         return entry.state == Download.STATE_COMPLETED
     }
 
@@ -215,18 +218,9 @@ object OfflineDownloads {
     }
 
     fun storageBytes(): Long {
-        val root = File(appFilesDir(), "offline_media")
+        val root = offlineDirectory ?: return 0L
         return root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }
-
-    private fun appFilesDir(): File = File(
-        entries.firstOrNull()?.let { "" } ?: "",
-        ""
-    ).let { offlineCache?.let { cache -> runCatching {
-        val field = SimpleCache::class.java.getDeclaredField("cacheDir")
-        field.isAccessible = true
-        field.get(cache) as? File
-    }.getOrNull() } ?: File("") }
 
     fun formatBytes(bytes: Long): String {
         if (bytes < 0L) return "未知"
