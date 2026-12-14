@@ -712,7 +712,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                 permissionScope.launch {
                                     runCatching { CmsClient.api.sessionLogout() }
                                     CmsClient.clearSession(context)
-                                    CmsSessionStore.get(context).edit().remove("username").remove("nickname").apply()
+                                    context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().remove("username").remove("nickname").apply()
                                     profilePage = "main"
                                 }
                             }
@@ -1167,7 +1167,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 .onSuccess { response ->
                     notices = if (response.code == 1) response.data else emptyList()
                     if (response.code == 1 && forceNotice == null) {
-                        val sessionPrefs = CmsSessionStore.get(homeContext)
+                        val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
                         val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
                         forceNotice = response.data.firstOrNull { notice ->
                             notice.forcePopup == 1 && notice.shouldPopup == 1 &&
@@ -3505,7 +3505,7 @@ private fun ModernProfile(
                                             if (sessionResult?.isSuccessful != true || sessionResult?.body()?.code != 1 || sessionToken.isBlank()) {
                                                 message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
                                             } else {
-                                                prefs.edit().putString("session_token", sessionToken).apply()
+                                                SecureSessionStore.put(context, "session_token", sessionToken)
                                                 val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                                 prefs.edit()
                                                     .putString("username", registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim())
