@@ -411,10 +411,11 @@ object CmsClient {
                     return Cookie.parseAll(BASE_URL.toHttpUrl(), builder.build()).filterNot { it.expiresAt <= System.currentTimeMillis() }.toMutableList()
                 }
                 override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                    if (cookies.isEmpty()) return
+                    val cmsUrl = BASE_URL.toHttpUrl()
+                    if (cookies.isEmpty() || !url.host.equals(cmsUrl.host, ignoreCase = true)) return
                     synchronized(lock) {
                         val merged = readCookies()
-                        cookies.forEach { incoming ->
+                        cookies.filter { it.matches(cmsUrl) }.forEach { incoming ->
                             merged.removeAll { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
                             if (incoming.expiresAt > System.currentTimeMillis()) merged.add(incoming)
                         }
@@ -429,6 +430,9 @@ object CmsClient {
                 }
             }
             val client = OkHttpClient.Builder().cookieJar(cookieJar)
+                // Never forward X-App-Session / X-Device-Key to a cross-host redirect.
+                .followRedirects(false)
+                .followSslRedirects(false)
                 .addInterceptor { chain ->
                     val requestBuilder = chain.request().newBuilder()
                         .header("User-Agent", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
