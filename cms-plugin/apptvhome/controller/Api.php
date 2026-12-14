@@ -30,6 +30,16 @@ class Api extends Controller
         return json(array('code'=>1401,'msg'=>$fallback));
     }
 
+    /** Revoke every APP session after a credential change. */
+    private function revokeUserSessions($userId)
+    {
+        $userId = intval($userId);
+        if ($userId > 0) {
+            Db::name('apptvhome_session')->where('user_id',$userId)->where('status',1)
+                ->update(array('status'=>0));
+        }
+    }
+
     private function currentUser($allowNoSession = false)
     {
         $userId = intval(cookie('user_id'));
@@ -395,6 +405,7 @@ class Api extends Controller
         ));
         if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
             Cache::rm($attemptKey);
+            $this->revokeUserSessions(intval($user['user_id']));
         }
         return json($result);
     }
@@ -451,14 +462,21 @@ class Api extends Controller
                 'ac'=>'email','to'=>$email,'code'=>$code,
                 'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
             ));
-            if (is_array($res) && isset($res['code']) && intval($res['code']) === 1) Cache::rm($attemptKey);
+            if (is_array($res) && isset($res['code']) && intval($res['code']) === 1) {
+                Cache::rm($attemptKey);
+                $this->revokeUserSessions(intval($info['user_id']));
+            }
             return json($res);
         }
         $oldPassword = trim((string)$this->request->post('old_password',''));
         if ($oldPassword === '') return json(array('code'=>0,'msg'=>'请输入当前密码。'));
-        return json($this->userModel()->info(array(
+        $result = $this->userModel()->info(array(
             'user_pwd'=>$oldPassword,'user_pwd1'=>$newPassword,'user_pwd2'=>$confirmPassword
-        )));
+        ));
+        if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
+            $this->revokeUserSessions(intval($info['user_id']));
+        }
+        return json($result);
     }
 
     public function member()
