@@ -111,8 +111,8 @@ object StartupDataCache {
                 withTimeoutOrNull(8_000L) { CmsClient.api.memberInfo() }
             }.getOrNull()
             if (response?.code == 1409) {
-                prefs(context).edit().putBoolean(SESSION_EXPIRED, true).apply()
                 clearMemberInfo(context)
+                prefs(context).edit().putBoolean(SESSION_EXPIRED, true).apply()
                 return@withLock null
             }
             if (response?.code == 1 && response.data?.isLogin == true) {
@@ -144,6 +144,7 @@ object StartupDataCache {
 
     fun clearMemberInfo(context: Context) {
         prefs(context).edit()
+            .putBoolean(SESSION_EXPIRED, false)
             .remove(MEMBER_KEY).remove(MEMBER_USER).remove(MEMBER_TIME)
             .apply()
     }
