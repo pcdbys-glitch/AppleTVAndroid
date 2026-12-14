@@ -400,7 +400,7 @@ object CmsClient {
         if (apiInstance != null) return
         synchronized(this) {
             if (apiInstance != null) return
-            val prefs = context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val prefs = CmsSessionStore.get(context.applicationContext)
             val cookieJar = object : CookieJar {
                 private val lock = Any()
                 private fun readCookies(): MutableList<Cookie> {
