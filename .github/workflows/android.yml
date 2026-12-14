@@ -25,9 +25,6 @@ jobs:
         id: changes
         shell: bash
         run: |
-          # The build publishes a matched APK + CMS plugin release. Build both on
-          # every push so a burst of commits cannot cancel the plugin-only or
-          # app-only build and leave the release assets out of sync.
           echo "app_changed=true" >> "$GITHUB_OUTPUT"
           echo "plugin_changed=true" >> "$GITHUB_OUTPUT"
           echo "any_changed=true" >> "$GITHUB_OUTPUT"
@@ -42,33 +39,38 @@ jobs:
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
           curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
-            'https://i.imgs.ovh/2026/12/14/db2dc69872a31925ca4fedb9951c749a.png' \
-            --output app/src/main/res/drawable-nodpi/ysmao_logo.png
-          file app/src/main/res/drawable-nodpi/ysmao_logo.png
+            'https://raw.githubusercontent.com/pcdbys-glitch/AppleTVAndroid/main/1797260867246.jpg' \
+            --output /tmp/user-app-icon.jpg
+          python3 -m pip install --quiet Pillow
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("app/src/main/res/drawable-nodpi/ysmao_logo.png")
-          data = p.read_bytes()
-          if not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
-              raise SystemExit("Provided icon URL did not return a valid PNG; refusing to build with a substitute icon.")
-          if len(data) < 128:
-              raise SystemExit("Provided icon PNG is unexpectedly small; refusing to build.")
-          print(f"Original icon downloaded and PNG signature verified ({len(data)} bytes).")
+          from PIL import Image
+          source = Path("/tmp/user-app-icon.jpg")
+          target = Path("app/src/main/res/drawable-nodpi/ysmao_logo.png")
+          if source.stat().st_size < 128:
+              raise SystemExit("Uploaded icon is unexpectedly small; refusing to build with a substitute icon.")
+          try:
+              with Image.open(source) as im:
+                  im.verify()
+              with Image.open(source) as im:
+                  im.convert("RGBA").save(target, format="PNG", optimize=True)
+          except Exception as exc:
+              raise SystemExit(f"Uploaded icon is not a valid image: {exc}")
+          print(f"User-uploaded icon converted to PNG ({target.stat().st_size} bytes).")
           PY
+          file app/src/main/res/drawable-nodpi/ysmao_logo.png
 
       - name: Prepare adaptive launcher icon safe area
         if: steps.changes.outputs.app_changed == 'true'
         run: |
-          python3 -m pip install --quiet Pillow
           python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
           source = Path("app/src/main/res/drawable-nodpi/ysmao_logo.png")
           target = Path("app/src/main/res/drawable-nodpi/ysmao_launcher_foreground.png")
           original = Image.open(source).convert("RGBA")
-          # Android adaptive icons use a 108dp canvas but only the centered
-          # 66dp safe zone is guaranteed visible. Fit the complete original
-          # artwork inside a 72dp area and extend its corner background.
+          # Android adaptive icons use a 108dp canvas; keep all artwork inside
+          # the centered safe zone so circle/squircle launchers do not crop it.
           canvas_size = 432
           safe_art_size = 288
           background = original.getpixel((0, 0))
@@ -78,7 +80,7 @@ jobs:
           y = (canvas_size - original.height) // 2
           canvas.alpha_composite(original, (x, y))
           canvas.save(target, format="PNG", optimize=True)
-          print(f"Adaptive icon generated: {target}, {canvas_size}x{canvas_size}; full artwork fitted inside safe area.")
+          print(f"Adaptive icon generated: {target}, {canvas_size}x{canvas_size}.")
           PY
 
       - name: Set up PHP for AppleCMS plugin validation
@@ -154,7 +156,7 @@ jobs:
 
           if [[ "${{ steps.changes.outputs.plugin_changed }}" == "true" ]]; then
             VERSION="1.0.${GITHUB_RUN_NUMBER}"
-            printf "<?php\nreturn '%s';\n" "$VERSION" > cms-plugin/apptvhome/version.php
+            printf "<?php\\nreturn '%s';\\n" "$VERSION" > cms-plugin/apptvhome/version.php
             sed -i "s/^version[[:space:]]*=.*/version = $VERSION/" cms-plugin/apptvhome/info.ini
             cd cms-plugin
             zip -r ../dist/AppleTV-AppleCMS-Homepage-Plugin.zip apptvhome
