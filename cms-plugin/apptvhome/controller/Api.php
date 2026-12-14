@@ -391,6 +391,11 @@ class Api extends Controller
         }
         $account = trim((string)$this->request->post('account',''));
         if ($account === '' || strlen($account) > 120) return json(array('code'=>0,'msg'=>'请输入用户名或邮箱。'));
+        $ip = UpdateSecurity::clientIp();
+        if (!$this->consumeRateLimit('pwdreset:ip:'.$ip,10,86400)) {
+            // Keep the response indistinguishable from an ordinary reset-code request.
+            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+        }
         $user = Db::name('user')->where('user_name',$account)->find();
         if (!$user && filter_var($account, FILTER_VALIDATE_EMAIL)) {
             $user = Db::name('user')->where('user_email',$account)->find();
@@ -404,13 +409,10 @@ class Api extends Controller
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
         $interval = isset($cfg['password_reset_send_interval']) ? max(30,min(600,intval($cfg['password_reset_send_interval']))) : 60;
-        $ip = UpdateSecurity::clientIp();
-        // Atomically consume quotas before contacting the mail provider. Failed
-        // deliveries count too, and concurrent requests cannot race a cache counter.
+        // Atomically consume per-account quotas before contacting the mail provider.
         $cooldownAllowed = $this->consumeRateLimit('pwdreset:cooldown:'.strtolower($account),1,$interval);
-        $ipAllowed = $this->consumeRateLimit('pwdreset:ip:'.$ip,10,86400);
         $accountAllowed = $this->consumeRateLimit('pwdreset:account:'.strtolower($account),5,86400);
-        if (!$cooldownAllowed || !$ipAllowed || !$accountAllowed) {
+        if (!$cooldownAllowed || !$accountAllowed) {
             return json(array('code'=>0,'msg'=>'验证码发送过于频繁或请求次数过多，请稍后再试。'));
         }
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
@@ -432,6 +434,10 @@ class Api extends Controller
         if ($account === '' || $code === '') return json(array('code'=>0,'msg'=>'请填写账号和邮箱验证码。'));
         if (strlen($newPassword) < 6) return json(array('code'=>0,'msg'=>'新密码至少需要6位。'));
         if ($newPassword !== $confirmPassword) return json(array('code'=>0,'msg'=>'两次输入的新密码不一致。'));
+        $attemptKey = 'pwdreset:attempt:' . UpdateSecurity::clientIp() . '|' . strtolower($account);
+        if (!$this->consumeRateLimit($attemptKey,12,900)) {
+            return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
+        }
         $user = Db::name('user')->where('user_name',$account)->find();
         if (!$user && filter_var($account, FILTER_VALIDATE_EMAIL)) {
             $user = Db::name('user')->where('user_email',$account)->find();
@@ -441,10 +447,6 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'账号、绑定邮箱或验证码不正确。'));
         }
-        $attemptKey = 'pwdreset:attempt:' . UpdateSecurity::clientIp() . '|' . strtolower($account);
-        if (!$this->consumeRateLimit($attemptKey,12,900)) {
-            return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
-        }
         $result = $this->userModel()->findpass_reset(array(
             'ac'=>'email','to'=>$email,'code'=>$code,
             'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
@@ -452,8 +454,9 @@ class Api extends Controller
         if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
             $this->clearRateLimit($attemptKey);
             $this->revokeUserSessions(intval($user['user_id']));
+            return json($result);
         }
-        return json($result);
+        return json(array('code'=>0,'msg'=>'账号、绑定邮箱或验证码不正确。'));
     }
 
     public function updateNickname()
