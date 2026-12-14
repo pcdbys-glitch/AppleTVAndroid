@@ -1118,6 +1118,7 @@ class Admin extends Controller
                 'allow_nonmember_cast' => intval($this->request->post('allow_nonmember_cast',0)) ? 1 : 0,
                 'allow_experience_play' => intval($this->request->post('allow_experience_play',0)) ? 1 : 0,
                 'allow_experience_download' => intval($this->request->post('allow_experience_download',0)) ? 1 : 0,
+                'allow_experience_cast' => intval($this->request->post('allow_experience_cast',0)) ? 1 : 0,
                 'max_concurrent_sessions' => max(0,min(100,intval($this->request->post('max_concurrent_sessions',2))))
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
@@ -1131,7 +1132,7 @@ class Admin extends Controller
             'app_registration_enabled'=>1,'registration_email_enabled'=>1,'registration_username_enabled'=>0,'email_send_interval'=>60,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
             'registration_gift_type'=>'experience','max_accounts_per_device'=>1,'registration_ip_daily_limit'=>20,'password_change_verify_mode'=>'old','password_reset_enabled'=>1,'password_reset_send_interval'=>60,
             'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
-            'allow_experience_play'=>1,'allow_experience_download'=>0,'max_concurrent_sessions'=>2
+            'allow_experience_play'=>1,'allow_experience_download'=>0,'allow_experience_cast'=>isset($cfg['allow_experience_cast']) ? intval($cfg['allow_experience_cast']) : (isset($cfg['allow_nonmember_cast']) ? intval($cfg['allow_nonmember_cast']) : 1),'max_concurrent_sessions'=>2
         );
         return $this->fetch('admin/settings',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
     }
