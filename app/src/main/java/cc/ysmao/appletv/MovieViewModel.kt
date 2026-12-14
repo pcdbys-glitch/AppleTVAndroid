@@ -301,10 +301,14 @@ class MovieViewModel : ViewModel() {
         viewModelScope.launch {
             _detail.value = DetailState(loading = true)
             try {
+                // Detail metadata must not depend on playback authorization.
+                // The server may intentionally omit stream URLs while still returning
+                // the title, poster, synopsis, cast and director for this account.
                 val byId = if (id > 0) runCatching { requestWithRetry { CmsClient.api.detail(ids = id).list.firstOrNull() } }.getOrNull() else null
-                val completeById = byId?.takeIf { !it.vodPlayFrom.isNullOrBlank() && !it.vodPlayUrl.isNullOrBlank() }
-                val byName = if (completeById == null) requestWithRetry { CmsClient.api.detailByName(keyword = name).list } else emptyList()
-                val result = completeById ?: byName.firstOrNull { it.vodId == id } ?: byName.firstOrNull()
+                val byName = if (byId?.vodName.isNullOrBlank()) requestWithRetry { CmsClient.api.detailByName(keyword = name).list } else emptyList()
+                val result = byId?.takeIf { it.vodName.isNotBlank() }
+                    ?: byName.firstOrNull { it.vodId == id }
+                    ?: byName.firstOrNull()
                 _detail.value = if (result != null) DetailState(movie = result) else DetailState(error = "暂时无法获取影片信息")
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
