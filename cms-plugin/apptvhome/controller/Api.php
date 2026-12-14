@@ -79,7 +79,15 @@ class Api extends Controller
                 $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
                 return array('code'=>1409,'msg'=>'账号已在其他设备登录，当前登录状态已失效。');
             }
-            if (intval($session['last_seen']) < time()-60) {
+            // Expire abandoned credentials: 30 days idle or 90 days absolute lifetime.
+            $sessionCreated = intval($session['created_at']);
+            $sessionLastSeen = intval($session['last_seen']);
+            if ($sessionCreated < time()-90*86400 || $sessionLastSeen < time()-30*86400) {
+                Db::name('apptvhome_session')->where('id',intval($session['id']))->update(array('status'=>0));
+                $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+                return array('code'=>1409,'msg'=>'登录已过期，请重新登录。');
+            }
+            if ($sessionLastSeen < time()-60) {
                 Db::name('apptvhome_session')->where('id',intval($session['id']))->update(array('last_seen'=>time()));
             }
         }
