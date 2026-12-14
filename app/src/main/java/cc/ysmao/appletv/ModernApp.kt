@@ -483,12 +483,17 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     LaunchedEffect(vm) {
+        // Restore the local download index in a paused state, then ask the
+        // server whether this account may continue downloading.
+        OfflineDownloads.initialize(context)
+        OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
         if (state.movies.isEmpty()) vm.loadHome()
-        // Check the persisted TTL periodically while the app remains open.
-        // loadHome() is a no-op until the 30-minute freshness window expires.
+        // Revalidate download entitlement periodically so expired membership
+        // pauses queued/running tasks instead of leaving them unchecked.
         while (true) {
             delay(5 * 60 * 1000L)
             vm.loadHome()
+            OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
         }
     }
     LaunchedEffect(splashVisible) {
@@ -654,8 +659,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             },
             onDownload = { episode ->
                 permissionScope.launch {
-                    if (checkFeaturePermission("download") == true) OfflineDownloads.enqueue(context, episode)
-                    else permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
+                    if (checkFeaturePermission("download") == true) {
+                        OfflineDownloads.setDownloadPermissionAllowed(true)
+                        if (!OfflineDownloads.enqueue(context, episode)) permissionMessage = "下载任务未能创建，请稍后重试。"
+                    } else {
+                        OfflineDownloads.setDownloadPermissionAllowed(false)
+                        permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
+                    }
                 }
             },
             resumeHistory = pendingHistoryResume,
