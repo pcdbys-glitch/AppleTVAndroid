@@ -42,8 +42,7 @@ object StartupDataCache {
     fun isAppConfigFresh(context: Context): Boolean =
         fresh(prefs(context), CONFIG_TIME, CONFIG_TTL)
 
-    suspend fun loadAppConfig(force: Boolean = false): AppConfigData? {
-        val context = AppContextHolder.context ?: return null
+    suspend fun loadAppConfig(context: Context, force: Boolean = false): AppConfigData? {
         val cached = cachedAppConfig(context)
         if (!force && cached != null && isAppConfigFresh(context)) return cached
         return runCatching {
@@ -118,7 +117,7 @@ object StartupDataCache {
         val sessionPrefs = context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
         val username = sessionPrefs.getString("username", "").orEmpty()
         val hasSession = !username.isBlank() && !SecureSessionStore.get(context, "session_token").isNullOrBlank()
-        val configTask = async { loadAppConfig() }
+        val configTask = async { loadAppConfig(context) }
         val noticeTask = async { loadAnnouncements(context) }
         val memberTask = if (hasSession) async { loadMemberInfo(context, username) } else null
         configTask.await()
@@ -131,9 +130,4 @@ object StartupDataCache {
             .remove(MEMBER_KEY).remove(MEMBER_USER).remove(MEMBER_TIME)
             .apply()
     }
-}
-
-/** Set once by the activity so the small appConfig convenience API can share the same cache. */
-private object AppContextHolder {
-    @Volatile var context: Context? = null
 }
