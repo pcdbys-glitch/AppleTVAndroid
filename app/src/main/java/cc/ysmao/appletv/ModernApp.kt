@@ -511,9 +511,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(state.adConfig?.splashVipFree) {
         val checkVip = state.adConfig?.splashVipFree == 1
         splashVipChecked = !checkVip
-        if (checkVip) splashMemberIsVip = runCatching {
-            CmsClient.api.memberInfo().data?.isVip == true
-        }.getOrDefault(false)
+        if (checkVip) {
+            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val username = sessionPrefs.getString("username", "").orEmpty()
+            splashMemberIsVip = StartupDataCache.loadMemberInfo(context, username)?.isVip == true
+        }
         splashVipChecked = true
     }
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter) {
@@ -1670,8 +1672,10 @@ private fun ModernDetailLegacy(movie: Movie, vm: MovieViewModel, onBack: () -> U
                             IconButton(enabled = !favoriteChecking, onClick = {
                                 favoriteScope.launch {
                                     favoriteChecking = true
-                                    val session = runCatching { CmsClient.api.memberInfo() }.getOrNull()
-                                    if (session?.code == 1 && session.data?.isLogin == true) {
+                                    val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                                    val username = sessionPrefs.getString("username", "").orEmpty()
+                                    val session = StartupDataCache.loadMemberInfo(homeContext, username)
+                                    if (session?.isLogin == true) {
                                         favorite = !favorite
                                         fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
                                     } else {
@@ -3751,12 +3755,12 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                             if (response.isSuccessful && body?.code == 1) {
                                 redeemMessage = body.msg ?: "兑换成功"
                                 cardCode = ""
-                                runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
-                                    if (member.code == 1 && member.data != null) {
-                                        memberVip = member.data.isVip
-                                        memberGroup = member.data.groupName
-                                        memberType = member.data.memberType
-                                        memberExpires = member.data.expiresAt
+                                runCatching { StartupDataCache.loadMemberInfo(context, user, force = true) }.onSuccess { member ->
+                                    if (member != null) {
+                                        memberVip = member.isVip
+                                        memberGroup = member.groupName
+                                        memberType = member.memberType
+                                        memberExpires = member.expiresAt
                                         cacheMember()
                                     }
                                 }
@@ -4331,7 +4335,9 @@ private fun ModernDetail(
         val needsVipCheck = adConfig?.prerollVipFree == 1 || adConfig?.splashVipFree == 1 || adConfig?.pauseAdVipFree == 1
         vipStatusLoaded = !needsVipCheck
         if (needsVipCheck) {
-            memberIsVip = runCatching { CmsClient.api.memberInfo().data?.isVip == true }.getOrDefault(false)
+            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val username = sessionPrefs.getString("username", "").orEmpty()
+            memberIsVip = StartupDataCache.loadMemberInfo(context, username)?.isVip == true
             vipStatusLoaded = true
         }
     }
