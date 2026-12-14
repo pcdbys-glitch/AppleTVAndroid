@@ -901,6 +901,9 @@ class Api extends Controller
         if ($registrationIpLimit > 0 && !$this->consumeRateLimit('registration:ip:'.UpdateSecurity::clientIp(),$registrationIpLimit,86400)) {
             return json(array('code'=>0,'msg'=>'当前网络今日注册请求次数已达到上限，请明天再试。'));
         }
+        $reservation = $this->reserveDeviceRegistration($deviceKey,$param['user_name'],$maxAccounts);
+        if (empty($reservation['ok'])) return json(array('code'=>0,'msg'=>isset($reservation['msg']) ? $reservation['msg'] : '设备注册额度暂不可用。'));
+        $reservationToken = $reservation['token'];
         $login = $this->currentUser();
         $GLOBALS['user'] = (is_array($login) && intval($login['code']) === 1)
             ? $login['info'] : array('user_id'=>0,'user_name'=>'游客');
@@ -914,6 +917,9 @@ class Api extends Controller
         } finally {
             config('maccms.user.reg_verify', $oldVerify);
         }
+        $registrationSucceeded = is_array($result) && isset($result['code']) && intval($result['code']) === 1;
+        if ($registrationSucceeded) $this->bindRegistrationReservation($reservationToken,$param['user_name']);
+        else $this->releaseRegistrationReservation($reservationToken);
         return json($result);
     }
 
@@ -993,6 +999,9 @@ class Api extends Controller
         } finally {
             config('maccms.user.reg_verify', $oldVerify);
         }
+        $registrationSucceeded = is_array($result) && isset($result['code']) && intval($result['code']) === 1;
+        if ($registrationSucceeded) $this->bindRegistrationReservation($reservationToken,$param['user_name']);
+        else $this->releaseRegistrationReservation($reservationToken);
         return json($result);
     }
 
@@ -1030,8 +1039,18 @@ class Api extends Controller
         $now = time(); $giftDays = 0;
         Db::startTrans();
         try {
-            // Lock the device-key index range, then re-check the registration
-            // quota while holding the transaction to reduce concurrent bypasses.
+            // Lock the persistent per-device row created by the pre-registration reservation.
+            $registrationLock = Db::name('apptvhome_registration_lock')->where('device_key',$deviceKey)->lock(true)->find();
+            if (!$registrationLock) { Db::rollback(); return json(array('code'=>0,'msg'=>'注册预留已失效，请重新注册。')); }
+            $reservation = Db::name('apptvhome_registration_reservation')
+                ->where('device_key',$deviceKey)->where('user_id',$userId)->where('status',0)
+                ->where('expires_at','>',$now)->lock(true)->find();
+            if (!$reservation) {
+                $reservation = Db::name('apptvhome_registration_reservation')
+                    ->where('device_key',$deviceKey)->where('user_name',(string)$info['user_name'])
+                    ->where('status',0)->where('expires_at','>',$now)->lock(true)->find();
+            }
+            if (!$reservation) { Db::rollback(); return json(array('code'=>0,'msg'=>'注册预留已失效，请重新注册。')); }
             $lockedDeviceRows = Db::name('apptvhome_device')->where('device_key',$deviceKey)->lock(true)->select();
             if (is_object($lockedDeviceRows) && method_exists($lockedDeviceRows, 'toArray')) $lockedDeviceRows = $lockedDeviceRows->toArray();
             $lockedDeviceRows = is_array($lockedDeviceRows) ? $lockedDeviceRows : array();
@@ -1043,7 +1062,10 @@ class Api extends Controller
                 }
                 if (intval($lockedDevice['status']) === 1) $lockedCount++;
             }
-            if ($max > 0 && $lockedCount >= $max) {
+            $otherReservations = intval(Db::name('apptvhome_registration_reservation')
+                ->where('device_key',$deviceKey)->where('status',0)->where('expires_at','>',$now)
+                ->where('id','<>',intval($reservation['id']))->count());
+            if ($max > 0 && $lockedCount + $otherReservations + 1 > $max) {
                 Db::rollback();
                 return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限。'));
             }
@@ -1077,6 +1099,7 @@ class Api extends Controller
             $device = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
             if ($device) Db::name('apptvhome_device')->where('id',intval($device['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'status'=>1));
             else Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now));
+            Db::name('apptvhome_registration_reservation')->where('id',intval($reservation['id']))->delete();
             Db::commit();
             return json(array('code'=>1,'msg'=>$giftDays > 0 ? '注册完成，已发放会员奖励。' : '注册完成。','data'=>array('gift_days'=>$giftDays)));
         } catch (\Exception $e) {
