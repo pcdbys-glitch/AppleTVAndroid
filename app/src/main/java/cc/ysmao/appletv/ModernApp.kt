@@ -1672,9 +1672,9 @@ private fun ModernDetailLegacy(movie: Movie, vm: MovieViewModel, onBack: () -> U
                             IconButton(enabled = !favoriteChecking, onClick = {
                                 favoriteScope.launch {
                                     favoriteChecking = true
-                                    val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                                    val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
                                     val username = sessionPrefs.getString("username", "").orEmpty()
-                                    val session = StartupDataCache.loadMemberInfo(homeContext, username)
+                                    val session = StartupDataCache.loadMemberInfo(context, username)
                                     if (session?.isLogin == true) {
                                         favorite = !favorite
                                         fav.edit().putBoolean(data.vodId.toString(), favorite).apply()
