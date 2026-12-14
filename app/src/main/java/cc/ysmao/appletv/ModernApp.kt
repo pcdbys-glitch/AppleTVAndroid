@@ -3492,7 +3492,7 @@ private fun ModernProfile(
                                     }
                                 }
                                 if (register && emailRegister) CmsClient.api.registerByEmail(name.trim(), password, confirm, email.trim(), emailCode.trim(), deviceKey)
-                                else if (register) CmsClient.api.register(name.trim(), password, confirm)
+                                else if (register) CmsClient.api.register(name.trim(), password, confirm, deviceKey)
                                 else CmsClient.api.login(name.trim(), password)
                             }.onSuccess { response ->
                                 val body = response.body()
