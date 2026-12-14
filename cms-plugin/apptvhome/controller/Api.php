@@ -64,6 +64,68 @@ class Api extends Controller
     }
 
     /**
+     * Reserve one device registration slot before calling the AppleCMS user model.
+     * A dedicated per-device lock row serializes requests even when no device row exists yet.
+     */
+    private function reserveDeviceRegistration($deviceKey, $userName, $maxAccounts)
+    {
+        $prefix = config('database.prefix');
+        if (!is_string($prefix)) $prefix = 'mac_';
+        $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
+        $lockTable = chr(96).$prefix.'apptvhome_registration_lock'.chr(96);
+        $now = time();
+        $token = hash('sha256', $deviceKey.'|'.$userName.'|'.uniqid('', true).'|'.mt_rand());
+
+        Db::execute("INSERT IGNORE INTO ".$lockTable." (device_key,updated_at) VALUES (?,?)", array($deviceKey,$now));
+        Db::startTrans();
+        try {
+            $lock = Db::name('apptvhome_registration_lock')->where('device_key',$deviceKey)->lock(true)->find();
+            if (!$lock) throw new \\RuntimeException('registration lock unavailable');
+            Db::name('apptvhome_registration_reservation')
+                ->where('device_key',$deviceKey)->where('status',0)->where('expires_at','<=',$now)->delete();
+            $blocked = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
+            if (intval($blocked) > 0) {
+                Db::rollback();
+                return array('ok'=>false,'msg'=>'此设备已被管理员限制注册，请联系管理员。');
+            }
+            $registered = intval(Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count());
+            $reserved = intval(Db::name('apptvhome_registration_reservation')
+                ->where('device_key',$deviceKey)->where('status',0)->where('expires_at','>',$now)->count());
+            if (intval($maxAccounts) > 0 && $registered + $reserved >= intval($maxAccounts)) {
+                Db::rollback();
+                return array('ok'=>false,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。');
+            }
+            Db::name('apptvhome_registration_reservation')->insert(array(
+                'device_key'=>$deviceKey,'reservation_token'=>$token,'user_name'=>$userName,
+                'user_id'=>0,'status'=>0,'created_at'=>$now,'expires_at'=>$now+900
+            ));
+            Db::name('apptvhome_registration_lock')->where('device_key',$deviceKey)->update(array('updated_at'=>$now));
+            Db::commit();
+            return array('ok'=>true,'token'=>$token);
+        } catch (\\Throwable $e) {
+            Db::rollback();
+            \\think\\Log::record('apptvhome registration reservation failed: '.$e->getMessage(),'error');
+            return array('ok'=>false,'msg'=>'注册额度暂时无法确认，请稍后重试。');
+        }
+    }
+
+    private function bindRegistrationReservation($token, $userName)
+    {
+        $user = Db::name('user')->where('user_name',$userName)->find();
+        if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
+        if (!is_array($user) || intval($user['user_id']) < 1) return false;
+        Db::name('apptvhome_registration_reservation')->where('reservation_token',$token)
+            ->where('status',0)->update(array('user_id'=>intval($user['user_id'])));
+        return true;
+    }
+
+    private function releaseRegistrationReservation($token)
+    {
+        if ($token !== '') Db::name('apptvhome_registration_reservation')
+            ->where('reservation_token',$token)->where('status',0)->delete();
+    }
+
+    /**
      * Authenticate the CMS cookie directly against the user table.
      * This avoids the legacy model('User') / model('Group') loader path in
      * plugin requests while retaining AppleCMS' native user_check signature.
