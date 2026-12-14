@@ -825,6 +825,7 @@ class Api extends Controller
      */
     public function registerByEmail()
     {
+        Schema::ensure();
         $cfg = get_addon_config('apptvhome');
         $cfg = is_array($cfg) ? $cfg : array();
         if (isset($cfg['app_registration_enabled']) && intval($cfg['app_registration_enabled']) !== 1) return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
@@ -891,7 +892,7 @@ class Api extends Controller
             } catch (\Throwable $logError) {
                 // The direct runtime/temp log above is the primary diagnostic.
             }
-            $result = array('code'=>0,'msg'=>'注册处理异常，编号 '.$diagnosticId.'。'.($diagnosticSaved ? '详细原因已写入网站 runtime/temp/apptvhome-registration-errors.log。' : '日志文件写入失败，请检查网站目录权限。'));
+            $result = array('code'=>0,'msg'=>'注册处理异常，编号 '.$diagnosticId.'。'.($diagnosticSaved ? '诊断信息已安全记录，请查看 PHP 临时目录中的插件诊断日志。' : '诊断日志写入失败，请检查服务器临时目录权限。'));
         } finally {
             config('maccms.user.reg_verify', $oldVerify);
         }
