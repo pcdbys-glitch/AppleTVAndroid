@@ -67,12 +67,12 @@ class Apptvhome extends Addons
                                     if ($sessionCreated >= time()-90*86400 && $sessionLastSeen >= time()-30*86400) {
                                         $appSessionValid = true;
                                         if ($sessionLastSeen < time()-60) {
-                                            \\think\\Db::name('apptvhome_session')
+                                            \think\Db::name('apptvhome_session')
                                                 ->where('id',intval($session['id']))
                                                 ->update(array('last_seen'=>time()));
                                         }
                                     } else {
-                                        \\think\\Db::name('apptvhome_session')
+                                        \think\Db::name('apptvhome_session')
                                             ->where('id',intval($session['id']))
                                             ->update(array('status'=>0));
                                     }
