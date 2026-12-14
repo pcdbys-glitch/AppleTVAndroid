@@ -615,13 +615,10 @@ class Api extends Controller
         if (is_array($freshProfile)) $info = array_merge($info, $freshProfile);
         $groupIds = array_map('intval', explode(',', (string)(isset($info['group_id']) ? $info['group_id'] : '1')));
         $groupId = empty($groupIds) ? 1 : max($groupIds);
-        $endTime = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
         $groupName = isset($info['group']['group_name']) ? $info['group']['group_name'] : '普通用户';
-        $meta = Db::name('apptvhome_member')->where('user_id', intval($info['user_id']))->find();
-        $isVip = $groupId > 2 && $endTime > time();
-        $storedType = $meta && isset($meta['member_type']) ? (string)$meta['member_type'] : '';
-        $memberType = $isVip ? ($storedType === 'experience' ? 'experience' : 'vip')
-            : (($groupId > 2 && $endTime > 0) ? 'expired' : 'none');
+        $membership = $this->memberEntitlements(intval($info['user_id']),$info);
+        $isVip = $membership['vip_active'];
+        $memberType = $membership['member_type'];
         return json(array(
             'code' => 1,
             'msg' => 'ok',
@@ -635,7 +632,10 @@ class Api extends Controller
                 'group_id' => $groupId,
                 'group_name' => (string)$groupName,
                 'member_type' => (string)$memberType,
-                'expires_at' => $endTime,
+                'expires_at' => $membership['expires_at'],
+                'vip_expires_at' => $membership['vip_expires_at'],
+                'experience_expires_at' => $membership['experience_expires_at'],
+                'is_experience' => $membership['experience_active'],
             ),
         ));
     }
@@ -669,19 +669,27 @@ class Api extends Controller
             if (!$user) { Db::rollback(); return json(array('code'=>0,'msg'=>'账号不存在。')); }
             $groups = $this->rowsToArray(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select());
             if (empty($groups)) { Db::rollback(); return json(array('code'=>0,'msg'=>'网站尚未配置可用的 VIP 会员组。')); }
-            $oldEnd = intval($user['user_end_time']);
-            $base = $oldEnd > $now ? $oldEnd : $now;
-            $newEnd = $base + max(1,intval($card['days'])) * 86400;
+            $membership = $this->memberEntitlements($userId,$user);
+            $meta = $membership['meta'];
+            $cardType = $card['card_type'] === 'experience' ? 'experience' : 'vip';
+            if ($cardType === 'experience') {
+                $newEnd = max($membership['experience_expires_at'],$now) + max(1,intval($card['days'])) * 86400;
+                $experienceEnd = $newEnd;
+                $vipEnd = $membership['vip_expires_at'];
+            } else {
+                $newEnd = max($membership['vip_expires_at'],$now) + max(1,intval($card['days'])) * 86400;
+                $vipEnd = $newEnd;
+                $experienceEnd = $membership['experience_expires_at'];
+            }
             $groupIds = array_map('intval',explode(',',(string)$user['group_id']));
             $currentGroup = empty($groupIds) ? 1 : max($groupIds);
             $vipGroupId = $currentGroup > 2 ? $currentGroup : intval($groups[0]['group_id']);
-            $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
-            $oldType = $meta && isset($meta['member_type']) ? $meta['member_type'] : '';
-            $alreadyFormalVip = ($currentGroup > 2 && $oldEnd > $now && $oldType !== 'experience');
-            $memberType = ($card['card_type'] === 'experience' && !$alreadyFormalVip) ? 'experience' : 'vip';
-            Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$vipGroupId,'user_end_time'=>$newEnd));
-            if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update(array('member_type'=>$memberType,'updated_at'=>$now));
-            else Db::name('apptvhome_member')->insert(array('user_id'=>$userId,'member_type'=>$memberType,'updated_at'=>$now));
+            $effectiveEnd = max($vipEnd,$experienceEnd);
+            $memberType = $vipEnd > $now ? 'vip' : ($experienceEnd > $now ? 'experience' : 'none');
+            Db::name('user')->where('user_id',$userId)->update(array('group_id'=>$effectiveEnd > $now ? (string)$vipGroupId : '2','user_end_time'=>$effectiveEnd));
+            $metaData = array('member_type'=>$memberType,'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,'updated_at'=>$now);
+            if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update($metaData);
+            else Db::name('apptvhome_member')->insert(array_merge(array('user_id'=>$userId),$metaData));
             Db::name('apptvhome_card')->where('id',intval($card['id']))->setInc('used_count',1);
             Db::name('apptvhome_redeem')->insert(array(
                 'card_id'=>intval($card['id']),'user_id'=>$userId,'card_code'=>$code,
@@ -689,7 +697,7 @@ class Api extends Controller
             ));
             Db::commit();
             return json(array('code'=>1,'msg'=>'兑换成功，会员期限已叠加。','data'=>array(
-                'member_type'=>$memberType,'expires_at'=>$newEnd,'days'=>intval($card['days'])
+                'member_type'=>$memberType,'expires_at'=>$newEnd,'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,'days'=>intval($card['days'])
             )));
         } catch (\Throwable $e) {
             Db::rollback();
@@ -723,11 +731,9 @@ class Api extends Controller
         if (is_array($check) && intval($check['code']) === 1409 && intval(cookie('user_id')) > 0) return $this->authFailure($check);
         if (is_array($check) && intval($check['code']) === 1) {
             $info = $check['info']; $userId = intval($info['user_id']);
-            $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
-            $end = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
-            $groups = array_map('intval',explode(',',(string)(isset($info['group_id']) ? $info['group_id'] : '1')));
-            $groupId = empty($groups) ? 1 : max($groups);
-            if ($end > time() && $groupId > 2) $audience = ($meta && $meta['member_type'] === 'experience') ? 'experience' : 'vip';
+            $membership = $this->memberEntitlements($userId,$info);
+            if ($membership['vip_active']) $audience = 'vip';
+            elseif ($membership['experience_active']) $audience = 'experience';
         }
         $now = time();
         $rows = Db::name('apptvhome_notice')->where('status',1)->order('is_top desc,id desc')->limit(100)->select();
@@ -824,23 +830,22 @@ class Api extends Controller
             return json(array('code'=>$code,'msg'=>$msg,'data'=>array('allowed'=>false)));
         }
         $info = $check['info'];
-        $groupIds = array_map('intval', explode(',', (string)(isset($info['group_id']) ? $info['group_id'] : '1')));
-        $groupId = empty($groupIds) ? 1 : max($groupIds);
-        $endTime = isset($info['user_end_time']) ? intval($info['user_end_time']) : 0;
-        $meta = Db::name('apptvhome_member')->where('user_id', intval($info['user_id']))->find();
-        $isVip = $groupId > 2 && $endTime > time();
-        $memberType = $isVip && $meta && isset($meta['member_type']) ? (string)$meta['member_type'] : ($isVip ? 'vip' : 'none');
+        $membership = $this->memberEntitlements(intval($info['user_id']),$info);
+        $isVip = $membership['vip_active'];
+        $isExperience = $membership['experience_active'];
+        $memberType = $membership['member_type'];
         $cfg = get_addon_config('apptvhome');
         if (!is_array($cfg)) $cfg = array();
-        if ($isVip && $memberType !== 'experience') $allowed = true;
+        if ($isVip) $allowed = true;
         else {
-            $key = $feature === 'play' ? ($isVip ? 'allow_experience_play' : 'allow_nonmember_play')
-                : ($feature === 'download' ? ($isVip ? 'allow_experience_download' : 'allow_nonmember_download') : ($isVip ? 'allow_experience_cast' : 'allow_nonmember_cast'));
+            $key = $feature === 'play' ? ($isExperience ? 'allow_experience_play' : 'allow_nonmember_play')
+                : ($feature === 'download' ? ($isExperience ? 'allow_experience_download' : 'allow_nonmember_download') : ($isExperience ? 'allow_experience_cast' : 'allow_nonmember_cast'));
             $allowed = isset($cfg[$key]) ? intval($cfg[$key]) === 1 : false;
         }
         return json(array('code'=>1,'msg'=>$allowed ? '允许使用。' : '当前账号暂无此项权限。','data'=>array(
-            'allowed'=>$allowed,'is_login'=>true,'is_vip'=>$isVip,'member_type'=>$memberType,
-            'user_id'=>intval($info['user_id']),'expires_at'=>$endTime
+            'allowed'=>$allowed,'is_login'=>true,'is_vip'=>$isVip,'is_experience'=>$isExperience,'member_type'=>$memberType,
+            'user_id'=>intval($info['user_id']),'expires_at'=>$membership['expires_at'],
+            'vip_expires_at'=>$membership['vip_expires_at'],'experience_expires_at'=>$membership['experience_expires_at']
         )));
     }
 
