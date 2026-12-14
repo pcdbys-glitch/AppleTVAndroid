@@ -3084,7 +3084,7 @@ private fun ModernProfile(
         if (user.isNotBlank()) {
             memberLoading = true
             val memberData = StartupDataCache.loadMemberInfo(context, user)
-            if (memberData == null) {
+            if (memberData == null && StartupDataCache.isSessionExpired(context)) {
                 SecureSessionStore.remove(context, "session_token", "cookies")
                 prefs.edit().remove("username").remove("nickname").apply()
                 StartupDataCache.clearMemberInfo(context)
@@ -3094,7 +3094,7 @@ private fun ModernProfile(
                 memberType = "none"
                 memberExpires = 0L
                 android.widget.Toast.makeText(context, "登录状态已失效，请重新登录", android.widget.Toast.LENGTH_LONG).show()
-            } else {
+            } else if (memberData != null) {
                 memberVip = memberData.isVip
                 memberGroup = memberData.groupName.orEmpty()
                 memberType = memberData.memberType
