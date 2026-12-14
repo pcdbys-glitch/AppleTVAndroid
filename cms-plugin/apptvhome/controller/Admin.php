@@ -865,7 +865,17 @@ class Admin extends Controller
                     if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
                     // Write through the CMS user table directly. This avoids depending on
                     // the legacy model('User') resolver in addon controller requests.
-                    if ($newPassword !== '') $saveData['user_pwd'] = mac_hash_password_for_column($newPassword, 'user', 'user_pwd');
+                    if ($newPassword !== '') {
+                        // 兼容不同 AppleCMS V10 版本：新版本按列宽使用 bcrypt，
+                        // 旧版本没有该 helper 时沿用原生 MD5 密码格式。
+                        if (function_exists('mac_hash_password_for_column')) {
+                            $saveData['user_pwd'] = mac_hash_password_for_column($newPassword, 'user', 'user_pwd');
+                        } elseif (function_exists('mac_pwd_column_fits_hash') && function_exists('mac_hash_password') && mac_pwd_column_fits_hash('user', 'user_pwd')) {
+                            $saveData['user_pwd'] = mac_hash_password($newPassword);
+                        } else {
+                            $saveData['user_pwd'] = md5($newPassword);
+                        }
+                    }
                     Db::startTrans();
                     try {
                         $updated = Db::name('user')->where('user_id',$uid)->update($saveData);
