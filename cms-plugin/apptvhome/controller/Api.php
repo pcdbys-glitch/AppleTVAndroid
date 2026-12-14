@@ -695,6 +695,7 @@ class Api extends Controller
             return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
         }
         $registrationMode = strtolower(trim((string)$this->request->post('registration_mode','email')));
+        if (!in_array($registrationMode, array('email','username'), true)) return json(array('code'=>0,'msg'=>'无效的注册方式。'));
         if ($registrationMode === 'email' && (!isset($cfg['registration_email_enabled']) || intval($cfg['registration_email_enabled']) !== 1)) {
             return json(array('code'=>0,'msg'=>'后台尚未开放邮箱注册。'));
         }
@@ -877,6 +878,7 @@ class Api extends Controller
             // Lock the device-key index range, then re-check the registration
             // quota while holding the transaction to reduce concurrent bypasses.
             $lockedDeviceRows = Db::name('apptvhome_device')->where('device_key',$deviceKey)->lock(true)->select();
+            if (is_object($lockedDeviceRows) && method_exists($lockedDeviceRows, 'toArray')) $lockedDeviceRows = $lockedDeviceRows->toArray();
             $lockedDeviceRows = is_array($lockedDeviceRows) ? $lockedDeviceRows : array();
             $lockedCount = 0;
             foreach ($lockedDeviceRows as $lockedDevice) {
