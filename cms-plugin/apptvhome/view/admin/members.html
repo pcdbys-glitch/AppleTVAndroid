@@ -135,7 +135,8 @@ a:hover{color:#1f5fb5}
      <td><input type="checkbox" name="user_ids[]" value="{$vo.user_id}" form="bulk"></td>
      <td>{$vo.user_id}</td><td><strong>{$vo.user_name|htmlspecialchars}</strong><div class="muted member-email">{$vo.user_email|htmlspecialchars}</div></td>
      <td>{$vo.group_name|htmlspecialchars}</td>
-     <td>{if condition="$vo.user_end_time gt 0"}{$vo.user_end_time|date="Y-m-d H:i",###}{else/}—{/if}</td>
+     <td>{if condition="$vo.vip_expires_at gt 0"}{$vo.vip_expires_at|date="Y-m-d H:i",###}{else/}—{/if}</td>
+     <td>{if condition="$vo.experience_expires_at gt 0"}{$vo.experience_expires_at|date="Y-m-d H:i",###}{else/}—{/if}</td>
      <td><span class="status">{if condition="$vo.user_status eq 1"}正常{else/}已禁用{/if}</span></td>
      <td class="member-actions">
       <button type="button" class="edit-btn"
