@@ -922,22 +922,43 @@ class Admin extends Controller
                 } else $message = '操作失败：卡密编号无效。';
             } elseif ($action === 'delete') {
                 $id = intval($this->request->post('id',0));
-                $card = $id > 0 ? Db::name('apptvhome_card')->where('id',$id)->find() : false;
-                if (!$card) $message = '删除失败：卡密不存在。';
-                elseif (intval($card['used_count']) > 0 || Db::name('apptvhome_redeem')->where('card_id',$id)->count() > 0) $message = '该卡密已有兑换记录，为保留审计数据，禁止删除；可以禁用。';
-                else { Db::name('apptvhome_card')->where('id',$id)->delete(); $message = '未使用卡密已删除。'; }
+                if ($id < 1) $message = '删除失败：卡密编号无效。';
+                else {
+                    Db::startTrans();
+                    try {
+                        // Lock the same card row used by redeem(), preventing a concurrent redemption/deletion race.
+                        $card = Db::name('apptvhome_card')->where('id',$id)->lock(true)->find();
+                        if (!$card) $message = '删除失败：卡密不存在。';
+                        elseif (intval($card['used_count']) > 0 || Db::name('apptvhome_redeem')->where('card_id',$id)->count() > 0) $message = '该卡密已有兑换记录，为保留审计数据，禁止删除；可以禁用。';
+                        else { Db::name('apptvhome_card')->where('id',$id)->delete(); $message = '未使用卡密已删除。'; }
+                        Db::commit();
+                    } catch (\Throwable $e) {
+                        Db::rollback();
+                        \think\Log::record('apptvhome admin card delete: '.$e->getMessage(), 'error');
+                        $message = '删除失败：'.$e->getMessage();
+                    }
+                }
             } elseif ($action === 'bulk_delete') {
                 $ids = array_values(array_unique(array_filter(array_map('intval',$this->request->post('card_ids/a',array())))));
+                sort($ids);
                 if (!$ids) $message = '请先勾选需要删除的卡密。';
                 else {
                     $deleted = 0; $skipped = 0;
-                    foreach ($ids as $id) {
-                        $card = Db::name('apptvhome_card')->where('id',$id)->find();
-                        if (!$card) continue;
-                        if (intval($card['used_count']) > 0 || Db::name('apptvhome_redeem')->where('card_id',$id)->count() > 0) { $skipped++; continue; }
-                        Db::name('apptvhome_card')->where('id',$id)->delete(); $deleted++;
+                    Db::startTrans();
+                    try {
+                        foreach ($ids as $id) {
+                            $card = Db::name('apptvhome_card')->where('id',$id)->lock(true)->find();
+                            if (!$card) continue;
+                            if (intval($card['used_count']) > 0 || Db::name('apptvhome_redeem')->where('card_id',$id)->count() > 0) { $skipped++; continue; }
+                            Db::name('apptvhome_card')->where('id',$id)->delete(); $deleted++;
+                        }
+                        Db::commit();
+                        $message = '批量删除完成：删除 '.$deleted.' 张，因已有兑换记录而保留 '.$skipped.' 张。';
+                    } catch (\Throwable $e) {
+                        Db::rollback();
+                        \think\Log::record('apptvhome admin bulk card delete: '.$e->getMessage(), 'error');
+                        $message = '批量删除失败，未执行本次删除：'.$e->getMessage();
                     }
-                    $message = '批量删除完成：删除 '.$deleted.' 张，因已有兑换记录而保留 '.$skipped.' 张。';
                 }
             } else {
                 $type = $this->request->post('card_type', 'vip') === 'experience' ? 'experience' : 'vip';
