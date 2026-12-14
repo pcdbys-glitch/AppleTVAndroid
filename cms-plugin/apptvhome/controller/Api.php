@@ -57,6 +57,12 @@ class Api extends Controller
         return $hits <= max(1,intval($limit));
     }
 
+    private function clearRateLimit($key)
+    {
+        $bucket = hash('sha256', (string)$key);
+        Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->delete();
+    }
+
     /**
      * Authenticate the CMS cookie directly against the user table.
      * This avoids the legacy model('User') / model('Group') loader path in
@@ -438,6 +444,7 @@ class Api extends Controller
             'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
         ));
         if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
+            $this->clearRateLimit($attemptKey);
             $this->revokeUserSessions(intval($user['user_id']));
         }
         return json($result);
@@ -494,6 +501,7 @@ class Api extends Controller
                 'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
             ));
             if (is_array($res) && isset($res['code']) && intval($res['code']) === 1) {
+                $this->clearRateLimit($attemptKey);
                 $this->revokeUserSessions(intval($info['user_id']));
             }
             return json($res);
