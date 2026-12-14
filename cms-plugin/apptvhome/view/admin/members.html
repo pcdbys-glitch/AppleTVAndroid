@@ -155,7 +155,7 @@ a:hover{color:#1f5fb5}
       <form method="post" class="inline-action"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
        <input type="hidden" name="user_id" value="{$vo.user_id}">
        <input type="hidden" name="action" value="delete">
-       <button type="submit" class="state-btn" style="background:#d9534f!important" onclick="return confirm('确定永久删除账号 {$vo.user_name|htmlspecialchars}？该账号将无法恢复；登录会话和会员资料会清理，但卡密兑换记录、设备历史及注册额度记录会保留。')">删除</button>
+       <button type="submit" class="state-btn" style="background:#d9534f!important" onclick="return confirm('确定永久删除这个账号？该账号将无法恢复；登录会话和会员资料会清理，但卡密兑换记录、设备历史及注册额度记录会保留。')">删除</button>
       </form>
      </td>
     </tr>
