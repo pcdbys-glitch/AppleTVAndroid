@@ -96,9 +96,6 @@ class MovieViewModel : ViewModel() {
                 val pluginTask = viewModelScope.async {
                     runCatching { requestWithRetry { CmsClient.api.homePlugin() } }
                 }
-                val categoriesTask = viewModelScope.async {
-                    runCatching { requestWithRetry { CmsClient.api.categories() } }
-                }
                 val first = requestWithRetry { CmsClient.api.list(page = 1, pageSize = 100) }
                 if (first.code != 1) throw IllegalStateException("首页接口异常：" + (first.msg ?: "code=" + first.code))
                 if (first.list.isEmpty() && !cached?.movies.isNullOrEmpty()) {
@@ -148,7 +145,11 @@ class MovieViewModel : ViewModel() {
                     }
                 }
                 val pluginCategories = pluginData?.allCategories.orEmpty()
-                val fallbackCatalog = if (pluginCategories.isEmpty()) categoriesTask.await().getOrNull() else null
+                // The plugin response already carries the category catalog.
+                // Call the stock AppleCMS category endpoint only as a fallback.
+                val fallbackCatalog = if (pluginCategories.isEmpty()) {
+                    runCatching { requestWithRetry { CmsClient.api.categories() } }.getOrNull()
+                } else null
                 val catalog = pluginCategories.ifEmpty { fallbackCatalog?.categories.orEmpty() }
                 if (catalog.isNotEmpty()) {
                     val updated = _state.value.copy(categories = catalog, loading = false)
