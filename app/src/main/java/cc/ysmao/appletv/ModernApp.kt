@@ -2221,7 +2221,9 @@ private fun ModernPlayer(
     Box(modifier.fillMaxSize().background(Color.Black)
                         .pointerInput(player, controlsLocked, boostSpeed, speed) {
                             detectTapGestures(
-                                onTap = { if (!controlsLocked) controlsVisible = !controlsVisible },
+                                // Toggle controls on pointer-down so a single tap feels immediate;
+                                // the second tap of a double-tap is normalized by onDoubleTap below.
+                                onTap = {},
                                 onDoubleTap = {
                                     if (!controlsLocked) {
                                         if (player.isPlaying) player.pause() else player.play()
@@ -2236,6 +2238,7 @@ private fun ModernPlayer(
                                     }
                                 },
                                 onPress = {
+                                    if (!controlsLocked) controlsVisible = !controlsVisible
                                     try {
                                         tryAwaitRelease()
                                     } finally {
