@@ -103,7 +103,7 @@ a:hover{color:#1f5fb5}
 <div class="notice warn" style="margin-top:18px">暂时无法获取版本信息。请确认服务器能够访问 api.github.com，并且仓库已有正式 Release。</div>
 {/if}
 {if condition="$update_available and $has_package"}
-<form method="post" action="/addons/apptvhome/admin/installUpdate" onsubmit="return confirm('更新前会备份当前插件。确定立即更新吗？')">
+<form method="post" action="/addons/apptvhome/admin/installUpdate" onsubmit="return confirm('更新前会备份当前插件。确定立即更新吗？')"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <button type="submit">下载并一键更新插件</button>
 </form>
 {elseif condition="$update_available"}
@@ -126,7 +126,7 @@ a:hover{color:#1f5fb5}
 <div class="notice">当前发布：v{$app_release.version_name|htmlspecialchars}（内部版本 {$app_release.version_code|default=0}） · 文件大小 {$app_release.apk_size|default=0} 字节 · SHA256 <span class="long-value" title="{$app_release.apk_sha256|default=''|htmlspecialchars}">{$app_release.apk_sha256|default=''|htmlspecialchars}</span></div>
 <p class="muted">发布时间：{$app_release.published_at|default=0|date='Y-m-d H:i',###} · 强制更新：{if condition="$app_release.force_update eq 1"}是{else/}否{/if}</p>
 {else/}<div class="notice warn">尚未发布由后台托管的 APP 安装包。旧版 GitHub Release 检查逻辑仍保留。</div>{/if}
-<form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data">
+<form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <p class="muted" style="margin:0 0 12px">注意：APP 只按内部 versionCode 判断是否有更新；版本名称必须与上传 APK 内部的 versionName 完全一致，versionCode 也必须与 APK 内部值一致。当前自动构建使用 GitHub Actions 构建编号，例如第 640 次构建默认是版本名称 1.0.640、versionCode 640。</p>
 <input type="hidden" name="action" value="publish_app">
 <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
@@ -144,7 +144,7 @@ a:hover{color:#1f5fb5}
 <div class="panel">
 <h3>当前托管版本管理</h3>
 <p class="muted">这里可以单独修改更新说明和强制更新规则，不需要重新上传 APK。内部 versionCode 发布后保持不变，避免客户端版本比较异常。</p>
-<form method="post" action="/addons/apptvhome/admin/updates">
+<form method="post" action="/addons/apptvhome/admin/updates"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="edit_release">
 <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
 <div class="field"><label>版本名称</label><input name="version_name" required value="{$app_release.version_name|htmlspecialchars}"></div>
@@ -155,7 +155,7 @@ a:hover{color:#1f5fb5}
 <button type="submit">保存版本信息</button>
 </form>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
-<form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data">
+<form method="post" action="/addons/apptvhome/admin/updates" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="replace_apk">
 <label>替换当前 APK（将自动重新计算 SHA256）</label>
 <input type="file" name="apk" accept=".apk,application/vnd.android.package-archive" required>
@@ -163,12 +163,12 @@ a:hover{color:#1f5fb5}
 </form>
 </div>
 {if condition="$app_release.status eq 1"}
-<form method="post" action="/addons/apptvhome/admin/updates" style="margin-top:16px" onsubmit="return confirm('撤回后 APP 将不再收到当前托管版本，确定撤回？')">
+<form method="post" action="/addons/apptvhome/admin/updates" style="margin-top:16px" onsubmit="return confirm('撤回后 APP 将不再收到当前托管版本，确定撤回？')"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="withdraw_release"><button type="submit">撤回当前版本</button>
 </form>
 {else/}
 <div class="notice warn">当前版本已撤回，不会通过托管更新接口推送。</div>
-<form method="post" action="/addons/apptvhome/admin/updates" style="margin-top:16px" onsubmit="return confirm('重新发布当前版本？')">
+<form method="post" action="/addons/apptvhome/admin/updates" style="margin-top:16px" onsubmit="return confirm('重新发布当前版本？')"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="republish_release"><button type="submit">重新发布当前版本</button>
 </form>
 {/if}
@@ -186,11 +186,11 @@ a:hover{color:#1f5fb5}
 <td>{$history.archive_reason|htmlspecialchars}</td>
 <td>{if condition="$history.apk_exists"}可用{else/}文件缺失{/if}</td>
 <td>
-<form method="post" action="/addons/apptvhome/admin/updates" style="display:inline-block" onsubmit="return confirm('将此历史版本恢复为当前发布版本？当前版本会先归档。')">
+<form method="post" action="/addons/apptvhome/admin/updates" style="display:inline-block" onsubmit="return confirm('将此历史版本恢复为当前发布版本？当前版本会先归档。')"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="restore_history"><input type="hidden" name="history_id" value="{$history.id}">
 <button type="submit" {if condition="!$history.apk_exists"}disabled{/if}>恢复发布</button>
 </form>
-<form method="post" action="/addons/apptvhome/admin/updates" style="display:inline-block" onsubmit="return confirm('删除这条历史记录？若安装包没有被其他版本引用，也会一并删除。')">
+<form method="post" action="/addons/apptvhome/admin/updates" style="display:inline-block" onsubmit="return confirm('删除这条历史记录？若安装包没有被其他版本引用，也会一并删除。')"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="delete_history"><input type="hidden" name="history_id" value="{$history.id}">
 <button type="submit">删除</button>
 </form>
@@ -203,7 +203,7 @@ a:hover{color:#1f5fb5}
 <div class="panel">
 <h3>下载安全与流量限制</h3>
 <p class="muted">超过限制时拒绝签发新的下载授权；正在传输的文件会按已发送字节计入流量。如使用 Cloudflare，系统仅在连接来源属于 Cloudflare 官方网段时采信 CF-Connecting-IP；其他代理请确认服务端真实 IP 识别配置正确。</p>
-<form method="post" action="/addons/apptvhome/admin/updates">
+<form method="post" action="/addons/apptvhome/admin/updates"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="save_policy">
 <label style="display:flex;align-items:center;gap:9px;margin:0 0 16px"><input type="checkbox" name="enabled" value="1" {if condition="$update_policy.enabled eq 1"}checked{/if}> 启用 APP 更新下载及安全限制</label>
 <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
@@ -226,7 +226,7 @@ a:hover{color:#1f5fb5}
 <div class="version"><span class="muted">今日已计入流量</span><b>{$today_usage_gb|default=0} GB</b></div>
 <div class="version"><span class="muted">每日全站上限</span><b>{:round($update_policy.global_daily_bytes/1073741824,2)} GB</b></div>
 </div>
-<form method="post" action="/addons/apptvhome/admin/updates" class="traffic-limit-form">
+<form method="post" action="/addons/apptvhome/admin/updates" class="traffic-limit-form"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <input type="hidden" name="action" value="save_policy">
 <input type="hidden" name="enabled" value="{$update_policy.enabled|default=1}">
 <input type="hidden" name="check_ip_10m" value="{$update_policy.check_ip_10m|default=10}">
