@@ -334,7 +334,8 @@ interface CmsApi {
         @Field("user_pwd") password: String,
         @Field("user_pwd2") passwordConfirm: String,
         @Field("email") email: String,
-        @Field("code") verificationCode: String
+        @Field("code") verificationCode: String,
+        @Field("device_key") deviceKey: String
     ): Response<CmsUserResponse>
     @FormUrlEncoded
     @POST("index.php/user/reg")
