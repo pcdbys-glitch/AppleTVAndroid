@@ -2218,7 +2218,119 @@ private fun ModernPlayer(
         }
     }
 
-    Box(modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier.fillMaxSize().background(Color.Black)
+                        .pointerInput(player, controlsLocked, boostSpeed, speed) {
+                            detectTapGestures(
+                                onTap = { if (!controlsLocked) controlsVisible = !controlsVisible },
+                                onDoubleTap = {
+                                    if (!controlsLocked) {
+                                        if (player.isPlaying) player.pause() else player.play()
+                                        controlsVisible = true
+                                    }
+                                },
+                                onLongPress = {
+                                    if (!controlsLocked) {
+                                        temporaryBoost = true
+                                        player.setPlaybackSpeed(boostSpeed)
+                                        gestureHint = "${boostSpeed} 倍速播放中"
+                                    }
+                                },
+                                onPress = {
+                                    try {
+                                        tryAwaitRelease()
+                                    } finally {
+                                        if (temporaryBoost) {
+                                            temporaryBoost = false
+                                            player.setPlaybackSpeed(speed)
+                                            gestureHint = ""
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        .pointerInput(duration, player, controlsLocked) {
+                            var dragStartPosition = 0L
+                            var accumulated = 0L
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    dragStartPosition = player.currentPosition.coerceAtLeast(0L)
+                                    accumulated = 0L
+                                    gestureOffsetMs = 0L
+                                    if (!controlsLocked) {
+                                        gestureSeeking = true
+                                        seekFeedbackVisible = false
+                                    }
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    if (!controlsLocked) {
+                                        accumulated += (dragAmount * 80f).toLong()
+                                        gestureOffsetMs = accumulated
+                                        change.consume()
+                                    }
+                                },
+                                onDragEnd = {
+                                    val target = (dragStartPosition + accumulated).coerceIn(0L, duration.coerceAtLeast(1L))
+                                    if (accumulated != 0L) {
+                                        player.seekTo(target)
+                                        position = target
+                                        controlsVisible = true
+                                        seekFeedbackVisible = true
+                                        scope.launch {
+                                            delay(900L)
+                                            seekFeedbackVisible = false
+                                            gestureOffsetMs = 0L
+                                        }
+                                    }
+                                    gestureSeeking = false
+                                },
+                                onDragCancel = {
+                                    gestureSeeking = false
+                                    seekFeedbackVisible = false
+                                    gestureOffsetMs = 0L
+                                }
+                            )
+                        }
+                        .pointerInput(controlsLocked) {
+                            var adjustSide = 0
+                            var volumeAtDragStart = 0
+                            var accumulatedVolumeDrag = 0f
+                            var maxVolumeAtDragStart = 1
+                            detectVerticalDragGestures(
+                                onDragStart = { offset ->
+                                    adjustSide = if (offset.x < size.width / 2f) -1 else 1
+                                    if (adjustSide > 0) {
+                                        volumeAtDragStart = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        maxVolumeAtDragStart = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                        accumulatedVolumeDrag = 0f
+                                    }
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    if (!controlsLocked) {
+                                        if (adjustSide < 0) {
+                                            val attrs = activity?.window?.attributes
+                                            if (attrs != null) {
+                                                val currentBrightness = if (attrs.screenBrightness < 0f) 0.5f else attrs.screenBrightness
+                                                attrs.screenBrightness = (currentBrightness - dragAmount / size.height.toFloat()).coerceIn(0.05f, 1f)
+                                                activity.window.attributes = attrs
+                                                gestureHint = "亮度 " + (attrs.screenBrightness * 100).toInt() + "%"
+                                            }
+                                        } else {
+                                            accumulatedVolumeDrag += dragAmount
+                                            val pixelsPerStep = (size.height.toFloat() * 0.65f / maxVolumeAtDragStart).coerceAtLeast(1f)
+                                            val volumeSteps = (accumulatedVolumeDrag / pixelsPerStep).roundToInt()
+                                            val nextVolume = (volumeAtDragStart - volumeSteps).coerceIn(0, maxVolumeAtDragStart)
+                                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
+                                            isMuted = nextVolume == 0
+                                            if (nextVolume > 0) lastAudibleVolume = nextVolume
+                                            gestureHint = "音量 " + ((nextVolume * 100) / maxVolumeAtDragStart) + "%"
+                                        }
+                                        change.consume()
+                                    }
+                                },
+                                onDragEnd = { scope.launch { delay(700); gestureHint = "" } },
+                                onDragCancel = { gestureHint = "" }
+                            )
+                        }, {
         // AndroidView.factory is not rerun when the captured player changes.
         // Key the View by the ExoPlayer instance so a new movie gets a fresh TextureView.
         androidx.compose.runtime.key(player) {
@@ -2233,124 +2345,7 @@ private fun ModernPlayer(
             },
             modifier = (if (videoAspectRatio != null) {
                 Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(videoAspectRatio!!)
-            } else Modifier.fillMaxSize())
-                .pointerInput(player, controlsLocked, boostSpeed, speed) {
-                    detectTapGestures(
-                        onTap = { if (!controlsLocked) controlsVisible = !controlsVisible },
-                        onDoubleTap = { offset ->
-                            if (!controlsLocked) {
-                                when {
-                                    offset.x < size.width * 0.35f -> player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
-                                    offset.x > size.width * 0.65f -> player.seekTo((player.currentPosition + 10_000L).coerceAtMost(player.duration.coerceAtLeast(0L)))
-                                    player.isPlaying -> player.pause()
-                                    else -> player.play()
-                                }
-                                controlsVisible = true
-                            }
-                        },
-                        onLongPress = {
-                            if (!controlsLocked) {
-                                temporaryBoost = true
-                                player.setPlaybackSpeed(boostSpeed)
-                                gestureHint = "${boostSpeed} 倍速播放中"
-                            }
-                        },
-                        onPress = {
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                if (temporaryBoost) {
-                                    temporaryBoost = false
-                                    player.setPlaybackSpeed(speed)
-                                    gestureHint = ""
-                                }
-                            }
-                        }
-                    )
-                }
-                .pointerInput(duration, player, controlsLocked) {
-                    var dragStartPosition = 0L
-                    var accumulated = 0L
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            dragStartPosition = player.currentPosition.coerceAtLeast(0L)
-                            accumulated = 0L
-                            gestureOffsetMs = 0L
-                            if (!controlsLocked) {
-                                gestureSeeking = true
-                                seekFeedbackVisible = false
-                            }
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            if (!controlsLocked) {
-                                accumulated += (dragAmount * 80f).toLong()
-                                gestureOffsetMs = accumulated
-                                change.consume()
-                            }
-                        },
-                        onDragEnd = {
-                            val target = (dragStartPosition + accumulated).coerceIn(0L, duration.coerceAtLeast(1L))
-                            if (accumulated != 0L) {
-                                player.seekTo(target)
-                                position = target
-                                controlsVisible = true
-                                seekFeedbackVisible = true
-                                scope.launch {
-                                    delay(900L)
-                                    seekFeedbackVisible = false
-                                    gestureOffsetMs = 0L
-                                }
-                            }
-                            gestureSeeking = false
-                        },
-                        onDragCancel = {
-                            gestureSeeking = false
-                            seekFeedbackVisible = false
-                            gestureOffsetMs = 0L
-                        }
-                    )
-                }
-                .pointerInput(controlsLocked) {
-                    var adjustSide = 0
-                    var volumeAtDragStart = 0
-                    var accumulatedVolumeDrag = 0f
-                    var maxVolumeAtDragStart = 1
-                    detectVerticalDragGestures(
-                        onDragStart = { offset ->
-                            adjustSide = if (offset.x < size.width / 2f) -1 else 1
-                            if (adjustSide > 0) {
-                                volumeAtDragStart = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                maxVolumeAtDragStart = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                                accumulatedVolumeDrag = 0f
-                            }
-                        },
-                        onVerticalDrag = { change, dragAmount ->
-                            if (!controlsLocked) {
-                                if (adjustSide < 0) {
-                                    val attrs = activity?.window?.attributes
-                                    if (attrs != null) {
-                                        val currentBrightness = if (attrs.screenBrightness < 0f) 0.5f else attrs.screenBrightness
-                                        attrs.screenBrightness = (currentBrightness - dragAmount / size.height.toFloat()).coerceIn(0.05f, 1f)
-                                        activity.window.attributes = attrs
-                                        gestureHint = "亮度 " + (attrs.screenBrightness * 100).toInt() + "%"
-                                    }
-                                } else {
-                                    accumulatedVolumeDrag += dragAmount
-                                    val pixelsPerStep = (size.height.toFloat() * 0.65f / maxVolumeAtDragStart).coerceAtLeast(1f)
-                                    val volumeSteps = (accumulatedVolumeDrag / pixelsPerStep).roundToInt()
-                                    val nextVolume = (volumeAtDragStart - volumeSteps).coerceIn(0, maxVolumeAtDragStart)
-                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
-                                    isMuted = nextVolume == 0
-                                    if (nextVolume > 0) lastAudibleVolume = nextVolume
-                                    gestureHint = "音量 " + ((nextVolume * 100) / maxVolumeAtDragStart) + "%"
-                                }
-                                change.consume()
-                            }
-                        },
-                        onDragEnd = { scope.launch { delay(700); gestureHint = "" } },
-                        onDragCancel = { gestureHint = "" }
-                    )
-                },
+            } else Modifier.fillMaxSize()),
             onRelease = { view -> player.clearVideoTextureView(view) }
             )
         }
