@@ -3241,6 +3241,7 @@ private fun ModernProfile(
                                 }).padding(horizontal = 7.dp, vertical = 3.dp),
                             color = when {
                                 memberVip -> Color(0xFF9A6818)
+                                    memberType == "experience" -> Color(0xFF376B9B)
                                 memberType == "expired" -> Color(0xFF9A6A35)
                                 else -> Color(0xFF687587)
                             },
@@ -3269,8 +3270,8 @@ private fun ModernProfile(
                     }, color = if (memberVip) Color(0xFFB8860B) else ModernAccent, fontWeight = FontWeight.Bold)
                     Text(when {
                         memberLoading -> "正在获取最新会员信息"
-                        memberVip && memberExpires > 0L -> memberGroup + " · 有效期至 " +
-                            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(memberExpires * 1000L))
+                        memberVipExpires > 0L -> memberGroup + " · VIP至 " + formatEpochDate(memberVipExpires)
+                        memberExperienceExpires > 0L -> "体验会员至 " + formatEpochDate(memberExperienceExpires)
                         memberVip -> memberGroup.ifBlank { "会员权益已生效" }
                         memberType == "expired" -> "会员已过期，可兑换卡密续期"
                         else -> "兑换卡密即可开通会员"
