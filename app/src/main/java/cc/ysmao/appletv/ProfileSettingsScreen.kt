@@ -118,24 +118,19 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             prefs.edit().remove("nickname").apply()
             return@LaunchedEffect
         }
-        runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()) }.onSuccess {
-            if (it.code == 1) {
-                currentEmail = it.data?.userEmail.orEmpty()
-                // The server is authoritative, including an intentionally empty nickname.
-                val serverNickname = it.data?.nickname.orEmpty()
-                nickname = serverNickname
-                prefs.edit().putString("nickname", serverNickname).apply()
-            }
+        val memberData = StartupDataCache.loadMemberInfo(context, username)
+        if (memberData != null) {
+            currentEmail = memberData.userEmail
+            // The server is authoritative, including an intentionally empty nickname.
+            val serverNickname = memberData.nickname
+            nickname = serverNickname
+            prefs.edit().putString("nickname", serverNickname).apply()
         }
-        runCatching { CmsClient.api.appConfig() }.onSuccess {
-            if (it.code == 1) passwordVerifyMode = it.data?.passwordChangeVerifyMode ?: "old"
-            val vipEnabled = it.code == 1 && (it.data?.vipAvatarEnabled ?: 1) == 1
-            if (vipEnabled) {
-                runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()) }.onSuccess { member ->
-                    vipAppearance = member.code == 1 && member.data?.isVip == true &&
-                        member.data?.memberType != "experience"
-                }
-            }
+        val config = StartupDataCache.loadAppConfig(context)
+        if (config != null) {
+            passwordVerifyMode = config.passwordChangeVerifyMode
+            vipAppearance = config.vipAvatarEnabled == 1 && memberData?.isVip == true &&
+                memberData.memberType != "experience"
         }
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
@@ -168,6 +163,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         throw IllegalStateException("昵称已写入，但会员资料接口回读不一致；请退出后重新登录再核实。服务器回读：${confirmedNickname.ifBlank { "（空）" }}")
                     }
                     nickname = confirmedNickname
+                    freshProfile.data?.let { StartupDataCache.cacheMemberInfo(context, username, it) }
                     prefs.edit().putString("nickname", confirmedNickname).apply()
                     editingNickname = false
                     flash(profileBody.msg ?: "昵称已保存")
@@ -334,7 +330,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                     val ok = response.isSuccessful && body?.code == 1
                                     flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
                                     if (ok) {
-                                        val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
+                                        val wait = StartupDataCache.cachedAppConfig(context)?.emailSendInterval ?: 60
                                         emailCooldown = wait.coerceIn(30, 600)
                                     }
                                 }.onFailure { flash(it.message ?: "验证码发送失败", false) }
