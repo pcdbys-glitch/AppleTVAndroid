@@ -862,9 +862,7 @@ class Admin extends Controller
                         'group_id' => (string)($vipEnd > time() ? ($gid > 2 ? $gid : intval(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->value('group_id'))) : '2'), 'user_end_time' => intval($vipEnd > time() ? $vipEnd : 0),
                         'user_nick_name' => $nickname, 'user_email' => $email
                     );
-                    if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
-                    // Write through the CMS user table directly. This avoids depending on
-                    // the legacy model('User') resolver in addon controller requests.
+                    // 直接写用户表，但密码必须遵循 AppleCMS 原生按列宽选择哈希的规则。
                     if ($newPassword !== '') {
                         // 兼容不同 AppleCMS V10 版本：新版本按列宽使用 bcrypt，
                         // 旧版本没有该 helper 时沿用原生 MD5 密码格式。
