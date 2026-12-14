@@ -753,7 +753,28 @@ class Admin extends Controller
         $message = '';
         if ($this->request->isPost()) {
             $action = trim((string)$this->request->post('action', 'save'));
-            if ($action === 'disable' || $action === 'enable') {
+            if ($action === 'delete') {
+                $uid = intval($this->request->post('user_id',0));
+                $user = $uid > 0 ? Db::name('user')->where('user_id',$uid)->field('user_id,user_name')->find() : false;
+                if (!$user) $message = '删除失败：账号不存在或编号无效。';
+                else {
+                    Db::startTrans();
+                    try {
+                        // Keep registration/device history and redeem rows for quota enforcement and audit.
+                        Db::name('apptvhome_session')->where('user_id',$uid)->delete();
+                        Db::name('apptvhome_member')->where('user_id',$uid)->delete();
+                        Db::name('apptvhome_registration_reservation')->where('user_id',$uid)->delete();
+                        $deleted = Db::name('user')->where('user_id',$uid)->delete();
+                        if (!$deleted) throw new \\Exception('AppleCMS 用户记录未能删除。');
+                        Db::commit();
+                        $message = '账号已永久删除；历史卡密兑换记录、注册额度和设备历史均已保留。';
+                    } catch (\\Throwable $e) {
+                        Db::rollback();
+                        \\think\\Log::record('apptvhome admin member delete: '.$e->getMessage(), 'error');
+                        $message = '删除失败，未完成本次操作：'.$e->getMessage();
+                    }
+                }
+            } elseif ($action === 'disable' || $action === 'enable') {
                 $uid = intval($this->request->post('user_id',0));
                 if ($uid < 1) $message = '操作失败：用户编号无效。';
                 else {
@@ -893,10 +914,31 @@ class Admin extends Controller
         $generated = array();
         if ($this->request->isPost()) {
             $action = $this->request->post('action', 'generate');
-            if ($action === 'disable') {
+            if ($action === 'disable' || $action === 'enable') {
                 $id = intval($this->request->post('id', 0));
-                Db::name('apptvhome_card')->where('id', $id)->update(array('status' => 0));
-                $message = '卡密已禁用。';
+                if ($id > 0) {
+                    Db::name('apptvhome_card')->where('id', $id)->update(array('status' => $action === 'enable' ? 1 : 0));
+                    $message = $action === 'enable' ? '卡密已启用。' : '卡密已禁用。';
+                } else $message = '操作失败：卡密编号无效。';
+            } elseif ($action === 'delete') {
+                $id = intval($this->request->post('id',0));
+                $card = $id > 0 ? Db::name('apptvhome_card')->where('id',$id)->find() : false;
+                if (!$card) $message = '删除失败：卡密不存在。';
+                elseif (intval($card['used_count']) > 0 || Db::name('apptvhome_redeem')->where('card_id',$id)->count() > 0) $message = '该卡密已有兑换记录，为保留审计数据，禁止删除；可以禁用。';
+                else { Db::name('apptvhome_card')->where('id',$id)->delete(); $message = '未使用卡密已删除。'; }
+            } elseif ($action === 'bulk_delete') {
+                $ids = array_values(array_unique(array_filter(array_map('intval',$this->request->post('card_ids/a',array())))));
+                if (!$ids) $message = '请先勾选需要删除的卡密。';
+                else {
+                    $deleted = 0; $skipped = 0;
+                    foreach ($ids as $id) {
+                        $card = Db::name('apptvhome_card')->where('id',$id)->find();
+                        if (!$card) continue;
+                        if (intval($card['used_count']) > 0 || Db::name('apptvhome_redeem')->where('card_id',$id)->count() > 0) { $skipped++; continue; }
+                        Db::name('apptvhome_card')->where('id',$id)->delete(); $deleted++;
+                    }
+                    $message = '批量删除完成：删除 '.$deleted.' 张，因已有兑换记录而保留 '.$skipped.' 张。';
+                }
             } else {
                 $type = $this->request->post('card_type', 'vip') === 'experience' ? 'experience' : 'vip';
                 $days = max(1, min(36500, intval($this->request->post('days', 3))));
@@ -904,6 +946,9 @@ class Admin extends Controller
                 $maxUses = max(1, min(100000, intval($this->request->post('max_uses', 1))));
                 $perUser = max(1, min(1000, intval($this->request->post('per_user_limit', 1))));
                 $validDays = max(0, min(3650, intval($this->request->post('valid_days', 0))));
+                $remark = trim((string)$this->request->post('remark',''));
+                if (function_exists('mb_substr')) $remark = mb_substr($remark,0,80,'UTF-8');
+                else $remark = substr($remark,0,240);
                 if ($type === 'vip') { $maxUses = 1; $perUser = 1; }
                 $batch = date('YmdHis').strtoupper(substr(md5(uniqid('', true)), 0, 6));
                 for ($i = 0; $i < $count; $i++) {
@@ -911,7 +956,7 @@ class Admin extends Controller
                     catch (\Exception $e) { $code = strtoupper(md5(uniqid((string)mt_rand(), true))); }
                     $code = substr($code, 0, 16);
                     Db::name('apptvhome_card')->insert(array(
-                        'batch_no' => $batch, 'code' => $code, 'card_type' => $type, 'days' => $days,
+                        'batch_no' => $batch, 'remark' => $remark, 'code' => $code, 'card_type' => $type, 'days' => $days,
                         'max_uses' => $maxUses, 'used_count' => 0, 'per_user_limit' => $perUser,
                         'valid_from' => time(), 'valid_until' => $validDays > 0 ? time() + $validDays * 86400 : 0,
                         'status' => 1, 'created_at' => time()
@@ -921,8 +966,15 @@ class Admin extends Controller
                 $message = '成功生成 '.count($generated).' 张卡密，批次号：'.$batch;
             }
         }
-        $cards = Db::name('apptvhome_card')->order('id desc')->limit(100)->select();
-        $redeems = Db::name('apptvhome_redeem')->order('id desc')->limit(100)->select();
+        $perPage = 20;
+        $cardTotal = intval(Db::name('apptvhome_card')->count());
+        $cardPages = max(1,intval(ceil($cardTotal / $perPage)));
+        $cardPage = max(1,min($cardPages,intval($this->request->get('card_page',1))));
+        $cards = Db::name('apptvhome_card')->order('id desc')->limit(($cardPage-1)*$perPage,$perPage)->select();
+        $redeemTotal = intval(Db::name('apptvhome_redeem')->count());
+        $redeemPages = max(1,intval(ceil($redeemTotal / $perPage)));
+        $redeemPage = max(1,min($redeemPages,intval($this->request->get('redeem_page',1))));
+        $redeems = Db::name('apptvhome_redeem')->order('id desc')->limit(($redeemPage-1)*$perPage,$perPage)->select();
         if (is_object($redeems) && method_exists($redeems, 'toArray')) $redeems = $redeems->toArray();
         if (!is_array($redeems)) $redeems = array();
         // Resolve all redeemer accounts in one query; avoid by-reference iteration over a temporary expression.
@@ -948,7 +1000,9 @@ class Admin extends Controller
         unset($redeem);
         return $this->fetch('admin/cards', array(
             'cards' => $cards ?: array(), 'redeems' => $redeems ?: array(),
-            'generated' => $generated, 'message' => $message
+            'generated' => $generated, 'message' => $message,
+            'card_page'=>$cardPage,'card_pages'=>$cardPages,'card_total'=>$cardTotal,
+            'redeem_page'=>$redeemPage,'redeem_pages'=>$redeemPages,'redeem_total'=>$redeemTotal
         ));
     }
 
