@@ -314,7 +314,7 @@ class Api extends Controller
         }
         $userId = intval($check['info']['user_id']);
         $interval = isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60;
-        $ip = method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown';
+        $ip = UpdateSecurity::clientIp();
         $cooldownKey = 'apptvhome_pwdchange_wait_' . $userId;
         $ipKey = 'apptvhome_pwdchange_ip_' . md5($ip);
         $userKey = 'apptvhome_pwdchange_user_' . $userId;
@@ -358,7 +358,7 @@ class Api extends Controller
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
         $interval = isset($cfg['password_reset_send_interval']) ? max(30,min(600,intval($cfg['password_reset_send_interval']))) : 60;
-        $ip = method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown';
+        $ip = UpdateSecurity::clientIp();
         $ipKey = 'apptvhome_pwdreset_ip_' . md5($ip);
         $accountKey = 'apptvhome_pwdreset_account_' . md5(strtolower($account));
         $ipCount = intval(Cache::get($ipKey));
@@ -402,7 +402,7 @@ class Api extends Controller
             return json(array('code'=>0,'msg'=>'账号、绑定邮箱或验证码不正确。'));
         }
         $attemptKey = 'apptvhome_pwdreset_attempt_' . md5(
-            (method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown') . '|' . strtolower($account)
+            (UpdateSecurity::clientIp()) . '|' . strtolower($account)
         );
         $attempts = intval(Cache::get($attemptKey));
         if ($attempts >= 12) return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
@@ -461,7 +461,7 @@ class Api extends Controller
             $code = trim((string)$this->request->post('email_code',''));
             if ($code === '') return json(array('code'=>0,'msg'=>'请输入邮箱验证码。'));
             $attemptKey = 'apptvhome_pwdchange_attempt_' . md5(
-                (method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown') . '|' . intval($info['user_id'])
+                (UpdateSecurity::clientIp()) . '|' . intval($info['user_id'])
             );
             $attempts = intval(Cache::get($attemptKey));
             if ($attempts >= 10) return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
@@ -966,7 +966,7 @@ class Api extends Controller
             }
             Db::name('apptvhome_registration')->insert(array(
                 'user_id'=>$userId,'device_key'=>$deviceKey,'created_at'=>$now,'gift_days'=>$giftDays,
-                'register_ip'=>request()->ip()
+                'register_ip'=>UpdateSecurity::clientIp()
             ));
             $device = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
             if ($device) Db::name('apptvhome_device')->where('id',intval($device['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'status'=>1));
