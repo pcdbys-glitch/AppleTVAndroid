@@ -11,14 +11,16 @@ class Schema
         $rows = Db::query("SHOW COLUMNS FROM `".$table."` WHERE Field = '".$column."'");
         if (empty($rows)) {
             Db::execute("ALTER TABLE `".$table."` ADD COLUMN `".$column."` ".$definition);
+            return true;
         }
+        return false;
     }
 
     public static function ensure()
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v10')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v11')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -162,6 +164,13 @@ class Schema
             next_popup_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
             UNIQUE KEY uk_notice_user (notice_id,user_id), KEY idx_user_next (user_id,next_popup_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Keep formal VIP and experience membership expiry timestamps independent.
+        $vipExpiryAdded = self::ensureColumn($p.'apptvhome_member','vip_expires_at',"int(11) NOT NULL DEFAULT 0 AFTER member_type");
+        $experienceExpiryAdded = self::ensureColumn($p.'apptvhome_member','experience_expires_at',"int(11) NOT NULL DEFAULT 0 AFTER vip_expires_at");
+        if ($vipExpiryAdded || $experienceExpiryAdded) {
+            // One-time compatibility migration: preserve the old single expiry according to its stored type.
+            Db::execute("UPDATE ".$p."apptvhome_member m LEFT JOIN ".$p."user u ON u.user_id=m.user_id SET m.experience_expires_at=IF(m.member_type='experience',IFNULL(u.user_end_time,0),m.experience_expires_at), m.vip_expires_at=IF(m.member_type='experience',m.vip_expires_at,IFNULL(u.user_end_time,0))");
+        }
         // Migration: separate real authenticated app activity from the older login/bind timestamp.
         self::ensureColumn($p.'apptvhome_device','last_active',"int(11) NOT NULL DEFAULT 0 AFTER last_seen");
         self::ensureColumn($p.'apptvhome_card','remark',"varchar(255) NOT NULL DEFAULT '' AFTER batch_no");
@@ -171,7 +180,7 @@ class Schema
         Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
-        Cache::set('apptvhome_schema_ready_v10', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v11', 1, 86400);
         $ready = true;
     }
 }
