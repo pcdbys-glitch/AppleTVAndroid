@@ -161,7 +161,7 @@ a:hover{color:#1f5fb5}
      </td>
     </tr>
     {/volist}
-    {if condition="count($users) eq 0"}<tr><td colspan="7" class="muted">没有找到会员账号。</td></tr>{/if}
+    {if condition="count($users) eq 0"}<tr><td colspan="8" class="muted">没有找到会员账号。</td></tr>{/if}
    </tbody>
   </table></div>
  </div>
@@ -200,7 +200,8 @@ function openMemberEditor(button){
  document.getElementById('editNick').value=d.nick||'';
  document.getElementById('editEmail').value=d.email||'';
  document.getElementById('editGroup').value=d.group||'2';
- document.getElementById('editEnd').value=d.end||'';
+ document.getElementById('editVipEnd').value=d.vipEnd||'';
+ document.getElementById('editExperienceEnd').value=d.experienceEnd||'';
  document.getElementById('editDeviceLimit').value=d.deviceLimit||'0';
  var modal=document.getElementById('memberEditModal');modal.classList.add('open');modal.setAttribute('aria-hidden','false');
 }
