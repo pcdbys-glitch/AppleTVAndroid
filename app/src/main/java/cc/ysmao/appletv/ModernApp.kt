@@ -3232,20 +3232,32 @@ private fun ModernProfile(
                             memberType == "expired" -> "已过期"
                             else -> "普通用户"
                         }
-                        Text(memberBadgeText,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                        Row(
+                            modifier = Modifier.clip(RoundedCornerShape(20.dp))
                                 .background(when {
-                                    memberType == "experience" -> Color(0xFFE7F3FF)
+                                    memberType == "experience" -> Color(0xFFE8F4F1)
                                     memberVip -> Color(0xFFFFE8B8)
                                     else -> Color(0xFFEFF2F6)
-                                }).padding(horizontal = 7.dp, vertical = 3.dp),
-                            color = when {
-                                memberVip -> Color(0xFF9A6818)
-                                    memberType == "experience" -> Color(0xFF376B9B)
-                                memberType == "expired" -> Color(0xFF9A6A35)
-                                else -> Color(0xFF687587)
-                            },
-                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                }).padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (memberType == "experience") {
+                                Icon(Icons.Default.HourglassBottom, contentDescription = null,
+                                    tint = Color(0xFF397D70), modifier = Modifier.size(12.dp))
+                            } else if (memberVip) {
+                                Icon(Icons.Default.Star, contentDescription = null,
+                                    tint = Color(0xFF9A6818), modifier = Modifier.size(12.dp))
+                            }
+                            Text(memberBadgeText,
+                                color = when {
+                                    memberType == "experience" -> Color(0xFF397D70)
+                                    memberVip -> Color(0xFF9A6818)
+                                    memberType == "expired" -> Color(0xFF9A6A35)
+                                    else -> Color(0xFF687587)
+                                },
+                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     Text("账号 $user · 点击管理账号", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
@@ -3256,8 +3268,15 @@ private fun ModernProfile(
                 .background(if (memberVip) Color(0xFFFFF8EC) else Color(0xFFF3F6FA))
                 .clickable(onClick = onMember).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Star, null, tint = if (memberVip) Color(0xFFB8860B) else ModernAccent)
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
+                    .background(if (memberType == "experience") Color(0xFFE8F4F1) else Color.White),
+                    contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (memberType == "experience") Icons.Default.HourglassBottom else Icons.Default.Star,
+                        null,
+                        tint = if (memberType == "experience") Color(0xFF397D70)
+                            else if (memberVip) Color(0xFFB8860B) else ModernAccent
+                    )
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3742,16 +3761,25 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
         }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF17304A), Color(0xFF2C5278)))).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .background(Brush.linearGradient(
+                    if (memberType == "experience") listOf(Color(0xFF315F59), Color(0xFF477E73))
+                    else listOf(Color(0xFF17304A), Color(0xFF2C5278))
+                )).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text(when {
-                memberLoading -> "正在同步"
-                memberType == "experience" -> "体验会员"
-                memberVip -> "VIP 会员"
-                memberType == "expired" -> "会员已过期"
-                else -> "普通用户"
-            }, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (memberType == "experience") {
+                    Icon(Icons.Default.HourglassBottom, contentDescription = null,
+                        tint = Color(0xFFD8F0E9), modifier = Modifier.size(20.dp))
+                }
+                Text(when {
+                    memberLoading -> "正在同步"
+                    memberType == "experience" -> "体验会员"
+                    memberVip -> "VIP 会员"
+                    memberType == "expired" -> "会员已过期"
+                    else -> "普通用户"
+                }, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            }
             Text(when {
                 memberLoading -> "正在获取会员信息"
                 memberType == "experience" -> "体验会员权益已生效"
