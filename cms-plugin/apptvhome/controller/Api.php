@@ -335,13 +335,12 @@ class Api extends Controller
         }
         $cooldownKey = 'apptvhome_pwdreset_wait_' . md5(strtolower($account));
         if (Cache::get($cooldownKey)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
+        // Consume quota before contacting the mail provider. Failed deliveries
+        // are still requests and must not become an unlimited retry path.
+        Cache::set($cooldownKey, 1, $interval);
+        Cache::set($ipKey, $ipCount + 1, 86400);
+        Cache::set($accountKey, $accountCount + 1, 86400);
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
-        if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
-            Cache::set($cooldownKey, 1, $interval);
-            Cache::set($ipKey, $ipCount + 1, 86400);
-            Cache::set($accountKey, $accountCount + 1, 86400);
-            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码已发送，请查收。'));
-        }
         // Keep the response generic to avoid account enumeration.
         return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
     }
@@ -723,6 +722,15 @@ class Api extends Controller
         $cfg = is_array($cfg) ? $cfg : array();
         if (isset($cfg['app_registration_enabled']) && intval($cfg['app_registration_enabled']) !== 1) return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
         if (!isset($cfg['registration_email_enabled']) || intval($cfg['registration_email_enabled']) !== 1) return json(array('code'=>0,'msg'=>'后台尚未开放邮箱注册。'));
+        $deviceKey = trim((string)$this->request->post('device_key',''));
+        if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效，请重启APP后重试。'));
+        $blockedDevice = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
+        if (intval($blockedDevice) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
+        $maxAccounts = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
+        if ($maxAccounts > 0) {
+            $registeredCount = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count();
+            if (intval($registeredCount) >= $maxAccounts) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
+        }
         $cms = config('maccms');
         $userCfg = isset($cms['user']) && is_array($cms['user']) ? $cms['user'] : array();
         if (empty($userCfg['status']) || empty($userCfg['reg_open'])) return json(array('code'=>0,'msg'=>'网站暂未开放会员注册。'));
@@ -798,10 +806,14 @@ class Api extends Controller
             // 已完成注册的账号重新登录，不再受“同设备注册账号数”限制；
             // 禁用状态只针对当前账号与当前设备的绑定关系。
             $device = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->find();
-            if ($device && intval($device['status']) !== 1) return json(array('code'=>0,'msg'=>'此账号的当前设备绑定已被管理员禁用。'));
             $now = time();
-            if ($device) Db::name('apptvhome_device')->where('id',intval($device['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'status'=>1));
-            else Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now));
+            // A device blacklist only blocks new registrations. It must not lock
+            // an existing account out or silently clear the administrator's block.
+            if ($device && intval($device['status']) === 1) {
+                Db::name('apptvhome_device')->where('id',intval($device['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now));
+            } elseif (!$device) {
+                Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now));
+            }
             return json(array('code'=>1,'msg'=>'账号设备信息已更新。','data'=>array('gift_days'=>intval($existing['gift_days']))));
         }
         // 只有尚未完成注册的新账号才检查该设备的注册账号数量上限。
@@ -813,6 +825,22 @@ class Api extends Controller
         $now = time(); $giftDays = 0;
         Db::startTrans();
         try {
+            // Lock the device-key index range, then re-check the registration
+            // quota while holding the transaction to reduce concurrent bypasses.
+            $lockedDeviceRows = Db::name('apptvhome_device')->where('device_key',$deviceKey)->lock(true)->select();
+            $lockedDeviceRows = is_array($lockedDeviceRows) ? $lockedDeviceRows : array();
+            $lockedCount = 0;
+            foreach ($lockedDeviceRows as $lockedDevice) {
+                if (intval($lockedDevice['status']) === 0) {
+                    Db::rollback();
+                    return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
+                }
+                if (intval($lockedDevice['status']) === 1) $lockedCount++;
+            }
+            if ($max > 0 && $lockedCount >= $max) {
+                Db::rollback();
+                return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限。'));
+            }
             $user = Db::name('user')->where('user_id',$userId)->lock(true)->find();
             if (!$user) { Db::rollback(); return json(array('code'=>0,'msg'=>'用户不存在。')); }
             $memberMeta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
