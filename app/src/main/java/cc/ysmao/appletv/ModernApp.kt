@@ -496,11 +496,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
         }
     }
-    LaunchedEffect(splashVisible) {
-        if (!splashVisible) {
-            delay(700)
-            checkAppUpdate(false)
-        }
+    LaunchedEffect(Unit) {
+        // Check the update channel while the splash screen is visible.
+        // The dialog itself is withheld until the splash screen closes.
+        checkAppUpdate(false)
     }
     LaunchedEffect(state.adConfig?.splashVipFree) {
         val checkVip = state.adConfig?.splashVipFree == 1
@@ -770,7 +769,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             containerColor = Color.White
         )
     }
-    if (showUpdateDialog) {
+    if (showUpdateDialog && !splashVisible) {
         Dialog(
             onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false },
             properties = androidx.compose.ui.window.DialogProperties(
