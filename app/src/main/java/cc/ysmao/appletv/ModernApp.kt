@@ -3443,12 +3443,13 @@ private fun ModernProfile(
                                 }
                             }
                         }
-                    }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(13.dp)) {
-                        if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) {
+                        if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                         else Text("确认重置密码")
                     }
                     TextButton(onClick = { forgotPassword = false; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text("想起密码了？返回登录", color = ModernAccent)
+                        Text("想起密码了？返回登录", color = Color(0xFF666666))
                     }
                 } else {
                 if (registrationAvailable) {
@@ -3563,7 +3564,7 @@ private fun ModernProfile(
                 if (!register && appConfig?.passwordResetEnabled != 0) {
                     TextButton(onClick = { forgotPassword = true; resetAccount = name; resetCode = ""; resetNewPassword = ""; resetConfirmPassword = ""; message = "" },
                         modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) {
-                        Text("忘记密码？", color = ModernAccent, fontWeight = FontWeight.SemiBold)
+                        Text("忘记密码？", color = Color(0xFF666666), fontWeight = FontWeight.Medium)
                     }
                 }
                 Button(onClick = {
@@ -3655,8 +3656,9 @@ private fun ModernProfile(
                             loading = false
                         }
                     }
-                }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(13.dp)) {
-                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) {
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     else Text(if (register) "注册" else "登录")
                 }
                 // Registration state is shown only after a successful configuration response.
