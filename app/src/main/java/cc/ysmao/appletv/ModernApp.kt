@@ -1349,13 +1349,13 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                     if (!loggedIn) {
                         sessionPrefs.edit().putInt("guest_notice_ack_${notice.id}_${notice.noticeVersion}", 1).apply()
                         forceNotice = null
-                        refreshHomeNotices()
+                        refreshHomeNotices(force = true)
                     } else homeScope.launch {
                         val result = runCatching { CmsClient.api.acknowledgeAnnouncement(notice.id, notice.noticeVersion) }
                         if (result.isSuccess && result.getOrNull()?.isSuccessful == true &&
                             result.getOrNull()?.body()?.code == 1) {
                             forceNotice = null
-                            refreshHomeNotices()
+                            refreshHomeNotices(force = true)
                         } else {
                             Toast.makeText(homeContext, "确认失败，请检查网络后重试", Toast.LENGTH_SHORT).show()
                         }
