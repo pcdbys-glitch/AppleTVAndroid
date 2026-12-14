@@ -114,12 +114,16 @@ class Api extends Controller
     {
         $user = Db::name('user')->where('user_name',$userName)->find();
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
-        if (!is_array($user) || intval($user['user_id']) < 1) return false;
-        // Once AppleCMS has created the account, keep its slot reserved until
-        // registrationComplete succeeds; do not expire a real account's reservation.
-        Db::name('apptvhome_registration_reservation')->where('reservation_token',$token)
-            ->where('status',0)->update(array('user_id'=>intval($user['user_id']),'expires_at'=>2147483647));
-        return true;
+        // A successful CMS registration result is authoritative. If the immediate
+        // user lookup is temporarily inconsistent, keep the reservation alive and
+        // let registrationComplete safely match the authenticated username.
+        $update = array('expires_at'=>2147483647);
+        if (is_array($user) && isset($user['user_id']) && intval($user['user_id']) > 0) {
+            $update['user_id'] = intval($user['user_id']);
+        }
+        $affected = Db::name('apptvhome_registration_reservation')->where('reservation_token',$token)
+            ->where('status',0)->update($update);
+        return intval($affected) > 0;
     }
 
     private function releaseRegistrationReservation($token)
