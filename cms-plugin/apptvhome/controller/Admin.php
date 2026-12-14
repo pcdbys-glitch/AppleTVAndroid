@@ -807,18 +807,27 @@ class Admin extends Controller
                             Db::startTrans();
                             try {
                                 foreach ($rows as $row) {
-                                    $end = intval($row['user_end_time']); $isVip = false;
-                                    foreach (explode(',',(string)$row['group_id']) as $gid) if (intval($gid)>2) $isVip = true;
-                                    if ($op === 'add') {
-                                        $newEnd = (($isVip && $end > time()) ? $end : time()) + $days*86400;
-                                        $groupId = $isVip ? (string)$row['group_id'] : (string)$vip['group_id'];
-                                    } else {
-                                        if (!$isVip || $end <= 0) continue;
-                                        $newEnd = $end - $days*86400;
-                                        $groupId = $newEnd <= time() ? '2' : (string)$row['group_id'];
-                                        if ($newEnd <= time()) $newEnd = 0;
+                                    $uid = intval($row['user_id']);
+                                    $meta = Db::name('apptvhome_member')->where('user_id',$uid)->find();
+                                    $vipEnd = $meta && isset($meta['vip_expires_at']) ? intval($meta['vip_expires_at']) : 0;
+                                    $experienceEnd = $meta && isset($meta['experience_expires_at']) ? intval($meta['experience_expires_at']) : 0;
+                                    if ($vipEnd <= 0 && $experienceEnd <= 0 && intval($row['user_end_time']) > 0) {
+                                        if ($meta && isset($meta['member_type']) && $meta['member_type'] === 'experience') $experienceEnd = intval($row['user_end_time']);
+                                        else $vipEnd = intval($row['user_end_time']);
                                     }
-                                    Db::name('user')->where('user_id',intval($row['user_id']))->update(array('group_id'=>$groupId,'user_end_time'=>$newEnd));
+                                    if ($op === 'add') $vipEnd = max($vipEnd,time()) + $days*86400;
+                                    else {
+                                        if ($vipEnd <= 0) continue;
+                                        $vipEnd = max(0,$vipEnd-$days*86400);
+                                    }
+                                    $effectiveEnd = max($vipEnd,$experienceEnd);
+                                    $groupId = $effectiveEnd > time() ? (string)$row['group_id'] : '2';
+                                    if ($effectiveEnd > time() && intval($groupId) <= 2) $groupId = (string)$vip['group_id'];
+                                    Db::name('user')->where('user_id',$uid)->update(array('group_id'=>$groupId,'user_end_time'=>$effectiveEnd));
+                                    $memberType = $vipEnd > time() ? 'vip' : ($experienceEnd > time() ? 'experience' : 'none');
+                                    $data = array('member_type'=>$memberType,'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,'updated_at'=>time());
+                                    if ($meta) Db::name('apptvhome_member')->where('user_id',$uid)->update($data);
+                                    else Db::name('apptvhome_member')->insert(array_merge(array('user_id'=>$uid),$data));
                                     $done++;
                                 }
                                 Db::commit();
@@ -851,7 +860,7 @@ class Admin extends Controller
                 else {
                     $saveData = array(
                         'user_id' => $uid, 'user_name' => $user['user_name'],
-                        'group_id' => (string)($end > time() && $gid <= 2 ? 3 : $gid), 'user_end_time' => intval($end),
+                        'group_id' => (string)($end > time() && $gid <= 2 ? intval(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->value('group_id')) : $gid), 'user_end_time' => intval($end),
                         'user_nick_name' => $nickname, 'user_email' => $email
                     );
                     if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
