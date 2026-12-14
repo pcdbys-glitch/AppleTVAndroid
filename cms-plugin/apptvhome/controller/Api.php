@@ -862,8 +862,10 @@ class Api extends Controller
         if (intval($blocked) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
         $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
         if ($max <= 0) return json(array('code'=>1,'msg'=>'ok'));
-        $count = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count();
-        if (intval($count) >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
+        $count = intval(Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count());
+        $reserved = intval(Db::name('apptvhome_registration_reservation')->where('device_key',$deviceKey)
+            ->where('status',0)->where('expires_at','>',$now = time())->count());
+        if ($count + $reserved >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
         return json(array('code'=>1,'msg'=>'ok'));
     }
 
