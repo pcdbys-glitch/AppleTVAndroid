@@ -80,7 +80,7 @@ class Api extends Controller
         Db::startTrans();
         try {
             $lock = Db::name('apptvhome_registration_lock')->where('device_key',$deviceKey)->lock(true)->find();
-            if (!$lock) throw new \\RuntimeException('registration lock unavailable');
+            if (!$lock) throw new \RuntimeException('registration lock unavailable');
             Db::name('apptvhome_registration_reservation')
                 ->where('device_key',$deviceKey)->where('status',0)->where('user_id',0)
                 ->where('expires_at','<=',$now)->delete();
@@ -103,9 +103,9 @@ class Api extends Controller
             Db::name('apptvhome_registration_lock')->where('device_key',$deviceKey)->update(array('updated_at'=>$now));
             Db::commit();
             return array('ok'=>true,'token'=>$token);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             Db::rollback();
-            \\think\\Log::record('apptvhome registration reservation failed: '.$e->getMessage(),'error');
+            \think\Log::record('apptvhome registration reservation failed: '.$e->getMessage(),'error');
             return array('ok'=>false,'msg'=>'注册额度暂时无法确认，请稍后重试。');
         }
     }
