@@ -89,7 +89,7 @@ class Api extends Controller
                 Db::rollback();
                 return array('ok'=>false,'msg'=>'此设备已被管理员限制注册，请联系管理员。');
             }
-            $registered = intval(Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count());
+            $registered = intval(Db::name('apptvhome_registration')->where('device_key',$deviceKey)->count());
             $reserved = intval(Db::name('apptvhome_registration_reservation')
                 ->where('device_key',$deviceKey)->where('status',0)->where('expires_at','>',$now)->count());
             if (intval($maxAccounts) > 0 && $registered + $reserved >= intval($maxAccounts)) {
@@ -862,7 +862,7 @@ class Api extends Controller
         if (intval($blocked) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
         $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
         if ($max <= 0) return json(array('code'=>1,'msg'=>'ok'));
-        $count = intval(Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count());
+        $count = intval(Db::name('apptvhome_registration')->where('device_key',$deviceKey)->count());
         $reserved = intval(Db::name('apptvhome_registration_reservation')->where('device_key',$deviceKey)
             ->where('status',0)->where('expires_at','>',$now = time())->count());
         if ($count + $reserved >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
@@ -886,7 +886,7 @@ class Api extends Controller
             return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
         }
         $maxAccounts = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
-        if ($maxAccounts > 0 && intval(Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count()) >= $maxAccounts) {
+        if ($maxAccounts > 0 && intval(Db::name('apptvhome_registration')->where('device_key',$deviceKey)->count()) >= $maxAccounts) {
             return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
         }
         $cms = config('maccms');
@@ -945,7 +945,7 @@ class Api extends Controller
         if (intval($blockedDevice) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
         $maxAccounts = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
         if ($maxAccounts > 0) {
-            $registeredCount = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count();
+            $registeredCount = Db::name('apptvhome_registration')->where('device_key',$deviceKey)->count();
             if (intval($registeredCount) >= $maxAccounts) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
         }
         $cms = config('maccms');
@@ -1044,7 +1044,7 @@ class Api extends Controller
         $blocked = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
         if (intval($blocked) > 0) return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
         $max = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
-        $deviceCount = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count();
+        $deviceCount = Db::name('apptvhome_registration')->where('device_key',$deviceKey)->count();
         if ($max > 0 && intval($deviceCount) >= $max) return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限。'));
         $now = time(); $giftDays = 0;
         Db::startTrans();
@@ -1064,14 +1064,15 @@ class Api extends Controller
             $lockedDeviceRows = Db::name('apptvhome_device')->where('device_key',$deviceKey)->lock(true)->select();
             if (is_object($lockedDeviceRows) && method_exists($lockedDeviceRows, 'toArray')) $lockedDeviceRows = $lockedDeviceRows->toArray();
             $lockedDeviceRows = is_array($lockedDeviceRows) ? $lockedDeviceRows : array();
-            $lockedCount = 0;
             foreach ($lockedDeviceRows as $lockedDevice) {
                 if (intval($lockedDevice['status']) === 0) {
                     Db::rollback();
                     return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
                 }
-                if (intval($lockedDevice['status']) === 1) $lockedCount++;
             }
+            // Only first-time account registrations consume this quota. Existing
+            // account logins may add device telemetry rows and must not count.
+            $lockedCount = intval(Db::name('apptvhome_registration')->where('device_key',$deviceKey)->count());
             $otherReservations = intval(Db::name('apptvhome_registration_reservation')
                 ->where('device_key',$deviceKey)->where('status',0)->where('expires_at','>',$now)
                 ->where('id','<>',intval($reservation['id']))->count());
