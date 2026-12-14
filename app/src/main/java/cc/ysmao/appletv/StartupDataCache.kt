@@ -5,6 +5,8 @@ import com.google.gson.Gson
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Shared startup data cache. Page composables read this cache instead of
@@ -19,12 +21,16 @@ object StartupDataCache {
     private const val MEMBER_KEY = "member_info"
     private const val MEMBER_USER = "member_user"
     private const val MEMBER_TIME = "member_info_at"
+    private const val SESSION_EXPIRED = "member_session_expired"
 
     private const val CONFIG_TTL = 6L * 60L * 60L * 1000L
     private const val NOTICE_TTL = 10L * 60L * 1000L
     private const val MEMBER_TTL = 2L * 60L * 1000L
 
     private val gson = Gson()
+    private val configMutex = Mutex()
+    private val noticeMutex = Mutex()
+    private val memberMutex = Mutex()
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -42,18 +48,19 @@ object StartupDataCache {
     fun isAppConfigFresh(context: Context): Boolean =
         fresh(prefs(context), CONFIG_TIME, CONFIG_TTL)
 
-    suspend fun loadAppConfig(context: Context, force: Boolean = false): AppConfigData? {
-        val cached = cachedAppConfig(context)
-        if (!force && cached != null && isAppConfigFresh(context)) return cached
-        return runCatching {
-            withTimeoutOrNull(8_000L) { CmsClient.api.appConfig() }
-        }.getOrNull()?.takeIf { it.code == 1 }?.data?.also { data ->
-            prefs(context).edit()
-                .putString(CONFIG_KEY, gson.toJson(data))
-                .putLong(CONFIG_TIME, System.currentTimeMillis())
-                .apply()
-        } ?: cached
-    }
+    suspend fun loadAppConfig(context: Context, force: Boolean = false): AppConfigData? =
+        configMutex.withLock {
+            val cached = cachedAppConfig(context)
+            if (!force && cached != null && isAppConfigFresh(context)) return@withLock cached
+            runCatching {
+                withTimeoutOrNull(8_000L) { CmsClient.api.appConfig() }
+            }.getOrNull()?.takeIf { it.code == 1 }?.data?.also { data ->
+                prefs(context).edit()
+                    .putString(CONFIG_KEY, gson.toJson(data))
+                    .putLong(CONFIG_TIME, System.currentTimeMillis())
+                    .apply()
+            } ?: cached
+        }
 
     fun cachedAnnouncements(context: Context): List<CmsAnnouncement> = runCatching {
         val raw = prefs(context).getString(NOTICE_KEY, null)
@@ -64,21 +71,21 @@ object StartupDataCache {
     fun isAnnouncementsFresh(context: Context): Boolean =
         fresh(prefs(context), NOTICE_TIME, NOTICE_TTL)
 
-    suspend fun loadAnnouncements(context: Context, force: Boolean = false): List<CmsAnnouncement> {
-        val cached = cachedAnnouncements(context)
-        if (!force && isAnnouncementsFresh(context)) return cached
-        val response = runCatching {
-            withTimeoutOrNull(8_000L) { CmsClient.api.announcements() }
-        }.getOrNull()
-        if (response?.code == 1) {
-            prefs(context).edit()
-                .putString(NOTICE_KEY, gson.toJson(response.data))
-                .putLong(NOTICE_TIME, System.currentTimeMillis())
-                .apply()
-            return response.data
+    suspend fun loadAnnouncements(context: Context, force: Boolean = false): List<CmsAnnouncement> =
+        noticeMutex.withLock {
+            val cached = cachedAnnouncements(context)
+            if (!force && isAnnouncementsFresh(context)) return@withLock cached
+            val response = runCatching {
+                withTimeoutOrNull(8_000L) { CmsClient.api.announcements() }
+            }.getOrNull()
+            if (response?.code == 1) {
+                prefs(context).edit()
+                    .putString(NOTICE_KEY, gson.toJson(response.data))
+                    .putLong(NOTICE_TIME, System.currentTimeMillis())
+                    .apply()
+                response.data
+            } else cached
         }
-        return cached
-    }
 
     fun cachedMemberInfo(context: Context, username: String): MemberInfoData? {
         if (username.isBlank()) return null
@@ -95,33 +102,39 @@ object StartupDataCache {
         return p.getString(MEMBER_USER, "") == username && fresh(p, MEMBER_TIME, MEMBER_TTL)
     }
 
-    suspend fun loadMemberInfo(context: Context, username: String, force: Boolean = false): MemberInfoData? {
-        if (username.isBlank()) return null
-        val cached = cachedMemberInfo(context, username)
-        if (!force && cached != null && isMemberInfoFresh(context, username)) return cached
-        val response = runCatching {
-            withTimeoutOrNull(8_000L) { CmsClient.api.memberInfo() }
-        }.getOrNull()
-        if (response?.code == 1409) {
-            clearMemberInfo(context)
-            return null
+    suspend fun loadMemberInfo(context: Context, username: String, force: Boolean = false): MemberInfoData? =
+        memberMutex.withLock {
+            if (username.isBlank()) return@withLock null
+            val cached = cachedMemberInfo(context, username)
+            if (!force && cached != null && isMemberInfoFresh(context, username)) return@withLock cached
+            val response = runCatching {
+                withTimeoutOrNull(8_000L) { CmsClient.api.memberInfo() }
+            }.getOrNull()
+            if (response?.code == 1409) {
+                prefs(context).edit().putBoolean(SESSION_EXPIRED, true).apply()
+                clearMemberInfo(context)
+                return@withLock null
+            }
+            if (response?.code == 1 && response.data?.isLogin == true) {
+                prefs(context).edit()
+                    .putBoolean(SESSION_EXPIRED, false)
+                    .putString(MEMBER_USER, username)
+                    .putString(MEMBER_KEY, gson.toJson(response.data))
+                    .putLong(MEMBER_TIME, System.currentTimeMillis())
+                    .apply()
+                return@withLock response.data
+            }
+            cached
         }
-        if (response?.code == 1 && response.data?.isLogin == true) {
-            prefs(context).edit()
-                .putString(MEMBER_USER, username)
-                .putString(MEMBER_KEY, gson.toJson(response.data))
-                .putLong(MEMBER_TIME, System.currentTimeMillis())
-                .apply()
-            return response.data
-        }
-        return cached
-    }
+
+    fun isSessionExpired(context: Context): Boolean =
+        prefs(context).getBoolean(SESSION_EXPIRED, false)
 
     suspend fun preload(context: Context) = coroutineScope {
         val sessionPrefs = context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
         val username = sessionPrefs.getString("username", "").orEmpty()
         val hasSession = !username.isBlank() && !SecureSessionStore.get(context, "session_token").isNullOrBlank()
-        val configTask = async { loadAppConfig(context) }
+        val configTask = async { loadAppConfig(context, force = true) }
         val noticeTask = async { loadAnnouncements(context) }
         val memberTask = if (hasSession) async { loadMemberInfo(context, username) } else null
         configTask.await()
