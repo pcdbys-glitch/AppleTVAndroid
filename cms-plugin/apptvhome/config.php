@@ -227,4 +227,5 @@ return array (
   48 => array('name'=>'pause_ad_vip_free','title'=>'VIP免暂停广告','type'=>'number','value'=>0,'tip'=>'1表示有效VIP免除暂停广告。'),
   49 => array('name'=>'pause_ad_frequency','title'=>'单次播放最多展示次数','type'=>'number','value'=>1,'tip'=>'0表示不限次数。'),
   50 => array('name'=>'preroll_click_url','title'=>'播放前广告点击链接','type'=>'text','value'=>'','tip'=>'留空表示不跳转。'),
+  51 => array('name'=>'allow_experience_cast','title'=>'体验会员允许投屏','type'=>'number','value'=>1,'tip'=>'1允许，0限制；独立于正式VIP和非会员投屏权限。'),
 );
