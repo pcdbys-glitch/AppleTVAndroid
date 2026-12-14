@@ -427,18 +427,15 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'账号、绑定邮箱或验证码不正确。'));
         }
-        $attemptKey = 'apptvhome_pwdreset_attempt_' . md5(
-            (UpdateSecurity::clientIp()) . '|' . strtolower($account)
-        );
-        $attempts = intval(Cache::get($attemptKey));
-        if ($attempts >= 12) return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
-        Cache::set($attemptKey, $attempts + 1, 900);
+        $attemptKey = 'pwdreset:attempt:' . UpdateSecurity::clientIp() . '|' . strtolower($account);
+        if (!$this->consumeRateLimit($attemptKey,12,900)) {
+            return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
+        }
         $result = $this->userModel()->findpass_reset(array(
             'ac'=>'email','to'=>$email,'code'=>$code,
             'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
         ));
         if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
-            Cache::rm($attemptKey);
             $this->revokeUserSessions(intval($user['user_id']));
         }
         return json($result);
@@ -486,18 +483,15 @@ class Api extends Controller
             }
             $code = trim((string)$this->request->post('email_code',''));
             if ($code === '') return json(array('code'=>0,'msg'=>'请输入邮箱验证码。'));
-            $attemptKey = 'apptvhome_pwdchange_attempt_' . md5(
-                (UpdateSecurity::clientIp()) . '|' . intval($info['user_id'])
-            );
-            $attempts = intval(Cache::get($attemptKey));
-            if ($attempts >= 10) return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
-            Cache::set($attemptKey, $attempts + 1, 900);
+            $attemptKey = 'pwdchange:attempt:' . UpdateSecurity::clientIp() . '|' . intval($info['user_id']);
+            if (!$this->consumeRateLimit($attemptKey,10,900)) {
+                return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
+            }
             $res = $this->userModel()->findpass_reset(array(
                 'ac'=>'email','to'=>$email,'code'=>$code,
                 'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
             ));
             if (is_array($res) && isset($res['code']) && intval($res['code']) === 1) {
-                Cache::rm($attemptKey);
                 $this->revokeUserSessions(intval($info['user_id']));
             }
             return json($res);
