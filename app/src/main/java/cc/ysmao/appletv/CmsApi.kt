@@ -338,14 +338,12 @@ interface CmsApi {
         @Field("device_key") deviceKey: String
     ): Response<CmsUserResponse>
     @FormUrlEncoded
-    @POST("index.php/user/reg")
+    @POST("index.php/addons/apptvhome/api/registerByUsername")
     suspend fun register(
         @Field("user_name") username: String,
         @Field("user_pwd") password: String,
         @Field("user_pwd2") passwordConfirm: String,
-        @Field("ac") mode: String? = null,
-        @Field("to") email: String? = null,
-        @Field("code") verificationCode: String? = null
+        @Field("device_key") deviceKey: String
     ): Response<CmsUserResponse>
 }
 
