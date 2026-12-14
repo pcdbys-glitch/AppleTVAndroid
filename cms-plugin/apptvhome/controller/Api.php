@@ -1126,18 +1126,20 @@ class Api extends Controller
             if ($giftDays > 0) {
                 $groups = $this->rowsToArray(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select());
                 if (empty($groups)) { Db::rollback(); return json(array('code'=>0,'msg'=>'未配置可用的会员组，无法发放注册奖励。')); }
-                $end = intval($user['user_end_time']);
-                $newEnd = (($end > $now) ? $end : $now) + $giftDays * 86400;
+                $membership = $this->memberEntitlements($userId,$user);
+                $giftType = (isset($cfg['registration_gift_type']) && $cfg['registration_gift_type'] === 'vip') ? 'vip' : 'experience';
+                $vipEnd = $membership['vip_expires_at'];
+                $experienceEnd = $membership['experience_expires_at'];
+                if ($giftType === 'vip') $vipEnd = max($vipEnd,$now) + $giftDays * 86400;
+                else $experienceEnd = max($experienceEnd,$now) + $giftDays * 86400;
                 $gids = array_map('intval',explode(',',(string)$user['group_id']));
                 $groupId = (!empty($gids) && max($gids)>2) ? max($gids) : intval($groups[0]['group_id']);
-                $memberType = (isset($cfg['registration_gift_type']) && $cfg['registration_gift_type'] === 'vip') ? 'vip' : 'experience';
-                $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
-                $existingGroupIds = array_map('intval',explode(',',(string)$user['group_id']));
-                $hasActiveFormalVip = !empty($existingGroupIds) && max($existingGroupIds) > 2 && intval($user['user_end_time']) > $now;
-                if (($meta && $meta['member_type'] === 'vip') || $hasActiveFormalVip) $memberType = 'vip';
-                Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$groupId,'user_end_time'=>$newEnd));
-                if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update(array('member_type'=>$memberType,'updated_at'=>$now));
-                else Db::name('apptvhome_member')->insert(array('user_id'=>$userId,'member_type'=>$memberType,'updated_at'=>$now));
+                $effectiveEnd = max($vipEnd,$experienceEnd);
+                $memberType = $vipEnd > $now ? 'vip' : 'experience';
+                Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$groupId,'user_end_time'=>$effectiveEnd));
+                $metaData = array('member_type'=>$memberType,'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,'updated_at'=>$now);
+                if ($membership['meta']) Db::name('apptvhome_member')->where('user_id',$userId)->update($metaData);
+                else Db::name('apptvhome_member')->insert(array_merge(array('user_id'=>$userId),$metaData));
             }
             Db::name('apptvhome_registration')->insert(array(
                 'user_id'=>$userId,'device_key'=>$deviceKey,'created_at'=>$now,'gift_days'=>$giftDays,
