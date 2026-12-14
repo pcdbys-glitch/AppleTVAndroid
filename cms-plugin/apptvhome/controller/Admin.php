@@ -765,12 +765,12 @@ class Admin extends Controller
                         Db::name('apptvhome_member')->where('user_id',$uid)->delete();
                         Db::name('apptvhome_registration_reservation')->where('user_id',$uid)->delete();
                         $deleted = Db::name('user')->where('user_id',$uid)->delete();
-                        if (!$deleted) throw new \\Exception('AppleCMS 用户记录未能删除。');
+                        if (!$deleted) throw new \Exception('AppleCMS 用户记录未能删除。');
                         Db::commit();
                         $message = '账号已永久删除；历史卡密兑换记录、注册额度和设备历史均已保留。';
-                    } catch (\\Throwable $e) {
+                    } catch (\Throwable $e) {
                         Db::rollback();
-                        \\think\\Log::record('apptvhome admin member delete: '.$e->getMessage(), 'error');
+                        \think\Log::record('apptvhome admin member delete: '.$e->getMessage(), 'error');
                         $message = '删除失败，未完成本次操作：'.$e->getMessage();
                     }
                 }
