@@ -60,7 +60,23 @@ class Apptvhome extends Addons
                                     'token_hash'=>hash('sha256',$sessionToken),
                                     'status'=>1
                                 ))->find();
-                                $appSessionValid = !empty($session);
+                                $appSessionValid = false;
+                                if ($session) {
+                                    $sessionCreated = intval($session['created_at']);
+                                    $sessionLastSeen = intval($session['last_seen']);
+                                    if ($sessionCreated >= time()-90*86400 && $sessionLastSeen >= time()-30*86400) {
+                                        $appSessionValid = true;
+                                        if ($sessionLastSeen < time()-60) {
+                                            \\think\\Db::name('apptvhome_session')
+                                                ->where('id',intval($session['id']))
+                                                ->update(array('last_seen'=>time()));
+                                        }
+                                    } else {
+                                        \\think\\Db::name('apptvhome_session')
+                                            ->where('id',intval($session['id']))
+                                            ->update(array('status'=>0));
+                                    }
+                                }
                             }
                         }
                         if (hash_equals($expected, $userCheck) && $appSessionValid) {
