@@ -60,6 +60,8 @@ data class RedeemData(
     @SerializedName("member_type") val memberType: String = "vip",
     @SerializedName("device_limit") val deviceLimit: Int = 0,
     @SerializedName("expires_at") val expiresAt: Long = 0L,
+    @SerializedName("vip_expires_at") val vipExpiresAt: Long = 0L,
+    @SerializedName("experience_expires_at") val experienceExpiresAt: Long = 0L,
     val days: Int = 0
 )
 data class RedeemResponse(val code: Int = 0, val msg: String? = null, val data: RedeemData? = null)
@@ -121,7 +123,10 @@ data class MemberInfoData(
     @SerializedName("group_id") val groupId: Int = 1,
     @SerializedName("group_name") val groupName: String = "普通用户",
     @SerializedName("member_type") val memberType: String = "vip",
-    @SerializedName("expires_at") val expiresAt: Long = 0L
+    @SerializedName("expires_at") val expiresAt: Long = 0L,
+    @SerializedName("vip_expires_at") val vipExpiresAt: Long = 0L,
+    @SerializedName("experience_expires_at") val experienceExpiresAt: Long = 0L,
+    @SerializedName("is_experience") val isExperience: Boolean = false
 )
 data class MemberInfoResponse(val code: Int = 0, val msg: String? = null, val data: MemberInfoData? = null)
 data class PermissionData(val allowed: Boolean = false, @SerializedName("is_login") val isLogin: Boolean = false, @SerializedName("is_vip") val isVip: Boolean = false, @SerializedName("member_type") val memberType: String = "none")
