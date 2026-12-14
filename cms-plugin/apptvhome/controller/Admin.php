@@ -16,6 +16,27 @@ class Admin extends Controller
             if (!headers_sent()) { http_response_code(403); header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); }
             exit('请先登录 AppleCMS 后台，再访问 AppleTV 管理页面。');
         }
+        $csrfToken = session('apptvhome_admin_csrf');
+        if (!is_string($csrfToken) || strlen($csrfToken) !== 64) {
+            try { $csrfToken = bin2hex(random_bytes(32)); }
+            catch (\Exception $e) {
+                if (!headers_sent()) { http_response_code(503); header('Cache-Control: no-store'); }
+                exit('无法初始化后台安全令牌，请刷新页面后重试。');
+            }
+            session('apptvhome_admin_csrf', $csrfToken);
+        }
+        if ($this->request->isPost()) {
+            $submittedToken = trim((string)$this->request->post('_csrf', ''));
+            if ($submittedToken === '' || !hash_equals($csrfToken, $submittedToken)) {
+                if (!headers_sent()) {
+                    http_response_code(419);
+                    header('Content-Type: text/plain; charset=utf-8');
+                    header('Cache-Control: no-store');
+                }
+                exit('后台安全校验失败，请刷新页面后重试。');
+            }
+        }
+        $this->assign('admin_csrf', $csrfToken);
         Schema::ensure();
     }
 
