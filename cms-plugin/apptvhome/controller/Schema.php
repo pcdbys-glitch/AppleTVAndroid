@@ -18,7 +18,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v8')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v9')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -70,6 +70,19 @@ class Schema
             created_at int(11) NOT NULL DEFAULT 0, gift_days int(11) NOT NULL DEFAULT 0,
             register_ip varchar(64) NOT NULL DEFAULT '', PRIMARY KEY (user_id),
             KEY idx_device (device_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_registration_lock (
+            device_key varchar(128) NOT NULL, updated_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (device_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_registration_reservation (
+            id bigint(20) NOT NULL AUTO_INCREMENT, device_key varchar(128) NOT NULL,
+            reservation_token char(64) NOT NULL, user_name varchar(80) NOT NULL DEFAULT '',
+            user_id int(11) NOT NULL DEFAULT 0, status tinyint(1) NOT NULL DEFAULT 0,
+            created_at int(11) NOT NULL DEFAULT 0, expires_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (id), UNIQUE KEY uk_reservation_token (reservation_token),
+            KEY idx_device_status_expiry (device_key,status,expires_at),
+            KEY idx_user_device (user_id,device_key)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_rate_limit (
             bucket_key char(64) NOT NULL, window_start int(11) NOT NULL DEFAULT 0,
@@ -157,7 +170,7 @@ class Schema
         Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
-        Cache::set('apptvhome_schema_ready_v8', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v9', 1, 86400);
         $ready = true;
     }
 }
