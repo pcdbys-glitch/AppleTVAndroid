@@ -413,7 +413,8 @@ class Api extends Controller
         $cooldownAllowed = $this->consumeRateLimit('pwdreset:cooldown:'.strtolower($account),1,$interval);
         $accountAllowed = $this->consumeRateLimit('pwdreset:account:'.strtolower($account),5,86400);
         if (!$cooldownAllowed || !$accountAllowed) {
-            return json(array('code'=>0,'msg'=>'验证码发送过于频繁或请求次数过多，请稍后再试。'));
+            // Keep the same response for existing and non-existing accounts.
+            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
         // Keep the response generic to avoid account enumeration.
