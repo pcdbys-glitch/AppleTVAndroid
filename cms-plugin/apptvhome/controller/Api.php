@@ -753,8 +753,8 @@ class Api extends Controller
         try {
             config('maccms.user.reg_verify', 0);
             $result = $this->userModel()->register($param);
-        } catch (\\Throwable $e) {
-            \\think\\Log::record('apptvhome username registration failed: '.$e->getMessage(),'error');
+        } catch (\Throwable $e) {
+            \think\Log::record('apptvhome username registration failed: '.$e->getMessage(),'error');
             $result = array('code'=>0,'msg'=>'注册处理异常，请稍后重试。');
         } finally {
             config('maccms.user.reg_verify', $oldVerify);
