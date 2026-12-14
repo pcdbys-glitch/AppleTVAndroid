@@ -820,10 +820,9 @@ class Admin extends Controller
                                         if ($vipEnd <= 0) continue;
                                         $vipEnd = max(0,$vipEnd-$days*86400);
                                     }
-                                    $effectiveEnd = max($vipEnd,$experienceEnd);
-                                    $groupId = $effectiveEnd > time() ? (string)$row['group_id'] : '2';
-                                    if ($effectiveEnd > time() && intval($groupId) <= 2) $groupId = (string)$vip['group_id'];
-                                    Db::name('user')->where('user_id',$uid)->update(array('group_id'=>$groupId,'user_end_time'=>$effectiveEnd));
+                                    $groupId = $vipEnd > time() ? (string)$row['group_id'] : '2';
+                                    if ($vipEnd > time() && intval($groupId) <= 2) $groupId = (string)$vip['group_id'];
+                                    Db::name('user')->where('user_id',$uid)->update(array('group_id'=>$groupId,'user_end_time'=>$vipEnd > time() ? $vipEnd : 0));
                                     $memberType = $vipEnd > time() ? 'vip' : ($experienceEnd > time() ? 'experience' : 'none');
                                     $data = array('member_type'=>$memberType,'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,'updated_at'=>time());
                                     if ($meta) Db::name('apptvhome_member')->where('user_id',$uid)->update($data);
@@ -853,14 +852,14 @@ class Admin extends Controller
                 $experienceEnd = $experienceEndInput !== '' ? (strtotime(str_replace('T',' ',$experienceEndInput)) ?: 0) : 0;
                 $end = max($vipEnd,$experienceEnd);
                 if (!$user || !$group) $message = '保存失败：用户或会员组不存在。';
-                elseif ($gid > 2 && (!$end || $end <= time())) $message = 'VIP会员必须设置晚于当前时间的到期时间。';
+                elseif ($gid > 2 && (!$vipEnd || $vipEnd <= time())) $message = '正式 VIP 会员必须设置晚于当前时间的正式 VIP 到期时间。';
                 elseif ($email !== '' && !filter_var($email,FILTER_VALIDATE_EMAIL)) $message = '邮箱格式不正确。';
                 elseif ($email !== '' && Db::name('user')->where('user_email',$email)->where('user_id','<>',$uid)->count() > 0) $message = '该邮箱已被其他账号使用。';
                 elseif ($newPassword !== '' && strlen($newPassword) < 6) $message = '新密码至少需要6位。';
                 else {
                     $saveData = array(
                         'user_id' => $uid, 'user_name' => $user['user_name'],
-                        'group_id' => (string)($end > time() && $gid <= 2 ? intval(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->value('group_id')) : $gid), 'user_end_time' => intval($end),
+                        'group_id' => (string)($vipEnd > time() ? ($gid > 2 ? $gid : intval(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->value('group_id'))) : '2'), 'user_end_time' => intval($vipEnd > time() ? $vipEnd : 0),
                         'user_nick_name' => $nickname, 'user_email' => $email
                     );
                     if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
