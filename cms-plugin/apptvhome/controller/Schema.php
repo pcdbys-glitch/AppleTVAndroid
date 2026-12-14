@@ -170,6 +170,8 @@ class Schema
         if ($vipExpiryAdded || $experienceExpiryAdded) {
             // One-time compatibility migration: preserve the old single expiry according to its stored type.
             Db::execute("UPDATE ".$p."apptvhome_member m LEFT JOIN ".$p."user u ON u.user_id=m.user_id SET m.experience_expires_at=IF(m.member_type='experience',IFNULL(u.user_end_time,0),m.experience_expires_at), m.vip_expires_at=IF(m.member_type='experience',m.vip_expires_at,IFNULL(u.user_end_time,0))");
+            // Keep AppleCMS native VIP fields reserved for formal VIP only.
+            Db::execute("UPDATE ".$p."user u INNER JOIN ".$p."apptvhome_member m ON m.user_id=u.user_id SET u.group_id='2',u.user_end_time=0 WHERE m.member_type='experience' AND m.vip_expires_at=0 AND m.experience_expires_at>0");
         }
         // Migration: separate real authenticated app activity from the older login/bind timestamp.
         self::ensureColumn($p.'apptvhome_device','last_active',"int(11) NOT NULL DEFAULT 0 AFTER last_seen");
