@@ -294,6 +294,21 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
+        $userId = intval($check['info']['user_id']);
+        $interval = isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60;
+        $ip = method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown';
+        $cooldownKey = 'apptvhome_pwdchange_wait_' . $userId;
+        $ipKey = 'apptvhome_pwdchange_ip_' . md5($ip);
+        $userKey = 'apptvhome_pwdchange_user_' . $userId;
+        $ipCount = intval(Cache::get($ipKey));
+        $userCount = intval(Cache::get($userKey));
+        if (Cache::get($cooldownKey) || $ipCount >= 10 || $userCount >= 5) {
+            return json(array('code'=>0,'msg'=>'验证码请求过于频繁，请稍后再试。'));
+        }
+        // Count the request before calling the mail provider, including failures.
+        Cache::set($cooldownKey, 1, $interval);
+        Cache::set($ipKey, $ipCount + 1, 86400);
+        Cache::set($userKey, $userCount + 1, 86400);
         return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
     }
 
@@ -424,11 +439,19 @@ class Api extends Controller
             if (!$owner || intval($owner['user_id']) !== intval($info['user_id'])) {
                 return json(array('code'=>0,'msg'=>'绑定邮箱与当前账号不匹配，请联系管理员。'));
             }
+            $code = trim((string)$this->request->post('email_code',''));
+            if ($code === '') return json(array('code'=>0,'msg'=>'请输入邮箱验证码。'));
+            $attemptKey = 'apptvhome_pwdchange_attempt_' . md5(
+                (method_exists($this->request, 'ip') ? (string)$this->request->ip() : 'unknown') . '|' . intval($info['user_id'])
+            );
+            $attempts = intval(Cache::get($attemptKey));
+            if ($attempts >= 10) return json(array('code'=>0,'msg'=>'验证码尝试次数过多，请稍后再试。'));
+            Cache::set($attemptKey, $attempts + 1, 900);
             $res = $this->userModel()->findpass_reset(array(
-                'ac'=>'email','to'=>$email,
-                'code'=>trim((string)$this->request->post('email_code','')),
+                'ac'=>'email','to'=>$email,'code'=>$code,
                 'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
             ));
+            if (is_array($res) && isset($res['code']) && intval($res['code']) === 1) Cache::rm($attemptKey);
             return json($res);
         }
         $oldPassword = trim((string)$this->request->post('old_password',''));
