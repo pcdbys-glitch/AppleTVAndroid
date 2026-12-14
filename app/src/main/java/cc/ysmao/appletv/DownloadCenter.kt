@@ -45,6 +45,7 @@ data class DownloadEntry(
 object OfflineDownloads {
     val entries = mutableStateListOf<DownloadEntry>()
     @Volatile private var manager: DownloadManager? = null
+    @Volatile private var downloadPermissionGranted: Boolean = false
     @Volatile private var offlineCache: SimpleCache? = null
     @Volatile private var streamCache: SimpleCache? = null
     @Volatile private var offlineDirectory: File? = null
@@ -280,6 +281,9 @@ object OfflineDownloads {
             )
             downloadManager.maxParallelDownloads = 2
             downloadManager.addListener(listener)
+            // Media3 may restore queued work from its index on process start.
+            // Hold the queue until the app has revalidated server-side permission.
+            downloadManager.pauseDownloads()
             manager = downloadManager
 
             val raw = app.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
@@ -329,6 +333,7 @@ object OfflineDownloads {
 
     fun enqueue(context: Context, episode: PlayEpisode): Boolean {
         initialize(context)
+        if (!downloadPermissionGranted) return false
         // Preserve an existing legacy hashCode ID for the same URL, if present.
         if (entries.any { it.url == episode.url }) return false
         val id = stableId(episode.url)
@@ -348,11 +353,17 @@ object OfflineDownloads {
         manager?.pauseDownloads()
     }
 
+    fun setDownloadPermissionAllowed(allowed: Boolean) {
+        downloadPermissionGranted = allowed
+        if (allowed) manager?.resumeDownloads() else manager?.pauseDownloads()
+    }
+
     fun resumeAll() {
-        manager?.resumeDownloads()
+        if (downloadPermissionGranted) manager?.resumeDownloads()
     }
 
     fun retry(context: Context, entry: DownloadEntry): Boolean {
+        if (!downloadPermissionGranted) return false
         val target = manager ?: return false
         if (entry.state != Download.STATE_FAILED) return false
         val request = DownloadRequest.Builder(entry.id, Uri.parse(entry.url))
