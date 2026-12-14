@@ -97,7 +97,7 @@ a:hover{color:#1f5fb5}
 
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>注册与功能权限</h2><div class="muted">APP端注册、注册奖励、设备注册数量和功能开关。</div></div><a href="/addons/apptvhome/admin/index">返回首页配置</a></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
-<form method="post">
+<form method="post"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <div class="panel"><h3>注册设置</h3><div class="grid">
 <div class="field"><label>APP开放注册</label><select name="app_registration_enabled"><option value="1" {if condition="$cfg.app_registration_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.app_registration_enabled eq 0"}selected{/if}>关闭</option></select><small>关闭后APP不显示注册入口；网站注册仍由AppleCMS原生设置决定。</small></div>
 <div class="field"><label>邮箱注册</label><select name="registration_email_enabled"><option value="1" {if condition="$cfg.registration_email_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.registration_email_enabled eq 0"}selected{/if}>关闭</option></select><small>复用 AppleCMS 后台现有邮箱/SMTP配置，不需要重复填写邮箱服务器信息。</small></div>
