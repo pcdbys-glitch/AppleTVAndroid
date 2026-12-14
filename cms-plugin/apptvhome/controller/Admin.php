@@ -750,6 +750,7 @@ class Admin extends Controller
 
     public function members()
     {
+        Schema::ensure();
         $message = '';
         if ($this->request->isPost()) {
             $action = trim((string)$this->request->post('action', 'save'));
@@ -832,13 +833,16 @@ class Admin extends Controller
             } else {
                 $uid = intval($this->request->post('user_id',0));
                 $gid = intval($this->request->post('group_id',2));
-                $endInput = trim((string)$this->request->post('user_end_time',''));
+                $vipEndInput = trim((string)$this->request->post('vip_expires_at',''));
+                $experienceEndInput = trim((string)$this->request->post('experience_expires_at',''));
                 $nickname = trim((string)$this->request->post('user_nick_name',''));
                 $email = trim((string)$this->request->post('user_email',''));
                 $newPassword = trim((string)$this->request->post('new_password',''));
                 $user = Db::name('user')->where('user_id',$uid)->find();
                 $group = Db::name('group')->where('group_id',$gid)->where('group_status',1)->find();
-                $end = $gid > 2 ? strtotime(str_replace('T',' ',$endInput)) : 0;
+                $vipEnd = $vipEndInput !== '' ? (strtotime(str_replace('T',' ',$vipEndInput)) ?: 0) : 0;
+                $experienceEnd = $experienceEndInput !== '' ? (strtotime(str_replace('T',' ',$experienceEndInput)) ?: 0) : 0;
+                $end = max($vipEnd,$experienceEnd);
                 if (!$user || !$group) $message = '保存失败：用户或会员组不存在。';
                 elseif ($gid > 2 && (!$end || $end <= time())) $message = 'VIP会员必须设置晚于当前时间的到期时间。';
                 elseif ($email !== '' && !filter_var($email,FILTER_VALIDATE_EMAIL)) $message = '邮箱格式不正确。';
@@ -847,7 +851,7 @@ class Admin extends Controller
                 else {
                     $saveData = array(
                         'user_id' => $uid, 'user_name' => $user['user_name'],
-                        'group_id' => (string)$gid, 'user_end_time' => intval($end),
+                        'group_id' => (string)($end > time() && $gid <= 2 ? 3 : $gid), 'user_end_time' => intval($end),
                         'user_nick_name' => $nickname, 'user_email' => $email
                     );
                     if ($newPassword !== '') $saveData['user_pwd'] = $newPassword;
@@ -859,17 +863,10 @@ class Admin extends Controller
                         $updated = Db::name('user')->where('user_id',$uid)->update($saveData);
                         if ($updated === false) throw new \Exception('用户资料写入失败。');
                         $meta = Db::name('apptvhome_member')->where('user_id',$uid)->find();
-                        if ($meta) {
-                            Db::name('apptvhome_member')->where('user_id',$uid)->update(array(
-                                'member_type'=>$gid > 2 ? (isset($meta['member_type']) && $meta['member_type'] === 'experience' ? 'experience' : 'vip') : 'none',
-                                'updated_at'=>time()
-                            ));
-                        } else {
-                            Db::name('apptvhome_member')->insert(array(
-                                'user_id'=>$uid,'member_type'=>$gid > 2 ? 'vip' : 'none',
-                                'updated_at'=>time()
-                            ));
-                        }
+                        $memberType = $vipEnd > time() ? 'vip' : ($experienceEnd > time() ? 'experience' : 'none');
+                        $membershipData = array('member_type'=>$memberType,'vip_expires_at'=>intval($vipEnd),'experience_expires_at'=>intval($experienceEnd),'updated_at'=>time());
+                        if ($meta) Db::name('apptvhome_member')->where('user_id',$uid)->update($membershipData);
+                        else Db::name('apptvhome_member')->insert(array_merge(array('user_id'=>$uid),$membershipData));
                         Db::commit();
                         $message = '会员资料已保存'.($newPassword !== '' ? '，登录密码已重置。' : '。');
                     } catch (\Exception $e) {
@@ -901,7 +898,16 @@ class Admin extends Controller
             $names = array(); foreach ($gids as $id) if (isset($groupMap[$id])) $names[] = $groupMap[$id];
             $u['group_name'] = implode('、',$names);
             $meta = Db::name('apptvhome_member')->where('user_id',intval($u['user_id']))->find();
-            $u['user_end_time_input'] = intval($u['user_end_time']) > 0 ? date('Y-m-d\\TH:i',intval($u['user_end_time'])) : '';
+            $vipEnd = $meta && isset($meta['vip_expires_at']) ? intval($meta['vip_expires_at']) : 0;
+            $experienceEnd = $meta && isset($meta['experience_expires_at']) ? intval($meta['experience_expires_at']) : 0;
+            if ($vipEnd <= 0 && $experienceEnd <= 0 && intval($u['user_end_time']) > 0) {
+                if ($meta && isset($meta['member_type']) && $meta['member_type'] === 'experience') $experienceEnd = intval($u['user_end_time']);
+                else $vipEnd = intval($u['user_end_time']);
+            }
+            $u['vip_expires_at_input'] = $vipEnd > 0 ? date('Y-m-d\\TH:i',$vipEnd) : '';
+            $u['experience_expires_at_input'] = $experienceEnd > 0 ? date('Y-m-d\\TH:i',$experienceEnd) : '';
+            $u['vip_expires_at'] = $vipEnd;
+            $u['experience_expires_at'] = $experienceEnd;
         }
         unset($u);
         return $this->fetch('admin/members',array(
