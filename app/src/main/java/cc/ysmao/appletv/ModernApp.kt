@@ -2330,7 +2330,7 @@ private fun ModernPlayer(
                                 onDragEnd = { scope.launch { delay(700); gestureHint = "" } },
                                 onDragCancel = { gestureHint = "" }
                             )
-                        }, {
+                        ) {
         // AndroidView.factory is not rerun when the captured player changes.
         // Key the View by the ExoPlayer instance so a new movie gets a fresh TextureView.
         androidx.compose.runtime.key(player) {
