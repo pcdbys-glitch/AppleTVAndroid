@@ -79,7 +79,7 @@ private val SettingsInk = Color(0xFF17202D)
 @Composable
 fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember(context) { CmsSessionStore.get(context) }
+    val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val username = prefs.getString("username", "").orEmpty()
     var nickname by remember { mutableStateOf(prefs.getString("nickname", "").orEmpty()) }
     var editingNickname by remember { mutableStateOf(false) }
