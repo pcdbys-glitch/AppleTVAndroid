@@ -26,7 +26,15 @@ internal object SecureSessionStore {
         val securePrefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val encrypted = securePrefs.getString(name, null)
         if (!encrypted.isNullOrBlank()) {
-            return runCatching { decrypt(encrypted) }.getOrNull()
+            return try {
+                decrypt(encrypted)
+            } catch (_: Exception) {
+                // A corrupted ciphertext or invalidated Keystore key must not leave
+                // stale credentials that fail on every request. Clear both related
+                // credentials and the legacy copies; the app will require sign-in.
+                remove(app, "session_token", "cookies")
+                null
+            }
         }
         val legacy = app.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
         val oldValue = legacy.getString(name, null)
