@@ -19,7 +19,7 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="admin-nav-foot">影视猫 · APP 管理中心</div></nav>
 <main class="wrap"><h1>广告管理</h1><div class="muted">统一管理 APP 开屏、播放前和暂停广告。原有开屏图片字段继续沿用，不会创建第二套开屏配置。</div>
 {if condition="$message neq ''"}<div class="notice" style="margin-top:15px">{$message|htmlspecialchars}</div>{/if}
-<form method="post">
+<form method="post"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <section class="panel"><h2>APP 开屏广告（升级原有开屏图片管理）</h2><div class="grid">
 <div class="field"><label>启用开屏广告</label><select name="splash_ad_enabled"><option value="1" {if condition="$cfg.splash_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.splash_ad_enabled eq 0"}selected{/if}>关闭</option></select><small>关闭时仍可使用 APP 原生启动画面。</small></div>
 <div class="field"><label>素材类型</label><select name="splash_media_type"><option value="image" {if condition="$cfg.splash_media_type eq 'image'"}selected{/if}>图片</option><option value="video" {if condition="$cfg.splash_media_type eq 'video'"}selected{/if}>视频</option></select></div>
