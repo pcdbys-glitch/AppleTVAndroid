@@ -231,7 +231,7 @@ class Api extends Controller
             ? max(0,min(100,intval($cfg['max_concurrent_sessions']))) : 2;
         try {
             $token = bin2hex(random_bytes(32));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return json(array('code'=>0,'msg'=>'无法创建登录会话，请稍后重试。'));
         }
         $now = time();
@@ -261,7 +261,7 @@ class Api extends Controller
                 }
             }
             Db::commit();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Db::rollback();
             \think\Log::record('apptvhome session start: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'登录会话创建失败，请重试。'));
@@ -303,7 +303,7 @@ class Api extends Controller
                 }
             }
             ksort($playerRemarks);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \think\Log::record('apptvhome api player scan: '.$e->getMessage(), 'error');
         }
         $cacheKey = 'apptvhome_v3_' . md5(json_encode(array($level, $slideLimit, $categoryLimit, isset($cfg['category_ids']) ? $cfg['category_ids'] : '', $playerRemarks, $cfg)));
@@ -410,7 +410,7 @@ class Api extends Controller
             );
             if ($cacheSeconds > 0) Cache::set($cacheKey, $payload, $cacheSeconds);
             return json($payload);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \think\Log::record('apptvhome api: ' . $e->getMessage(), 'error');
             return json(array('code' => 0, 'msg' => '首页数据暂时不可用'));
         }
@@ -687,7 +687,7 @@ class Api extends Controller
             return json(array('code'=>1,'msg'=>'兑换成功，会员期限已叠加。','data'=>array(
                 'member_type'=>$memberType,'expires_at'=>$newEnd,'days'=>intval($card['days'])
             )));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Db::rollback();
             \think\Log::record('apptvhome redeem: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'兑换失败，请稍后重试。'));
@@ -1113,7 +1113,7 @@ class Api extends Controller
             Db::name('apptvhome_registration_reservation')->where('id',intval($reservation['id']))->delete();
             Db::commit();
             return json(array('code'=>1,'msg'=>$giftDays > 0 ? '注册完成，已发放会员奖励。' : '注册完成。','data'=>array('gift_days'=>$giftDays)));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Db::rollback();
             \think\Log::record('apptvhome registrationComplete: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'注册资料处理失败，请重新登录后重试。'));
