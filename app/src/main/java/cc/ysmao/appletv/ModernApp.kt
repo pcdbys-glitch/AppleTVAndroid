@@ -687,7 +687,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     1 -> ModernCategories(state, category, categoriesListState, categoryGridState, { category = it; vm.loadCategory(it.typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies, searchResultsGridState, searchDiscoverGridState) { movie = it }
-                    3 -> ModernDownloads(downloadsListState, onBack = { tab = 4 }) { episode ->
+                    3 -> ModernDownloads(downloadsListState, onBack = { tab = 4 }, onRetry = { entry ->
+                         permissionScope.launch {
+                             if (checkFeaturePermission("download") == true) {
+                                 if (!OfflineDownloads.retry(context, entry)) permissionMessage = "下载任务暂时无法重试，请稍后再试。"
+                             } else permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
+                         }
+                     }) { episode ->
                         offlineEpisode = episode
                         movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                     }
@@ -700,7 +706,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             offlineEpisode = null
                             movie = Movie(vodId = record.movieId, vodName = record.title, vodPic = record.poster)
                         }
-                        "downloads" -> ModernDownloads(downloadsListState, onBack = { profilePage = "main" }) { episode ->
+                        "downloads" -> ModernDownloads(downloadsListState, onBack = { profilePage = "main" }, onRetry = { entry ->
+                         permissionScope.launch {
+                             if (checkFeaturePermission("download") == true) {
+                                 if (!OfflineDownloads.retry(context, entry)) permissionMessage = "下载任务暂时无法重试，请稍后再试。"
+                             } else permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
+                         }
+                     }) { episode ->
                             offlineEpisode = episode
                             movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                         }
