@@ -713,6 +713,55 @@ class Api extends Controller
     }
 
     /**
+     * Route APP username registration through the plugin so device registration
+     * rules are enforced server-side rather than relying on the client pre-check.
+     */
+    public function registerByUsername()
+    {
+        Schema::ensure();
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        if (isset($cfg['app_registration_enabled']) && intval($cfg['app_registration_enabled']) !== 1) return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
+        if (!isset($cfg['registration_username_enabled']) || intval($cfg['registration_username_enabled']) !== 1) return json(array('code'=>0,'msg'=>'后台尚未开放原账号注册。'));
+        $deviceKey = trim((string)$this->request->post('device_key',''));
+        if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效，请重启APP后重试。'));
+        if (intval(Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count()) > 0) {
+            return json(array('code'=>0,'msg'=>'此设备已被管理员限制注册，请联系管理员。'));
+        }
+        $maxAccounts = isset($cfg['max_accounts_per_device']) ? intval($cfg['max_accounts_per_device']) : 1;
+        if ($maxAccounts > 0 && intval(Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',1)->count()) >= $maxAccounts) {
+            return json(array('code'=>0,'msg'=>'此设备注册账号数量已达到上限，请使用已有账号登录。'));
+        }
+        $cms = config('maccms');
+        $userCfg = isset($cms['user']) && is_array($cms['user']) ? $cms['user'] : array();
+        if (empty($userCfg['status']) || empty($userCfg['reg_open'])) return json(array('code'=>0,'msg'=>'网站暂未开放会员注册。'));
+        $param = array(
+            'user_name'=>trim((string)$this->request->post('user_name','')),
+            'user_pwd'=>(string)$this->request->post('user_pwd',''),
+            'user_pwd2'=>(string)$this->request->post('user_pwd2',''),
+            'verify'=>'', 'uid'=>0, 'user_openid_qq'=>'', 'user_openid_weixin'=>'',
+            'ac'=>'', 'to'=>'', 'code'=>''
+        );
+        if ($param['user_name'] === '' || $param['user_pwd'] === '' || $param['user_pwd2'] === '') {
+            return json(array('code'=>0,'msg'=>'请填写完整的账号和密码。'));
+        }
+        $login = $this->currentUser();
+        $GLOBALS['user'] = (is_array($login) && intval($login['code']) === 1)
+            ? $login['info'] : array('user_id'=>0,'user_name'=>'游客');
+        $oldVerify = isset($userCfg['reg_verify']) ? intval($userCfg['reg_verify']) : 0;
+        try {
+            config('maccms.user.reg_verify', 0);
+            $result = $this->userModel()->register($param);
+        } catch (\\Throwable $e) {
+            \\think\\Log::record('apptvhome username registration failed: '.$e->getMessage(),'error');
+            $result = array('code'=>0,'msg'=>'注册处理异常，请稍后重试。');
+        } finally {
+            config('maccms.user.reg_verify', $oldVerify);
+        }
+        return json($result);
+    }
+
+    /**
      * Email OTP is the app's verification challenge. Skip only the CMS image
      * captcha (not the email OTP); all native AppleCMS registration checks remain.
      */
