@@ -18,7 +18,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v9')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v10')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -164,13 +164,14 @@ class Schema
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Migration: separate real authenticated app activity from the older login/bind timestamp.
         self::ensureColumn($p.'apptvhome_device','last_active',"int(11) NOT NULL DEFAULT 0 AFTER last_seen");
+        self::ensureColumn($p.'apptvhome_card','remark',"varchar(255) NOT NULL DEFAULT '' AFTER batch_no");
         try {
             Db::name('apptvhome_update_policy')->insert(array('id'=>1));
         } catch (\Exception $e) { }
         Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
-        Cache::set('apptvhome_schema_ready_v9', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v10', 1, 86400);
         $ready = true;
     }
 }
