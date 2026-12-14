@@ -3270,9 +3270,8 @@ private fun ModernProfile(
                     }, color = if (memberVip) Color(0xFFB8860B) else ModernAccent, fontWeight = FontWeight.Bold)
                     Text(when {
                         memberLoading -> "正在获取最新会员信息"
-                        memberVipExpires > 0L -> memberGroup + " · VIP至 " + formatEpochDate(memberVipExpires)
-                        memberExperienceExpires > 0L -> "体验会员至 " + formatEpochDate(memberExperienceExpires)
-                        memberVip -> memberGroup.ifBlank { "会员权益已生效" }
+                        memberType == "experience" -> if (memberExperienceExpires > 0L) "体验会员至 " + formatEpochDate(memberExperienceExpires) else "体验会员权益已生效"
+                        memberVip -> (memberGroup.takeIf { it.isNotBlank() && it != "默认会员" && it != "普通用户" } ?: "VIP会员") + if (memberVipExpires > 0L) " · 至 " + formatEpochDate(memberVipExpires) else ""
                         memberType == "expired" -> "会员已过期，可兑换卡密续期"
                         else -> "兑换卡密即可开通会员"
                     }, color = ModernMuted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -3755,11 +3754,13 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             }, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
             Text(when {
                 memberLoading -> "正在获取会员信息"
-                memberGroup.isNotBlank() -> memberGroup
-                else -> "兑换卡密后立即生效"
+                memberType == "experience" -> "体验会员权益已生效"
+                memberVip -> memberGroup.takeIf { it.isNotBlank() && it != "默认会员" && it != "普通用户" } ?: "VIP会员"
+                memberType == "expired" -> "会员已过期"
+                else -> "普通用户 · 兑换卡密后可开通会员"
             }, color = Color(0xFFD5E0EA), style = MaterialTheme.typography.bodySmall)
-            if (memberVipExpires > 0L) Text("正式 VIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
-            if (memberExperienceExpires > 0L) Text("体验会员有效期至 " + formatEpochDate(memberExperienceExpires), color = Color(0xFFD5E0EA), style = MaterialTheme.typography.bodySmall)
+            if (memberType == "vip" && memberVipExpires > 0L) Text("正式 VIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
+            if (memberType == "experience" && memberExperienceExpires > 0L) Text("体验会员有效期至 " + formatEpochDate(memberExperienceExpires), color = Color(0xFFD5E0EA), style = MaterialTheme.typography.bodySmall)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("卡密兑换", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
