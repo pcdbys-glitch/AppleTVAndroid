@@ -3518,6 +3518,7 @@ private fun ModernProfile(
                                                 message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
                                             } else {
                                                 SecureSessionStore.put(context, "session_token", sessionToken)
+                                                StartupDataCache.clearMemberInfo(context)
                                                 val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                                 prefs.edit()
                                                     .putString("username", registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim())
@@ -3540,6 +3541,7 @@ private fun ModernProfile(
                                             message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
                                         } else {
                                             SecureSessionStore.put(context, "session_token", sessionToken)
+                                                StartupDataCache.clearMemberInfo(context)
                                             val loginProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                             val canonicalUsername = loginProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
                                             prefs.edit()
