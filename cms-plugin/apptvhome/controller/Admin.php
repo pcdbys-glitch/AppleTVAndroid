@@ -1034,6 +1034,7 @@ class Admin extends Controller
                 'registration_gift_days' => max(1,min(365,intval($this->request->post('registration_gift_days',3)))),
                 'registration_gift_type' => $this->request->post('registration_gift_type','experience') === 'vip' ? 'vip' : 'experience',
                 'max_accounts_per_device' => max(0,min(100,intval($this->request->post('max_accounts_per_device',1)))),
+                'registration_ip_daily_limit' => max(0,min(1000,intval($this->request->post('registration_ip_daily_limit',20)))),
                 'allow_nonmember_play' => intval($this->request->post('allow_nonmember_play',0)) ? 1 : 0,
                 'allow_nonmember_download' => intval($this->request->post('allow_nonmember_download',0)) ? 1 : 0,
                 'allow_nonmember_cast' => intval($this->request->post('allow_nonmember_cast',0)) ? 1 : 0,
@@ -1050,7 +1051,7 @@ class Admin extends Controller
         }
         $defaults = array(
             'app_registration_enabled'=>1,'registration_email_enabled'=>1,'registration_username_enabled'=>0,'email_send_interval'=>60,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
-            'registration_gift_type'=>'experience','max_accounts_per_device'=>1,'password_change_verify_mode'=>'old','password_reset_enabled'=>1,'password_reset_send_interval'=>60,
+            'registration_gift_type'=>'experience','max_accounts_per_device'=>1,'registration_ip_daily_limit'=>20,'password_change_verify_mode'=>'old','password_reset_enabled'=>1,'password_reset_send_interval'=>60,
             'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
             'allow_experience_play'=>1,'allow_experience_download'=>0,'max_concurrent_sessions'=>2
         );
