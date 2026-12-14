@@ -17,6 +17,15 @@ class Api extends Controller
         return new \app\common\model\User();
     }
 
+    /** Normalize ThinkPHP query results across array and Collection versions. */
+    private function rowsToArray($rows)
+    {
+        if (is_object($rows) && method_exists($rows, 'toArray')) {
+            $rows = $rows->toArray();
+        }
+        return is_array($rows) ? $rows : array();
+    }
+
     /**
      * Authenticate the CMS cookie directly against the user table.
      * This avoids the legacy model('User') / model('Group') loader path in
@@ -136,7 +145,7 @@ class Api extends Controller
             if ($limit > 0) {
                 $active = Db::name('apptvhome_session')->where(array('user_id'=>$userId,'status'=>1))
                     ->order('created_at desc,id desc')->select();
-                $active = is_array($active) ? $active : array();
+                $active = $this->rowsToArray($active);
                 foreach ($active as $index=>$row) {
                     if ($index >= $limit) {
                         Db::name('apptvhome_session')->where('id',intval($row['id']))->update(array('status'=>0));
@@ -198,8 +207,7 @@ class Api extends Controller
 
         try {
             $categoryQuery = Db::name('type')->where('type_status', 1)->order('type_sort asc,type_id asc');
-            $allCategories = $categoryQuery->field('type_id,type_pid,type_name')->select();
-            $allCategories = is_array($allCategories) ? $allCategories : array();
+            $allCategories = $this->rowsToArray($categoryQuery->field('type_id,type_pid,type_name')->select());
 
             $allowedIds = array();
             $rawIds = isset($cfg['category_ids']) ? trim((string)$cfg['category_ids']) : '';
@@ -558,8 +566,8 @@ class Api extends Controller
             }
             $user = Db::name('user')->where('user_id',$userId)->lock(true)->find();
             if (!$user) { Db::rollback(); return json(array('code'=>0,'msg'=>'账号不存在。')); }
-            $groups = Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select();
-            if (!$groups) { Db::rollback(); return json(array('code'=>0,'msg'=>'网站尚未配置可用的 VIP 会员组。')); }
+            $groups = $this->rowsToArray(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select());
+            if (empty($groups)) { Db::rollback(); return json(array('code'=>0,'msg'=>'网站尚未配置可用的 VIP 会员组。')); }
             $oldEnd = intval($user['user_end_time']);
             $base = $oldEnd > $now ? $oldEnd : $now;
             $newEnd = $base + max(1,intval($card['days'])) * 86400;
@@ -595,8 +603,8 @@ class Api extends Controller
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $userId = intval($check['info']['user_id']);
-        $rows = Db::name('apptvhome_redeem')->where('user_id',$userId)->order('id desc')->limit(100)->select();
-        return json(array('code'=>1,'msg'=>'ok','data'=>$rows ?: array()));
+        $rows = $this->rowsToArray(Db::name('apptvhome_redeem')->where('user_id',$userId)->order('id desc')->limit(100)->select());
+        return json(array('code'=>1,'msg'=>'ok','data'=>$rows));
     }
 
 
