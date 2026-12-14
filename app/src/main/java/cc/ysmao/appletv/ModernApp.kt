@@ -2961,6 +2961,12 @@ private fun ModernPlayer(
                 TextButton(onClick = {
                     dlnaMessage = "正在连接：${device.name}"
                     scope.launch {
+                        // Permission may be revoked while the device list is open.
+                        if (checkFeaturePermission("cast") != true) {
+                            dlnaMessage = "当前账号暂无投屏权限，请先检查会员状态。"
+                            dlnaDevices = emptyList()
+                            return@launch
+                        }
                         runCatching { DlnaRenderer.play(device, current.url, current.name) }
                             .onSuccess { dlnaMessage = "已发送播放指令，请查看电视。" }
                             .onFailure { dlnaMessage = it.message ?: "投屏失败" }
@@ -2970,8 +2976,17 @@ private fun ModernPlayer(
             if (dlnaMessage.isNotBlank()) Text(dlnaMessage, color = ModernMuted)
         } },
         confirmButton = { TextButton(onClick = {
-            dlnaSearching = true
             scope.launch {
+                // Re-check on every retry; never start LAN discovery after a denied permission.
+                dlnaSearching = true
+                dlnaDevices = emptyList()
+                val allowed = checkFeaturePermission("cast") == true
+                if (!allowed) {
+                    dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
+                    dlnaSearching = false
+                    return@launch
+                }
+                dlnaMessage = ""
                 runCatching { DlnaRenderer.discover(context) }
                     .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi。" }
                     .onFailure { dlnaMessage = it.message ?: "搜索失败" }
