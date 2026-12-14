@@ -760,6 +760,9 @@ class Admin extends Controller
                 else {
                     Db::startTrans();
                     try {
+                        // Serialize against sessionStart(), which locks this same CMS user row.
+                        $lockedUser = Db::name('user')->where('user_id',$uid)->lock(true)->find();
+                        if (!$lockedUser) throw new \Exception('账号已不存在。');
                         // Keep registration/device history and redeem rows for quota enforcement and audit.
                         Db::name('apptvhome_session')->where('user_id',$uid)->delete();
                         Db::name('apptvhome_member')->where('user_id',$uid)->delete();
