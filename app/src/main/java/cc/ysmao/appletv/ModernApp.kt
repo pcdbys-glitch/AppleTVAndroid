@@ -3968,7 +3968,7 @@ private fun ModernHistoryPage(listState: androidx.compose.foundation.lazy.LazyLi
 }
 
 @Composable
-private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onPlay: (PlayEpisode) -> Unit) {
+private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onRetry: (DownloadEntry) -> Unit, onPlay: (PlayEpisode) -> Unit) {
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
@@ -4094,17 +4094,8 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                                 Icon(Icons.Default.PlayCircleFilled, null, modifier = Modifier.size(17.dp), tint = ModernAccent)
                                 Text("离线播放")
                             }
-                            if (failed) TextButton(onClick = {
-                                permissionScope.launch {
-                                    if (checkFeaturePermission("download") == true) {
-                                        if (!OfflineDownloads.retry(context, entry)) {
-                                            permissionMessage = "下载任务暂时无法重试，请稍后再试。"
-                                        }
-                                    } else {
-                                        permissionMessage = "下载权限暂不可用，请检查网络或会员状态后重试。"
-                                    }
-                                }
-                            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                            if (failed) TextButton(onClick = { onRetry(entry) },
+                                contentPadding = PaddingValues(horizontal = 4.dp)) {
                                 Icon(Icons.Default.Refresh, null, modifier = Modifier.size(17.dp))
                                 Text("重试")
                             }
