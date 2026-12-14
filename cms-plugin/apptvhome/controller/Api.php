@@ -957,8 +957,8 @@ class Api extends Controller
             $giftEnabled = isset($cfg['registration_gift_enabled']) && intval($cfg['registration_gift_enabled']) === 1;
             $giftDays = $giftEnabled ? max(0,min(365,intval(isset($cfg['registration_gift_days']) ? $cfg['registration_gift_days'] : 3))) : 0;
             if ($giftDays > 0) {
-                $groups = Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select();
-                if (!$groups) { Db::rollback(); return json(array('code'=>0,'msg'=>'未配置可用的会员组，无法发放注册奖励。')); }
+                $groups = $this->rowsToArray(Db::name('group')->where('group_status',1)->where('group_id','>',2)->order('group_id asc')->select());
+                if (empty($groups)) { Db::rollback(); return json(array('code'=>0,'msg'=>'未配置可用的会员组，无法发放注册奖励。')); }
                 $end = intval($user['user_end_time']);
                 $newEnd = (($end > $now) ? $end : $now) + $giftDays * 86400;
                 $gids = array_map('intval',explode(',',(string)$user['group_id']));
