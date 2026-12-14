@@ -33,6 +33,7 @@ internal object SecureSessionStore {
                 // stale credentials that fail on every request. Clear both related
                 // credentials and the legacy copies; the app will require sign-in.
                 remove(app, "session_token", "cookies")
+                resetKey()
                 null
             }
         }
@@ -70,6 +71,12 @@ internal object SecureSessionStore {
         val app = context.applicationContext
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
         app.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    private fun resetKey() {
+        runCatching {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(KEY_ALIAS)
+        }
     }
 
     private fun encrypt(value: String): String {
