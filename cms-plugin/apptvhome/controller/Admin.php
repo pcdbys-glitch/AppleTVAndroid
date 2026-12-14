@@ -975,7 +975,6 @@ class Admin extends Controller
                     } else { $data['notice_version'] = 1; $data['created_at'] = time(); Db::name('apptvhome_notice')->insert($data); }
                     $message = $id > 0 ? '公告修改已保存。' : '公告已发布。';
                     }
-                    $message = $id > 0 ? '公告修改已保存。' : '公告已发布。';
                 }
             }
         }
