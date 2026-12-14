@@ -965,6 +965,11 @@ class Api extends Controller
         if ($registrationIpLimit > 0 && !$this->consumeRateLimit('registration:ip:'.UpdateSecurity::clientIp(),$registrationIpLimit,86400)) {
             return json(array('code'=>0,'msg'=>'当前网络今日注册请求次数已达到上限，请明天再试。'));
         }
+        // Reserve the device slot before creating the CMS account, using the same
+        // serialized quota check as username registration.
+        $reservation = $this->reserveDeviceRegistration($deviceKey,$param['user_name'],$maxAccounts);
+        if (empty($reservation['ok'])) return json(array('code'=>0,'msg'=>isset($reservation['msg']) ? $reservation['msg'] : '设备注册额度暂不可用。'));
+        $reservationToken = $reservation['token'];
         // Core registration verification reads the current visitor from this global.
         // Plugin controllers do not run the normal index Base::label_user() hook.
         $login = $this->currentUser();
