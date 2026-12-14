@@ -712,7 +712,7 @@ class Api extends Controller
             $vipGroupId = $currentGroup > 2 ? $currentGroup : intval($groups[0]['group_id']);
             $effectiveEnd = max($vipEnd,$experienceEnd);
             $memberType = $vipEnd > $now ? 'vip' : ($experienceEnd > $now ? 'experience' : 'none');
-            Db::name('user')->where('user_id',$userId)->update(array('group_id'=>$effectiveEnd > $now ? (string)$vipGroupId : '2','user_end_time'=>$effectiveEnd));
+            Db::name('user')->where('user_id',$userId)->update(array('group_id'=>$vipEnd > $now ? (string)$vipGroupId : '2','user_end_time'=>$vipEnd > $now ? $vipEnd : 0));
             $metaData = array('member_type'=>$memberType,'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,'updated_at'=>$now);
             if ($meta) Db::name('apptvhome_member')->where('user_id',$userId)->update($metaData);
             else Db::name('apptvhome_member')->insert(array_merge(array('user_id'=>$userId),$metaData));
@@ -1136,7 +1136,7 @@ class Api extends Controller
                 $groupId = (!empty($gids) && max($gids)>2) ? max($gids) : intval($groups[0]['group_id']);
                 $effectiveEnd = max($vipEnd,$experienceEnd);
                 $memberType = $vipEnd > $now ? 'vip' : 'experience';
-                Db::name('user')->where('user_id',$userId)->update(array('group_id'=>(string)$groupId,'user_end_time'=>$effectiveEnd));
+                Db::name('user')->where('user_id',$userId)->update(array('group_id'=>$vipEnd > $now ? (string)$groupId : '2','user_end_time'=>$vipEnd > $now ? $vipEnd : 0));
                 $metaData = array('member_type'=>$memberType,'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,'updated_at'=>$now);
                 if ($membership['meta']) Db::name('apptvhome_member')->where('user_id',$userId)->update($metaData);
                 else Db::name('apptvhome_member')->insert(array_merge(array('user_id'=>$userId),$metaData));
