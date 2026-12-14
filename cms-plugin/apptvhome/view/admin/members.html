@@ -128,7 +128,7 @@ a:hover{color:#1f5fb5}
  <div class="panel">
   <div class="muted" style="margin-bottom:12px">当前筛选共 {$total_users} 个账号，每页显示 20 条。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用、恢复或永久删除；删除账号不会删除历史卡密兑换记录。</div>
   <div class="tablewrap"><table class="member-table">
-   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead>
+   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组</th><th>正式 VIP 到期</th><th>体验会员到期</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>
     {volist name="users" id="vo"}
     <tr>
@@ -144,7 +144,8 @@ a:hover{color:#1f5fb5}
        data-nick="{$vo.user_nick_name|htmlspecialchars}"
        data-email="{$vo.user_email|htmlspecialchars}"
        data-group="{$vo.current_group_id}"
-       data-end="{$vo.user_end_time_input}"
+       data-vip-end="{$vo.vip_expires_at_input}"
+        data-experience-end="{$vo.experience_expires_at_input}"
        data-device-limit="{$vo.device_limit}"
        onclick="openMemberEditor(this)">编辑</button>
       <form method="post" class="inline-action"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
@@ -181,7 +182,8 @@ a:hover{color:#1f5fb5}
      <div class="field"><label>昵称</label><input name="user_nick_name" id="editNick" placeholder="昵称"></div>
      <div class="field"><label>邮箱</label><input type="email" name="user_email" id="editEmail" placeholder="邮箱"></div>
      <div class="field"><label>会员组</label><select name="group_id" id="editGroup">{volist name="groups" id="g"}<option value="{$g.group_id}">{$g.group_name|htmlspecialchars}</option>{/volist}</select></div>
-     <div class="field"><label>会员到期时间</label><input type="datetime-local" name="user_end_time" id="editEnd"></div>
+     <div class="field"><label>正式 VIP 到期时间</label><input type="datetime-local" name="vip_expires_at" id="editVipEnd"></div>
+      <div class="field"><label>体验会员到期时间</label><input type="datetime-local" name="experience_expires_at" id="editExperienceEnd"></div>
      <div class="field"><label>设备上限（0 继承默认）</label><input type="number" name="device_limit" id="editDeviceLimit" min="0" max="100"></div>
      <div class="field"><label>重置密码（留空不修改）</label><input type="password" name="new_password" autocomplete="new-password" placeholder="至少6位"></div>
     </div>
