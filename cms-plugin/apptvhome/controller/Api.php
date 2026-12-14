@@ -800,6 +800,7 @@ class Api extends Controller
             'allow_nonmember_cast'=>isset($cfg['allow_nonmember_cast']) ? intval($cfg['allow_nonmember_cast']) : 1,
             'allow_experience_play'=>isset($cfg['allow_experience_play']) ? intval($cfg['allow_experience_play']) : 1,
             'allow_experience_download'=>isset($cfg['allow_experience_download']) ? intval($cfg['allow_experience_download']) : 0,
+            'allow_experience_cast'=>isset($cfg['allow_experience_cast']) ? intval($cfg['allow_experience_cast']) : (isset($cfg['allow_nonmember_cast']) ? intval($cfg['allow_nonmember_cast']) : 1),
             'cms_email_registration'=>isset($userCfg['reg_email_sms']) ? intval($userCfg['reg_email_sms']) : 0,
             'cms_phone_registration'=>isset($userCfg['reg_phone_sms']) ? intval($userCfg['reg_phone_sms']) : 0,
             'cms_registration_open'=>isset($userCfg['reg_open']) ? intval($userCfg['reg_open']) : 1,
@@ -834,7 +835,7 @@ class Api extends Controller
         if ($isVip && $memberType !== 'experience') $allowed = true;
         else {
             $key = $feature === 'play' ? ($isVip ? 'allow_experience_play' : 'allow_nonmember_play')
-                : ($feature === 'download' ? ($isVip ? 'allow_experience_download' : 'allow_nonmember_download') : 'allow_nonmember_cast');
+                : ($feature === 'download' ? ($isVip ? 'allow_experience_download' : 'allow_nonmember_download') : ($isVip ? 'allow_experience_cast' : 'allow_nonmember_cast'));
             $allowed = isset($cfg[$key]) ? intval($cfg[$key]) === 1 : false;
         }
         return json(array('code'=>1,'msg'=>$allowed ? '允许使用。' : '当前账号暂无此项权限。','data'=>array(
