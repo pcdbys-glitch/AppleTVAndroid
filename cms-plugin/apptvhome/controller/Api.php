@@ -174,6 +174,12 @@ class Api extends Controller
         try {
             // Serialize concurrent logins for the same account before pruning older sessions.
             Db::name('user')->where('user_id',$userId)->lock(true)->find();
+            // Expire stale sessions before applying the concurrent-session limit;
+            // otherwise an idle session can occupy a slot and evict a valid login.
+            Db::name('apptvhome_session')->where('user_id',$userId)->where('status',1)
+                ->where('created_at','<',$now-90*86400)->update(array('status'=>0));
+            Db::name('apptvhome_session')->where('user_id',$userId)->where('status',1)
+                ->where('last_seen','<',$now-30*86400)->update(array('status'=>0));
             Db::name('apptvhome_session')->insert(array(
                 'user_id'=>$userId,'token_hash'=>hash('sha256',$token),
                 'device_name'=>substr(trim((string)$this->request->post('device_name','')),0,120),
