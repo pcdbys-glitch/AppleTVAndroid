@@ -1114,7 +1114,7 @@ private fun ModernAnnouncementDialog(
                                 Icon(Icons.Default.ContentCopy, null, tint = Color(0xFF5279D8), modifier = Modifier.size(19.dp))
                             }
                             Text(
-                                "轻触卡密即可复制，复制成功会提示“已复制”",
+                                "轻触卡密即可复制",
                                 modifier = Modifier.fillMaxWidth(),
                                 color = Color(0xFF69788D),
                                 style = MaterialTheme.typography.bodySmall,
