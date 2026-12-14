@@ -130,6 +130,17 @@ object StartupDataCache {
     fun isSessionExpired(context: Context): Boolean =
         prefs(context).getBoolean(SESSION_EXPIRED, false)
 
+    fun cacheMemberInfo(context: Context, username: String, data: MemberInfoData) {
+        if (username.isBlank() || !data.isLogin) return
+        prefs(context).edit()
+            .putBoolean(SESSION_EXPIRED, false)
+            .putString(MEMBER_USER, username)
+            .putString(MEMBER_KEY, gson.toJson(data))
+            .putLong(MEMBER_TIME, System.currentTimeMillis())
+            .apply()
+    }
+
+
     suspend fun preload(context: Context) = coroutineScope {
         val sessionPrefs = context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
         val username = sessionPrefs.getString("username", "").orEmpty()
