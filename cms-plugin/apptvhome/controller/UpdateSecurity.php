@@ -182,6 +182,10 @@ class UpdateSecurity
             self::logEvent('download_denied',$ipHash,$deviceHash,0,'令牌不存在、设备不匹配或已过期');
             self::deny(403,'下载授权已过期，请重新检查更新。');
         }
+        if (empty($row['ip_hash']) || !hash_equals((string)$row['ip_hash'], (string)$ipHash)) {
+            self::logEvent('download_denied',$ipHash,$deviceHash,0,'下载令牌 IP 与授权 IP 不匹配');
+            self::deny(403,'下载网络环境已变化，请重新检查更新并获取下载授权。');
+        }
         $policy = self::policy();
         if (intval($policy['enabled']) !== 1) self::deny(403,'管理员已暂停更新下载。');
 
