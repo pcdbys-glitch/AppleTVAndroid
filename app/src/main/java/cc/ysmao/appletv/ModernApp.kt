@@ -3073,8 +3073,7 @@ private fun ModernProfile(
             memberLoading = true
             runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
                 if (response.code == 1409) {
-                    SecureSessionStore.remove(context, "session_token", "cookies")
-                    prefs.edit().remove("username").remove("nickname").apply()
+                    prefs.edit().remove("session_token").remove("cookies").remove("username").remove("nickname").apply()
                     user = ""
                     memberVip = false
                     memberGroup = ""
@@ -3506,7 +3505,7 @@ private fun ModernProfile(
                                             if (sessionResult?.isSuccessful != true || sessionResult?.body()?.code != 1 || sessionToken.isBlank()) {
                                                 message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
                                             } else {
-                                                SecureSessionStore.put(context, "session_token", sessionToken)
+                                                prefs.edit().putString("session_token", sessionToken).apply()
                                                 val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                                 prefs.edit()
                                                     .putString("username", registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim())
