@@ -102,6 +102,10 @@ object StartupDataCache {
         val response = runCatching {
             withTimeoutOrNull(8_000L) { CmsClient.api.memberInfo() }
         }.getOrNull()
+        if (response?.code == 1409) {
+            clearMemberInfo(context)
+            return null
+        }
         if (response?.code == 1 && response.data?.isLogin == true) {
             prefs(context).edit()
                 .putString(MEMBER_USER, username)
