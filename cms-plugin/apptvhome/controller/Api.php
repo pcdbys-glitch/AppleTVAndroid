@@ -863,16 +863,11 @@ class Api extends Controller
             $result = $this->userModel()->register($param);
         } catch (\Throwable $e) {
             $diagnosticId = 'REG-' . date('YmdHis') . '-' . mt_rand(1000,9999);
+            // Avoid writing exception traces or submitted data into a potentially web-readable runtime directory.
             $diagnosticText = '['.date('Y-m-d H:i:s').'] apptvhome email registration ['.$diagnosticId.']'
-                .' type='.get_class($e).' message='.$e->getMessage()
-                .' file='.$e->getFile().':'.$e->getLine()
-                .' trace='.$e->getTraceAsString().PHP_EOL.PHP_EOL;
-            // Write directly to the site's existing runtime/temp directory so this
-            // diagnostic does not depend on AppleCMS logging configuration.
-            $runtimeDir = defined('RUNTIME_PATH')
-                ? rtrim(RUNTIME_PATH, '/\\\\')
-                : dirname(dirname(dirname(__DIR__))).DIRECTORY_SEPARATOR.'runtime'.DIRECTORY_SEPARATOR;
-            $diagnosticDir = rtrim($runtimeDir, '/\\\\').DIRECTORY_SEPARATOR.'temp';
+                .' type='.get_class($e)
+                .' file='.basename($e->getFile()).':'.$e->getLine().PHP_EOL.PHP_EOL;
+            $diagnosticDir = rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'apptvhome-'.substr(hash('sha256', defined('ROOT_PATH') ? ROOT_PATH : __DIR__), 0, 16);
             $diagnosticSaved = false;
             try {
                 if (!is_dir($diagnosticDir)) @mkdir($diagnosticDir, 0755, true);
