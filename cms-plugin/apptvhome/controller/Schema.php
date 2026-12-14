@@ -8,7 +8,7 @@ class Schema
     {
         $table = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$table);
         $column = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$column);
-        $rows = Db::query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+        $rows = Db::query("SHOW COLUMNS FROM `".$table."` WHERE Field = '".$column."'");
         if (empty($rows)) {
             Db::execute("ALTER TABLE `".$table."` ADD COLUMN `".$column."` ".$definition);
         }
