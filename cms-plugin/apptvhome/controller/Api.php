@@ -43,12 +43,14 @@ class Api extends Controller
         $bucket = hash('sha256', (string)$key);
         Db::execute(
             "INSERT INTO ".$table." (bucket_key,window_start,hits,updated_at) VALUES (?,?,1,?)"
-            ." ON DUPLICATE KEY UPDATE hits=IF(window_start=VALUES(window_start),hits+1,1),"
-            ." window_start=VALUES(window_start),updated_at=VALUES(updated_at)",
+            ." ON DUPLICATE KEY UPDATE hits=IF(window_start<VALUES(window_start),1,"
+            ." IF(window_start=VALUES(window_start),hits+1,hits)),"
+            ." window_start=GREATEST(window_start,VALUES(window_start)),updated_at=VALUES(updated_at)",
             array($bucket,$windowStart,$now)
         );
         $row = Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->find();
-        $hits = is_array($row) ? intval($row['hits']) : 0;
+        if (is_object($row) && method_exists($row, 'toArray')) $row = $row->toArray();
+        $hits = is_array($row) && isset($row['hits']) ? intval($row['hits']) : 0;
         if (mt_rand(1,200) === 1) {
             Db::name('apptvhome_rate_limit')->where('updated_at','<',$now-7*86400)->delete();
         }
