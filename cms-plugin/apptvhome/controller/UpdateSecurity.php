@@ -33,7 +33,7 @@ class UpdateSecurity
         return true;
     }
 
-    private static function clientIp()
+    public static function clientIp()
     {
         // Only trust CF-Connecting-IP when the TCP peer is in Cloudflare's published edge ranges.
         $remote = isset($_SERVER['REMOTE_ADDR']) ? trim((string)$_SERVER['REMOTE_ADDR']) : '';
