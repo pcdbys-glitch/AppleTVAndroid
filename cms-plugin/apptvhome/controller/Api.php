@@ -352,18 +352,13 @@ class Api extends Controller
         $userId = intval($check['info']['user_id']);
         $interval = isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60;
         $ip = UpdateSecurity::clientIp();
-        $cooldownKey = 'apptvhome_pwdchange_wait_' . $userId;
-        $ipKey = 'apptvhome_pwdchange_ip_' . md5($ip);
-        $userKey = 'apptvhome_pwdchange_user_' . $userId;
-        $ipCount = intval(Cache::get($ipKey));
-        $userCount = intval(Cache::get($userKey));
-        if (Cache::get($cooldownKey) || $ipCount >= 10 || $userCount >= 5) {
+        // Consume atomic database buckets before contacting the mail provider.
+        $cooldownAllowed = $this->consumeRateLimit('pwdchange:cooldown:user:'.$userId,1,$interval);
+        $ipAllowed = $this->consumeRateLimit('pwdchange:ip:'.$ip,10,86400);
+        $userAllowed = $this->consumeRateLimit('pwdchange:user:'.$userId,5,86400);
+        if (!$cooldownAllowed || !$ipAllowed || !$userAllowed) {
             return json(array('code'=>0,'msg'=>'验证码请求过于频繁，请稍后再试。'));
         }
-        // Count the request before calling the mail provider, including failures.
-        Cache::set($cooldownKey, 1, $interval);
-        Cache::set($ipKey, $ipCount + 1, 86400);
-        Cache::set($userKey, $userCount + 1, 86400);
         return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
     }
 
@@ -396,20 +391,14 @@ class Api extends Controller
         }
         $interval = isset($cfg['password_reset_send_interval']) ? max(30,min(600,intval($cfg['password_reset_send_interval']))) : 60;
         $ip = UpdateSecurity::clientIp();
-        $ipKey = 'apptvhome_pwdreset_ip_' . md5($ip);
-        $accountKey = 'apptvhome_pwdreset_account_' . md5(strtolower($account));
-        $ipCount = intval(Cache::get($ipKey));
-        $accountCount = intval(Cache::get($accountKey));
-        if ($ipCount >= 10 || $accountCount >= 5) {
-            return json(array('code'=>0,'msg'=>'请求次数过多，请稍后再试。'));
+        // Atomically consume quotas before contacting the mail provider. Failed
+        // deliveries count too, and concurrent requests cannot race a cache counter.
+        $cooldownAllowed = $this->consumeRateLimit('pwdreset:cooldown:'.strtolower($account),1,$interval);
+        $ipAllowed = $this->consumeRateLimit('pwdreset:ip:'.$ip,10,86400);
+        $accountAllowed = $this->consumeRateLimit('pwdreset:account:'.strtolower($account),5,86400);
+        if (!$cooldownAllowed || !$ipAllowed || !$accountAllowed) {
+            return json(array('code'=>0,'msg'=>'验证码发送过于频繁或请求次数过多，请稍后再试。'));
         }
-        $cooldownKey = 'apptvhome_pwdreset_wait_' . md5(strtolower($account));
-        if (Cache::get($cooldownKey)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
-        // Consume quota before contacting the mail provider. Failed deliveries
-        // are still requests and must not become an unlimited retry path.
-        Cache::set($cooldownKey, 1, $interval);
-        Cache::set($ipKey, $ipCount + 1, 86400);
-        Cache::set($accountKey, $accountCount + 1, 86400);
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
         // Keep the response generic to avoid account enumeration.
         return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
