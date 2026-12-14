@@ -267,13 +267,31 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         onClick = { saveNickname() },
                         modifier = Modifier.weight(1f).height(42.dp),
                         enabled = !loading,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF242424),
+                            contentColor = Color.White
+                        )
                     ) {
                         if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
                         else Text("保存")
                     }
                 }
             }
+        }
+
+        OutlinedButton(
+            onClick = onLogout,
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = Color(0xFF343434),
+                containerColor = Color.White
+            )
+        ) {
+            Icon(Icons.Default.Logout, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("退出登录")
         }
 
         if (message.isNotBlank()) {
@@ -473,23 +491,17 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 },
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 enabled = !loading,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF242424),
+                    contentColor = Color.White
+                )
             ) {
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                 else Text("更新密码")
             }
         }
 
-        OutlinedButton(
-            onClick = onLogout,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC0392B))
-        ) {
-            Icon(Icons.Default.Logout, null)
-            Spacer(Modifier.width(8.dp))
-            Text("退出登录")
-        }
         Spacer(Modifier.height(16.dp))
     }
 }
