@@ -51,8 +51,9 @@ class UpdateSecurity
                 if (self::ipInCidr($remote,$range)) return $cfClient;
             }
         }
-        $ip = (string)request()->ip();
-        return filter_var($ip,FILTER_VALIDATE_IP) ? $ip : 'unknown';
+        // Do not fall back to arbitrary X-Forwarded-For / X-Real-IP values:
+        // they are client-controlled unless a trusted proxy is explicitly verified.
+        return filter_var($remote,FILTER_VALIDATE_IP) ? $remote : 'unknown';
     }
 
     public static function ipHash()
