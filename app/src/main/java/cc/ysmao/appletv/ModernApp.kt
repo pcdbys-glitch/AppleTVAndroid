@@ -3491,7 +3491,7 @@ private fun ModernProfile(
                                         throw IllegalStateException(gate.body()?.msg ?: "当前设备暂不能注册")
                                     }
                                 }
-                                if (register && emailRegister) CmsClient.api.registerByEmail(name.trim(), password, confirm, email.trim(), emailCode.trim())
+                                if (register && emailRegister) CmsClient.api.registerByEmail(name.trim(), password, confirm, email.trim(), emailCode.trim(), deviceKey)
                                 else if (register) CmsClient.api.register(name.trim(), password, confirm)
                                 else CmsClient.api.login(name.trim(), password)
                             }.onSuccess { response ->
