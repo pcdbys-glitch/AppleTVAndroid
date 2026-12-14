@@ -483,16 +483,16 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     LaunchedEffect(vm) {
-        // Restore the local download index in a paused state, then ask the
-        // server whether this account may continue downloading.
+        // Preload shared global data during the splash screen; failures use cache.
+        launch { runCatching { StartupDataCache.preload(context) } }
+        // Home plugin configuration, categories and video rows are loaded by the
+        // ViewModel at startup alongside the shared global data.
         OfflineDownloads.initialize(context)
         OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
         if (state.movies.isEmpty()) vm.loadHome()
-        // Revalidate download entitlement periodically so expired membership
-        // pauses queued/running tasks instead of leaving them unchecked.
+        // Revalidate download entitlement without reloading the entire home feed.
         while (true) {
             delay(5 * 60 * 1000L)
-            vm.loadHome()
             OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
         }
     }
@@ -1183,31 +1183,23 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     val homeScope = rememberCoroutineScope()
     val homeContext = LocalContext.current
-    fun refreshHomeNotices() {
-        homeScope.launch {
-            runCatching { CmsClient.api.announcements() }
-                .onSuccess { response ->
-                    notices = if (response.code == 1) response.data else emptyList()
-                    if (response.code == 1 && forceNotice == null) {
-                        val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                        val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
-                        forceNotice = response.data.firstOrNull { notice ->
-                            notice.forcePopup == 1 && notice.shouldPopup == 1 &&
-                                (loggedIn || sessionPrefs.getInt("guest_notice_ack_${notice.id}_${notice.noticeVersion}", 0) == 0)
-                        }
-                    }
-                }
-                .onFailure { notices = emptyList() }
+    fun applyHomeNotices(data: List<CmsAnnouncement>) {
+        notices = data
+        if (forceNotice == null) {
+            val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
+            forceNotice = data.firstOrNull { notice ->
+                notice.forcePopup == 1 && notice.shouldPopup == 1 &&
+                    (loggedIn || sessionPrefs.getInt("guest_notice_ack_${notice.id}_${notice.noticeVersion}", 0) == 0)
+            }
         }
     }
-    LaunchedEffect(Unit) { refreshHomeNotices() }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refreshHomeNotices()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    fun refreshHomeNotices(force: Boolean = false) {
+        homeScope.launch { applyHomeNotices(StartupDataCache.loadAnnouncements(homeContext, force)) }
+    }
+    LaunchedEffect(Unit) {
+        applyHomeNotices(StartupDataCache.cachedAnnouncements(homeContext))
+        if (!StartupDataCache.isAnnouncementsFresh(homeContext)) refreshHomeNotices()
     }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
@@ -1215,7 +1207,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     val topCategories = categories.filter { it.typePid == 0 }.ifEmpty { categories }
     PullToRefreshBox(
         isRefreshing = state.loading,
-        onRefresh = { refreshHomeNotices(); vm.loadHome(forceRefresh = true) },
+        onRefresh = { refreshHomeNotices(force = true); vm.loadHome(forceRefresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
@@ -3082,36 +3074,34 @@ private fun ModernProfile(
     var emailRegister by remember { mutableStateOf(true) }
     var appConfig by remember { mutableStateOf<AppConfigData?>(null) }
     LaunchedEffect(Unit) {
-        runCatching { CmsClient.api.appConfig() }.onSuccess {
-            if (it.code == 1) {
-                appConfig = it.data
-                emailRegister = it.data?.registrationEmailEnabled == 1 && it.data?.cmsEmailRegistration == 1 && it.data?.cmsPhoneRegistration != 1
-            }
+        appConfig = StartupDataCache.loadAppConfig(context)
+        appConfig?.let {
+            emailRegister = it.registrationEmailEnabled == 1 && it.cmsEmailRegistration == 1 && it.cmsPhoneRegistration != 1
         }
     }
     LaunchedEffect(user) {
-        noticeCount = runCatching { CmsClient.api.announcements().data.size }.getOrDefault(0)
+        noticeCount = StartupDataCache.loadAnnouncements(context).size
         if (user.isNotBlank()) {
             memberLoading = true
-            runCatching { CmsClient.api.memberInfo() }.onSuccess { response ->
-                if (response.code == 1409) {
-                    SecureSessionStore.remove(context, "session_token", "cookies")
-                    prefs.edit().remove("username").remove("nickname").apply()
-                    user = ""
-                    memberVip = false
-                    memberGroup = ""
-                    memberType = "none"
-                    memberExpires = 0L
-                    android.widget.Toast.makeText(context, "账号已在其他设备登录，当前登录状态已失效", android.widget.Toast.LENGTH_LONG).show()
-                } else if (response.code == 1 && response.data != null) {
-                    memberVip = response.data.isVip
-                    memberGroup = response.data.groupName.orEmpty()
-                    memberType = response.data.memberType
-                    memberExpires = response.data.expiresAt
-                    memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
-                        .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
-                        .putLong("sync_$user", System.currentTimeMillis()).apply()
-                }
+            val memberData = StartupDataCache.loadMemberInfo(context, user)
+            if (memberData == null) {
+                SecureSessionStore.remove(context, "session_token", "cookies")
+                prefs.edit().remove("username").remove("nickname").apply()
+                StartupDataCache.clearMemberInfo(context)
+                user = ""
+                memberVip = false
+                memberGroup = ""
+                memberType = "none"
+                memberExpires = 0L
+                android.widget.Toast.makeText(context, "登录状态已失效，请重新登录", android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                memberVip = memberData.isVip
+                memberGroup = memberData.groupName.orEmpty()
+                memberType = memberData.memberType
+                memberExpires = memberData.expiresAt
+                memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
+                    .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
+                    .putLong("sync_$user", System.currentTimeMillis()).apply()
             }
             memberLoading = false
         }
@@ -3667,14 +3657,13 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
     }
     LaunchedEffect(Unit) {
         memberLoading = true
-        runCatching { CmsClient.api.memberInfo() }.onSuccess { member ->
-            if (member.code == 1 && member.data != null) {
-                memberVip = member.data.isVip
-                memberGroup = member.data.groupName
-                memberType = member.data.memberType
-                memberExpires = member.data.expiresAt
-                cacheMember()
-            }
+        val member = StartupDataCache.loadMemberInfo(context, user)
+        if (member != null) {
+            memberVip = member.isVip
+            memberGroup = member.groupName
+            memberType = member.memberType
+            memberExpires = member.expiresAt
+            cacheMember()
         }
         runCatching { CmsClient.api.redeemHistory() }.onSuccess { records = it.data }
         memberLoading = false
@@ -3851,9 +3840,7 @@ private fun ModernAboutPage(
     var contactEmail by remember { mutableStateOf("") }
     var showAboutIntro by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        runCatching { CmsClient.api.appConfig() }.onSuccess { response ->
-            if (response.code == 1) contactEmail = response.data?.contactEmail?.trim().orEmpty()
-        }
+        contactEmail = StartupDataCache.loadAppConfig(context)?.contactEmail?.trim().orEmpty()
     }
     Column(
         Modifier.fillMaxSize().background(ModernBg).verticalScroll(scrollState)
@@ -4152,17 +4139,18 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
 
 @Composable
 private fun ModernAnnouncementsPage(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit) {
-    var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(context)) }
+    var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(refreshKey) {
-        loading = true
+        loading = notices.isEmpty()
         error = ""
-        runCatching { CmsClient.api.announcements() }.onSuccess {
-            if (it.code == 1) notices = it.data else { notices = emptyList(); error = it.msg ?: "公告读取失败" }
-        }.onFailure { notices = emptyList(); error = it.message ?: "网络请求失败" }
+        val data = StartupDataCache.loadAnnouncements(context, force = refreshKey > 0)
+        notices = data
+        if (data.isEmpty()) error = "暂无公告或网络暂不可用"
         loading = false
     }
     Column(Modifier.fillMaxSize().background(ModernBg)) {
