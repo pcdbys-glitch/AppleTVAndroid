@@ -27,6 +27,35 @@ class Api extends Controller
     }
 
     /**
+     * Atomically consume a fixed-window rate-limit bucket in MySQL.
+     * Cache get/set counters are not atomic and can be raced by parallel requests.
+     */
+    private function consumeRateLimit($key, $limit, $windowSeconds)
+    {
+        Schema::ensure();
+        $prefix = config('database.prefix');
+        if (!is_string($prefix)) $prefix = 'mac_';
+        $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
+        $table = chr(96) . $prefix . 'apptvhome_rate_limit' . chr(96);
+        $now = time();
+        $window = max(1, intval($windowSeconds));
+        $windowStart = intval(floor($now / $window) * $window);
+        $bucket = hash('sha256', (string)$key);
+        Db::execute(
+            "INSERT INTO ".$table." (bucket_key,window_start,hits,updated_at) VALUES (?,?,1,?)"
+            ." ON DUPLICATE KEY UPDATE hits=IF(window_start=VALUES(window_start),hits+1,1),"
+            ." window_start=VALUES(window_start),updated_at=VALUES(updated_at)",
+            array($bucket,$windowStart,$now)
+        );
+        $row = Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->find();
+        $hits = is_array($row) ? intval($row['hits']) : 0;
+        if (mt_rand(1,200) === 1) {
+            Db::name('apptvhome_rate_limit')->where('updated_at','<',$now-7*86400)->delete();
+        }
+        return $hits <= max(1,intval($limit));
+    }
+
+    /**
      * Authenticate the CMS cookie directly against the user table.
      * This avoids the legacy model('User') / model('Group') loader path in
      * plugin requests while retaining AppleCMS' native user_check signature.
