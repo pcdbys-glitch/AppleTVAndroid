@@ -82,7 +82,8 @@ class Api extends Controller
             $lock = Db::name('apptvhome_registration_lock')->where('device_key',$deviceKey)->lock(true)->find();
             if (!$lock) throw new \\RuntimeException('registration lock unavailable');
             Db::name('apptvhome_registration_reservation')
-                ->where('device_key',$deviceKey)->where('status',0)->where('expires_at','<=',$now)->delete();
+                ->where('device_key',$deviceKey)->where('status',0)->where('user_id',0)
+                ->where('expires_at','<=',$now)->delete();
             $blocked = Db::name('apptvhome_device')->where('device_key',$deviceKey)->where('status',0)->count();
             if (intval($blocked) > 0) {
                 Db::rollback();
@@ -114,8 +115,10 @@ class Api extends Controller
         $user = Db::name('user')->where('user_name',$userName)->find();
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
         if (!is_array($user) || intval($user['user_id']) < 1) return false;
+        // Once AppleCMS has created the account, keep its slot reserved until
+        // registrationComplete succeeds; do not expire a real account's reservation.
         Db::name('apptvhome_registration_reservation')->where('reservation_token',$token)
-            ->where('status',0)->update(array('user_id'=>intval($user['user_id'])));
+            ->where('status',0)->update(array('user_id'=>intval($user['user_id']),'expires_at'=>2147483647));
         return true;
     }
 
