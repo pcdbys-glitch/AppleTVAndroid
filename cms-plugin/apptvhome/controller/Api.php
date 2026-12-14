@@ -26,6 +26,32 @@ class Api extends Controller
         return is_array($rows) ? $rows : array();
     }
 
+    /** Resolve independent VIP and experience expiry timestamps. */
+    private function memberEntitlements($userId, $user = null)
+    {
+        $userId = intval($userId);
+        if (!is_array($user)) $user = Db::name('user')->where('user_id',$userId)->field('group_id,user_end_time')->find();
+        $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+        $vipEnd = $meta && isset($meta['vip_expires_at']) ? intval($meta['vip_expires_at']) : 0;
+        $experienceEnd = $meta && isset($meta['experience_expires_at']) ? intval($meta['experience_expires_at']) : 0;
+        if ($vipEnd <= 0 && $experienceEnd <= 0 && is_array($user)) {
+            $legacyEnd = intval(isset($user['user_end_time']) ? $user['user_end_time'] : 0);
+            $legacyType = $meta && isset($meta['member_type']) ? (string)$meta['member_type'] : 'vip';
+            if ($legacyType === 'experience') $experienceEnd = $legacyEnd;
+            else $vipEnd = $legacyEnd;
+        }
+        $now = time();
+        $vipActive = $vipEnd > $now;
+        $experienceActive = $experienceEnd > $now;
+        $memberType = $vipActive ? 'vip' : ($experienceActive ? 'experience' : (($vipEnd > 0 || $experienceEnd > 0) ? 'expired' : 'none'));
+        $effectiveEnd = $vipActive ? $vipEnd : ($experienceActive ? $experienceEnd : max($vipEnd,$experienceEnd));
+        return array(
+            'vip_expires_at'=>$vipEnd,'experience_expires_at'=>$experienceEnd,
+            'vip_active'=>$vipActive,'experience_active'=>$experienceActive,
+            'member_type'=>$memberType,'expires_at'=>$effectiveEnd,'meta'=>$meta
+        );
+    }
+
     /**
      * Atomically consume a fixed-window rate-limit bucket in MySQL.
      * Cache get/set counters are not atomic and can be raced by parallel requests.
