@@ -91,6 +91,13 @@ return array (
     'value' => 1,
     'tip' => '0表示不限制；按APP生成的匿名设备标识计数，不读取IMEI。',
   ),
+  26 => array (
+    'name' => 'registration_ip_daily_limit',
+    'title' => '同IP每日注册上限',
+    'type' => 'number',
+    'value' => 20,
+    'tip' => '按真实访客IP限制每天成功注册次数；0表示不限制。Cloudflare环境仅信任官方边缘IP转发的客户端地址。',
+  ),
   13 => array (
     'name' => 'allow_nonmember_play',
     'title' => '非会员允许播放',
