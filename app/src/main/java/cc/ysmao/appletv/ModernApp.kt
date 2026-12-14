@@ -488,7 +488,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         // Home plugin configuration, categories and video rows are loaded by the
         // ViewModel at startup alongside the shared global data.
         OfflineDownloads.initialize(context)
-        OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
+        // Permission checks must not hold up the first homepage request.
+        launch {
+            OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
+            while (true) {
+                delay(5 * 60 * 1000L)
+                OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
+            }
+        }
         if (state.movies.isEmpty()) vm.loadHome()
         // Refresh the homepage only when its 30-minute cache window has elapsed.
         launch {
@@ -496,11 +503,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 delay(30 * 60 * 1000L)
                 vm.loadHome()
             }
-        }
-        // Revalidate download entitlement separately, without refreshing home data.
-        while (true) {
-            delay(5 * 60 * 1000L)
-            OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
         }
     }
     LaunchedEffect(Unit) {
