@@ -712,7 +712,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                 permissionScope.launch {
                                     runCatching { CmsClient.api.sessionLogout() }
                                     CmsClient.clearSession(context)
-                                    context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().remove("username").remove("nickname").apply()
+                                    CmsSessionStore.get(context).edit().remove("username").remove("nickname").apply()
                                     profilePage = "main"
                                 }
                             }
@@ -1167,7 +1167,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 .onSuccess { response ->
                     notices = if (response.code == 1) response.data else emptyList()
                     if (response.code == 1 && forceNotice == null) {
-                        val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                        val sessionPrefs = CmsSessionStore.get(homeContext)
                         val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
                         forceNotice = response.data.firstOrNull { notice ->
                             notice.forcePopup == 1 && notice.shouldPopup == 1 &&
@@ -1330,7 +1330,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             onConfirm = {
                 val notice = forceNotice
                 if (notice != null) {
-                    val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                    val sessionPrefs = CmsSessionStore.get(homeContext)
                     val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
                     if (!loggedIn) {
                         sessionPrefs.edit().putInt("guest_notice_ack_${notice.id}_${notice.noticeVersion}", 1).apply()
@@ -3029,7 +3029,7 @@ private fun ModernProfile(
     onAbout: () -> Unit
 ) {
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { CmsSessionStore.get(context) }
     val favoritePrefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var user by remember(context) { mutableStateOf(prefs.getString("username", "").orEmpty()) }
     DisposableEffect(prefs) {
@@ -3624,7 +3624,7 @@ private fun ProfileQuickAction(
 @Composable
 private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { CmsSessionStore.get(context) }
     val user = prefs.getString("username", "").orEmpty()
     val memberPrefs = remember(context) { context.getSharedPreferences("member_cache", Context.MODE_PRIVATE) }
     var memberVip by remember { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
@@ -4422,7 +4422,7 @@ private fun ModernDetail(
                         if (data.vodId > 0) {
                             IconButton(
                                 onClick = {
-                                    val loggedIn = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                                    val loggedIn = CmsSessionStore.get(context)
                                         .getString("username", "").orEmpty().isNotBlank()
                                     if (!loggedIn) {
                                         loginPrompt = true
