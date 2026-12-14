@@ -825,6 +825,10 @@ class Api extends Controller
         if ($param['user_name'] === '' || $param['user_pwd'] === '' || $param['user_pwd2'] === '') {
             return json(array('code'=>0,'msg'=>'请填写完整的账号和密码。'));
         }
+        $registrationIpLimit = isset($cfg['registration_ip_daily_limit']) ? max(0,min(1000,intval($cfg['registration_ip_daily_limit']))) : 20;
+        if ($registrationIpLimit > 0 && !$this->consumeRateLimit('registration:ip:'.UpdateSecurity::clientIp(),$registrationIpLimit,86400)) {
+            return json(array('code'=>0,'msg'=>'当前网络今日注册请求次数已达到上限，请明天再试。'));
+        }
         $login = $this->currentUser();
         $GLOBALS['user'] = (is_array($login) && intval($login['code']) === 1)
             ? $login['info'] : array('user_id'=>0,'user_name'=>'游客');
@@ -874,6 +878,10 @@ class Api extends Controller
             'code'=>trim((string)$this->request->post('code',''))
         );
         if ($param['to'] === '' || !filter_var($param['to'], FILTER_VALIDATE_EMAIL) || $param['code'] === '') return json(array('code'=>0,'msg'=>'邮箱地址或验证码格式不正确。'));
+        $registrationIpLimit = isset($cfg['registration_ip_daily_limit']) ? max(0,min(1000,intval($cfg['registration_ip_daily_limit']))) : 20;
+        if ($registrationIpLimit > 0 && !$this->consumeRateLimit('registration:ip:'.UpdateSecurity::clientIp(),$registrationIpLimit,86400)) {
+            return json(array('code'=>0,'msg'=>'当前网络今日注册请求次数已达到上限，请明天再试。'));
+        }
         // Core registration verification reads the current visitor from this global.
         // Plugin controllers do not run the normal index Base::label_user() hook.
         $login = $this->currentUser();
