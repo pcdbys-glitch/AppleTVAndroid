@@ -404,7 +404,7 @@ object CmsClient {
             val cookieJar = object : CookieJar {
                 private val lock = Any()
                 private fun readCookies(): MutableList<Cookie> {
-                    val raw = SecureSessionStore.get(context, "cookies").orEmpty()
+                    val raw = prefs.getString("cookies", "").orEmpty()
                     if (raw.isBlank()) return mutableListOf()
                     val builder = Headers.Builder()
                     raw.lineSequence().filter { it.isNotBlank() }.forEach { builder.add("Set-Cookie", it) }
@@ -418,7 +418,7 @@ object CmsClient {
                             merged.removeAll { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
                             if (incoming.expiresAt > System.currentTimeMillis()) merged.add(incoming)
                         }
-                        SecureSessionStore.put(context, "cookies", merged.joinToString("\n") { it.toString() })
+                        prefs.edit().putString("cookies", merged.joinToString("\n") { it.toString() }).apply()
                     }
                 }
                 override fun loadForRequest(url: HttpUrl): List<Cookie> {
@@ -438,13 +438,12 @@ object CmsClient {
                         .getSharedPreferences("app_device", Context.MODE_PRIVATE)
                         .getString("device_key", null)
                     if (!deviceKey.isNullOrBlank()) requestBuilder.header("X-Device-Key", deviceKey)
-                    val sessionToken = SecureSessionStore.get(context, "session_token")
+                    val sessionToken = prefs.getString("session_token", null)
                     if (!sessionToken.isNullOrBlank()) requestBuilder.header("X-App-Session", sessionToken)
                     val response = chain.proceed(requestBuilder.build())
                     val payload = runCatching { response.peekBody(2048).string() }.getOrDefault("")
                     if (payload.contains("\"code\":1409") || payload.contains("\"code\": 1409")) {
-                        SecureSessionStore.remove(context, "session_token", "cookies")
-                        prefs.edit().remove("username").remove("nickname").apply()
+                        prefs.edit().remove("session_token").remove("cookies").remove("username").remove("nickname").apply()
                     }
                     response
                 }
@@ -458,6 +457,6 @@ object CmsClient {
     }
     val api: CmsApi get() = checkNotNull(apiInstance) { "CMS client not initialized" }
     fun clearSession(context: Context) {
-        SecureSessionStore.clear(context)
+        CmsSessionStore.get(context).edit().clear().apply()
     }
 }
