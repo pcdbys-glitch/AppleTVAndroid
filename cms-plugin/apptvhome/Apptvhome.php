@@ -46,7 +46,24 @@ class Apptvhome extends Addons
                     ))->find();
                     if ($user) {
                         $expected = md5((string)$user['user_random'].'-'.(string)$user['user_name'].'-'.intval($user['user_id']).'-');
-                        if (hash_equals($expected, $userCheck)) {
+                        $deviceKey = trim((string)request()->header('X-Device-Key'));
+                        $sessionToken = trim((string)request()->header('X-App-Session'));
+                        $appSessionValid = true;
+                        // Requests marked as APP traffic must pass the same server-side
+                        // session check as protected plugin APIs. Browser CMS sessions
+                        // without APP headers retain the site's normal playback behavior.
+                        if ($deviceKey !== '' || $sessionToken !== '') {
+                            $appSessionValid = false;
+                            if ($deviceKey !== '' && $sessionToken !== '') {
+                                $session = \think\Db::name('apptvhome_session')->where(array(
+                                    'user_id'=>$userId,
+                                    'token_hash'=>hash('sha256',$sessionToken),
+                                    'status'=>1
+                                ))->find();
+                                $appSessionValid = !empty($session);
+                            }
+                        }
+                        if (hash_equals($expected, $userCheck) && $appSessionValid) {
                             $groupIds = array_map('intval', explode(',', (string)$user['group_id']));
                             $groupId = empty($groupIds) ? 1 : max($groupIds);
                             $endTime = isset($user['user_end_time']) ? intval($user['user_end_time']) : 0;
