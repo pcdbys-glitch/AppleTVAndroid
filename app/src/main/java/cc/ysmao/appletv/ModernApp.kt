@@ -3084,6 +3084,8 @@ private fun ModernProfile(
     var memberGroup by remember(user) { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
     var memberType by remember(user) { mutableStateOf(memberPrefs.getString("type_$user", "vip").orEmpty()) }
     var memberExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
+    var memberVipExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("vip_expires_$user", 0L)) }
+    var memberExperienceExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("experience_expires_$user", 0L)) }
     var memberLoading by remember(user) { mutableStateOf(false) }
     var noticeCount by remember { mutableIntStateOf(0) }
     val devicePrefs = remember(context) { context.getSharedPreferences("app_device", Context.MODE_PRIVATE) }
@@ -3119,14 +3121,19 @@ private fun ModernProfile(
                 memberGroup = ""
                 memberType = "none"
                 memberExpires = 0L
+                memberVipExpires = 0L
+                memberExperienceExpires = 0L
                 android.widget.Toast.makeText(context, "登录状态已失效，请重新登录", android.widget.Toast.LENGTH_LONG).show()
             } else if (memberData != null) {
                 memberVip = memberData.isVip
                 memberGroup = memberData.groupName.orEmpty()
                 memberType = memberData.memberType
                 memberExpires = memberData.expiresAt
+                memberVipExpires = memberData.vipExpiresAt
+                memberExperienceExpires = memberData.experienceExpiresAt
                 memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
                     .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
+                    .putLong("vip_expires_$user", memberVipExpires).putLong("experience_expires_$user", memberExperienceExpires)
                     .putLong("sync_$user", System.currentTimeMillis()).apply()
             }
             memberLoading = false
@@ -3220,7 +3227,7 @@ private fun ModernProfile(
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val memberBadgeText = when {
                             memberLoading -> "同步中"
-                            memberVip && memberType == "experience" -> "体验会员"
+                            memberType == "experience" -> "体验会员"
                             memberVip -> "VIP会员"
                             memberType == "expired" -> "已过期"
                             else -> "普通用户"
@@ -3228,7 +3235,7 @@ private fun ModernProfile(
                         Text(memberBadgeText,
                             modifier = Modifier.clip(RoundedCornerShape(6.dp))
                                 .background(when {
-                                    memberVip && memberType == "experience" -> Color(0xFFFFF1D8)
+                                    memberType == "experience" -> Color(0xFFE7F3FF)
                                     memberVip -> Color(0xFFFFE8B8)
                                     else -> Color(0xFFEFF2F6)
                                 }).padding(horizontal = 7.dp, vertical = 3.dp),
@@ -3255,7 +3262,7 @@ private fun ModernProfile(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(when {
                         memberLoading -> "同步中"
-                        memberVip && memberType == "experience" -> "体验会员"
+                        memberType == "experience" -> "体验会员"
                         memberVip -> "VIP 会员"
                         memberType == "expired" -> "会员已过期"
                         else -> "普通用户"
@@ -3696,6 +3703,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
     var memberGroup by remember { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
     var memberType by remember { mutableStateOf(memberPrefs.getString("type_$user", "").orEmpty()) }
     var memberExpires by remember { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
+    var memberVipExpires by remember { mutableLongStateOf(memberPrefs.getLong("vip_expires_$user", 0L)) }
+    var memberExperienceExpires by remember { mutableLongStateOf(memberPrefs.getLong("experience_expires_$user", 0L)) }
     var memberLoading by remember { mutableStateOf(true) }
     var cardCode by remember { mutableStateOf("") }
     var redeemMessage by remember { mutableStateOf("") }
@@ -3705,6 +3714,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
     fun cacheMember() {
         memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
             .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
+            .putLong("vip_expires_$user", memberVipExpires).putLong("experience_expires_$user", memberExperienceExpires)
             .putLong("sync_$user", System.currentTimeMillis()).apply()
     }
     LaunchedEffect(Unit) {
@@ -3715,6 +3725,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             memberGroup = member.groupName
             memberType = member.memberType
             memberExpires = member.expiresAt
+            memberVipExpires = member.vipExpiresAt
+            memberExperienceExpires = member.experienceExpiresAt
             cacheMember()
         }
         runCatching { CmsClient.api.redeemHistory() }.onSuccess { records = it.data }
@@ -3735,7 +3747,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
         ) {
             Text(when {
                 memberLoading -> "正在同步"
-                memberVip && memberType == "experience" -> "体验会员"
+                memberType == "experience" -> "体验会员"
                 memberVip -> "VIP 会员"
                 memberType == "expired" -> "会员已过期"
                 else -> "普通用户"
@@ -3745,7 +3757,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                 memberGroup.isNotBlank() -> memberGroup
                 else -> "兑换卡密后立即生效"
             }, color = Color(0xFFD5E0EA), style = MaterialTheme.typography.bodySmall)
-            if (memberVip && memberExpires > 0L) Text("有效期至 " + formatEpochDate(memberExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
+            if (memberVipExpires > 0L) Text("正式 VIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
+            if (memberExperienceExpires > 0L) Text("体验会员有效期至 " + formatEpochDate(memberExperienceExpires), color = Color(0xFFD5E0EA), style = MaterialTheme.typography.bodySmall)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("卡密兑换", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
@@ -3801,6 +3814,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                                         memberGroup = member.groupName
                                         memberType = member.memberType
                                         memberExpires = member.expiresAt
+                                        memberVipExpires = member.vipExpiresAt
+                                        memberExperienceExpires = member.experienceExpiresAt
                                         cacheMember()
                                     }
                                 }
