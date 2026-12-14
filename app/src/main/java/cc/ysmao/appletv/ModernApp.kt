@@ -490,7 +490,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         OfflineDownloads.initialize(context)
         OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
         if (state.movies.isEmpty()) vm.loadHome()
-        // Revalidate download entitlement without reloading the entire home feed.
+        // Refresh the homepage only when its 30-minute cache window has elapsed.
+        launch {
+            while (true) {
+                delay(30 * 60 * 1000L)
+                vm.loadHome()
+            }
+        }
+        // Revalidate download entitlement separately, without refreshing home data.
         while (true) {
             delay(5 * 60 * 1000L)
             OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
