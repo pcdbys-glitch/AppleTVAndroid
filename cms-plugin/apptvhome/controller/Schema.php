@@ -4,11 +4,21 @@ use think\Db;
 use think\Cache;
 class Schema
 {
+    private static function ensureColumn($table, $column, $definition)
+    {
+        $table = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$table);
+        $column = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$column);
+        $rows = Db::query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+        if (empty($rows)) {
+            Db::execute("ALTER TABLE `".$table."` ADD COLUMN `".$column."` ".$definition);
+        }
+    }
+
     public static function ensure()
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v6')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v7')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -122,11 +132,12 @@ class Schema
             token_ttl int(11) NOT NULL DEFAULT 300, updated_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        // Announcement upgrades: keep existing notices and add versioned popup/card fields safely.
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN card_code varchar(120) NOT NULL DEFAULT '' AFTER content"); } catch (\Exception $e) { }
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN force_popup tinyint(1) NOT NULL DEFAULT 0 AFTER is_top"); } catch (\Exception $e) { }
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN popup_interval int(11) NOT NULL DEFAULT 0 AFTER force_popup"); } catch (\Exception $e) { }
-        try { Db::execute("ALTER TABLE ".$p."apptvhome_notice ADD COLUMN notice_version int(11) NOT NULL DEFAULT 1 AFTER popup_interval"); } catch (\Exception $e) { }
+        // Idempotent upgrades: verify each column before altering. A failed
+        // migration must abort instead of caching a partially upgraded schema.
+        self::ensureColumn($p.'apptvhome_notice','card_code',"varchar(120) NOT NULL DEFAULT '' AFTER content");
+        self::ensureColumn($p.'apptvhome_notice','force_popup',"tinyint(1) NOT NULL DEFAULT 0 AFTER is_top");
+        self::ensureColumn($p.'apptvhome_notice','popup_interval',"int(11) NOT NULL DEFAULT 0 AFTER force_popup");
+        self::ensureColumn($p.'apptvhome_notice','notice_version',"int(11) NOT NULL DEFAULT 1 AFTER popup_interval");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_notice_ack (
             id bigint(20) NOT NULL AUTO_INCREMENT, notice_id int(11) NOT NULL, user_id int(11) NOT NULL,
             notice_version int(11) NOT NULL DEFAULT 1, acknowledged_at int(11) NOT NULL DEFAULT 0,
@@ -134,9 +145,7 @@ class Schema
             UNIQUE KEY uk_notice_user (notice_id,user_id), KEY idx_user_next (user_id,next_popup_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Migration: separate real authenticated app activity from the older login/bind timestamp.
-        try {
-            Db::execute("ALTER TABLE ".$p."apptvhome_device ADD COLUMN last_active int(11) NOT NULL DEFAULT 0 AFTER last_seen");
-        } catch (\Exception $e) { }
+        self::ensureColumn($p.'apptvhome_device','last_active',"int(11) NOT NULL DEFAULT 0 AFTER last_seen");
         try {
             Db::name('apptvhome_update_policy')->insert(array('id'=>1));
         } catch (\Exception $e) { }
