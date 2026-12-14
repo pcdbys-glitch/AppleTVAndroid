@@ -80,16 +80,22 @@ class Apptvhome extends Addons
                             }
                         }
                         if (hash_equals($expected, $userCheck) && $appSessionValid) {
-                            $groupIds = array_map('intval', explode(',', (string)$user['group_id']));
-                            $groupId = empty($groupIds) ? 1 : max($groupIds);
-                            $endTime = isset($user['user_end_time']) ? intval($user['user_end_time']) : 0;
                             $member = \think\Db::name('apptvhome_member')->where('user_id', $userId)->find();
-                            $isVip = $groupId > 2 && $endTime > time();
-                            $memberType = $member && isset($member['member_type']) ? (string)$member['member_type'] : 'vip';
+                            $vipEnd = $member && isset($member['vip_expires_at']) ? intval($member['vip_expires_at']) : 0;
+                            $experienceEnd = $member && isset($member['experience_expires_at']) ? intval($member['experience_expires_at']) : 0;
+                            // Backward compatibility for accounts created before independent expiry fields.
+                            if ($vipEnd <= 0 && $experienceEnd <= 0) {
+                                $legacyEnd = isset($user['user_end_time']) ? intval($user['user_end_time']) : 0;
+                                $legacyType = $member && isset($member['member_type']) ? (string)$member['member_type'] : 'vip';
+                                if ($legacyType === 'experience') $experienceEnd = $legacyEnd;
+                                else $vipEnd = $legacyEnd;
+                            }
+                            $isVip = $vipEnd > time();
+                            $isExperience = !$isVip && $experienceEnd > time();
                             $cfg = get_addon_config('apptvhome');
                             if (!is_array($cfg)) $cfg = array();
-                            if ($isVip && $memberType !== 'experience') $allowed = true;
-                            elseif ($isVip) $allowed = isset($cfg['allow_experience_play']) && intval($cfg['allow_experience_play']) === 1;
+                            if ($isVip) $allowed = true;
+                            elseif ($isExperience) $allowed = isset($cfg['allow_experience_play']) && intval($cfg['allow_experience_play']) === 1;
                             else $allowed = isset($cfg['allow_nonmember_play']) && intval($cfg['allow_nonmember_play']) === 1;
                         }
                     }
