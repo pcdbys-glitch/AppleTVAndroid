@@ -43,7 +43,7 @@ object DlnaRenderer {
                         val headers = String(packet.data, 0, packet.length, Charsets.UTF_8)
                         val location = Regex("(?im)^LOCATION:\\s*(.+?)\\s*$").find(headers)?.groupValues?.get(1) ?: continue
                         if (found.containsKey(location)) continue
-                        runCatching { readDevice(location) }.getOrNull()?.let { found[location] = it }
+                        runCatching { readDevice(location, packet.address) }.getOrNull()?.let { found[location] = it }
                     } catch (_: java.net.SocketTimeoutException) { }
                 }
             }
@@ -53,19 +53,49 @@ object DlnaRenderer {
         }
     }
 
-    private fun readDevice(location: String): DlnaDevice {
-        val conn = URL(location).openConnection() as HttpURLConnection
+    private fun readDevice(location: String, sender: InetAddress): DlnaDevice {
+        require(sender.isSiteLocalAddress || sender.isLinkLocalAddress) { "Non-local SSDP sender" }
+        val locationUrl = URL(location)
+        require(locationUrl.protocol.equals("http", true) && locationUrl.userInfo == null && locationUrl.host.isNotBlank()) {
+            "Invalid DLNA location"
+        }
+        val senderHost = sender.hostAddress.substringBefore('%')
+        val resolvedSender = InetAddress.getAllByName(locationUrl.host)
+            .any { it.hostAddress.substringBefore('%').equals(senderHost, true) }
+        require(resolvedSender) { "DLNA location does not match SSDP sender" }
+
+        val conn = locationUrl.openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = false
         conn.connectTimeout = 3500
         conn.readTimeout = 3500
-        val xml = conn.inputStream.bufferedReader().use { it.readText() }
-        conn.disconnect()
+        val xml = try {
+            require(conn.responseCode in 200..299) { "Invalid DLNA description response" }
+            conn.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 1024 * 1024) { "DLNA description is too large" }
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }
+        } finally {
+            conn.disconnect()
+        }
         val name = tag(xml, "friendlyName") ?: "智能电视"
         val service = Regex("(?is)<service>\\s*.*?<serviceType>(urn:schemas-upnp-org:service:AVTransport:[^<]+)</serviceType>\\s*.*?<controlURL>([^<]+)</controlURL>.*?</service>")
             .find(xml) ?: throw IllegalStateException("No AVTransport")
         val serviceType = service.groupValues[1]
-        val control = service.groupValues[2]
-        val controlUrl = URL(URL(location), control).toString()
-        return DlnaDevice(name, location, controlUrl, serviceType)
+        val control = service.groupValues[2].trim()
+        val controlUrlObject = URL(locationUrl, control)
+        require(controlUrlObject.protocol.equals("http", true) &&
+            controlUrlObject.host.equals(locationUrl.host, true) &&
+            controlUrlObject.userInfo == null) { "Invalid DLNA control URL" }
+        return DlnaDevice(name, locationUrl.toString(), controlUrlObject.toString(), serviceType)
     }
 
     private fun tag(xml: String, name: String): String? =
@@ -79,8 +109,15 @@ object DlnaRenderer {
     }
 
     private fun soap(device: DlnaDevice, action: String, args: String) {
+        val location = URL(device.location)
+        val controlUrl = URL(device.controlUrl)
+        require(location.protocol.equals("http", true) &&
+            controlUrl.protocol.equals("http", true) &&
+            location.host.equals(controlUrl.host, true) &&
+            location.userInfo == null && controlUrl.userInfo == null) { "Invalid DLNA control target" }
         val body = """<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:$action xmlns:u="${device.serviceType}">$args</u:$action></s:Body></s:Envelope>"""
-        val conn = URL(device.controlUrl).openConnection() as HttpURLConnection
+        val conn = controlUrl.openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = false
         conn.requestMethod = "POST"
         conn.connectTimeout = 5000
         conn.readTimeout = 5000
