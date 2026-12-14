@@ -3213,8 +3213,32 @@ private fun ModernProfile(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
-                        color = if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
+                            color = if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
+                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val memberBadgeText = when {
+                            memberLoading -> "同步中"
+                            memberVip && memberType == "experience" -> "体验会员"
+                            memberVip -> "VIP会员"
+                            memberType == "expired" -> "已过期"
+                            else -> "普通用户"
+                        }
+                        Text(memberBadgeText,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                                .background(when {
+                                    memberVip && memberType == "experience" -> Color(0xFFFFF1D8)
+                                    memberVip -> Color(0xFFFFE8B8)
+                                    else -> Color(0xFFEFF2F6)
+                                }).padding(horizontal = 7.dp, vertical = 3.dp),
+                            color = when {
+                                memberVip -> Color(0xFF9A6818)
+                                memberType == "expired" -> Color(0xFF9A6A35)
+                                else -> Color(0xFF687587)
+                            },
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
                     Text("账号 $user · 点击管理账号", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
