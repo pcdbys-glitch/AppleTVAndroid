@@ -126,7 +126,7 @@ a:hover{color:#1f5fb5}
   <div class="hint">增加时，已过期或普通账号从当前时间开始计算；减少时仅调整当前 VIP，扣至过期则自动恢复普通用户。全体用户操作请谨慎。</div>
  </div>
  <div class="panel">
-  <div class="muted" style="margin-bottom:12px">当前筛选共 {$total_users} 个账号，每页显示 20 条。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用或恢复。</div>
+  <div class="muted" style="margin-bottom:12px">当前筛选共 {$total_users} 个账号，每页显示 20 条。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用、恢复或永久删除；删除账号不会删除历史卡密兑换记录。</div>
   <div class="tablewrap"><table class="member-table">
    <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组</th><th>到期时间</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>
@@ -151,6 +151,11 @@ a:hover{color:#1f5fb5}
        <input type="hidden" name="user_id" value="{$vo.user_id}">
        <input type="hidden" name="action" value="{if condition="$vo.user_status eq 1"}disable{else/}enable{/if}">
        <button type="submit" class="state-btn" onclick="return confirm('{if condition="$vo.user_status eq 1"}确定禁用该账号？禁用后将无法登录。{else/}确定恢复该账号？{/if}')">{if condition="$vo.user_status eq 1"}禁用{else/}启用{/if}</button>
+      </form>
+      <form method="post" class="inline-action"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
+       <input type="hidden" name="user_id" value="{$vo.user_id}">
+       <input type="hidden" name="action" value="delete">
+       <button type="submit" class="state-btn" style="background:#d9534f!important" onclick="return confirm('确定永久删除账号 {$vo.user_name|htmlspecialchars}？该账号将无法恢复；登录会话和会员资料会清理，但卡密兑换记录、设备历史及注册额度记录会保留。')">删除</button>
       </form>
      </td>
     </tr>
