@@ -1939,7 +1939,6 @@ private fun ModernPlayer(
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
-    var speedDialog by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
@@ -1956,10 +1955,12 @@ private fun ModernPlayer(
     var boostSpeed by remember(context) {
         mutableFloatStateOf(context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).getFloat("boost_speed", 3f))
     }
-    var playerSettingsMenu by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(1L) }
     var bufferedPosition by remember { mutableLongStateOf(0L) }
+    var seekBarDragging by remember { mutableStateOf(false) }
+    var bufferingSinceMs by remember { mutableLongStateOf(0L) }
+    var bufferingSeconds by remember { mutableIntStateOf(0) }
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(false) }
     var gestureSeeking by remember { mutableStateOf(false) }
@@ -2092,6 +2093,8 @@ private fun ModernPlayer(
             position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 1L
             bufferedPosition = player.bufferedPosition.coerceAtLeast(0L)
+            bufferingSeconds = if (playbackState == Player.STATE_BUFFERING && bufferingSinceMs > 0L)
+                ((System.currentTimeMillis() - bufferingSinceMs) / 1000L).toInt() else 0
             delay(400)
         }
     }
@@ -2147,6 +2150,8 @@ private fun ModernPlayer(
             }
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
+                bufferingSinceMs = if (state == Player.STATE_BUFFERING) System.currentTimeMillis() else 0L
+                if (state != Player.STATE_BUFFERING) bufferingSeconds = 0
                 if (state == Player.STATE_BUFFERING && (permissionGranted == true || offlineOnly)) {
                     // Surface the controls as soon as playback stalls so users can pause,
                     // retry via the error UI, or inspect the timeline without waiting.
@@ -2437,6 +2442,17 @@ private fun ModernPlayer(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
+                if (bufferingSeconds >= 15) {
+                    Text("网络响应较慢，已等待 ${bufferingSeconds} 秒", color = Color(0xFFE3E8EF),
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        bufferingSinceMs = System.currentTimeMillis()
+                        bufferingSeconds = 0
+                        player.seekTo(player.currentPosition.coerceAtLeast(0L))
+                        player.prepare()
+                        player.playWhenReady = true
+                    }) { Text("重新连接", color = Color.White) }
+                }
             }
         } else if (permissionGranted == null && !offlineOnly && !isPlaying) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(18.dp))
@@ -2617,13 +2633,16 @@ private fun ModernPlayer(
                                         onDragStart = { offset ->
                                             val fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                                             position = (duration.coerceAtLeast(1L) * fraction).toLong()
+                                            seekBarDragging = true
+                                            controlsVisible = true
                                         },
                                         onDrag = { change, _ ->
                                             change.consume()
                                             val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                                             position = (duration.coerceAtLeast(1L) * fraction).toLong()
                                         },
-                                        onDragEnd = { player.seekTo(position) }
+                                        onDragEnd = { player.seekTo(position); seekBarDragging = false },
+                                        onDragCancel = { seekBarDragging = false }
                                     )
                                 }
                         ) {
@@ -2659,7 +2678,7 @@ private fun ModernPlayer(
                                 center = androidx.compose.ui.geometry.Offset(progressX.coerceIn(0f, size.width), trackY)
                             )
                         }
-                        Text(formatPlaybackTime(duration), color = Color.White,
+                        Text(if (seekBarDragging) formatPlaybackTime(position) else formatPlaybackTime(duration), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Row(
@@ -2892,7 +2911,13 @@ private fun ModernPlayer(
 
     if (showResumeDialog && pendingResumePosition > 0L) {
         AlertDialog(
-            onDismissRequest = { },
+            onDismissRequest = {
+                player.seekTo(0L)
+                progressPrefs.edit().remove("progress_" + current.url).apply()
+                player.play()
+                showResumeDialog = false
+                controlsVisible = true
+            },
             title = { Text("继续上次播放？") },
             text = { Text("上次看到 ${formatPlaybackTime(pendingResumePosition)}，要从这里继续吗？") },
             confirmButton = {
