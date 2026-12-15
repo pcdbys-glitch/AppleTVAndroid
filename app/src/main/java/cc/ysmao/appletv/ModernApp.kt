@@ -736,6 +736,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                         }
                         "announcements" -> ModernAnnouncementsPage(announcementsListState, onBack = { profilePage = "main" })
+                        "cache" -> ModernCacheManagementPage(onBack = { profilePage = "main" })
                         "settings" -> ModernProfileSettings(
                             scrollState = settingsScrollState,
                             onBack = { profilePage = "main" },
@@ -760,6 +761,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             onFavorites = { profilePage = "favorites" },
                             onDownloads = { profilePage = "downloads" },
                             onSettings = { profilePage = "settings" },
+                            onCache = { profilePage = "cache" },
                             onAnnouncements = { profilePage = "announcements" },
                             onMember = { profilePage = "member" },
                             onAbout = { profilePage = "about" }
@@ -3366,6 +3368,7 @@ private fun ModernProfile(
     onFavorites: () -> Unit,
     onDownloads: () -> Unit,
     onSettings: () -> Unit,
+    onCache: () -> Unit,
     onAnnouncements: () -> Unit,
     onMember: () -> Unit,
     onAbout: () -> Unit
@@ -3654,6 +3657,8 @@ private fun ModernProfile(
             ProfileSettingRow(Icons.Default.Campaign, "公告中心", if (noticeCount > 0) "有 $noticeCount 条可查看公告" else "查看站点公告", onAnnouncements)
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Security, "账号与安全", "个人资料、邮箱与密码管理", onSettings)
+            Divider(color = Color(0xFFF0F2F5))
+            ProfileSettingRow(Icons.Default.CleaningServices, "缓存管理", "查看占用空间并清理过期缓存", onCache)
             Divider(color = Color(0xFFF0F2F5))
             ProfileSettingRow(Icons.Default.Info, "关于", "版本信息与应用说明", onAbout)
         }
