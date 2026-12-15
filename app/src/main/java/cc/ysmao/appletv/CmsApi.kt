@@ -298,6 +298,8 @@ interface CmsApi {
     suspend fun search(@Query("ac") action: String = "detail", @Query("wd") keyword: String, @Query("pg") page: Int = 1): Response<CmsResponse>
     @GET("api.php/provide/vod/")
     suspend fun detail(@Query("ac") action: String = "detail", @Query("ids") ids: Int): CmsResponse
+    @GET("index.php/addons/apptvhome/api/playDetail")
+    suspend fun playDetail(@Query("vod_id") vodId: Int): CmsResponse
     @GET("api.php/provide/vod/")
     suspend fun detailByName(@Query("ac") action: String = "detail", @Query("wd") keyword: String): CmsResponse
 
