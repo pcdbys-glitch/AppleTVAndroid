@@ -4742,36 +4742,158 @@ private fun ModernDetail(
             }
         }
     }
-    if (showDownloads) AlertDialog(
-        onDismissRequest = { showDownloads = false },
-        title = { Text("选择下载的视频") },
-        text = {
-            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+    if (showDownloads) Dialog(onDismissRequest = { showDownloads = false }) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+            shape = RoundedCornerShape(26.dp),
+            color = Color.White,
+            shadowElevation = 18.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = downloadSelection.size == eps.size && eps.isNotEmpty(), onCheckedChange = {
-                        downloadSelection = if (it) eps.map { ep -> ep.url }.toSet() else emptySet()
-                    })
-                    Text("全选（" + eps.size + " 集）")
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFEAF3FF),
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Download, contentDescription = null,
+                                tint = ModernAccent, modifier = Modifier.size(23.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("选择下载内容", color = Color(0xFF202833),
+                            fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("选择需要离线观看的剧集", color = Color(0xFF8792A0),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton(onClick = { showDownloads = false }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭",
+                            tint = Color(0xFF8993A0), modifier = Modifier.size(20.dp))
+                    }
                 }
-                (if (descending) eps.asReversed() else eps).forEach { ep ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        downloadSelection = if (ep.url in downloadSelection) downloadSelection - ep.url else downloadSelection + ep.url
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = ep.url in downloadSelection, onCheckedChange = {
-                            downloadSelection = if (it) downloadSelection + ep.url else downloadSelection - ep.url
-                        })
-                        Text(ep.name, modifier = Modifier.weight(1f))
-                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) Text("已下载", color = Color(0xFF777777))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("剧集列表", color = Color(0xFF303B49),
+                        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.weight(1f))
+                    Text("${downloadSelection.size} / ${eps.size} 已选择",
+                        color = ModernAccent, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium)
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFF5F8FC)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            downloadSelection = if (downloadSelection.size == eps.size && eps.isNotEmpty())
+                                emptySet() else eps.map { ep -> ep.url }.toSet()
+                        }.padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = downloadSelection.size == eps.size && eps.isNotEmpty(),
+                            onCheckedChange = {
+                                downloadSelection = if (it) eps.map { ep -> ep.url }.toSet() else emptySet()
+                            },
+                            colors = CheckboxDefaults.colors(checkedColor = ModernAccent)
+                        )
+                        Text("全选全部剧集", modifier = Modifier.weight(1f),
+                            color = Color(0xFF354253), style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium)
+                        Text("${eps.size} 集", color = Color(0xFF8994A2),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    (if (descending) eps.asReversed() else eps).forEachIndexed { index, ep ->
+                        val selected = ep.url in downloadSelection
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) Color(0xFFF0F6FF) else Color.Transparent)
+                                .clickable {
+                                    downloadSelection = if (selected) downloadSelection - ep.url
+                                        else downloadSelection + ep.url
+                                }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = {
+                                    downloadSelection = if (it) downloadSelection + ep.url
+                                        else downloadSelection - ep.url
+                                },
+                                colors = CheckboxDefaults.colors(checkedColor = ModernAccent)
+                            )
+                            Text(ep.name, modifier = Modifier.weight(1f),
+                                color = Color(0xFF354253), style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) {
+                                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFEAF7F0)) {
+                                    Text("已下载", modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        color = Color(0xFF32845B), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { showDownloads = false },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF687586))
+                    ) {
+                        Text("取消", fontWeight = FontWeight.Medium)
+                    }
+                    Button(
+                        enabled = downloadSelection.isNotEmpty(),
+                        onClick = {
+                            eps.filter { it.url in downloadSelection }.forEach(onDownload)
+                            showDownloads = false
+                            downloadSelection = emptySet()
+                        },
+                        modifier = Modifier.weight(1.7f).height(48.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ModernAccent,
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFFE5EAF0),
+                            disabledContentColor = Color(0xFF9AA5B2)
+                        )
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null,
+                            modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("加入下载（${downloadSelection.size}）",
+                            fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(enabled = downloadSelection.isNotEmpty(), onClick = {
-            eps.filter { it.url in downloadSelection }.forEach(onDownload)
-            showDownloads = false; downloadSelection = emptySet()
-        }) { Text("加入下载 " + downloadSelection.size + " 集") } },
-        dismissButton = { TextButton(onClick = { showDownloads = false }) { Text("取消") } }
-    )
+        }
+    }
     if (loginPrompt) AlertDialog(
         onDismissRequest = { loginPrompt = false }, title = { Text("需要登录") },
         text = { Text("登录网站会员账号后即可收藏影片。") },
