@@ -266,10 +266,6 @@ class MovieViewModel : ViewModel() {
     private var lastSearchKeyword: String = ""
     private var searchJob: Job? = null
 
-    fun clearSearchResults() {
-        _state.value = _state.value.copy(searchMovies = emptyList(), error = null)
-    }
-
     fun search(keyword: String) {
         val normalized = keyword.trim()
         if (normalized.isBlank()) return
