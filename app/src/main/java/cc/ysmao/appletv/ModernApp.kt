@@ -4020,6 +4020,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
     var manageMode by remember { mutableStateOf(false) }
     var confirmDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
     var storageBytes by remember { mutableStateOf(OfflineDownloads.storageBytes()) }
+    var downloadsPaused by remember { mutableStateOf(OfflineDownloads.isPausedByUser) }
     LaunchedEffect(Unit) {
         var refreshCount = 0
         while (true) {
@@ -4030,11 +4031,6 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         }
     }
     LaunchedEffect(entries.map { it.id to it.state }) { storageBytes = OfflineDownloads.storageBytes() }
-    val allPaused = entries.isNotEmpty() && entries.all {
-        it.state == androidx.media3.exoplayer.offline.Download.STATE_STOPPED ||
-            it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED ||
-            it.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED
-    }
     Column(Modifier.fillMaxSize().background(ModernBg).padding(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
@@ -4064,9 +4060,16 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                 Text("本地占用约 " + OfflineDownloads.formatBytes(storageBytes),
                     color = ModernMuted, style = MaterialTheme.typography.labelSmall)
             }
-            TextButton(onClick = { if (allPaused) OfflineDownloads.resumeAll() else OfflineDownloads.pauseAll() }) {
-                Icon(if (allPaused) Icons.Default.PlayArrow else Icons.Default.Pause, null, modifier = Modifier.size(17.dp))
-                Text(if (allPaused) "全部继续" else "全部暂停")
+            TextButton(onClick = {
+                if (downloadsPaused) {
+                    OfflineDownloads.resumeAll()
+                } else {
+                    OfflineDownloads.pauseAll()
+                }
+                downloadsPaused = OfflineDownloads.isPausedByUser
+            }) {
+                Icon(if (downloadsPaused) Icons.Default.PlayArrow else Icons.Default.Pause, null, modifier = Modifier.size(17.dp))
+                Text(if (downloadsPaused) "全部继续" else "全部暂停")
             }
         }
         Spacer(Modifier.height(12.dp))
