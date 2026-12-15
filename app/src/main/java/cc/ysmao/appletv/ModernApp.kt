@@ -4535,8 +4535,10 @@ private fun ModernDetail(
 ) {
     val detail by vm.detail.collectAsState()
     val homeState by vm.state.collectAsState()
-    LaunchedEffect(movie.vodId, movie.vodName, offlineEpisode?.url) {
-        if (offlineEpisode == null) vm.loadDetail(movie.vodId, movie.vodName)
+    LaunchedEffect(movie.vodId, movie.vodName, offlineEpisode?.url, permissionGranted) {
+        if (offlineEpisode == null) {
+            vm.loadDetail(movie.vodId, movie.vodName, includePlaybackData = permissionGranted == true)
+        }
     }
     // A shared ViewModel can briefly expose the previous movie while the next detail request starts.
     // Never let another movie's detail payload drive this page or its player lifecycle.
