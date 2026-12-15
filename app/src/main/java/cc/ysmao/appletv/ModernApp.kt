@@ -1185,7 +1185,7 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
 private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundation.lazy.LazyListState, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit, allowAnnouncementPopup: Boolean) {
     val state by vm.state.collectAsState()
