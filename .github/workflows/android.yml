@@ -33,55 +33,9 @@ jobs:
         if: steps.changes.outputs.any_changed != 'true'
         run: echo "No Android app or AppleCMS plugin source changed; packaging is skipped."
 
-      - name: Download the user-provided original app icon
+      - name: Verify launcher icon resources
         if: steps.changes.outputs.app_changed == 'true'
-        shell: bash
-        run: |
-          mkdir -p app/src/main/res/drawable-nodpi
-          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
-            'https://raw.githubusercontent.com/pcdbys-glitch/AppleTVAndroid/main/1797260867246.jpg' \
-            --output /tmp/user-app-icon.jpg
-          python3 -m pip install --quiet Pillow
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          source = Path("/tmp/user-app-icon.jpg")
-          target = Path("app/src/main/res/drawable-nodpi/ysmao_logo.png")
-          if source.stat().st_size < 128:
-              raise SystemExit("Uploaded icon is unexpectedly small; refusing to build with a substitute icon.")
-          try:
-              with Image.open(source) as im:
-                  im.verify()
-              with Image.open(source) as im:
-                  im.convert("RGBA").save(target, format="PNG", optimize=True)
-          except Exception as exc:
-              raise SystemExit(f"Uploaded icon is not a valid image: {exc}")
-          print(f"User-uploaded icon converted to PNG ({target.stat().st_size} bytes).")
-          PY
-          file app/src/main/res/drawable-nodpi/ysmao_logo.png
-
-      - name: Prepare adaptive launcher icon safe area
-        if: steps.changes.outputs.app_changed == 'true'
-        run: |
-          python3 - <<'PY'
-          from PIL import Image
-          from pathlib import Path
-          source = Path("app/src/main/res/drawable-nodpi/ysmao_logo.png")
-          target = Path("app/src/main/res/drawable-nodpi/ysmao_launcher_foreground.png")
-          original = Image.open(source).convert("RGBA")
-          # Android adaptive icons use a 108dp canvas; keep all artwork inside
-          # the centered safe zone so circle/squircle launchers do not crop it.
-          canvas_size = 432
-          safe_art_size = 288
-          background = original.getpixel((0, 0))
-          canvas = Image.new("RGBA", (canvas_size, canvas_size), background)
-          original.thumbnail((safe_art_size, safe_art_size), Image.Resampling.LANCZOS)
-          x = (canvas_size - original.width) // 2
-          y = (canvas_size - original.height) // 2
-          canvas.alpha_composite(original, (x, y))
-          canvas.save(target, format="PNG", optimize=True)
-          print(f"Adaptive icon generated: {target}, {canvas_size}x{canvas_size}.")
-          PY
+        run: test -f app/src/main/res/drawable/ysmao_launcher_foreground.xml
 
       - name: Set up PHP for AppleCMS plugin validation
         if: steps.changes.outputs.plugin_changed == 'true'
