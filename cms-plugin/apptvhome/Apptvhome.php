@@ -2,6 +2,7 @@
 namespace addons\apptvhome;
 
 use think\Addons;
+use think\Db;
 use Exception;
 use think\Log;
 
@@ -25,7 +26,7 @@ class Apptvhome extends Addons
     private function consumeSearchCooldown($key, $interval)
     {
         $interval = max(1, intval($interval));
-        Schema::ensure();
+        \addons\apptvhome\controller\Schema::ensure();
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);

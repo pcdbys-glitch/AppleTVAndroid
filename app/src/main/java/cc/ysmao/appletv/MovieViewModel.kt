@@ -340,7 +340,14 @@ class MovieViewModel : ViewModel() {
                 val httpResponse = withTimeout(9_000L) { CmsClient.api.search(keyword = normalized) }
                 retryAfterFromServer = httpResponse.headers()["Retry-After"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
                 if (httpResponse.code() == 429) {
-                    throw IllegalStateException("搜索请求过于频繁，请稍后再试")
+                    val errorText = httpResponse.errorBody()?.string().orEmpty()
+                    val errorJson = runCatching { org.json.JSONObject(errorText) }.getOrNull()
+                    retryAfterFromServer = maxOf(
+                        retryAfterFromServer,
+                        errorJson?.optLong("retry_after", 0L)?.coerceAtLeast(0L) ?: 0L
+                    )
+                    val serverMessage = errorJson?.optString("msg").orEmpty()
+                    throw IllegalStateException(serverMessage.ifBlank { "搜索请求过于频繁，请稍后再试" })
                 }
                 val response = httpResponse.body() ?: throw IllegalStateException("搜索接口没有返回有效数据")
                 retryAfterFromServer = maxOf(retryAfterFromServer, response.retryAfterSeconds.coerceAtLeast(0L))
