@@ -1962,6 +1962,7 @@ private fun ModernPlayer(
     var dlnaSearching by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
     var dlnaMessage by remember { mutableStateOf("") }
+    var activeDlnaDevice by remember { mutableStateOf<DlnaDevice?>(null) }
     var speed by remember(context) {
         mutableFloatStateOf(context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).getFloat("speed", 1f))
     }
@@ -1985,6 +1986,7 @@ private fun ModernPlayer(
     var gestureHint by remember { mutableStateOf("") }
     val playerPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
     var autoNextEnabled by remember(context) { mutableStateOf(playerPrefs.getBoolean("auto_next", true)) }
+    var castAutoNextEnabled by remember(context) { mutableStateOf(playerPrefs.getBoolean("cast_auto_next", false)) }
     var autoNextCountdown by remember { mutableIntStateOf(0) }
     var autoNextCancelled by remember { mutableStateOf(false) }
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -2022,7 +2024,13 @@ private fun ModernPlayer(
         history.edit().putString("items", (listOf(record) + previous).take(30).joinToString("\n"))
             .putString("name", current.name).putString("url", current.url).apply()
     }
-    LaunchedEffect(current.url, player, permissionGranted) {
+    LaunchedEffect(current.url, player, permissionGranted, activeDlnaDevice) {
+        if (activeDlnaDevice != null) {
+            player.pause()
+            player.playWhenReady = false
+            showResumeDialog = false
+            return@LaunchedEffect
+        }
         playbackError = ""
         hasSelectedVideoTrack = false
         renderedVideoSize = ""
@@ -2079,6 +2087,46 @@ private fun ModernPlayer(
         }
     }
 
+    LaunchedEffect(activeDlnaDevice, current.url) {
+        val device = activeDlnaDevice ?: return@LaunchedEffect
+        dlnaMessage = "正在向 ${device.name} 发送播放指令…"
+        runCatching { DlnaRenderer.play(device, current.url, current.name) }
+            .onSuccess { dlnaMessage = "正在投屏：${device.name} · ${current.name}" }
+            .onFailure {
+                dlnaMessage = it.message ?: "投屏播放失败"
+                activeDlnaDevice = null
+            }
+    }
+    LaunchedEffect(activeDlnaDevice, castAutoNextEnabled) {
+        val device = activeDlnaDevice ?: return@LaunchedEffect
+        var observedPlaying = false
+        var lastPosition = 0L
+        var lastDuration = 0L
+        while (true) {
+            val status = runCatching { DlnaRenderer.playbackStatus(device) }.getOrNull()
+            if (status != null) {
+                if (status.durationMs > 0L) lastDuration = status.durationMs
+                if (status.positionMs > 0L) lastPosition = status.positionMs
+                if (status.state == "PLAYING") {
+                    observedPlaying = true
+                    if (status.positionMs > 0L) lastPosition = status.positionMs
+                } else if (observedPlaying && status.state in setOf("STOPPED", "NO_MEDIA_PRESENT") &&
+                    lastDuration > 0L && lastPosition >= lastDuration - 8_000L) {
+                    observedPlaying = false
+                    lastPosition = 0L
+                    if (castAutoNextEnabled && index < episodes.lastIndex) {
+                        index += 1
+                        onEpisodeSelected(index)
+                    } else if (index >= episodes.lastIndex) {
+                        dlnaMessage = "已播放至最后一集"
+                    } else {
+                        dlnaMessage = "本集播放完成，投屏自动连播已关闭"
+                    }
+                }
+            }
+            delay(2500L)
+        }
+    }
     LaunchedEffect(index) {
         autoNextCancelled = false
         autoNextCountdown = 0
@@ -2908,11 +2956,19 @@ private fun ModernPlayer(
                                 ) {
                                     if (playerPanel == "more") {
                                         DropdownMenuItem(
-                                            text = { Text(if (autoNextEnabled) "关闭自动连播" else "开启自动连播", color = Color.White) },
+                                            text = { Text(if (autoNextEnabled) "关闭本地自动连播" else "开启本地自动连播", color = Color.White) },
                                             onClick = {
                                                 autoNextEnabled = !autoNextEnabled
                                                 playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
                                                 if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                                                playerPanel = ""
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("投屏自动连播：${if (castAutoNextEnabled) "开" else "关"}", color = Color.White) },
+                                            onClick = {
+                                                castAutoNextEnabled = !castAutoNextEnabled
+                                                playerPrefs.edit().putBoolean("cast_auto_next", castAutoNextEnabled).apply()
                                                 playerPanel = ""
                                             }
                                         )
@@ -3127,9 +3183,9 @@ private fun ModernPlayer(
                                                 dlnaDevices = emptyList()
                                                 return@launch
                                             }
-                                            runCatching { DlnaRenderer.play(device, current.url, current.name) }
-                                                .onSuccess { dlnaMessage = "已发送播放指令，请查看电视。" }
-                                                .onFailure { dlnaMessage = it.message ?: "投屏失败" }
+                                            player.pause()
+                                            player.playWhenReady = false
+                                            activeDlnaDevice = device
                                         }
                                     }.padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -4635,7 +4691,9 @@ private fun ModernDetail(
     var sourceIndex by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableIntStateOf(0) }
     var descending by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
     var expanded by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
-    var synopsisExpanded by remember(data.vodId) { mutableStateOf(false) }
+    var showMovieInfo by remember(data.vodId) { mutableStateOf(false) }
+    var showSourceMismatch by remember { mutableStateOf(false) }
+    var sourceMismatchMessage by remember { mutableStateOf("") }
     var showDownloads by remember { mutableStateOf(false) }
     var downloadSelection by remember { mutableStateOf(setOf<String>()) }
     var loginPrompt by remember { mutableStateOf(false) }
@@ -4645,6 +4703,28 @@ private fun ModernDetail(
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
     var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
+    fun switchPlaybackSource(newIndex: Int) {
+        if (newIndex !in sources.indices || newIndex == sourceIndex) return
+        val currentEpisode = eps.getOrNull(selectedEpisodeIndex)
+        val targetEpisodes = sources[newIndex].episodes
+        if (currentEpisode == null) {
+            sourceIndex = newIndex
+            selectedEpisodeIndex = 0
+            descending = false
+            expanded = false
+            return
+        }
+        val matchedIndex = matchEpisodeIndex(currentEpisode, targetEpisodes)
+        if (matchedIndex < 0) {
+            sourceMismatchMessage = "${sources[newIndex].name} 暂无「${currentEpisode.name}」。为避免串集，已保留当前播放源和集数。"
+            showSourceMismatch = true
+            return
+        }
+        sourceIndex = newIndex
+        selectedEpisodeIndex = matchedIndex
+        descending = false
+        expanded = false
+    }
     val adConfig = homeState.adConfig
     val adEpisodeKey = if (adConfig?.prerollEachEpisode == 1) selectedEpisodeIndex else 0
     var preRollComplete by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) {
@@ -4750,120 +4830,56 @@ private fun ModernDetail(
             }
             item {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 5.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)
+                        .clickable { showMovieInfo = true }.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            data.vodName,
-                            modifier = Modifier.weight(1f),
-                            color = Color(0xFF1D1D1F),
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(data.vodName, modifier = Modifier.weight(1f), color = Color(0xFF1D1D1F),
+                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (data.vodId > 0) {
-                            IconButton(
-                                onClick = {
-                                    val loggedIn = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                                        .getString("username", "").orEmpty().isNotBlank()
-                                    if (!loggedIn) {
-                                        loginPrompt = true
-                                    } else {
-                                        val nextSaved = !favorite
-                                        favorite = nextSaved
-                                        writeFavorite(context, data, nextSaved)
-                                    }
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            IconButton(onClick = {
+                                val loggedIn = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                                    .getString("username", "").orEmpty().isNotBlank()
+                                if (!loggedIn) loginPrompt = true else {
+                                    val nextSaved = !favorite
+                                    favorite = nextSaved
+                                    writeFavorite(context, data, nextSaved)
+                                }
+                            }, modifier = Modifier.size(36.dp)) {
+                                Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                     contentDescription = if (favorite) "取消收藏" else "收藏",
                                     tint = if (favorite) Color(0xFFE45B78) else Color(0xFF858585),
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                    modifier = Modifier.size(22.dp))
                             }
                         }
-                        if (eps.isNotEmpty()) {
-                            IconButton(
-                                onClick = { if (selectedEpisodeIndex > 0) selectedEpisodeIndex-- },
-                                enabled = selectedEpisodeIndex > 0,
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(Icons.Default.SkipPrevious, "上一集", modifier = Modifier.size(21.dp),
-                                    tint = if (selectedEpisodeIndex > 0) Color(0xFF303030) else Color(0xFFBDBDBD))
-                            }
-                            IconButton(
-                                onClick = { if (selectedEpisodeIndex < eps.lastIndex) selectedEpisodeIndex++ },
-                                enabled = selectedEpisodeIndex < eps.lastIndex,
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(Icons.Default.SkipNext, "下一集", modifier = Modifier.size(21.dp),
-                                    tint = if (selectedEpisodeIndex < eps.lastIndex) Color(0xFF303030) else Color(0xFFBDBDBD))
-                            }
-                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA1AA))
                     }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(
-                            Modifier.weight(1.35f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text("导演", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                data.vodDirector?.takeIf { it.isNotBlank() } ?: "暂无",
-                                color = Color(0xFF414141),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text("演员", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                data.vodActor?.takeIf { it.isNotBlank() } ?: "暂无",
-                                color = Color(0xFF414141),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
+                        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影片信息" },
+                        color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall)
+                    if (!data.vodDirector.isNullOrBlank()) Text("导演  ${data.vodDirector}",
+                        color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!data.vodActor.isNullOrBlank()) Text("演员  ${data.vodActor}",
+                        color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!data.vodRemarks.isNullOrBlank()) {
+                            Surface(color = Color(0xFFEAF3FF), shape = RoundedCornerShape(8.dp)) {
+                                Text("更新状态：${data.vodRemarks}", color = Color(0xFF2878D0),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                            }
                         }
-                        Column(
-                            Modifier.weight(0.85f),
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                listOfNotNull(data.vodYear, data.vodArea, data.typeName)
-                                    .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { " " },
-                                color = Color(0xFF858585),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End
-                            )
-                            Text(
-                                data.vodRemarks?.takeIf { it.isNotBlank() }
-                                    ?: if (eps.isNotEmpty()) "共 " + eps.size + " 集" else "暂无播放信息",
-                                color = Color(0xFF414141),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End
-                            )
-                        }
+                        Text("当前选集：${eps.getOrNull(selectedEpisodeIndex)?.name ?: "尚未选择"}",
+                            color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                     }
+                    Text("点击查看完整影片详情", color = Color(0xFF2878D0),
+                        style = MaterialTheme.typography.labelSmall)
                 }
-            }
-
-            if (sources.isNotEmpty()) {
+            }            if (sources.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -4876,7 +4892,7 @@ private fun ModernDetail(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             sources.forEachIndexed { idx, src ->
                                 FilterChip(selected = idx == sourceIndex, onClick = {
-                                    sourceIndex = idx; selectedEpisodeIndex = 0; descending = false; expanded = false
+                                    switchPlaybackSource(idx)
                                 }, colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFF1D1D1F), selectedLabelColor = Color.White,
                                     containerColor = Color(0xFFF1F1EF), labelColor = Color(0xFF555555)
@@ -4932,17 +4948,6 @@ private fun ModernDetail(
                     }
                 }
             }
-            item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("剧情简介", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    val synopsis = data.vodContent.orEmpty().ifBlank { "暂无剧情简介" }
-                    Text(synopsis, color = Color(0xFF858585), maxLines = if (synopsisExpanded) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    if (synopsis.length > 80) TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
-                        Text(if (synopsisExpanded) "收起简介" else "展开简介", color = Color(0xFF1D1D1F))
-                    }
-                }
         }
             }
             }
@@ -4978,7 +4983,7 @@ private fun ModernDetail(
                     onDownload = onDownload,
                     embedded = !fullScreen,
                     sourceOptions = sources, selectedSourceIndex = sourceIndex,
-                    onSourceSelected = { newIndex -> sourceIndex = newIndex; selectedEpisodeIndex = 0 },
+                    onSourceSelected = { newIndex -> switchPlaybackSource(newIndex) },
                     onToggleFullscreen = { videoLandscape ->
                         if (offlineEpisode == null) {
                             if (fullScreen) fullScreen = false else {
@@ -5159,6 +5164,49 @@ private fun ModernDetail(
             }
         }
     }
+    if (showMovieInfo) Dialog(onDismissRequest = { showMovieInfo = false }) {
+        Surface(Modifier.fillMaxWidth().heightIn(max = 680.dp), shape = RoundedCornerShape(24.dp), color = Color.White) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("影片详情", modifier = Modifier.weight(1f), color = Color(0xFF1D1D1F),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { showMovieInfo = false }) {
+                        Icon(Icons.Default.Close, "关闭", tint = Color(0xFF858585))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                    AsyncImage(posterUrl(data.vodPic), data.vodName,
+                        Modifier.width(104.dp).height(146.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(data.vodName, color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
+                            .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "暂无" },
+                            color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall)
+                        Text("导演：${data.vodDirector?.takeIf { it.isNotBlank() } ?: "暂无"}",
+                            color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall)
+                        Text("演员：${data.vodActor?.takeIf { it.isNotBlank() } ?: "暂无"}",
+                            color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall)
+                        Text("更新：${data.vodRemarks?.takeIf { it.isNotBlank() } ?: "暂无"}",
+                            color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                HorizontalDivider(color = Color(0xFFEEF0F3))
+                Text("剧情简介", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium)
+                Text(data.vodContent.orEmpty().ifBlank { "暂无剧情简介" },
+                    color = Color(0xFF59616B), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+    if (showSourceMismatch) AlertDialog(
+        onDismissRequest = { showSourceMismatch = false },
+        title = { Text("该播放源缺少当前集数", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+        text = { Text(sourceMismatchMessage, color = Color(0xFF59616B)) },
+        confirmButton = { TextButton(onClick = { showSourceMismatch = false }) { Text("知道了") } },
+        containerColor = Color.White
+    )
     if (loginPrompt) AlertDialog(
         onDismissRequest = { loginPrompt = false }, title = { Text("需要登录") },
         text = { Text("登录网站会员账号后即可收藏影片。") },
