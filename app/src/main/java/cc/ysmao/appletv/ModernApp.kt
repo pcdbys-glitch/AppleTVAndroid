@@ -1494,19 +1494,41 @@ private fun ModernCategories(
                 }
             }
             if (childCategories.isNotEmpty()) {
-                LazyRow(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
                     item {
-                        FilterChip(selected = activeTypeId == selected.typeId, onClick = {
-                            activeTypeId = selected.typeId
-                            onLoadCategory(selected.typeId)
-                        }, label = { Text("全部") })
+                        val selectedChip = activeTypeId == selected.typeId
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(if (selectedChip) Color(0xFFE5F1FF) else Color.White)
+                                .clickable {
+                                    activeTypeId = selected.typeId
+                                    onLoadCategory(selected.typeId)
+                                }
+                                .padding(horizontal = 17.dp, vertical = 9.dp)
+                        ) {
+                            Text("全部", color = if (selectedChip) ModernAccent else Color(0xFF586474),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selectedChip) FontWeight.SemiBold else FontWeight.Medium)
+                        }
                     }
                     items(childCategories, key = { it.typeId }) { child ->
-                        FilterChip(selected = activeTypeId == child.typeId, onClick = {
-                            activeTypeId = child.typeId
-                            onLoadCategory(child.typeId)
-                        }, label = { Text(child.typeName) })
+                        val selectedChip = activeTypeId == child.typeId
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(if (selectedChip) Color(0xFFE5F1FF) else Color.White)
+                                .clickable {
+                                    activeTypeId = child.typeId
+                                    onLoadCategory(child.typeId)
+                                }
+                                .padding(horizontal = 17.dp, vertical = 9.dp)
+                        ) {
+                            Text(child.typeName, color = if (selectedChip) ModernAccent else Color(0xFF586474),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selectedChip) FontWeight.SemiBold else FontWeight.Medium)
+                        }
                     }
                 }
             }
@@ -1527,7 +1549,30 @@ private fun ModernCategories(
             } else if (categoryItems.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无影片数据", color = ModernMuted) }
             } else {
-                if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (isLoading) {
+                    val loadingTransition = rememberInfiniteTransition(label = "categoryLoading")
+                    val loadingOffset by loadingTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 950, easing = LinearEasing),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "categoryLoadingOffset"
+                    )
+                    BoxWithConstraints(
+                        Modifier.fillMaxWidth().height(3.dp)
+                            .background(Color(0xFFE8EDF3))
+                    ) {
+                        val segmentWidth = maxWidth * 0.28f
+                        Box(
+                            Modifier.width(segmentWidth).fillMaxHeight()
+                                .offset(x = (maxWidth - segmentWidth) * loadingOffset)
+                                .clip(RoundedCornerShape(50))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF9CCBFA), ModernAccent)))
+                        )
+                    }
+                }
                 PullToRefreshBox(
                     isRefreshing = isLoading,
                     onRefresh = { onRefreshCategory(activeTypeId) },

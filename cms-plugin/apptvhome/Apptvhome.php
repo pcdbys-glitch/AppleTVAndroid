@@ -17,8 +17,77 @@ class Apptvhome extends Addons
         return true;
     }
 
+
+    /**
+     * Enforce a true minimum interval between APP keyword searches.
+     * The UPDATE is atomic, so parallel requests cannot both pass.
+     */
+    private function consumeSearchCooldown($key, $interval)
+    {
+        $interval = max(1, intval($interval));
+        Schema::ensure();
+        $prefix = config('database.prefix');
+        if (!is_string($prefix)) $prefix = 'mac_';
+        $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
+        $table = chr(96).$prefix.'apptvhome_rate_limit'.chr(96);
+        $bucket = hash('sha256', 'search-cooldown|'.(string)$key);
+        $now = time();
+        Db::execute(
+            "INSERT IGNORE INTO ".$table." (bucket_key,window_start,hits,updated_at) VALUES (?,0,0,0)",
+            array($bucket)
+        );
+        $affected = Db::execute(
+            "UPDATE ".$table." SET updated_at=?, hits=hits+1 WHERE bucket_key=? AND (updated_at=0 OR updated_at<=?)",
+            array($now, $bucket, $now-$interval)
+        );
+        if (intval($affected) > 0) return array(true, 0);
+        $row = Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->find();
+        if (is_object($row) && method_exists($row, 'toArray')) $row = $row->toArray();
+        $last = is_array($row) && isset($row['updated_at']) ? intval($row['updated_at']) : $now;
+        return array(false, max(1, $last+$interval-$now));
+    }
+
+    private function enforceAppSearchInterval()
+    {
+        $action = isset($_GET['ac']) ? strtolower(trim((string)$_GET['ac'])) : '';
+        $keyword = isset($_GET['wd']) ? trim((string)$_GET['wd']) : '';
+        if ($action !== 'detail' || $keyword === '') return;
+
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        $interval = isset($cfg['search_interval_seconds']) ? max(0, min(3600, intval($cfg['search_interval_seconds']))) : 5;
+        if ($interval <= 0) return;
+
+        $deviceKey = trim((string)request()->header('X-Device-Key'));
+        $ip = method_exists(request(), 'ip') ? (string)request()->ip() : '';
+        // APP requests use the stable anonymous device key; direct requests fall back to client IP.
+        $identity = $deviceKey !== '' ? 'device:'.$deviceKey : 'ip:'.$ip;
+        if ($identity === 'device:' || $identity === 'ip:') $identity .= 'unknown';
+        list($allowed, $retryAfter) = $this->consumeSearchCooldown($identity, $interval);
+        if ($allowed) return;
+
+        http_response_code(429);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        header('Retry-After: '.intval($retryAfter));
+        echo json_encode(array(
+            'code'=>429,
+            'msg'=>'搜索过于频繁，请 '.$retryAfter.' 秒后再试。',
+            'retry_after'=>intval($retryAfter)
+        ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     public function appInit()
     {
+        try {
+            $searchPath = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH);
+            if (is_string($searchPath) && preg_match('#/api\\.php/provide/vod/?$#i', $searchPath)) {
+                $this->enforceAppSearchInterval();
+            }
+        } catch (Exception $e) {
+            Log::record('apptvhome search rate limit: '.$e->getMessage(), 'error');
+        }
         $uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
         if (strpos($uri, '/addons/apptvhome/') !== false || strpos($uri, 's=/addons/apptvhome/') !== false) {
             \think\App::route(true);
