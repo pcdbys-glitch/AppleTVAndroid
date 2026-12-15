@@ -424,6 +424,44 @@ object CmsClient {
         }
     }
 
+    /**
+     * Remove stale catalogue snapshots without touching account/session preferences.
+     * Homepage and category snapshots are retained for up to seven days.
+     */
+    fun cleanupExpiredCaches(context: Context, now: Long = System.currentTimeMillis()) {
+        val prefs = context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+        val maxAge = 7L * 24L * 60L * 60L * 1000L
+        val editor = prefs.edit()
+        val homeAt = prefs.getLong(HOME_UPDATED_KEY, 0L)
+        if (homeAt <= 0L || now - homeAt !in 0..maxAge) {
+            editor.remove(CACHE_KEY).remove(HOME_UPDATED_KEY)
+        } else {
+            val validCategoryIds = prefs.all.keys
+                .filter { it.startsWith(CATEGORY_UPDATED_PREFIX) }
+                .filter { key ->
+                    val at = prefs.getLong(key, 0L)
+                    at > 0L && now - at in 0..maxAge
+                }
+                .mapNotNull { it.removePrefix(CATEGORY_UPDATED_PREFIX).toIntOrNull() }
+                .toSet()
+            val expiredKeys = prefs.all.keys.filter {
+                it.startsWith(CATEGORY_UPDATED_PREFIX) &&
+                    it.removePrefix(CATEGORY_UPDATED_PREFIX).toIntOrNull() !in validCategoryIds
+            }
+            expiredKeys.forEach(editor::remove)
+            if (expiredKeys.isNotEmpty()) {
+                cachedHome()?.let { state ->
+                    saveHomeCache(state.copy(
+                        categoryMovies = state.categoryMovies.filterKeys { it in validCategoryIds },
+                        categoryPages = state.categoryPages.filterKeys { it in validCategoryIds },
+                        categoryHasMore = state.categoryHasMore.filterKeys { it in validCategoryIds }
+                    ))
+                }
+            }
+        }
+        editor.apply()
+    }
+
     private const val BASE_URL = "https://ysmao.cc/"
     @Volatile private var apiInstance: CmsApi? = null
     @Volatile var playerRemarks: Map<String, String> = emptyMap()
