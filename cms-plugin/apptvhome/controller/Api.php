@@ -876,6 +876,40 @@ class Api extends Controller
     }
 
 
+    /** Return the CMS detail payload including stream URLs after server-side play authorization. */
+    public function playDetail()
+    {
+        Schema::ensure();
+        $check = $this->currentUser();
+        if (!is_array($check) || intval($check['code']) !== 1) {
+            return $this->authFailure($check,'请先登录后播放。');
+        }
+        $info = $check['info'];
+        $membership = $this->memberEntitlements(intval($info['user_id']),$info);
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        if ($membership['vip_active']) {
+            $allowed = true;
+        } elseif ($membership['experience_active']) {
+            $allowed = isset($cfg['allow_experience_play']) && intval($cfg['allow_experience_play']) === 1;
+        } else {
+            $allowed = isset($cfg['allow_nonmember_play']) && intval($cfg['allow_nonmember_play']) === 1;
+        }
+        if (!$allowed) {
+            return json(array('code'=>0,'msg'=>'当前账号暂无在线播放权限。','list'=>array()));
+        }
+        $vodId = intval($this->request->get('vod_id',0));
+        if ($vodId < 1) return json(array('code'=>0,'msg'=>'影片 ID 无效。','list'=>array()));
+        $fields = 'vod_id,vod_name,vod_pic,vod_pic_slide,vod_level,vod_remarks,type_id,vod_en,vod_time,vod_play_from,vod_play_url,vod_content,vod_actor,vod_director,vod_year,vod_area,vod_lang,vod_score';
+        $movie = Db::name('vod')->where('vod_id',$vodId)->where('vod_status',1)->field($fields)->find();
+        if (is_object($movie) && method_exists($movie,'toArray')) $movie = $movie->toArray();
+        if (!is_array($movie)) return json(array('code'=>0,'msg'=>'影片不存在或已下架。','list'=>array()));
+        if (trim((string)(isset($movie['vod_play_url']) ? $movie['vod_play_url'] : '')) === '') {
+            return json(array('code'=>0,'msg'=>'影片暂无可用播放数据。','list'=>array()));
+        }
+        return json(array('code'=>1,'msg'=>'ok','list'=>array($movie),'total'=>1,'page'=>1,'pagecount'=>1,'limit'=>1));
+    }
+
     public function checkRegistration()
     {
         Schema::ensure();
