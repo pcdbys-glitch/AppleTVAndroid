@@ -4922,7 +4922,7 @@ private fun ModernDetail(
                             .padding(horizontal = 11.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.InfoOutlined, contentDescription = null,
+                        Icon(Icons.Default.Info, contentDescription = null,
                             tint = Color(0xFF6B829D), modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(7.dp))
                         Text("查看影片详情", color = Color(0xFF536477),
