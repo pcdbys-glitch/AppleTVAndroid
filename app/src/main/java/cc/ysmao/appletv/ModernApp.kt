@@ -1486,6 +1486,7 @@ private fun ModernCategories(
         val isLoading = activeTypeId in state.loadingCategoryIds
         val categoryError = state.categoryErrors[activeTypeId]
         val hasMore = state.categoryHasMore[activeTypeId] == true
+        LaunchedEffect(activeTypeId) { categoryGridState.scrollToItem(0) }
         Column(Modifier.fillMaxSize().background(ModernBg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "返回") }
@@ -1500,13 +1501,13 @@ private fun ModernCategories(
                 LazyRow(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        SuggestionChip(onClick = {
+                        FilterChip(selected = activeTypeId == selected.typeId, onClick = {
                             activeTypeId = selected.typeId
                             onLoadCategory(selected.typeId)
                         }, label = { Text("全部") })
                     }
                     items(childCategories, key = { it.typeId }) { child ->
-                        SuggestionChip(onClick = {
+                        FilterChip(selected = activeTypeId == child.typeId, onClick = {
                             activeTypeId = child.typeId
                             onLoadCategory(child.typeId)
                         }, label = { Text(child.typeName) })
@@ -1546,7 +1547,7 @@ private fun ModernCategories(
                                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     if (categoryError != null) Text(categoryError, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                                     TextButton(
-                                        onClick = { if (categoryError != null) onLoadCategory(activeTypeId) else onLoadMore(activeTypeId) },
+                                        onClick = { onLoadMore(activeTypeId) },
                                         enabled = !isLoading
                                     ) {
                                         Text(when {
