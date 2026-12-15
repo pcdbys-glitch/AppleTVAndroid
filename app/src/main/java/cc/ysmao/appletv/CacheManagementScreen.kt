@@ -27,9 +27,10 @@ import java.io.File
 data class CacheUsage(
     val imageBytes: Long = 0L,
     val streamBytes: Long = 0L,
-    val dataBytes: Long = 0L
+    val dataBytes: Long = 0L,
+    val otherBytes: Long = 0L
 ) {
-    val totalBytes: Long get() = imageBytes + streamBytes + dataBytes
+    val totalBytes: Long get() = imageBytes + streamBytes + dataBytes + otherBytes
 }
 
 object CacheMaintenance {
@@ -45,7 +46,9 @@ object CacheMaintenance {
         val image = File(cache, IMAGE_CACHE_DIR).byteSize()
         val stream = File(cache, STREAM_CACHE_DIR).byteSize()
         val dataFile = File(context.applicationInfo.dataDir, "shared_prefs/home_cache.xml")
-        return CacheUsage(imageBytes = image, streamBytes = stream, dataBytes = dataFile.length())
+        val other = cache.listFiles()?.filter { it.name != IMAGE_CACHE_DIR && it.name != STREAM_CACHE_DIR }
+            ?.sumOf { it.byteSize() } ?: 0L
+        return CacheUsage(imageBytes = image, streamBytes = stream, dataBytes = dataFile.length(), otherBytes = other)
     }
 
     /** Seven-day age cleanup. The bounded playback cache is managed by Media3's LRU evictor. */
@@ -136,6 +139,16 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
                     Text("自动按最近使用情况管理，容量上限 256 MB", color = Color(0xFF8993A2), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(CacheMaintenance.format(usage.streamBytes), color = Color(0xFF59616B))
+            }
+            HorizontalDivider(color = Color(0xFFF0F2F5))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF2878D0))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("其他临时文件", color = Color(0xFF202B39), fontWeight = FontWeight.SemiBold)
+                    Text("应用运行产生的临时文件", color = Color(0xFF8993A2), style = MaterialTheme.typography.bodySmall)
+                }
+                Text(CacheMaintenance.format(usage.otherBytes), color = Color(0xFF59616B))
             }
             HorizontalDivider(color = Color(0xFFF0F2F5))
             Row(verticalAlignment = Alignment.CenterVertically) {
