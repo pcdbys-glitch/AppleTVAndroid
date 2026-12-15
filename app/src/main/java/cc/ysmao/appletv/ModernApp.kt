@@ -1421,6 +1421,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernCategories(
     state: HomeState, selected: MovieCategory?,
