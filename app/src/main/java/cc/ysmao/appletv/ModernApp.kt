@@ -4099,15 +4099,44 @@ private fun ProfileTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val iconTint = when (label) {
+        "历史" -> Color(0xFF6485B0)
+        "收藏" -> Color(0xFFD8798C)
+        "下载" -> Color(0xFF57977B)
+        else -> Color(0xFF8A72C5)
+    }
+    val iconBackground = when (label) {
+        "历史" -> Color(0xFFEDF3FF)
+        "收藏" -> Color(0xFFFFF0F2)
+        "下载" -> Color(0xFFEDF7F2)
+        else -> Color(0xFFF2EEFF)
+    }
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White)
-            .clickable(onClick = onClick).padding(vertical = 14.dp),
+        modifier = modifier.height(108.dp).clip(RoundedCornerShape(16.dp))
+            .background(Color.White).clickable(onClick = onClick)
+            .padding(horizontal = 3.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
     ) {
-        Icon(icon, null, tint = ModernAccent, modifier = Modifier.size(20.dp))
-        Text(value, color = Color(0xFF25364A), fontWeight = FontWeight.Bold)
-        Text(label, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(iconBackground),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = iconTint, modifier = Modifier.size(19.dp))
+        }
+        Text(
+            label,
+            color = Color(0xFF526071),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1
+        )
+        Text(
+            value,
+            color = Color(0xFF25364A),
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1
+        )
     }
 }
 
