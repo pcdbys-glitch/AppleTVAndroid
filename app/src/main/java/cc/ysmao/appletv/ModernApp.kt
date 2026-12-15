@@ -1327,9 +1327,6 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 }
             }
         }
-        if (state.error != null && state.movies.isEmpty()) item {
-            Text("加载失败，点击重试", color = ModernAccent, modifier = Modifier.clickable { vm.loadHome() }.padding(20.dp))
-        }
         }
     }
     if (selectedNotice != null) {
