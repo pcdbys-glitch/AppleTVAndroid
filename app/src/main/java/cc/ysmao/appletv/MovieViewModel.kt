@@ -329,8 +329,13 @@ class MovieViewModel : ViewModel() {
             var retryAfterFromServer = 0L
             try {
                 // 搜索请求不做自动重试，避免超时后重复命中后台连续搜索限制。
-                val response = withTimeout(9_000L) { CmsClient.api.search(keyword = normalized) }
-                retryAfterFromServer = response.retryAfterSeconds.coerceAtLeast(0L)
+                val httpResponse = withTimeout(9_000L) { CmsClient.api.search(keyword = normalized) }
+                retryAfterFromServer = httpResponse.headers()["Retry-After"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                if (httpResponse.code() == 429) {
+                    throw IllegalStateException("搜索请求过于频繁，请稍后再试")
+                }
+                val response = httpResponse.body() ?: throw IllegalStateException("搜索接口没有返回有效数据")
+                retryAfterFromServer = maxOf(retryAfterFromServer, response.retryAfterSeconds.coerceAtLeast(0L))
                 if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
                 _state.value = _state.value.copy(
                     searchLoading = false,
