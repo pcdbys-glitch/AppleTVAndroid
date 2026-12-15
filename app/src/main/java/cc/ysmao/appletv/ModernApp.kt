@@ -4143,6 +4143,25 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                         if (failed) Text("网络异常或播放源暂不支持下载，可尝试重试",
                             color = Color(0xFFB54747), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (!completed && !failed && entry.state == androidx.media3.exoplayer.offline.Download.STATE_STOPPED) {
+                                TextButton(
+                                    onClick = { OfflineDownloads.resume(entry) },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(17.dp), tint = ModernAccent)
+                                    Text("继续")
+                                }
+                            } else if (!completed && !failed &&
+                                (entry.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING ||
+                                 entry.state == androidx.media3.exoplayer.offline.Download.STATE_QUEUED)) {
+                                TextButton(
+                                    onClick = { OfflineDownloads.pause(entry) },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.Pause, null, modifier = Modifier.size(17.dp), tint = ModernAccent)
+                                    Text("暂停")
+                                }
+                            }
                             if (completed) TextButton(onClick = {
                                 onPlay(PlayEpisode(entry.name, entry.url, entry.movieName, entry.poster, entry.episodeNumber))
                             }, contentPadding = PaddingValues(horizontal = 4.dp)) {
