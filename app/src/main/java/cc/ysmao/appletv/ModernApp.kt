@@ -2965,11 +2965,48 @@ private fun ModernPlayer(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("投屏自动连播：${if (castAutoNextEnabled) "开" else "关"}", color = Color.White) },
+                                            text = {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Text(
+                                                            "投屏自动连播",
+                                                            color = Color(0xFFF5F7FA),
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            style = MaterialTheme.typography.bodyMedium
+                                                        )
+                                                        Text(
+                                                            if (castAutoNextEnabled) "投屏结束后自动播放下一集" else "关闭后停留在当前集",
+                                                            color = Color(0xFFB8C3D0),
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                    }
+                                                    Switch(
+                                                        checked = castAutoNextEnabled,
+                                                        onCheckedChange = null,
+                                                        enabled = false,
+                                                        modifier = Modifier.padding(start = 10.dp),
+                                                        colors = SwitchDefaults.colors(
+                                                            checkedThumbColor = Color.White,
+                                                            checkedTrackColor = ModernAccent,
+                                                            uncheckedThumbColor = Color(0xFFD5DCE5),
+                                                            uncheckedTrackColor = Color(0xFF566272),
+                                                            disabledCheckedThumbColor = Color.White,
+                                                            disabledCheckedTrackColor = ModernAccent,
+                                                            disabledUncheckedThumbColor = Color(0xFFD5DCE5),
+                                                            disabledUncheckedTrackColor = Color(0xFF566272)
+                                                        )
+                                                    )
+                                                }
+                                            },
                                             onClick = {
                                                 castAutoNextEnabled = !castAutoNextEnabled
                                                 playerPrefs.edit().putBoolean("cast_auto_next", castAutoNextEnabled).apply()
-                                                playerPanel = ""
                                             }
                                         )
                                     }
@@ -4702,6 +4739,8 @@ private fun ModernDetail(
             ?: parsePlaySources(data, CmsClient.playerRemarks)
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
+    // Display the highest episode count available from any source as the site's current update count.
+    val updatedEpisodeCount = sources.maxOfOrNull { it.episodes.size } ?: 0
     var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
     fun switchPlaybackSource(newIndex: Int) {
         if (newIndex !in sources.indices || newIndex == sourceIndex) return
@@ -4876,8 +4915,25 @@ private fun ModernDetail(
                         Text("当前选集：${eps.getOrNull(selectedEpisodeIndex)?.name ?: "尚未选择"}",
                             color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("点击查看完整影片详情", color = Color(0xFF2878D0),
-                        style = MaterialTheme.typography.labelSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFF4F7FB))
+                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.InfoOutlined, contentDescription = null,
+                            tint = Color(0xFF6B829D), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("查看影片详情", color = Color(0xFF536477),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.weight(1f))
+                        Text("了解更多", color = Color(0xFF8796A8),
+                            style = MaterialTheme.typography.labelSmall)
+                        Icon(Icons.Default.ChevronRight, contentDescription = null,
+                            tint = Color(0xFF8796A8), modifier = Modifier.size(17.dp))
+                    }
                 }
             }
 
@@ -4889,7 +4945,8 @@ private fun ModernDetail(
                             Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.weight(1f))
-                            Text(eps.size.toString() + " 集", color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
+                            Text("已更新 $updatedEpisodeCount 集", color = Color(0xFF536477),
+                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             sources.forEachIndexed { idx, src ->
