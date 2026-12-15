@@ -106,17 +106,25 @@ class MovieViewModel : ViewModel() {
                 if (first.list.isEmpty() && !cached?.movies.isNullOrEmpty()) {
                     throw IllegalStateException("首页返回了空数据，已保留上次成功缓存")
                 }
-                val cachedCategoryMovies = cached?.categoryMovies.orEmpty()
-                // Replace the old homepage list with the newest server response. Cache is only a
-                // fast first paint and must never be merged forever into fresh results.
+                val currentState = _state.value
+                val cachedCategoryMovies = cached?.categoryMovies.orEmpty().ifEmpty { currentState.categoryMovies }
+                // Replace homepage data while preserving independent search/category request state.
                 val latest = first.list.forHomeDisplay()
                 val result = HomeState(
                     loading = false,
                     movies = latest,
-                    categories = cached?.categories.orEmpty(),
-                    featuredMovies = cached?.featuredMovies.orEmpty().forHomeDisplay(),
-                    categoryLimit = cached?.categoryLimit ?: 12,
-                    categoryMovies = cachedCategoryMovies
+                    categories = cached?.categories.orEmpty().ifEmpty { currentState.categories },
+                    featuredMovies = cached?.featuredMovies.orEmpty().ifEmpty { currentState.featuredMovies }.forHomeDisplay(),
+                    categoryLimit = cached?.categoryLimit ?: currentState.categoryLimit,
+                    categoryMovies = cachedCategoryMovies,
+                    loadingCategoryIds = currentState.loadingCategoryIds,
+                    categoryErrors = currentState.categoryErrors,
+                    categoryPages = cached?.categoryPages.orEmpty() + currentState.categoryPages,
+                    categoryHasMore = cached?.categoryHasMore.orEmpty() + currentState.categoryHasMore,
+                    searchMovies = currentState.searchMovies,
+                    searchLoading = currentState.searchLoading,
+                    searchError = currentState.searchError,
+                    searchCooldownUntilMs = currentState.searchCooldownUntilMs
                 )
                 _state.value = result
                 CmsClient.saveHomeCache(result)
