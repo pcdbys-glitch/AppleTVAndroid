@@ -339,8 +339,8 @@ class MovieViewModel : ViewModel() {
                     searchCooldownUntilMs = 0L
                 )
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                val message = e.message ?: "网络请求失败"
+                if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                val message = if (e is TimeoutCancellationException) "搜索响应超时，请稍后重试" else (e.message ?: "网络请求失败")
                 val limited = retryAfterFromServer > 0L || Regex("频繁|过快|搜索间隔|稍后再试|限制").containsMatchIn(message)
                 val seconds = retryAfterFromServer.takeIf { it > 0L }
                     ?: Regex("(\\d+)\\s*(?:秒|s)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()
