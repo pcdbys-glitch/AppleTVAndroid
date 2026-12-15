@@ -387,7 +387,18 @@ object CmsClient {
 
     fun cachedHome(): HomeState? = runCatching {
         val raw = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)?.getString(CACHE_KEY, null)
-        if (raw.isNullOrBlank()) null else gson.fromJson(raw, HomeState::class.java).copy(loading = false, loadingCategoryIds = emptySet(), categoryErrors = emptyMap())
+        if (raw.isNullOrBlank()) null else gson.fromJson(raw, HomeState::class.java).let { parsed ->
+            // Older cache snapshots predate paging metadata; normalize missing Gson fields safely.
+            parsed.copy(
+                loading = false,
+                loadingCategoryIds = emptySet(),
+                categoryErrors = parsed.categoryErrors.orEmpty(),
+                categoryMovies = parsed.categoryMovies.orEmpty(),
+                categoryPages = parsed.categoryPages.orEmpty(),
+                categoryHasMore = parsed.categoryHasMore.orEmpty(),
+                searchLoading = false
+            )
+        }
     }.getOrNull()
 
     fun saveHomeCache(state: HomeState) {
