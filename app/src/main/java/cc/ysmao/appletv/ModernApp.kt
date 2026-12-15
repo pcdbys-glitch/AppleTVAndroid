@@ -1959,6 +1959,7 @@ private fun ModernPlayer(
     var duration by remember { mutableLongStateOf(1L) }
     var bufferedPosition by remember { mutableLongStateOf(0L) }
     var seekBarDragging by remember { mutableStateOf(false) }
+    var seekTargetPosition by remember { mutableLongStateOf(0L) }
     var bufferingSinceMs by remember { mutableLongStateOf(0L) }
     var bufferingSeconds by remember { mutableIntStateOf(0) }
     var controlsVisible by remember { mutableStateOf(true) }
@@ -2632,22 +2633,23 @@ private fun ModernPlayer(
                                     detectDragGestures(
                                         onDragStart = { offset ->
                                             val fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                            position = (duration.coerceAtLeast(1L) * fraction).toLong()
+                                            seekTargetPosition = (duration.coerceAtLeast(1L) * fraction).toLong()
                                             seekBarDragging = true
                                             controlsVisible = true
                                         },
                                         onDrag = { change, _ ->
                                             change.consume()
                                             val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                            position = (duration.coerceAtLeast(1L) * fraction).toLong()
+                                            seekTargetPosition = (duration.coerceAtLeast(1L) * fraction).toLong()
                                         },
-                                        onDragEnd = { player.seekTo(position); seekBarDragging = false },
+                                        onDragEnd = { player.seekTo(seekTargetPosition); seekBarDragging = false },
                                         onDragCancel = { seekBarDragging = false }
                                     )
                                 }
                         ) {
                             val trackY = size.height / 2f
-                            val progressX = (position.toFloat() / duration.coerceAtLeast(1L).toFloat())
+                            val displayPosition = if (seekBarDragging) seekTargetPosition else position
+                            val progressX = (displayPosition.toFloat() / duration.coerceAtLeast(1L).toFloat())
                                 .coerceIn(0f, 1f) * size.width
                             drawLine(
                                 color = Color(0x668B96A5),
@@ -2678,7 +2680,7 @@ private fun ModernPlayer(
                                 center = androidx.compose.ui.geometry.Offset(progressX.coerceIn(0f, size.width), trackY)
                             )
                         }
-                        Text(if (seekBarDragging) formatPlaybackTime(position) else formatPlaybackTime(duration), color = Color.White,
+                        Text(if (seekBarDragging) "目标 " + formatPlaybackTime(seekTargetPosition) else formatPlaybackTime(duration), color = Color.White,
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Row(
