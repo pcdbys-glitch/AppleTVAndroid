@@ -46,6 +46,8 @@ object OfflineDownloads {
     val entries = mutableStateListOf<DownloadEntry>()
     @Volatile private var manager: DownloadManager? = null
     @Volatile private var downloadPermissionGranted: Boolean = false
+    @Volatile var isPausedByUser: Boolean = false
+        private set
     @Volatile private var offlineCache: SimpleCache? = null
     @Volatile private var streamCache: SimpleCache? = null
     @Volatile private var offlineDirectory: File? = null
@@ -351,6 +353,7 @@ object OfflineDownloads {
 
     fun pauseAll() {
         manager?.pauseDownloads()
+        isPausedByUser = true
     }
 
     fun setDownloadPermissionAllowed(allowed: Boolean) {
@@ -359,7 +362,10 @@ object OfflineDownloads {
     }
 
     fun resumeAll() {
-        if (downloadPermissionGranted) manager?.resumeDownloads()
+        if (downloadPermissionGranted) {
+            manager?.resumeDownloads()
+            isPausedByUser = false
+        }
     }
 
     fun retry(context: Context, entry: DownloadEntry): Boolean {
