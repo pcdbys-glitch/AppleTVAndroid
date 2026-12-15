@@ -31,7 +31,12 @@ data class HomeState(
     val categoryMovies: Map<Int, List<Movie>> = emptyMap(),
     val error: String? = null,
     val loadingCategoryIds: Set<Int> = emptySet(),
-    val categoryErrors: Map<Int, String> = emptyMap()
+    val categoryErrors: Map<Int, String> = emptyMap(),
+    val categoryPages: Map<Int, Int> = emptyMap(),
+    val categoryHasMore: Map<Int, Boolean> = emptyMap(),
+    val searchLoading: Boolean = false,
+    val searchError: String? = null,
+    val searchCooldownUntilMs: Long = 0L
 )
 data class DetailState(val loading: Boolean = false, val movie: Movie? = null, val error: String? = null)
 
@@ -155,9 +160,7 @@ class MovieViewModel : ViewModel() {
                     val updated = _state.value.copy(categories = catalog, loading = false)
                     _state.value = updated
                     CmsClient.saveHomeCache(updated)
-                    catalog.filter { it.typePid == 0 }.forEach { root ->
-                        loadCategory(root.typeId, forceRefresh = !CmsClient.isCategoryCacheFresh(root.typeId))
-                    }
+                    // 分类内容改为用户进入分类后按需加载，避免首页启动时遍历全部分类。
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -177,7 +180,8 @@ class MovieViewModel : ViewModel() {
                 categoryErrors = _state.value.categoryErrors - typeId
             )
             try {
-                val result = fetchCategoryTree(typeId, categories).distinctBy { it.vodId }
+                val (pageMovies, hasMore) = fetchCategoryTree(typeId, categories, 1)
+                val result = pageMovies.distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
                         .thenByDescending { it.vodTime.orEmpty() })
                 if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
@@ -185,7 +189,9 @@ class MovieViewModel : ViewModel() {
                 }
                 _state.value = _state.value.copy(
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
-                    categoryMovies = _state.value.categoryMovies + (typeId to result)
+                    categoryMovies = _state.value.categoryMovies + (typeId to result),
+                    categoryPages = _state.value.categoryPages + (typeId to 1),
+                    categoryHasMore = _state.value.categoryHasMore + (typeId to hasMore)
                 )
                 CmsClient.saveHomeCache(_state.value)
                 CmsClient.markCategoryCacheFresh(typeId)
@@ -199,7 +205,40 @@ class MovieViewModel : ViewModel() {
         }
     }
 
-    private suspend fun fetchCategoryTree(rootTypeId: Int, categories: List<MovieCategory>): List<Movie> {
+    fun loadMoreCategory(typeId: Int) {
+        if (typeId in _state.value.loadingCategoryIds || _state.value.categoryHasMore[typeId] != true) return
+        viewModelScope.launch {
+            val nextPage = (_state.value.categoryPages[typeId] ?: 1) + 1
+            val categories = _state.value.categories
+            _state.value = _state.value.copy(
+                loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
+                categoryErrors = _state.value.categoryErrors - typeId
+            )
+            try {
+                val (newMovies, hasMore) = fetchCategoryTree(typeId, categories, nextPage)
+                val merged = (_state.value.categoryMovies[typeId].orEmpty() + newMovies)
+                    .distinctBy { it.vodId }
+                    .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+                        .thenByDescending { it.vodTime.orEmpty() })
+                _state.value = _state.value.copy(
+                    loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryMovies = _state.value.categoryMovies + (typeId to merged),
+                    categoryPages = _state.value.categoryPages + (typeId to nextPage),
+                    categoryHasMore = _state.value.categoryHasMore + (typeId to (hasMore && newMovies.isNotEmpty()))
+                )
+                CmsClient.saveHomeCache(_state.value)
+                CmsClient.markCategoryCacheFresh(typeId)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _state.value = _state.value.copy(
+                    loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "加载更多失败"))
+                )
+            }
+        }
+    }
+
+    private suspend fun fetchCategoryTree(rootTypeId: Int, categories: List<MovieCategory>, page: Int): Pair<List<Movie>, Boolean> {
         val childrenByParent = categories.groupBy { it.typePid }
         val typeIds = linkedSetOf<Int>()
         val pending = ArrayDeque<Int>()
@@ -215,11 +254,11 @@ class MovieViewModel : ViewModel() {
                     categorySemaphore.acquire()
                     try {
                         withTimeout(8_500L) {
-                            val response = CmsClient.api.category(typeId = id, page = 1, pageSize = 100)
+                            val response = CmsClient.api.category(typeId = id, page = page, pageSize = 60)
                             if (response.code != 1) {
                                 throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
                             }
-                            response.list
+                            response.list to (response.page < response.pagecount)
                         }
                     } catch (e: TimeoutCancellationException) {
                         throw IllegalStateException("分类刷新超时，已保留上次缓存", e)
@@ -227,9 +266,16 @@ class MovieViewModel : ViewModel() {
                         categorySemaphore.release()
                     }
                 }
-            }.awaitAll().flatten().distinctBy { it.vodId }
+            }.awaitAll().let { pages ->
+                pages.flattenByFirst().let { rows ->
+                    rows.first.distinctBy { it.vodId } to rows.second
+                }
+            }
         }
     }
+
+    private fun List<Pair<List<Movie>, Boolean>>.flattenByFirst(): Pair<List<Movie>, Boolean> =
+        flatMap { it.first } to any { it.second }
 
     fun loadRandomDiscover() {
         if (_state.value.randomLoading || _state.value.randomMovies.isNotEmpty()) return
@@ -269,25 +315,39 @@ class MovieViewModel : ViewModel() {
     fun search(keyword: String) {
         val normalized = keyword.trim()
         if (normalized.isBlank()) return
-        if (normalized.equals(lastSearchKeyword, true) && _state.value.searchMovies.isNotEmpty()) return
+        val current = _state.value
+        if (current.searchLoading) return
+        if (current.searchCooldownUntilMs > System.currentTimeMillis()) return
+        if (normalized.equals(lastSearchKeyword, true) && current.searchError == null) return
         lastSearchKeyword = normalized
         searchJob?.cancel()
-        _state.value = _state.value.copy(loading = true, searchMovies = emptyList(), error = null)
+        _state.value = _state.value.copy(
+            searchLoading = true, searchMovies = emptyList(), searchError = null,
+            searchCooldownUntilMs = 0L
+        )
         searchJob = viewModelScope.launch {
             try {
-                val response = requestWithRetry { CmsClient.api.search(keyword = normalized) }
+                // 搜索请求不做自动重试，避免超时后重复命中后台连续搜索限制。
+                val response = withTimeout(9_000L) { CmsClient.api.search(keyword = normalized) }
                 if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
                 _state.value = _state.value.copy(
-                    loading = false,
+                    searchLoading = false,
                     searchMovies = response.list.distinctBy { it.vodId },
-                    error = null
+                    searchError = null,
+                    searchCooldownUntilMs = 0L
                 )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                val message = e.message ?: "网络请求失败"
+                val limited = Regex("频繁|过快|搜索间隔|稍后再试|限制").containsMatchIn(message)
+                val seconds = Regex("(\\d+)\\s*(?:秒|s)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                    ?: Regex("(\\d+)\\s*(?:分钟|分)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()?.times(60L)
+                val until = if (limited && seconds != null) System.currentTimeMillis() + seconds.coerceIn(1L, 3600L) * 1000L else 0L
                 _state.value = _state.value.copy(
-                    loading = false,
+                    searchLoading = false,
                     searchMovies = emptyList(),
-                    error = e.message ?: "网络请求失败"
+                    searchError = message,
+                    searchCooldownUntilMs = until
                 )
             }
         }
