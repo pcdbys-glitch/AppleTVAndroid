@@ -46,7 +46,7 @@ class Schema
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_notice (
             id int(11) NOT NULL AUTO_INCREMENT, title varchar(200) NOT NULL DEFAULT '',
-            content mediumtext, card_code varchar(120) NOT NULL DEFAULT '', notice_type varchar(30) NOT NULL DEFAULT 'normal',
+            content mediumtext, card_code varchar(120) NOT NULL DEFAULT '', notice_type varchar(30) NOT NULL DEFAULT 'normal', priority tinyint(1) NOT NULL DEFAULT 2,
             audience varchar(30) NOT NULL DEFAULT 'all', is_top tinyint(1) NOT NULL DEFAULT 0,
             force_popup tinyint(1) NOT NULL DEFAULT 0, popup_interval int(11) NOT NULL DEFAULT 0, notice_version int(11) NOT NULL DEFAULT 1,
             status tinyint(1) NOT NULL DEFAULT 1, start_at int(11) NOT NULL DEFAULT 0,
@@ -155,6 +155,7 @@ class Schema
         // Idempotent upgrades: verify each column before altering. A failed
         // migration must abort instead of caching a partially upgraded schema.
         self::ensureColumn($p.'apptvhome_notice','card_code',"varchar(120) NOT NULL DEFAULT '' AFTER content");
+        self::ensureColumn($p.'apptvhome_notice','priority',"tinyint(1) NOT NULL DEFAULT 2 AFTER notice_type");
         self::ensureColumn($p.'apptvhome_notice','force_popup',"tinyint(1) NOT NULL DEFAULT 0 AFTER is_top");
         self::ensureColumn($p.'apptvhome_notice','popup_interval',"int(11) NOT NULL DEFAULT 0 AFTER force_popup");
         self::ensureColumn($p.'apptvhome_notice','notice_version',"int(11) NOT NULL DEFAULT 1 AFTER popup_interval");

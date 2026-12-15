@@ -1072,6 +1072,8 @@ class Admin extends Controller
                     $audience = (string)$this->request->post('audience','all');
                     if (!in_array($noticeType,array('normal','important','activity','maintenance','card'),true)) $noticeType = 'normal';
                     if (!in_array($audience,array('all','nonmember','experience','vip'),true)) $audience = 'all';
+                    $priorityDefaults = array('maintenance'=>4,'important'=>3,'normal'=>2,'card'=>2,'activity'=>1);
+                    $priority = max(1,min(4,intval($this->request->post('priority',isset($priorityDefaults[$noticeType]) ? $priorityDefaults[$noticeType] : 2))));
                     $startInput = str_replace('T',' ',trim((string)$this->request->post('start_at','')));
                     $endInput = str_replace('T',' ',trim((string)$this->request->post('end_at','')));
                     $startAt = $startInput !== '' ? strtotime($startInput) : 0;
@@ -1084,7 +1086,7 @@ class Admin extends Controller
                     else {
                     $data = array(
                         'title' => $title, 'content' => $content, 'card_code' => $cardCode,
-                        'notice_type' => $noticeType, 'audience' => $audience,
+                        'notice_type' => $noticeType, 'priority' => $priority, 'audience' => $audience,
                         'is_top' => intval($this->request->post('is_top',0)) ? 1 : 0,
                         'force_popup' => $forcePopup, 'popup_interval' => $popupInterval,
                         'status' => intval($this->request->post('status',1)) ? 1 : 0,
@@ -1099,7 +1101,7 @@ class Admin extends Controller
                 }
             }
         }
-        $notices = Db::name('apptvhome_notice')->order('is_top desc,id desc')->limit(100)->select();
+        $notices = Db::name('apptvhome_notice')->order('priority desc,is_top desc,id desc')->limit(100)->select();
         $editId = intval($this->request->get('id',0));
         if ($this->request->isPost() && intval($this->request->post('id',0)) > 0 && $this->request->post('action','save') === 'save') {
             $editId = intval($this->request->post('id',0));
