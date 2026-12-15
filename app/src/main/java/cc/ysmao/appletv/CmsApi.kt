@@ -78,7 +78,6 @@ data class CmsAnnouncement(
     val title: String = "",
     val content: String = "",
     val type: String = "normal",
-    val priority: Int = 2,
     @SerializedName("is_top") val isTop: Int = 0,
     @SerializedName("created_at") val createdAt: Long = 0L,
     @SerializedName("card_code") val cardCode: String = "",

@@ -762,7 +762,7 @@ class Api extends Controller
             elseif ($membership['experience_active']) $audience = 'experience';
         }
         $now = time();
-        $rows = Db::name('apptvhome_notice')->where('status',1)->order('priority desc,is_top desc,id desc')->limit(100)->select();
+        $rows = Db::name('apptvhome_notice')->where('status',1)->order('is_top desc,id desc')->limit(100)->select();
         $items = array();
         foreach ($rows ?: array() as $row) {
             if (intval($row['start_at']) > 0 && intval($row['start_at']) > $now) continue;
@@ -777,7 +777,7 @@ class Api extends Controller
             $items[] = array(
                 'id'=>intval($row['id']),'title'=>(string)$row['title'],'content'=>(string)$row['content'],
                 'card_code'=>(string)(isset($row['card_code']) ? $row['card_code'] : ''),
-                'type'=>(string)$row['notice_type'],'priority'=>intval(isset($row['priority']) ? $row['priority'] : 2),'is_top'=>intval($row['is_top']),
+                'type'=>(string)$row['notice_type'],'is_top'=>intval($row['is_top']),
                 'created_at'=>intval($row['created_at']),'force_popup'=>$force ? 1 : 0,
                 'popup_interval'=>max(0,intval(isset($row['popup_interval']) ? $row['popup_interval'] : 0)),
                 'notice_version'=>$version,

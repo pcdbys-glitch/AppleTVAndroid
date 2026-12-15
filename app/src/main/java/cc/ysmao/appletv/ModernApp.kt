@@ -1187,8 +1187,10 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var noticeIndex by remember { mutableIntStateOf(0) }
+    var lastResumeNoticeRefresh by remember { mutableLongStateOf(0L) }
     val homeScope = rememberCoroutineScope()
     val homeContext = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     fun applyHomeNotices(data: List<CmsAnnouncement>) {
         notices = data
         if (noticeIndex >= data.size) noticeIndex = 0
@@ -1221,6 +1223,19 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 noticeIndex = (noticeIndex + 1) % notices.size
             }
         }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val now = System.currentTimeMillis()
+                if (now - lastResumeNoticeRefresh >= 30_000L) {
+                    lastResumeNoticeRefresh = now
+                    refreshHomeNotices(force = true)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
