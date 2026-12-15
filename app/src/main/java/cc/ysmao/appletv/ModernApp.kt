@@ -4079,15 +4079,17 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                 val percentKnown = entry.percent >= 0f && entry.percent.isFinite()
                 val percent = if (completed) 100f else entry.percent.coerceIn(0f, 100f)
                 Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                    verticalAlignment = Alignment.Top) {
                     if (manageMode) {
-                        Checkbox(checked = entry.id in selectedIds, onCheckedChange = { checked ->
-                            selectedIds = if (checked) selectedIds + entry.id else selectedIds - entry.id
-                        })
+                        Box(Modifier.width(30.dp).height(128.dp), contentAlignment = Alignment.Center) {
+                            Checkbox(checked = entry.id in selectedIds, onCheckedChange = { checked ->
+                                selectedIds = if (checked) selectedIds + entry.id else selectedIds - entry.id
+                            }, modifier = Modifier.size(28.dp))
+                        }
                     }
                     AsyncImage(posterUrl(entry.poster), entry.movieName.ifBlank { entry.name },
-                        Modifier.size(60.dp, 82.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-                    Spacer(Modifier.width(10.dp))
+                        Modifier.size(92.dp, 128.dp).clip(RoundedCornerShape(11.dp)), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(entry.movieName.ifBlank { entry.name },
                             color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
