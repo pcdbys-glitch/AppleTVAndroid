@@ -249,28 +249,24 @@ class Admin extends Controller
 
     private function appUpdateStorageDirectory()
     {
-        // Prefer the CMS runtime directory when it is writable and outside the web root.
-        // Fall back to the system temporary directory; never place APK files in public upload paths.
+        // Prefer persistent private backup storage; all candidates must remain outside DOCUMENT_ROOT.
         $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
-        $bases = array();
-        if (defined('RUNTIME_PATH')) $bases[] = rtrim(RUNTIME_PATH, '/\\\\');
-        if (defined('ROOT_PATH')) $bases[] = dirname(rtrim(ROOT_PATH, '/\\\\'));
-        if (function_exists('sys_get_temp_dir')) $bases[] = sys_get_temp_dir();
-
         $siteKey = substr(hash('sha256', defined('ROOT_PATH') ? ROOT_PATH : ADDON_PATH), 0, 16);
         $directoryName = 'apptvhome_private_updates_' . $siteKey;
-
+        $bases = array('/www/backup');
+        if (defined('ROOT_PATH')) $bases[] = dirname(rtrim(ROOT_PATH, '/\\'));
+        if (defined('RUNTIME_PATH')) $bases[] = rtrim(RUNTIME_PATH, '/\\');
+        if (function_exists('sys_get_temp_dir')) $bases[] = sys_get_temp_dir();
         foreach ($bases as $base) {
-            if (!is_string($base) || $base === '' || !is_dir($base) || !is_writable($base)) continue;
+            if (!is_string($base) || $base === '') continue;
+            if (!is_dir($base) && !@mkdir($base, 0700, true) && !is_dir($base)) continue;
+            if (!is_dir($base) || !is_writable($base) || is_link($base)) continue;
             $realBase = realpath($base);
-            if (!$realBase || is_link($base)) continue;
-
-            // Reject any candidate located inside DOCUMENT_ROOT (including nested upload folders).
+            if (!$realBase) continue;
             if ($documentRoot) {
                 $root = rtrim($documentRoot, DIRECTORY_SEPARATOR);
                 if ($realBase === $root || strpos($realBase, $root . DIRECTORY_SEPARATOR) === 0) continue;
             }
-
             $directory = $realBase . DIRECTORY_SEPARATOR . $directoryName;
             if (is_link($directory)) continue;
             if (!is_dir($directory) && !@mkdir($directory, 0700, false)) continue;
@@ -506,6 +502,31 @@ class Admin extends Controller
         return '未知版本管理操作。';
     }
 
+    public function downloadHistory()
+    {
+        $id = max(0, intval($this->request->get('id',0)));
+        $row = $id ? Db::name('apptvhome_update_history')->where('id',$id)->find() : null;
+        $path = $row && !empty($row['apk_path']) ? (string)$row['apk_path'] : '';
+        $real = $path !== '' ? realpath($path) : false;
+        $validFile = $real && is_file($real) && !is_link($path) && preg_match('/^app-[0-9]+-[a-f0-9]{16}\.apk$/i', basename($real));
+        $validDirectory = $real && preg_match('~[/\\\\]apptvhome_private_updates_[a-f0-9]{16}[/\\\\][^/\\\\]+$~i', $real);
+        $doc = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        $publicPath = $doc && $real && ($real === $doc || strpos($real, rtrim($doc,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR) === 0);
+        if (!$row || !$validFile || !$validDirectory || $publicPath) {
+            http_response_code(404);
+            exit('历史 APK 不存在或路径不安全。');
+        }
+        if (!headers_sent()) {
+            header('Content-Type: application/vnd.android.package-archive');
+            header('Content-Length: '.filesize($real));
+            header('Content-Disposition: attachment; filename="app-'.intval($row['version_code']).'.apk"');
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, no-store');
+        }
+        readfile($real);
+        exit;
+    }
+
     public function updates()
     {
         $message = '';
@@ -541,7 +562,14 @@ class Admin extends Controller
         $assets = array();
         if ($release) foreach ($release['assets'] as $asset) if (!empty($asset['name'])) $assets[$asset['name']] = $asset;
         $appRelease = Db::name('apptvhome_update_release')->where('id',1)->find();
-        $appHistory = Db::name('apptvhome_update_history')->order('archived_at desc,id desc')->limit(50)->select();
+        // All history rows remain stored; only the admin display is paginated.
+        $historyPage = max(1, intval($this->request->get('history_page',1)));
+        $historyPageSize = 20;
+        $historyTotal = Db::name('apptvhome_update_history')->count();
+        $historyPages = max(1, (int)ceil($historyTotal / $historyPageSize));
+        if ($historyPage > $historyPages) $historyPage = $historyPages;
+        $appHistory = Db::name('apptvhome_update_history')->order('archived_at desc,id desc')
+            ->limit(($historyPage - 1) * $historyPageSize, $historyPageSize)->select();
         foreach ($appHistory ?: array() as &$historyRow) $historyRow['apk_exists'] = !empty($historyRow['apk_path']) && is_file($historyRow['apk_path']);
         unset($historyRow);
         $policy = UpdateSecurity::policy();
@@ -564,6 +592,7 @@ class Admin extends Controller
             'release'=>$release, 'has_package'=>isset($assets['AppleTV-AppleCMS-Homepage-Plugin.zip']),
             'update_available'=>$latest !== '' && version_compare($latest,$current,'>'),
             'message'=>$message, 'app_release'=>$appRelease ?: array(), 'app_history'=>$appHistory ?: array(),
+            'history_page'=>$historyPage, 'history_pages'=>$historyPages, 'history_total'=>$historyTotal,
             'update_policy'=>$policy, 'today_update_usage'=>$todayUsage ?: array(), 'today_usage_gb'=>$todayUsageGb,
             'update_logs'=>$updateLogs ?: array(), 'event_options'=>$eventOptions, 'event_filter'=>$eventFilter, 'event_keyword'=>$eventKeyword
         ));
