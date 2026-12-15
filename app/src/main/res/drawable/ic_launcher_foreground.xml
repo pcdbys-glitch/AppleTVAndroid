@@ -1,4 +1,4 @@
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/splash_logo"
-    android:gravity="center"
-    android:filter="true" />
+    android:src="@drawable/ysmao_launcher_foreground"
+    android:gravity="fill"
+    android:filter="false" />
