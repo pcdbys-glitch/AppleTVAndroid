@@ -148,7 +148,7 @@ a:hover{color:#1f5fb5}
  function syncPriority(){if(!type||!priority||priorityTouched)return;var defaults={maintenance:'4',important:'3',normal:'2',card:'2',activity:'1'};priority.value=defaults[type.value]||'2';}
  if(type){type.addEventListener('change',syncPriority);}
  function syncCard(){if(card&&type){card.style.display=type.value==='card'?'block':'none';}}
- if(type){type.addEventListener('change',syncCard);syncCard();syncPriority();}
+ if(type){type.addEventListener('change',syncCard);syncCard();}
  var mode=document.getElementById('notice-expiry-mode');
  var end=document.getElementById('notice-end-at');
  function syncExpiry(){if(!mode||!end)return;end.disabled=mode.value==='permanent';end.style.opacity=end.disabled?'.55':'1';}
