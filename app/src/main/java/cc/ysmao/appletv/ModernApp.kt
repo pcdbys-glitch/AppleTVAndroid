@@ -2132,8 +2132,8 @@ private fun ModernPlayer(
         autoNextCountdown = 0
         onEpisodeSelected(index)
     }
-    LaunchedEffect(playbackState, index, autoNextEnabled, autoNextCancelled) {
-        if (playbackState == Player.STATE_ENDED && index < episodes.lastIndex && autoNextEnabled && !autoNextCancelled) {
+    LaunchedEffect(playbackState, index, autoNextEnabled, autoNextCancelled, activeDlnaDevice) {
+        if (activeDlnaDevice == null && playbackState == Player.STATE_ENDED && index < episodes.lastIndex && autoNextEnabled && !autoNextCancelled) {
             autoNextCountdown = 5
             repeat(5) {
                 delay(1_000L)
