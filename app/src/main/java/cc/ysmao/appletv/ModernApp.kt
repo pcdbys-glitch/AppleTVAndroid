@@ -2401,13 +2401,16 @@ private fun ModernPlayer(
                         Icon(Icons.Default.LockOpen, contentDescription = "未锁定，点击锁定", tint = Color.White)
                     }
                 }
-                Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                        modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
-                        Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
-                            contentDescription = if (isPlaying) "暂停" else "播放", tint = Color.White,
-                            modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
+                // The center transport button must never overlap the buffering indicator.
+                if (playbackState != Player.STATE_BUFFERING) {
+                    Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                            modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
+                            Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
+                                contentDescription = if (isPlaying) "暂停" else "播放", tint = Color.White,
+                                modifier = Modifier.size(if (embedded) 42.dp else 58.dp))
+                        }
                     }
                 }
                 Column(
@@ -2743,104 +2746,228 @@ private fun ModernPlayer(
         )
     }
 
-    if (downloadDialog && !offlineOnly) AlertDialog(
-        onDismissRequest = { downloadDialog = false },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("选择下载集数", color = Color(0xFF20242B), modifier = Modifier.weight(1f))
-                TextButton(onClick = { episodeDescending = !episodeDescending }) {
-                    Text(if (episodeDescending) "倒序 ↓" else "正序 ↑", color = ModernAccent)
+    if (downloadDialog && !offlineOnly) {
+        ModalBottomSheet(
+            onDismissRequest = { downloadDialog = false },
+            containerColor = Color.White,
+            contentColor = Color(0xFF20242B),
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD7DDE5)) }
+        ) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("下载剧集", style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold, color = Color(0xFF20242B))
+                        Text("选择需要加入离线下载的集数", style = MaterialTheme.typography.bodySmall,
+                            color = ModernMuted)
+                    }
+                    TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                        Icon(Icons.Default.SwapVert, null, modifier = Modifier.size(18.dp), tint = ModernAccent)
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
+                    }
+                    IconButton(onClick = { downloadDialog = false }) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭", tint = ModernMuted)
+                    }
                 }
-            }
-        },
-        text = {
-            val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
-            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                Row(Modifier.fillMaxWidth().clickable {
-                    selectedDownloadUrls = if (selectedDownloadUrls.size == episodes.size) emptySet()
-                        else episodes.map { it.url }.toSet()
-                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = selectedDownloadUrls.size == episodes.size,
-                        onCheckedChange = {
-                            selectedDownloadUrls = if (it) episodes.map { ep -> ep.url }.toSet() else emptySet()
-                        })
-                    Text("全选（${episodes.size} 集）", color = Color(0xFF303844))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFF4F6F8)).clickable {
+                            selectedDownloadUrls = if (selectedDownloadUrls.size == episodes.size) emptySet()
+                                else episodes.map { it.url }.toSet()
+                        }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = episodes.isNotEmpty() && selectedDownloadUrls.size == episodes.size,
+                        onCheckedChange = { checked ->
+                            selectedDownloadUrls = if (checked) episodes.map { it.url }.toSet() else emptySet()
+                        },
+                        colors = CheckboxDefaults.colors(checkedColor = ModernAccent)
+                    )
+                    Text("全选", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text("${selectedDownloadUrls.size} / ${episodes.size} 集已选",
+                        color = ModernMuted, style = MaterialTheme.typography.labelMedium)
                 }
-                orderedEpisodes.forEach { ep ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        selectedDownloadUrls = if (ep.url in selectedDownloadUrls) selectedDownloadUrls - ep.url
-                            else selectedDownloadUrls + ep.url
-                    }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = ep.url in selectedDownloadUrls,
-                            onCheckedChange = { checked ->
-                                selectedDownloadUrls = if (checked) selectedDownloadUrls + ep.url else selectedDownloadUrls - ep.url
-                            })
-                        Text(ep.name, color = Color(0xFF303844), modifier = Modifier.weight(1f))
-                        if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) {
-                            Text("已下载", color = Color(0xFF249B69), style = MaterialTheme.typography.labelSmall)
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    (if (episodeDescending) episodes.reversed() else episodes).forEach { ep ->
+                        val selected = ep.url in selectedDownloadUrls
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    selectedDownloadUrls = if (selected) selectedDownloadUrls - ep.url
+                                        else selectedDownloadUrls + ep.url
+                                }.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = { checked ->
+                                    selectedDownloadUrls = if (checked) selectedDownloadUrls + ep.url
+                                        else selectedDownloadUrls - ep.url
+                                },
+                                colors = CheckboxDefaults.colors(checkedColor = ModernAccent)
+                            )
+                            Text(ep.name, color = Color(0xFF303844), modifier = Modifier.weight(1f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) {
+                                Text("已下载", color = Color(0xFF249B69),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
+                Button(
+                    onClick = {
+                        val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
+                        orderedEpisodes.filter { it.url in selectedDownloadUrls }.forEach(onDownload)
+                        downloadDialog = false
+                        selectedDownloadUrls = emptySet()
+                    },
+                    enabled = selectedDownloadUrls.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)
+                ) {
+                    Icon(Icons.Default.Download, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("加入下载 · ${selectedDownloadUrls.size} 集", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(10.dp))
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val orderedEpisodes = if (episodeDescending) episodes.reversed() else episodes
-                orderedEpisodes.filter { it.url in selectedDownloadUrls }.forEach(onDownload)
-                downloadDialog = false
-                selectedDownloadUrls = emptySet()
-            }, enabled = selectedDownloadUrls.isNotEmpty()) {
-                Text("下载 ${selectedDownloadUrls.size} 集")
-            }
-        },
-        dismissButton = { TextButton(onClick = { downloadDialog = false }) { Text("取消") } }
-    )
-    if (dlnaDialog) AlertDialog(
-        onDismissRequest = { dlnaDialog = false },
-        title = { Text("选择智能电视") },
-        text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-            if (dlnaSearching) Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp)); Text("正在搜索局域网电视…")
-            }
-            dlnaDevices.forEach { device ->
-                TextButton(onClick = {
-                    dlnaMessage = "正在连接：${device.name}"
-                    scope.launch {
-                        // Permission may be revoked while the device list is open.
-                        if (checkFeaturePermission("cast") != true) {
-                            dlnaMessage = "当前账号暂无投屏权限，请先检查会员状态。"
+        }
+    }
+    if (dlnaDialog) {
+        ModalBottomSheet(
+            onDismissRequest = { dlnaDialog = false },
+            containerColor = Color.White,
+            contentColor = Color(0xFF20242B),
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD7DDE5)) }
+        ) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("投屏到设备", style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold, color = Color(0xFF20242B))
+                        Text("确保手机与电视连接同一 Wi-Fi", color = ModernMuted,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton(onClick = { dlnaDialog = false }) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭", tint = ModernMuted)
+                    }
+                }
+                if (dlnaSearching) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFF4F6F8)).padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ModernAccent)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("正在搜索附近设备", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
+                            Text("请稍候，正在扫描局域网", color = ModernMuted,
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                if (dlnaDevices.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        dlnaDevices.forEach { device ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                    .background(Color(0xFFF4F6F8)).clickable {
+                                        dlnaMessage = "正在连接：${device.name}"
+                                        scope.launch {
+                                            if (checkFeaturePermission("cast") != true) {
+                                                dlnaMessage = "当前账号暂无投屏权限，请先检查会员状态。"
+                                                dlnaDevices = emptyList()
+                                                return@launch
+                                            }
+                                            runCatching { DlnaRenderer.play(device, current.url, current.name) }
+                                                .onSuccess { dlnaMessage = "已发送播放指令，请查看电视。" }
+                                                .onFailure { dlnaMessage = it.message ?: "投屏失败" }
+                                        }
+                                    }.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
+                                        .background(Color(0xFFE7F0FC)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Tv, null, tint = ModernAccent, modifier = Modifier.size(23.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(device.name, color = Color(0xFF263445),
+                                        fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                    Text("DLNA 设备", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
+                            }
+                        }
+                    }
+                } else if (!dlnaSearching && dlnaMessage.isBlank()) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF4F6F8)).padding(vertical = 24.dp, horizontal = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.TvOff, null, tint = Color(0xFF98A3B2), modifier = Modifier.size(34.dp))
+                        Text("暂未发现可用设备", color = Color(0xFF344054), fontWeight = FontWeight.SemiBold)
+                        Text("检查电视投屏功能和 Wi-Fi 连接后重试", color = ModernMuted,
+                            style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    }
+                }
+                if (dlnaMessage.isNotBlank()) {
+                    Text(dlnaMessage, color = if (dlnaMessage.contains("失败") || dlnaMessage.contains("暂无")) Color(0xFFB54747) else ModernMuted,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            dlnaSearching = true
                             dlnaDevices = emptyList()
-                            return@launch
+                            val allowed = checkFeaturePermission("cast") == true
+                            if (!allowed) {
+                                dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
+                                dlnaSearching = false
+                                return@launch
+                            }
+                            dlnaMessage = ""
+                            runCatching { DlnaRenderer.discover(context) }
+                                .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi。" }
+                                .onFailure { dlnaMessage = it.message ?: "搜索失败" }
+                            dlnaSearching = false
                         }
-                        runCatching { DlnaRenderer.play(device, current.url, current.name) }
-                            .onSuccess { dlnaMessage = "已发送播放指令，请查看电视。" }
-                            .onFailure { dlnaMessage = it.message ?: "投屏失败" }
-                    }
-                }, modifier = Modifier.fillMaxWidth()) { Text(device.name, color = ModernAccent) }
-            }
-            if (dlnaMessage.isNotBlank()) Text(dlnaMessage, color = ModernMuted)
-        } },
-        confirmButton = { TextButton(onClick = {
-            scope.launch {
-                // Re-check on every retry; never start LAN discovery after a denied permission.
-                dlnaSearching = true
-                dlnaDevices = emptyList()
-                val allowed = checkFeaturePermission("cast") == true
-                if (!allowed) {
-                    dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
-                    dlnaSearching = false
-                    return@launch
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    enabled = !dlnaSearching
+                ) {
+                    Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (dlnaSearching) "正在搜索…" else "重新搜索设备")
                 }
-                dlnaMessage = ""
-                runCatching { DlnaRenderer.discover(context) }
-                    .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi。" }
-                    .onFailure { dlnaMessage = it.message ?: "搜索失败" }
-                dlnaSearching = false
+                Spacer(Modifier.height(10.dp))
             }
-        }) { Text("重新搜索") } },
-        dismissButton = { TextButton(onClick = { dlnaDialog = false }) { Text("关闭") } }
-    )
+        }
+    }
 }
 
 private fun formatWatchClock(milliseconds: Long): String {
