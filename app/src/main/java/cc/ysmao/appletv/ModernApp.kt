@@ -699,7 +699,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
                     0 -> ModernHome(vm, homeListState, { movie = it }, { category = it; vm.loadCategory(it.typeId); tab = 1 }, { tab = 2 })
-                    1 -> ModernCategories(state, category, categoriesListState, categoryGridState, { category = it; vm.loadCategory(it.typeId) },
+                    1 -> ModernCategories(state, category, categoriesListState, categoryGridState,
+                        { category = it; vm.loadCategory(it.typeId) },
+                        { typeId -> vm.loadCategory(typeId) },
+                        { typeId -> vm.loadMoreCategory(typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies, searchResultsGridState, searchDiscoverGridState) { movie = it }
                     3 -> ModernDownloads(downloadsListState, onBack = { tab = 4 }, onRetry = { entry ->
@@ -1423,6 +1426,8 @@ private fun ModernCategories(
     rootListState: androidx.compose.foundation.lazy.LazyListState,
     categoryGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     onSelect: (MovieCategory) -> Unit,
+    onLoadCategory: (Int) -> Unit,
+    onLoadMore: (Int) -> Unit,
     onBack: () -> Unit, onMovie: (Movie) -> Unit
 ) {
     val categories = if (state.categories.isNotEmpty()) state.categories.filter { it.typePid == 0 }
@@ -1470,33 +1475,86 @@ private fun ModernCategories(
             }
         }
     } else {
-        Column(Modifier.fillMaxSize()) {
+        var activeTypeId by remember(selected.typeId) { mutableIntStateOf(selected.typeId) }
+        val childCategories = state.categories.filter { it.typePid == selected.typeId }
+        val activeCategory = childCategories.firstOrNull { it.typeId == activeTypeId }
+        val activeName = activeCategory?.typeName ?: "全部"
+        val categoryItems = state.categoryMovies[activeTypeId].orEmpty()
+        val isLoading = activeTypeId in state.loadingCategoryIds
+        val categoryError = state.categoryErrors[activeTypeId]
+        val hasMore = state.categoryHasMore[activeTypeId] == true
+        Column(Modifier.fillMaxSize().background(ModernBg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "返回") }
-                Text(selected.typeName, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge)
+                Column(Modifier.weight(1f)) {
+                    Text(selected.typeName, color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                    Text(if (activeTypeId == selected.typeId) "全部内容" else activeName,
+                        color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                }
             }
-            val categoryItems = state.categoryMovies[selected.typeId].orEmpty()
-            val isLoading = selected.typeId in state.loadingCategoryIds
-            val categoryError = state.categoryErrors[selected.typeId]
-            if (categoryItems.isEmpty() && isLoading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = ModernAccent)
-                    Spacer(Modifier.height(12.dp))
-                    Text("正在加载分类内容…", color = ModernMuted)
+            if (childCategories.isNotEmpty()) {
+                LazyRow(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        SuggestionChip(onClick = {
+                            activeTypeId = selected.typeId
+                            onLoadCategory(selected.typeId)
+                        }, label = { Text("全部") })
+                    }
+                    items(childCategories, key = { it.typeId }) { child ->
+                        SuggestionChip(onClick = {
+                            activeTypeId = child.typeId
+                            onLoadCategory(child.typeId)
+                        }, label = { Text(child.typeName) })
+                    }
+                }
+            }
+            if (categoryItems.isEmpty() && isLoading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = ModernAccent)
+                        Spacer(Modifier.height(12.dp))
+                        Text("正在加载分类内容…", color = ModernMuted)
+                    }
                 }
             } else if (categoryItems.isEmpty() && categoryError != null) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("分类内容加载失败", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
                     Text(categoryError, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { onSelect(selected) }) { Text("重新加载", color = ModernAccent) }
+                    TextButton(onClick = { onLoadCategory(activeTypeId) }) { Text("重新加载", color = ModernAccent) }
                 }
             } else if (categoryItems.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无影片数据", color = ModernMuted) }
             } else {
                 if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                LazyVerticalGrid(state = categoryGridState, columns = GridCells.Fixed(3), contentPadding = PaddingValues(12.dp),
+                LazyVerticalGrid(state = categoryGridState, columns = GridCells.Fixed(3),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
+                    if (hasMore || isLoading || categoryError != null) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (categoryError != null) Text(categoryError, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                                TextButton(
+                                    onClick = { if (categoryError != null) onLoadCategory(activeTypeId) else onLoadMore(activeTypeId) },
+                                    enabled = !isLoading
+                                ) {
+                                    Text(when {
+                                        isLoading -> "正在加载…"
+                                        categoryError != null -> "重试加载"
+                                        else -> "加载更多"
+                                    }, color = ModernAccent)
+                                }
+                            }
+                        }
+                    } else {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            Text("已经到底了", color = ModernMuted, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
                 }
             }
         }
@@ -1511,23 +1569,34 @@ private fun ModernSearch(
     onMovie: (Movie) -> Unit
 ) {
     val state by vm.state.collectAsState()
-    // Reuse the ViewModel-cached recommendations when returning to Search; do not refetch on every entry.
     LaunchedEffect(Unit) { vm.loadRandomDiscover() }
     val context = LocalContext.current
     val historyPrefs = remember(context) { context.getSharedPreferences("search_history", Context.MODE_PRIVATE) }
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var submittedKeyword by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var history by remember {
         mutableStateOf(historyPrefs.getString("items", "").orEmpty().split("\n").filter { it.isNotBlank() }.take(10))
     }
+    var clockNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.searchCooldownUntilMs) {
+        while (state.searchCooldownUntilMs > System.currentTimeMillis()) {
+            clockNow = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000L)
+        }
+        clockNow = System.currentTimeMillis()
+    }
+    val remainingSeconds = ((state.searchCooldownUntilMs - clockNow).coerceAtLeast(0L) / 1000L).toInt()
+    val searchBlocked = state.searchLoading || remainingSeconds > 0
     fun submitSearch(value: String) {
         val keyword = value.trim()
-        if (keyword.isBlank()) return
+        if (keyword.isBlank() || searchBlocked) return
         query = keyword
         submittedKeyword = keyword
         history = (listOf(keyword) + history.filterNot { it.equals(keyword, true) }).take(10)
         historyPrefs.edit().putString("items", history.joinToString("\n")).apply()
         vm.search(keyword)
+        keyboardController?.hide()
     }
     Column(Modifier.fillMaxSize().background(ModernBg)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
@@ -1544,6 +1613,12 @@ private fun ModernSearch(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("搜索电影、电视剧或关键词", color = Color(0xFF8993A2)) },
                     singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSearch = { submitSearch(query) }
+                    ),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
                         focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
@@ -1555,9 +1630,22 @@ private fun ModernSearch(
                         Icon(Icons.Default.Close, contentDescription = "清空", tint = ModernMuted)
                     }
                 }
-                IconButton(onClick = { submitSearch(query) }) {
-                    Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent,
-                        modifier = Modifier.size(26.dp))
+                IconButton(onClick = { submitSearch(query) }, enabled = !searchBlocked) {
+                    if (remainingSeconds > 0) {
+                        Text(remainingSeconds.toString(), color = ModernAccent, fontWeight = FontWeight.Bold)
+                    } else {
+                        Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent,
+                            modifier = Modifier.size(26.dp))
+                    }
+                }
+            }
+            if (remainingSeconds > 0) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFEFF4FB)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFF3979D6))
+                    Spacer(Modifier.width(8.dp))
+                    Text("搜索冷却中，还需等待 $remainingSeconds 秒", color = Color(0xFF315D91),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
             }
             if (submittedKeyword.isBlank() && query.isBlank() && history.isNotEmpty()) {
@@ -1579,14 +1667,29 @@ private fun ModernSearch(
         }
         if (submittedKeyword.isNotBlank()) {
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                state.searchLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = ModernAccent)
                 }
-                state.error != null -> Column(Modifier.fillMaxWidth().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("搜索暂时失败", color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
-                    Text(state.error.orEmpty(), color = ModernMuted)
-                    TextButton(onClick = { vm.search(submittedKeyword) }) { Text("重新搜索", color = ModernAccent) }
+                state.searchError != null -> Column(Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFEFF4FB)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFF3979D6),
+                            modifier = Modifier.size(27.dp))
+                    }
+                    Text(if (state.searchCooldownUntilMs > 0L) "搜索频率限制" else "搜索暂时失败",
+                        color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
+                    Text(state.searchError.orEmpty(), color = ModernMuted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    if (remainingSeconds > 0) {
+                        Text("请等待 $remainingSeconds 秒后再试", color = Color(0xFF3979D6),
+                            fontWeight = FontWeight.SemiBold)
+                        LinearProgressIndicator(Modifier.fillMaxWidth(0.72f))
+                    } else {
+                        TextButton(onClick = { submitSearch(submittedKeyword) }) {
+                            Text("稍后重试", color = ModernAccent)
+                        }
+                    }
                 }
                 movies.isNotEmpty() -> {
                     Text("“$submittedKeyword” · 找到 ${movies.size} 部影片", color = Color(0xFF303844),
@@ -1605,8 +1708,7 @@ private fun ModernSearch(
                 Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, bottom = 8.dp)) {
                     Text("随便看看", color = Color(0xFF20242B), fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge)
-                    Text("从片库随机挑选", color = ModernMuted,
-                        style = MaterialTheme.typography.bodySmall)
+                    Text("从片库随机挑选", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (state.randomLoading && state.randomMovies.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1630,8 +1732,7 @@ private fun ModernSearch(
                     if (state.randomLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     LazyVerticalGrid(state = discoverGridState, columns = GridCells.Fixed(2), modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(top = 8.dp, bottom = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         gridItems(state.randomMovies, key = { it.vodId }) { ModernPoster(it, 150) { onMovie(it) } }
                     }
                 }
