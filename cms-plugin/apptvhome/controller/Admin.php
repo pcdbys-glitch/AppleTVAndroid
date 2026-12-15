@@ -1159,6 +1159,7 @@ class Admin extends Controller
                 'password_change_verify_mode' => $this->request->post('password_change_verify_mode','old') === 'email' ? 'email' : 'old',
                 'password_reset_enabled' => intval($this->request->post('password_reset_enabled',1)) ? 1 : 0,
                 'password_reset_send_interval' => max(30,min(600,intval($this->request->post('password_reset_send_interval',60)))),
+                'search_interval_seconds' => max(0,min(3600,intval($this->request->post('search_interval_seconds',5)))),
                 'registration_gift_enabled' => intval($this->request->post('registration_gift_enabled',0)) ? 1 : 0,
                 'registration_gift_days' => max(1,min(365,intval($this->request->post('registration_gift_days',3)))),
                 'registration_gift_type' => $this->request->post('registration_gift_type','experience') === 'vip' ? 'vip' : 'experience',
@@ -1181,7 +1182,7 @@ class Admin extends Controller
         }
         $defaults = array(
             'app_registration_enabled'=>1,'registration_email_enabled'=>1,'registration_username_enabled'=>0,'email_send_interval'=>60,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
-            'registration_gift_type'=>'experience','max_accounts_per_device'=>1,'registration_ip_daily_limit'=>20,'password_change_verify_mode'=>'old','password_reset_enabled'=>1,'password_reset_send_interval'=>60,
+            'registration_gift_type'=>'experience','max_accounts_per_device'=>1,'registration_ip_daily_limit'=>20,'password_change_verify_mode'=>'old','password_reset_enabled'=>1,'password_reset_send_interval'=>60,'search_interval_seconds'=>5,
             'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
             'allow_experience_play'=>1,'allow_experience_download'=>0,'allow_experience_cast'=>isset($cfg['allow_experience_cast']) ? intval($cfg['allow_experience_cast']) : (isset($cfg['allow_nonmember_cast']) ? intval($cfg['allow_nonmember_cast']) : 1),'max_concurrent_sessions'=>2
         );
