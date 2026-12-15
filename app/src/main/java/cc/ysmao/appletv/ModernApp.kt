@@ -1256,38 +1256,48 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             }
         }
         if (notices.isNotEmpty()) item {
-            val notice = notices.getOrNull(noticeIndex) ?: notices.first()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(13.dp))
-                .background(ModernCard).clickable { selectedNotice = notice }
-                .pointerInput(notices.size) {
-                    var dragDistance = 0f
-                    detectHorizontalDragGestures(
-                        onHorizontalDrag = { _, dragAmount -> dragDistance += dragAmount },
-                        onDragEnd = {
-                            if (notices.size > 1 && abs(dragDistance) > 36f) {
-                                val step = if (dragDistance < 0f) 1 else -1
-                                noticeIndex = (noticeIndex + step + notices.size) % notices.size
-                            }
-                            dragDistance = 0f
-                        },
-                        onDragCancel = { dragDistance = 0f }
-                    )
+            AnimatedContent(
+                targetState = noticeIndex,
+                transitionSpec = {
+                    (slideInHorizontally { it / 4 } + fadeIn(animationSpec = tween(220)))
+                        .togetherWith(slideOutHorizontally { -it / 4 } + fadeOut(animationSpec = tween(160)))
+                },
+                label = "announcement-swipe-transition",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(13.dp))
+                    .pointerInput(notices.size, noticeIndex) {
+                        var dragDistance = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { _, dragAmount -> dragDistance += dragAmount },
+                            onDragEnd = {
+                                if (notices.size > 1 && abs(dragDistance) > 36f) {
+                                    val step = if (dragDistance < 0f) 1 else -1
+                                    noticeIndex = (noticeIndex + step + notices.size) % notices.size
+                                }
+                                dragDistance = 0f
+                            },
+                            onDragCancel = { dragDistance = 0f }
+                        )
+                    }
+            ) { animatedIndex ->
+                val notice = notices.getOrNull(animatedIndex) ?: notices.first()
+                Row(Modifier.fillMaxWidth().background(ModernCard)
+                    .clickable { selectedNotice = notice }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Campaign, null, tint = ModernAccent)
+                    Spacer(Modifier.width(9.dp))
+                    Text(when (notice.type) { "card" -> "卡密福利"; "maintenance" -> "维护通知"; "important" -> "重要公告"; "activity" -> "活动公告"; else -> "公告" },
+                        color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.width(9.dp))
+                    Text(notice.title, modifier = Modifier.weight(1f), color = Color(0xFF20242B),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    if (notices.size > 1) {
+                        Text("${animatedIndex + 1}/${notices.size}", color = ModernMuted,
+                            style = MaterialTheme.typography.labelSmall)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
                 }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Campaign, null, tint = ModernAccent)
-                Spacer(Modifier.width(9.dp))
-                Text(when (notice.type) { "card" -> "卡密福利"; "maintenance" -> "维护通知"; "important" -> "重要公告"; "activity" -> "活动公告"; else -> "公告" },
-                    color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.width(9.dp))
-                Text(notice.title, modifier = Modifier.weight(1f), color = Color(0xFF20242B),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                if (notices.size > 1) {
-                    Text("${noticeIndex + 1}/${notices.size}", color = ModernMuted,
-                        style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.width(4.dp))
-                }
-                Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
             }
         }
         if (state.featuredMovies.isNotEmpty()) item {
@@ -2534,17 +2544,26 @@ private fun ModernPlayer(
                     )
                     if (!embedded && !offlineOnly) {
                         IconButton(onClick = {
+                            // Show immediate feedback; permission/network discovery may take several seconds.
+                            dlnaDialog = true
+                            dlnaSearching = true
+                            dlnaDevices = emptyList()
+                            dlnaMessage = "正在检查投屏权限…"
                             scope.launch {
                                 val allowed = checkFeaturePermission("cast") == true
-                                dlnaDialog = true
-                                dlnaSearching = allowed
-                                dlnaMessage = if (allowed) "" else "当前账号暂无投屏权限，请先登录并检查会员状态。"
-                                if (allowed) {
-                                    runCatching { DlnaRenderer.discover(context) }
-                                        .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请确认手机和电视连接同一 Wi-Fi。" }
-                                        .onFailure { dlnaMessage = it.message ?: "搜索电视失败" }
+                                if (!allowed) {
                                     dlnaSearching = false
+                                    dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
+                                    return@launch
                                 }
+                                dlnaMessage = "正在搜索附近设备…"
+                                runCatching { DlnaRenderer.discover(context) }
+                                    .onSuccess {
+                                        dlnaDevices = it
+                                        dlnaMessage = if (it.isEmpty()) "未发现电视，请确认手机与电视连接同一 Wi-Fi，并开启电视的 DLNA 投屏。" else ""
+                                    }
+                                    .onFailure { dlnaMessage = it.message ?: "搜索电视失败，请检查局域网权限。" }
+                                dlnaSearching = false
                             }
                         }, modifier = Modifier.size(42.dp)) {
                             Icon(Icons.Default.Cast, contentDescription = "投屏", tint = Color.White)
@@ -3852,12 +3871,32 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
             Text("会员中心", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
+        val experienceGlow = rememberInfiniteTransition(label = "experience-member-card")
+            .animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2800, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "experience-member-glow"
+            ).value
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                 .background(Brush.linearGradient(
                     if (memberType == "experience") listOf(Color(0xFF315F59), Color(0xFF477E73))
                     else listOf(Color(0xFF17304A), Color(0xFF2C5278))
-                )).padding(18.dp),
+                ))
+                .then(
+                    if (memberType == "experience") Modifier.background(
+                        Brush.linearGradient(
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent),
+                            start = androidx.compose.ui.geometry.Offset(-520f + 1120f * experienceGlow, 0f),
+                            end = androidx.compose.ui.geometry.Offset(-160f + 1120f * experienceGlow, 460f)
+                        )
+                    ) else Modifier
+                )
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
