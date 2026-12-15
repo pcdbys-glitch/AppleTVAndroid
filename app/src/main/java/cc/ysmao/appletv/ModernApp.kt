@@ -283,14 +283,9 @@ private fun posterUrl(raw: String?): String? {
 }
 
 private suspend fun checkFeaturePermission(feature: String): Boolean? {
-    // Server-side CMS authorization is authoritative. Bound the whole request so
-    // the player can never remain in the checking state indefinitely.
-    val response = runCatching {
-        withTimeoutOrNull(15_000L) { CmsClient.api.checkPermission(feature) }
-    }.getOrNull() ?: return null
-    if (response.code == 1401) return false
-    if (response.code != 1 || response.data == null) return false
-    return response.data.allowed
+    // Read the shared account snapshot first; refresh it only when stale or when
+    // the signed-in account changes. Actual protected endpoints still authorize server-side.
+    return CmsClient.featurePermission(feature)
 }
 
 @Composable
@@ -487,9 +482,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         OfflineDownloads.initialize(context)
         // Permission checks must not hold up the first homepage request.
         launch {
+            // One request loads login/member status and all three feature permissions.
+            CmsClient.refreshPermissionSnapshot()
             OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
             while (true) {
                 delay(5 * 60 * 1000L)
+                CmsClient.refreshPermissionSnapshot()
                 OfflineDownloads.setDownloadPermissionAllowed(checkFeaturePermission("download") == true)
             }
         }
@@ -745,6 +743,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                 permissionScope.launch {
                                     runCatching { CmsClient.api.sessionLogout() }
                                     CmsClient.clearSession(context)
+                                    CmsClient.invalidatePermissionSnapshot()
                                     context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).edit().remove("username").remove("nickname").apply()
                                     profilePage = "main"
                                 }
