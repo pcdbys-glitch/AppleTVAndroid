@@ -23,6 +23,8 @@ class MainActivity : ComponentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = true
         CmsClient.initialize(applicationContext)
+        CmsClient.cleanupExpiredCaches(applicationContext)
+        CacheMaintenance.cleanupExpiredFiles(applicationContext)
         OfflineDownloads.initialize(applicationContext)
         setContent { AppleTheme { ModernAppleTVApp() } }
     }
