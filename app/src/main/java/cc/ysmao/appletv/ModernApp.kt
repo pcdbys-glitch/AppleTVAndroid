@@ -1214,14 +1214,12 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         applyHomeNotices(StartupDataCache.cachedAnnouncements(homeContext))
         if (!StartupDataCache.isAnnouncementsFresh(homeContext)) refreshHomeNotices()
     }
-    LaunchedEffect(notices.size) {
+    LaunchedEffect(notices.size, noticeIndex) {
         if (notices.size <= 1) {
             noticeIndex = 0
         } else {
-            while (true) {
-                delay(5000)
-                noticeIndex = (noticeIndex + 1) % notices.size
-            }
+            delay(5000)
+            noticeIndex = (noticeIndex + 1) % notices.size
         }
     }
     DisposableEffect(lifecycleOwner) {
@@ -1271,7 +1269,22 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         if (notices.isNotEmpty()) item {
             val notice = notices.getOrNull(noticeIndex) ?: notices.first()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(13.dp))
-                .background(ModernCard).clickable { selectedNotice = notice }.padding(horizontal = 14.dp, vertical = 12.dp),
+                .background(ModernCard).clickable { selectedNotice = notice }
+                .pointerInput(notices.size) {
+                    var dragDistance = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { _, dragAmount -> dragDistance += dragAmount },
+                        onDragEnd = {
+                            if (notices.size > 1 && abs(dragDistance) > 36f) {
+                                val step = if (dragDistance < 0f) 1 else -1
+                                noticeIndex = (noticeIndex + step + notices.size) % notices.size
+                            }
+                            dragDistance = 0f
+                        },
+                        onDragCancel = { dragDistance = 0f }
+                    )
+                }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Campaign, null, tint = ModernAccent)
                 Spacer(Modifier.width(9.dp))
