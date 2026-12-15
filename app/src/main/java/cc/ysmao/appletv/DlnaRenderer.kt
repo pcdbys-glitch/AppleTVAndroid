@@ -17,6 +17,12 @@ data class DlnaDevice(
     val serviceType: String
 )
 
+data class DlnaPlaybackStatus(
+    val state: String,
+    val positionMs: Long,
+    val durationMs: Long
+)
+
 object DlnaRenderer {
     suspend fun discover(context: Context): List<DlnaDevice> = withContext(Dispatchers.IO) {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -108,7 +114,25 @@ object DlnaRenderer {
         soap(device, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
     }
 
-    private fun soap(device: DlnaDevice, action: String, args: String) {
+    suspend fun playbackStatus(device: DlnaDevice): DlnaPlaybackStatus = withContext(Dispatchers.IO) {
+        val transport = soap(device, "GetTransportInfo", "<InstanceID>0</InstanceID>")
+        val position = soap(device, "GetPositionInfo", "<InstanceID>0</InstanceID>")
+        fun timeMs(value: String?): Long {
+            val parts = value.orEmpty().trim().split(":")
+            if (parts.size != 3) return 0L
+            val h = parts[0].toLongOrNull() ?: return 0L
+            val m = parts[1].toLongOrNull() ?: return 0L
+            val seconds = parts[2].toDoubleOrNull() ?: return 0L
+            return ((h * 3600 + m * 60) * 1000L + (seconds * 1000.0).toLong()).coerceAtLeast(0L)
+        }
+        DlnaPlaybackStatus(
+            state = tag(transport, "CurrentTransportState").orEmpty().uppercase(),
+            positionMs = timeMs(tag(position, "RelTime")),
+            durationMs = timeMs(tag(position, "TrackDuration"))
+        )
+    }
+
+    private fun soap(device: DlnaDevice, action: String, args: String): String {
         val location = URL(device.location)
         val controlUrl = URL(device.controlUrl)
         require(location.protocol.equals("http", true) &&
@@ -131,8 +155,12 @@ object DlnaRenderer {
             conn.disconnect()
             throw IllegalStateException("电视返回错误 $code: $error")
         }
-        conn.inputStream.close()
-        conn.disconnect()
+        val response = try {
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+        return response
     }
 
     private fun escape(value: String): String = value
