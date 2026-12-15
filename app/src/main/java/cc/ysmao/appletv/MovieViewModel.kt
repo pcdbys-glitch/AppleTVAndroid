@@ -317,15 +317,4 @@ class MovieViewModel : ViewModel() {
         }
     }
 
-    private fun request(block: suspend () -> List<Movie>) {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null)
-            try {
-                _state.value = _state.value.copy(loading = false, searchMovies = requestWithRetry { block() }.distinctBy { it.vodId }, error = null)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
-            }
-        }
-    }
 }
