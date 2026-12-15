@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -2500,7 +2501,10 @@ private fun ModernPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             // Secondary play/pause control occupies the former bottom-left lock position.
                             IconButton(
                                 onClick = { if (player.isPlaying) player.pause() else player.play() },
@@ -4074,7 +4078,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                 val failed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED
                 val percentKnown = entry.percent >= 0f && entry.percent.isFinite()
                 val percent = if (completed) 100f else entry.percent.coerceIn(0f, 100f)
-                Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(13.dp),
+                Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (manageMode) {
                         Checkbox(checked = entry.id in selectedIds, onCheckedChange = { checked ->
@@ -4082,12 +4086,17 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                         })
                     }
                     AsyncImage(posterUrl(entry.poster), entry.movieName.ifBlank { entry.name },
-                        Modifier.size(54.dp, 74.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                        Modifier.size(60.dp, 82.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(listOf(entry.movieName.ifBlank { entry.name }, entry.name).distinct().joinToString(" · "),
-                            color = Color(0xFF20242B), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        Text(entry.movieName.ifBlank { entry.name },
+                            color = Color(0xFF20242B), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        if (entry.movieName.isNotBlank() && entry.name != entry.movieName) {
+                            Text(entry.name, color = Color(0xFF718096),
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        }
                         Text(when (entry.state) {
                             androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> "下载完成 · 可离线观看"
                             androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> "正在下载"
