@@ -1800,7 +1800,14 @@ private fun ModernPlayer(
         val safeEpisode = current.name.replace("\t", " ")
         val record = listOf(safeTitle, safePoster, safeEpisode, current.url, System.currentTimeMillis().toString(), current.movieId.toString()).joinToString("\t")
         val previous = history.getString("items", "").orEmpty().lineSequence()
-            .filter { it.isNotBlank() && !it.contains("\t" + current.url + "\t") }.toList()
+            .filter { line ->
+                if (line.isBlank()) return@filter false
+                val parts = line.split('\t')
+                val previousId = parts.getOrNull(5)?.toIntOrNull() ?: 0
+                val previousTitle = parts.firstOrNull().orEmpty().trim()
+                if (current.movieId > 0) previousId != current.movieId
+                else previousId > 0 || !previousTitle.equals(safeTitle.trim(), ignoreCase = true)
+            }.toList()
         history.edit().putString("items", (listOf(record) + previous).take(30).joinToString("\n"))
             .putString("name", current.name).putString("url", current.url).apply()
     }
@@ -2986,7 +2993,7 @@ private data class WatchHistoryEntry(
 
 private fun readWatchHistory(context: Context): List<WatchHistoryEntry> {
     val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
-    return history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
+    val records = history.getString("items", "").orEmpty().lineSequence().mapNotNull { line ->
         val parts = line.split('\t')
         when {
             parts.size >= 6 -> WatchHistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLongOrNull() ?: 0L, parts[5].toIntOrNull() ?: 0)
@@ -2995,6 +3002,11 @@ private fun readWatchHistory(context: Context): List<WatchHistoryEntry> {
             else -> null
         }
     }.toList()
+    // Keep only the newest episode record for each series.
+    return records.distinctBy { record ->
+        if (record.movieId > 0) "id:${record.movieId}"
+        else "title:${record.title.trim().lowercase(java.util.Locale.ROOT)}"
+    }
 }
 
 @Composable
