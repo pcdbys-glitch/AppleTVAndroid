@@ -4879,7 +4879,9 @@ private fun ModernDetail(
                     Text("点击查看完整影片详情", color = Color(0xFF2878D0),
                         style = MaterialTheme.typography.labelSmall)
                 }
-            }            if (sources.isNotEmpty()) {
+            }
+
+            if (sources.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -4949,7 +4951,6 @@ private fun ModernDetail(
                 }
             }
         }
-            }
             }
             if (eps.isNotEmpty()) {
                 val playbackSurfaceModifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
