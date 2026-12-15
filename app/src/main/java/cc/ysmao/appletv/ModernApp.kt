@@ -1707,6 +1707,7 @@ private fun ModernAdPlayback(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernPlayer(
     modifier: Modifier = Modifier,
