@@ -326,9 +326,11 @@ class MovieViewModel : ViewModel() {
             searchCooldownUntilMs = 0L
         )
         searchJob = viewModelScope.launch {
+            var retryAfterFromServer = 0L
             try {
                 // 搜索请求不做自动重试，避免超时后重复命中后台连续搜索限制。
                 val response = withTimeout(9_000L) { CmsClient.api.search(keyword = normalized) }
+                retryAfterFromServer = response.retryAfterSeconds.coerceAtLeast(0L)
                 if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
                 _state.value = _state.value.copy(
                     searchLoading = false,
@@ -340,7 +342,8 @@ class MovieViewModel : ViewModel() {
                 if (e is CancellationException) throw e
                 val message = e.message ?: "网络请求失败"
                 val limited = Regex("频繁|过快|搜索间隔|稍后再试|限制").containsMatchIn(message)
-                val seconds = Regex("(\\d+)\\s*(?:秒|s)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                val seconds = retryAfterFromServer.takeIf { it > 0L }
+                    ?: Regex("(\\d+)\\s*(?:秒|s)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()
                     ?: Regex("(\\d+)\\s*(?:分钟|分)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()?.times(60L)
                 val until = if (limited && seconds != null) System.currentTimeMillis() + seconds.coerceIn(1L, 3600L) * 1000L else 0L
                 _state.value = _state.value.copy(
