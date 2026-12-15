@@ -18,6 +18,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class CmsResponse(
     val code: Int = 0, val msg: String? = null, val page: Int = 1,
