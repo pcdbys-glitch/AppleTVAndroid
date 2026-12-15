@@ -1598,6 +1598,8 @@ private fun ModernSearch(
         clockNow = System.currentTimeMillis()
     }
     val remainingSeconds = ((state.searchCooldownUntilMs - clockNow).coerceAtLeast(0L) / 1000L).toInt()
+    val isRateLimited = state.searchCooldownUntilMs > 0L ||
+        state.searchError?.let { Regex("频繁|过快|搜索间隔|稍后再试|限制").containsMatchIn(it) } == true
     val searchBlocked = state.searchLoading || remainingSeconds > 0
     fun submitSearch(value: String) {
         val keyword = value.trim()
@@ -1688,7 +1690,7 @@ private fun ModernSearch(
                         Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFF3979D6),
                             modifier = Modifier.size(27.dp))
                     }
-                    Text(if (state.searchCooldownUntilMs > 0L) "搜索频率限制" else "搜索暂时失败",
+                    Text(if (isRateLimited) "搜索频率限制" else "搜索暂时失败",
                         color = Color(0xFF20242B), fontWeight = FontWeight.Bold)
                     Text(state.searchError.orEmpty(), color = ModernMuted,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -1696,9 +1698,15 @@ private fun ModernSearch(
                         Text("请等待 $remainingSeconds 秒后再试", color = Color(0xFF3979D6),
                             fontWeight = FontWeight.SemiBold)
                         LinearProgressIndicator(Modifier.fillMaxWidth(0.72f))
-                    } else {
+                    } else if (isRateLimited) {
+                        Text("后台未返回具体等待时长，请稍后再试。", color = ModernMuted,
+                            style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { submitSearch(submittedKeyword) }) {
                             Text("稍后重试", color = ModernAccent)
+                        }
+                    } else {
+                        TextButton(onClick = { submitSearch(submittedKeyword) }) {
+                            Text("重新搜索", color = ModernAccent)
                         }
                     }
                 }
