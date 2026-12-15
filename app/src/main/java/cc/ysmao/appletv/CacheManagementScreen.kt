@@ -142,7 +142,7 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
             }
             HorizontalDivider(color = Color(0xFFF0F2F5))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF2878D0))
+                Icon(Icons.Default.Storage, null, tint = Color(0xFF2878D0))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("其他临时文件", color = Color(0xFF202B39), fontWeight = FontWeight.SemiBold)
