@@ -173,7 +173,7 @@ class MovieViewModel : ViewModel() {
         viewModelScope.launch {
             if (typeId in _state.value.loadingCategoryIds) return@launch
             if (!forceRefresh && !_state.value.categoryMovies[typeId].isNullOrEmpty() &&
-                CmsClient.isCategoryCacheFresh(typeId)) return@launch
+                typeId in _state.value.categoryPages && CmsClient.isCategoryCacheFresh(typeId)) return@launch
             val categories = _state.value.categories
             _state.value = _state.value.copy(
                 loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
