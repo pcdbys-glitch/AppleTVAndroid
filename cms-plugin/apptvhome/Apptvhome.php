@@ -26,6 +26,7 @@ class Apptvhome extends Addons
     private function consumeSearchCooldown($key, $interval)
     {
         $interval = max(1, intval($interval));
+        require_once __DIR__ . '/controller/Schema.php';
         \addons\apptvhome\controller\Schema::ensure();
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
