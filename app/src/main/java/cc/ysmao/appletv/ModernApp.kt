@@ -11,7 +11,6 @@ import android.provider.Settings
 import android.content.pm.ActivityInfo
 import android.view.View
 import android.view.WindowManager
-import android.view.ViewGroup
 import android.view.TextureView
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -39,7 +38,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -75,16 +73,12 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -1920,7 +1914,6 @@ private fun ModernPlayer(
     embedded: Boolean = false,
     onToggleFullscreen: (Boolean) -> Unit = {},
     onToggleOrientation: () -> Unit = {},
-    onSetOrientation: (Boolean) -> Unit = {},
     sourceOptions: List<PlaySource> = emptyList(),
     selectedSourceIndex: Int = 0,
     onSourceSelected: (Int) -> Unit = {},
@@ -4800,10 +4793,6 @@ private fun ModernDetail(
                         if (!fullScreen) { fullScreen = true; landscapeMode = true }
                         else landscapeMode = !landscapeMode
                     },
-                    onSetOrientation = { landscape ->
-                        fullScreen = true
-                        landscapeMode = landscape
-                    }
                 )
                 } else {
                     Box(playbackSurfaceModifier, contentAlignment = Alignment.Center) {
