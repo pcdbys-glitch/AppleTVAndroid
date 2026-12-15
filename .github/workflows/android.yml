@@ -35,7 +35,11 @@ jobs:
 
       - name: Verify launcher icon resources
         if: steps.changes.outputs.app_changed == 'true'
-        run: test -f app/src/main/res/drawable/ysmao_launcher_foreground.xml
+        run: |
+          test -f app/src/main/res/drawable-nodpi/ysmao_launcher.jpg
+          grep -q '@drawable/ysmao_launcher' app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          grep -q '@drawable/ysmao_launcher' app/src/main/res/mipmap-anydpi/ic_launcher.xml
+          grep -q '@drawable/ysmao_launcher' app/src/main/res/drawable/splash_screen_background.xml
 
       - name: Set up PHP for AppleCMS plugin validation
         if: steps.changes.outputs.plugin_changed == 'true'
