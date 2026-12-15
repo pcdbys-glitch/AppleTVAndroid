@@ -341,7 +341,7 @@ class MovieViewModel : ViewModel() {
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 val message = e.message ?: "网络请求失败"
-                val limited = Regex("频繁|过快|搜索间隔|稍后再试|限制").containsMatchIn(message)
+                val limited = retryAfterFromServer > 0L || Regex("频繁|过快|搜索间隔|稍后再试|限制").containsMatchIn(message)
                 val seconds = retryAfterFromServer.takeIf { it > 0L }
                     ?: Regex("(\\d+)\\s*(?:秒|s)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()
                     ?: Regex("(\\d+)\\s*(?:分钟|分)").find(message)?.groupValues?.getOrNull(1)?.toLongOrNull()?.times(60L)
