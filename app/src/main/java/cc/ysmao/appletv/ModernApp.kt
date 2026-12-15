@@ -1959,6 +1959,7 @@ private fun ModernPlayer(
     var playerSettingsMenu by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(1L) }
+    var bufferedPosition by remember { mutableLongStateOf(0L) }
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(false) }
     var gestureSeeking by remember { mutableStateOf(false) }
@@ -1977,11 +1978,11 @@ private fun ModernPlayer(
         mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
     }
     val current = episodes[index]
-    // Loading/error/end overlays must be exclusive with interactive player chrome.
+    // Buffering is a recoverable playback state, not a blocking overlay:
+    // keep transport controls available while the center loading hint is shown.
+    // End-of-media has its own actionable panel and must not be blocked either.
     val playerOverlayBlocking = playbackError.isNotBlank() ||
-        (permissionGranted == null && !offlineOnly && !isPlaying) ||
-        ((permissionGranted == true || offlineOnly) && playbackState == Player.STATE_BUFFERING && player.playWhenReady) ||
-        playbackState == Player.STATE_ENDED
+        (permissionGranted == null && !offlineOnly && !isPlaying)
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
@@ -2086,17 +2087,19 @@ private fun ModernPlayer(
         gestureHint = ""
         player.setPlaybackSpeed(speed)
     }
-    LaunchedEffect(player) {
+    LaunchedEffect(player, current.url) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 1L
+            bufferedPosition = player.bufferedPosition.coerceAtLeast(0L)
             delay(400)
         }
     }
-    LaunchedEffect(controlsVisible, isPlaying, index, playerPanel) {
-        if (controlsVisible && isPlaying && playerPanel.isBlank()) {
+    LaunchedEffect(controlsVisible, isPlaying, index, playerPanel, playbackState) {
+        if (controlsVisible && isPlaying && playerPanel.isBlank() &&
+            playbackState != Player.STATE_BUFFERING) {
             delay(3500)
-            if (playerPanel.isBlank()) controlsVisible = false
+            if (playerPanel.isBlank() && playbackState != Player.STATE_BUFFERING) controlsVisible = false
         }
     }
     LaunchedEffect(isPlaying, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
@@ -2144,6 +2147,11 @@ private fun ModernPlayer(
             }
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
+                if (state == Player.STATE_BUFFERING && (permissionGranted == true || offlineOnly)) {
+                    // Surface the controls as soon as playback stalls so users can pause,
+                    // retry via the error UI, or inspect the timeline without waiting.
+                    controlsVisible = true
+                }
                 android.util.Log.d("YSMaoPlayer", "state=$state url=${current.url}")
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -2519,7 +2527,8 @@ private fun ModernPlayer(
                 }
             }
         }
-        if (!playerOverlayBlocking && (permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked) {
+        if (!playerOverlayBlocking && playbackState != Player.STATE_ENDED &&
+            (permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked) {
             // Keep the overlay on the exact video bounds. Fullscreen edge controls avoid the cutout;
             // the center transport controls must remain centered on the actual video surface.
             Box(Modifier.fillMaxSize().background(
@@ -2625,6 +2634,15 @@ private fun ModernPlayer(
                                 color = Color(0x668B96A5),
                                 start = androidx.compose.ui.geometry.Offset(0f, trackY),
                                 end = androidx.compose.ui.geometry.Offset(size.width, trackY),
+                                strokeWidth = 3.dp.toPx(),
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
+                            val bufferedX = (bufferedPosition.toFloat() / duration.coerceAtLeast(1L).toFloat())
+                                .coerceIn(0f, 1f) * size.width
+                            if (bufferedX > 0f) drawLine(
+                                color = Color(0x99D5DCE5),
+                                start = androidx.compose.ui.geometry.Offset(0f, trackY),
+                                end = androidx.compose.ui.geometry.Offset(bufferedX, trackY),
                                 strokeWidth = 3.dp.toPx(),
                                 cap = androidx.compose.ui.graphics.StrokeCap.Round
                             )
