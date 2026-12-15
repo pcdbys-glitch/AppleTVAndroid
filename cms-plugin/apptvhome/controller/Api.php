@@ -876,6 +876,45 @@ class Api extends Controller
     }
 
 
+    /** Return one atomic account and feature-permission snapshot for APP startup. */
+    public function checkPermissions()
+    {
+        Schema::ensure();
+        $check = $this->currentUser();
+        if (!is_array($check) || intval($check['code']) !== 1) {
+            $code = is_array($check) && isset($check['code']) && intval($check['code']) === 1409 ? 1409 : 1401;
+            return json(array('code'=>$code,'msg'=>$code === 1409 ? $check['msg'] : '请先登录。','data'=>array(
+                'is_login'=>false,'is_vip'=>false,'member_type'=>'none',
+                'permissions'=>array('play'=>false,'download'=>false,'cast'=>false)
+            )));
+        }
+        $info = $check['info'];
+        $membership = $this->memberEntitlements(intval($info['user_id']),$info);
+        $isVip = !empty($membership['vip_active']);
+        $isExperience = !empty($membership['experience_active']);
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        $permissions = array();
+        foreach (array('play','download','cast') as $feature) {
+            if ($isVip) {
+                $permissions[$feature] = true;
+                continue;
+            }
+            if ($feature === 'play') $key = $isExperience ? 'allow_experience_play' : 'allow_nonmember_play';
+            elseif ($feature === 'download') $key = $isExperience ? 'allow_experience_download' : 'allow_nonmember_download';
+            else $key = $isExperience ? 'allow_experience_cast' : 'allow_nonmember_cast';
+            $permissions[$feature] = isset($cfg[$key]) && intval($cfg[$key]) === 1;
+        }
+        return json(array('code'=>1,'msg'=>'ok','data'=>array(
+            'is_login'=>true,'is_vip'=>$isVip,'is_experience'=>$isExperience,
+            'member_type'=>$membership['member_type'],
+            'expires_at'=>$membership['expires_at'],
+            'vip_expires_at'=>$membership['vip_expires_at'],
+            'experience_expires_at'=>$membership['experience_expires_at'],
+            'permissions'=>$permissions
+        )));
+    }
+
     /** Return the CMS detail payload including stream URLs after server-side play authorization. */
     public function playDetail()
     {
