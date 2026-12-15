@@ -1186,13 +1186,21 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
+    var noticeIndex by remember { mutableIntStateOf(0) }
+    var lastResumeNoticeRefresh by remember { mutableLongStateOf(0L) }
     val homeScope = rememberCoroutineScope()
     val homeContext = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     fun applyHomeNotices(data: List<CmsAnnouncement>) {
         notices = data
-        if (forceNotice == null) {
-            val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-            val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
+        if (noticeIndex >= data.size) noticeIndex = 0
+        val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+        val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
+        val current = forceNotice
+        val currentStillNeedsAck = current != null && data.any {
+            it.id == current.id && it.noticeVersion == current.noticeVersion && it.shouldPopup == 1
+        }
+        if (!currentStillNeedsAck) {
             forceNotice = data.firstOrNull { notice ->
                 notice.forcePopup == 1 && notice.shouldPopup == 1 &&
                     (loggedIn || sessionPrefs.getInt("guest_notice_ack_${notice.id}_${notice.noticeVersion}", 0) == 0)
@@ -1205,6 +1213,29 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     LaunchedEffect(Unit) {
         applyHomeNotices(StartupDataCache.cachedAnnouncements(homeContext))
         if (!StartupDataCache.isAnnouncementsFresh(homeContext)) refreshHomeNotices()
+    }
+    LaunchedEffect(notices.size) {
+        if (notices.size <= 1) {
+            noticeIndex = 0
+        } else {
+            while (true) {
+                delay(5000)
+                noticeIndex = (noticeIndex + 1) % notices.size
+            }
+        }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val now = System.currentTimeMillis()
+                if (now - lastResumeNoticeRefresh >= 30_000L) {
+                    lastResumeNoticeRefresh = now
+                    refreshHomeNotices(force = true)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
         .sortedWith(compareBy<MovieCategory> { it.typePid }.thenBy { it.typeId })
@@ -1238,7 +1269,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             }
         }
         if (notices.isNotEmpty()) item {
-            val notice = notices.first()
+            val notice = notices.getOrNull(noticeIndex) ?: notices.first()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(13.dp))
                 .background(ModernCard).clickable { selectedNotice = notice }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -1249,6 +1280,11 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 Spacer(Modifier.width(9.dp))
                 Text(notice.title, modifier = Modifier.weight(1f), color = Color(0xFF20242B),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                if (notices.size > 1) {
+                    Text("${noticeIndex + 1}/${notices.size}", color = ModernMuted,
+                        style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(4.dp))
+                }
                 Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
             }
         }
