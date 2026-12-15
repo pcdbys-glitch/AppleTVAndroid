@@ -351,6 +351,18 @@ object OfflineDownloads {
         return true
     }
 
+    // Per-task stop reason preserves the task's existing cached media segments.
+    fun pause(entry: DownloadEntry) {
+        manager?.setStopReason(entry.id, 1)
+    }
+
+    fun resume(entry: DownloadEntry): Boolean {
+        if (!downloadPermissionGranted) return false
+        val target = manager ?: return false
+        target.setStopReason(entry.id, Download.STOP_REASON_NONE)
+        return true
+    }
+
     fun pauseAll() {
         manager?.pauseDownloads()
         isPausedByUser = true
