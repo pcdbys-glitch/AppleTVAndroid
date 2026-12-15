@@ -444,11 +444,11 @@ object CmsClient {
                 }
                 .mapNotNull { it.removePrefix(CATEGORY_UPDATED_PREFIX).toIntOrNull() }
                 .toSet()
-            val expiredKeys = prefs.all.keys.filter {
-                it.startsWith(CATEGORY_UPDATED_PREFIX) &&
-                    it.removePrefix(CATEGORY_UPDATED_PREFIX).toIntOrNull() !in validCategoryIds
+            val expiredKeys = prefs.all.keys.filter { key ->
+                key.startsWith(CATEGORY_UPDATED_PREFIX) &&
+                    (key.removePrefix(CATEGORY_UPDATED_PREFIX).toIntOrNull()?.let { it !in validCategoryIds } ?: true)
             }
-            expiredKeys.forEach(editor::remove)
+            expiredKeys.forEach { key -> editor.remove(key) }
             if (expiredKeys.isNotEmpty()) {
                 cachedHome()?.let { state ->
                     saveHomeCache(state.copy(
