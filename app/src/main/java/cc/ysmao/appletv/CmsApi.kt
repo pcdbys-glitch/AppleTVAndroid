@@ -132,6 +132,16 @@ data class MemberInfoData(
 data class MemberInfoResponse(val code: Int = 0, val msg: String? = null, val data: MemberInfoData? = null)
 data class PermissionData(val allowed: Boolean = false, @SerializedName("is_login") val isLogin: Boolean = false, @SerializedName("is_vip") val isVip: Boolean = false, @SerializedName("member_type") val memberType: String = "none")
 data class PermissionResponse(val code: Int = 0, val msg: String? = null, val data: PermissionData? = null)
+data class PermissionSnapshotData(
+    @SerializedName("is_login") val isLogin: Boolean = false,
+    @SerializedName("is_vip") val isVip: Boolean = false,
+    @SerializedName("member_type") val memberType: String = "none",
+    @SerializedName("expires_at") val expiresAt: Long = 0L,
+    @SerializedName("vip_expires_at") val vipExpiresAt: Long = 0L,
+    @SerializedName("experience_expires_at") val experienceExpiresAt: Long = 0L,
+    val permissions: Map<String, Boolean> = emptyMap()
+)
+data class PermissionSnapshotResponse(val code: Int = 0, val msg: String? = null, val data: PermissionSnapshotData? = null)
 
 data class AppUpdateData(
     @SerializedName("version_name") val versionName: String = "",
@@ -220,6 +230,9 @@ interface CmsApi {
     @retrofit2.http.Headers("Cache-Control: no-cache, no-store, max-age=0", "Pragma: no-cache")
     @GET("index.php/addons/apptvhome/api/member")
     suspend fun memberInfo(@Query("_profile_refresh") refreshToken: Long = System.currentTimeMillis()): MemberInfoResponse
+
+    @GET("index.php/addons/apptvhome/api/checkPermissions")
+    suspend fun checkPermissions(): PermissionSnapshotResponse
 
     @GET("index.php/addons/apptvhome/api/checkPermission")
     suspend fun checkPermission(@Query("feature") feature: String): PermissionResponse
