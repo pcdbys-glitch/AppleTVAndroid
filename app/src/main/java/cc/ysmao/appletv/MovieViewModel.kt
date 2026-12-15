@@ -369,7 +369,7 @@ class MovieViewModel : ViewModel() {
         }
     }
 
-    fun loadDetail(id: Int, name: String) {
+    fun loadDetail(id: Int, name: String, includePlaybackData: Boolean = false) {
         viewModelScope.launch {
             _detail.value = DetailState(loading = true)
             try {
@@ -378,9 +378,17 @@ class MovieViewModel : ViewModel() {
                 // the title, poster, synopsis, cast and director for this account.
                 val byId = if (id > 0) runCatching { requestWithRetry { CmsClient.api.detail(ids = id).list.firstOrNull() } }.getOrNull() else null
                 val byName = if (byId?.vodName.isNullOrBlank()) requestWithRetry { CmsClient.api.detailByName(keyword = name).list } else emptyList()
-                val result = byId?.takeIf { it.vodName.isNotBlank() }
+                var result = byId?.takeIf { it.vodName.isNotBlank() }
                     ?: byName.firstOrNull { it.vodId == id }
                     ?: byName.firstOrNull()
+                // AppleCMS may omit vod_play_url for accounts whose CMS group is not a VIP group.
+                // When the app permission endpoint has explicitly authorized playback, obtain the
+                // same movie's stream fields from the plugin's authenticated, entitlement-checked endpoint.
+                if (includePlaybackData && id > 0 && result?.vodPlayUrl.isNullOrBlank()) {
+                    val authorized = runCatching { requestWithRetry { CmsClient.api.playDetail(id) } }
+                        .getOrNull()?.takeIf { it.code == 1 }?.list?.firstOrNull()
+                    if (authorized != null && !authorized.vodPlayUrl.isNullOrBlank()) result = authorized
+                }
                 _detail.value = if (result != null) DetailState(movie = result) else DetailState(error = "暂时无法获取影片信息")
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
