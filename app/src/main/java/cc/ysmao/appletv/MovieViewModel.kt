@@ -190,8 +190,8 @@ class MovieViewModel : ViewModel() {
             try {
                 val (pageMovies, hasMore) = fetchCategoryTree(typeId, categories, 1)
                 val result = pageMovies.distinctBy { it.vodId }
-                    .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
-                        .thenByDescending { it.vodTime.orEmpty() })
+                    .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
+                        .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
                 if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
                     throw IllegalStateException("分类返回了空数据，已保留上次成功缓存")
                 }
@@ -226,8 +226,8 @@ class MovieViewModel : ViewModel() {
                 val (newMovies, hasMore) = fetchCategoryTree(typeId, categories, nextPage)
                 val merged = (_state.value.categoryMovies[typeId].orEmpty() + newMovies)
                     .distinctBy { it.vodId }
-                    .sortedWith(compareByDescending<Movie> { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
-                        .thenByDescending { it.vodTime.orEmpty() })
+                    .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
+                        .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
                 _state.value = _state.value.copy(
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
                     categoryMovies = _state.value.categoryMovies + (typeId to merged),
