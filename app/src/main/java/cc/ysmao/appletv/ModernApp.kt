@@ -702,6 +702,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     1 -> ModernCategories(state, category, categoriesListState, categoryGridState,
                         { category = it; vm.loadCategory(it.typeId) },
                         { typeId -> vm.loadCategory(typeId) },
+                        { typeId -> vm.loadCategory(typeId, forceRefresh = true) },
                         { typeId -> vm.loadMoreCategory(typeId) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies, searchResultsGridState, searchDiscoverGridState) { movie = it }
@@ -1427,6 +1428,7 @@ private fun ModernCategories(
     categoryGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     onSelect: (MovieCategory) -> Unit,
     onLoadCategory: (Int) -> Unit,
+    onRefreshCategory: (Int) -> Unit,
     onLoadMore: (Int) -> Unit,
     onBack: () -> Unit, onMovie: (Movie) -> Unit
 ) {
@@ -1528,31 +1530,38 @@ private fun ModernCategories(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无影片数据", color = ModernMuted) }
             } else {
                 if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                LazyVerticalGrid(state = categoryGridState, columns = GridCells.Fixed(3),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
-                    if (hasMore || isLoading || categoryError != null) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (categoryError != null) Text(categoryError, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                                TextButton(
-                                    onClick = { if (categoryError != null) onLoadCategory(activeTypeId) else onLoadMore(activeTypeId) },
-                                    enabled = !isLoading
-                                ) {
-                                    Text(when {
-                                        isLoading -> "正在加载…"
-                                        categoryError != null -> "重试加载"
-                                        else -> "加载更多"
-                                    }, color = ModernAccent)
+                PullToRefreshBox(
+                    isRefreshing = isLoading,
+                    onRefresh = { onRefreshCategory(activeTypeId) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    LazyVerticalGrid(state = categoryGridState, columns = GridCells.Fixed(3),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
+                        if (hasMore || isLoading || categoryError != null) {
+                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    if (categoryError != null) Text(categoryError, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(
+                                        onClick = { if (categoryError != null) onLoadCategory(activeTypeId) else onLoadMore(activeTypeId) },
+                                        enabled = !isLoading
+                                    ) {
+                                        Text(when {
+                                            isLoading -> "正在加载…"
+                                            categoryError != null -> "重试加载"
+                                            else -> "加载更多"
+                                        }, color = ModernAccent)
+                                    }
                                 }
                             }
-                        }
-                    } else {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                            Text("已经到底了", color = ModernMuted, style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        } else {
+                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                                Text("已经到底了", color = ModernMuted, style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
                         }
                     }
                 }
