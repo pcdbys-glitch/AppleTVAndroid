@@ -3118,7 +3118,6 @@ private fun ModernProfile(
     var memberVip by remember(user) { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
     var memberGroup by remember(user) { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
     var memberType by remember(user) { mutableStateOf(memberPrefs.getString("type_$user", "vip").orEmpty()) }
-    var memberExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
     var memberVipExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("vip_expires_$user", 0L)) }
     var memberExperienceExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("experience_expires_$user", 0L)) }
     var memberLoading by remember(user) { mutableStateOf(false) }
@@ -3155,7 +3154,6 @@ private fun ModernProfile(
                 memberVip = false
                 memberGroup = ""
                 memberType = "none"
-                memberExpires = 0L
                 memberVipExpires = 0L
                 memberExperienceExpires = 0L
                 android.widget.Toast.makeText(context, "登录状态已失效，请重新登录", android.widget.Toast.LENGTH_LONG).show()
@@ -3163,27 +3161,22 @@ private fun ModernProfile(
                 memberVip = memberData.isVip
                 memberGroup = memberData.groupName.orEmpty()
                 memberType = memberData.memberType
-                memberExpires = memberData.expiresAt
                 memberVipExpires = memberData.vipExpiresAt
                 memberExperienceExpires = memberData.experienceExpiresAt
                 memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
-                    .putString("type_$user", memberType).putLong("expires_$user", memberExpires)
+                    .putString("type_$user", memberType).putLong("expires_$user", memberData.expiresAt)
                     .putLong("vip_expires_$user", memberVipExpires).putLong("experience_expires_$user", memberExperienceExpires)
                     .putLong("sync_$user", System.currentTimeMillis()).apply()
             }
             memberLoading = false
         }
     }
-    var historyRefresh by remember { mutableIntStateOf(0) }
-    val historyCount = remember(historyRefresh) { readWatchHistory(context).size }
+    val historyCount = readWatchHistory(context).size
     val downloads = OfflineDownloads.entries
-    val completed = downloads.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
     val favoriteCount = favoritePrefs.all.values.count { it == true }
     var cardCode by remember { mutableStateOf("") }
     var redeemMessage by remember { mutableStateOf("") }
     var redeemLoading by remember { mutableStateOf(false) }
-    var showRedeemHistory by remember { mutableStateOf(false) }
-    var redeemRecords by remember { mutableStateOf<List<RedeemRecord>>(emptyList()) }
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -3232,10 +3225,11 @@ private fun ModernProfile(
         }
     }
     if (user.isNotBlank()) {
-    val recentWatch = remember(historyRefresh) { readWatchHistory(context).firstOrNull() }
-    val recentProgress = remember(recentWatch, historyRefresh) {
-        recentWatch?.let { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE).getLong("progress_" + it.url, 0L) } ?: 0L
-    }
+    val watchHistory = readWatchHistory(context)
+    val recentWatch = watchHistory.firstOrNull()
+    val recentProgress = recentWatch?.let {
+        context.getSharedPreferences("play_progress", Context.MODE_PRIVATE).getLong("progress_" + it.url, 0L)
+    } ?: 0L
     Column(
         Modifier.fillMaxSize().background(Color(0xFFF6F7F9))
             .verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 14.dp),
@@ -3364,9 +3358,7 @@ private fun ModernProfile(
                     }
                     Icon(Icons.Default.PlayCircle, null, tint = ModernAccent)
                 }
-                val historyRail = remember(historyRefresh) {
-                    readWatchHistory(context).drop(1).distinctBy { it.title.ifBlank { it.url } }.take(8)
-                }
+                val historyRail = watchHistory.drop(1).distinctBy { it.title.ifBlank { it.url } }.take(8)
                 if (historyRail.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(historyRail, key = { it.url }) { item ->
@@ -3703,51 +3695,6 @@ private fun ModernProfile(
             }
         }
     }
-
-@Composable
-private fun ProfileEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(ModernCard)
-        .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 17.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(ModernRaised), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = ModernAccent)
-        }
-        Spacer(Modifier.width(13.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-        }
-        Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
-    }
-}
-
-
-@Composable
-private fun ProfileQuickAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
-            .clickable(onClick = onClick).padding(13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEAF3FF)),
-            contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = ModernAccent, modifier = Modifier.size(21.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color(0xFF20242B), fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-            Text(subtitle, color = ModernMuted, style = MaterialTheme.typography.labelSmall,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
 
 @Composable
 private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit) {
