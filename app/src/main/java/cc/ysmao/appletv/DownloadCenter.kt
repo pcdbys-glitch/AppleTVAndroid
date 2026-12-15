@@ -268,7 +268,7 @@ object OfflineDownloads {
             )
             val playbackCache = SimpleCache(
                 File(app.cacheDir, "stream_cache"),
-                LeastRecentlyUsedCacheEvictor(512L * 1024L * 1024L),
+                LeastRecentlyUsedCacheEvictor(256L * 1024L * 1024L),
                 database
             )
             offlineCache = downloadsCache
