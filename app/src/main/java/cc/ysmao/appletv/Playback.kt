@@ -14,7 +14,7 @@ data class PlayEpisode(
 private fun episodeNumberFromLabel(label: String): Int? {
     val text = label.trim()
     val patterns = listOf(
-        Regex("(?i)(?:第\\s*)?(\\d{1,4})\\s*(?:集|话|話|期|回|章|话)"),
+        Regex("(?i)(?:第\\s*)?(\\d{1,4})\\s*(?:集|话|話|期|回|章|节|節)"),
         Regex("(?i)\\b(?:EP|第)\\s*0*(\\d{1,4})\\b"),
         Regex("^\\s*0*(\\d{1,4})\\s*$")
     )
@@ -57,7 +57,7 @@ fun parsePlaySources(movie: Movie, playerRemarks: Map<String, String> = emptyMap
             val episodeName = item.substring(0, separator).trim().ifBlank { "第${episodeIndex + 1}集" }
             val url = item.substring(separator + 1).trim().replace("&amp;", "&").trim('"')
             if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
-                val number = episodeNumberFromLabel(episodeName) ?: (episodeIndex + 1)
+                val number = episodeNumberFromLabel(episodeName) ?: 0
                 PlayEpisode(episodeName, url, movie.vodName, movie.vodPic, number, movie.vodId)
             } else null
         }.distinctBy { it.url }
