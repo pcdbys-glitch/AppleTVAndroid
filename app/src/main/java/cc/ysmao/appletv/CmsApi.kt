@@ -426,6 +426,53 @@ object CmsClient {
     private const val BASE_URL = "https://ysmao.cc/"
     @Volatile private var apiInstance: CmsApi? = null
     @Volatile var playerRemarks: Map<String, String> = emptyMap()
+    @Volatile private var permissionSnapshotUser: String = ""
+    @Volatile private var permissionSnapshotAt: Long = 0L
+    @Volatile private var permissionSnapshot: Map<String, Boolean> = emptyMap()
+
+    fun invalidatePermissionSnapshot() {
+        permissionSnapshotUser = ""
+        permissionSnapshotAt = 0L
+        permissionSnapshot = emptyMap()
+    }
+
+    suspend fun refreshPermissionSnapshot(): Boolean {
+        val context = appContext ?: return false
+        val username = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            .getString("username", "").orEmpty().trim()
+        if (username.isBlank() || SecureSessionStore.get(context, "session_token").isNullOrBlank()) {
+            invalidatePermissionSnapshot()
+            return false
+        }
+        val response = runCatching {
+            withTimeoutOrNull(12_000L) { api.checkPermissions() }
+        }.getOrNull() ?: return false
+        val data = response.data
+        if (response.code != 1 || data == null || !data.isLogin) {
+            invalidatePermissionSnapshot()
+            return false
+        }
+        permissionSnapshot = data.permissions
+        permissionSnapshotUser = username
+        permissionSnapshotAt = System.currentTimeMillis()
+        return true
+    }
+
+    suspend fun featurePermission(feature: String): Boolean? {
+        val context = appContext ?: return null
+        val username = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            .getString("username", "").orEmpty().trim()
+        if (username.isBlank() || SecureSessionStore.get(context, "session_token").isNullOrBlank()) {
+            invalidatePermissionSnapshot()
+            return false
+        }
+        val fresh = permissionSnapshotUser == username &&
+            System.currentTimeMillis() - permissionSnapshotAt in 0..(3L * 60L * 1000L)
+        if (!fresh && !refreshPermissionSnapshot()) return null
+        return permissionSnapshot[feature]
+    }
+
+
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
