@@ -906,13 +906,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     }
                     val downloadUnavailable = forceUpdateRequired && updateInfo?.downloadEnabled != true
-                    val hasFallbackUrl = !updateInfo?.releaseUrl.isNullOrBlank()
                     val actionLabel = when {
                         downloadComplete -> "安装更新"
                         updateDownloadStarting -> "正在准备下载…"
                         downloadId != null -> "正在下载…"
                         updateChecking -> "正在检查…"
-                        downloadUnavailable && hasFallbackUrl -> "前往下载页"
                         downloadUnavailable -> "重新检查下载配置"
                         updateAvailable -> if (updateStatus.contains("失败") || updateStatus.contains("校验")) "重新下载" else "立即下载"
                         else -> "知道了"
@@ -938,12 +936,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             .clickable(enabled = actionEnabled) {
                                 when {
                                     downloadComplete -> installDownloadedApk()
-                                    forceUpdateRequired && downloadUnavailable && hasFallbackUrl -> {
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo!!.releaseUrl))
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                        }.onFailure { updateStatus = it.message ?: "无法打开下载页，请重试。" }
-                                    }
                                     forceUpdateRequired && downloadUnavailable -> updateScope.launch { checkAppUpdate(true) }
                                     updateAvailable && updateInfo?.downloadEnabled == true -> startApkDownload()
                                     forceUpdateRequired -> updateScope.launch { checkAppUpdate(true) }
