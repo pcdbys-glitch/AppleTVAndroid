@@ -512,7 +512,11 @@ object CmsClient {
         val base = currentBaseUrl().toHttpUrl()
         return runCatching {
             when {
-                value.startsWith("//") -> "https:" + value
+                value.startsWith("//") -> {
+                    val parsed = ("https:" + value).toHttpUrl()
+                    if (parsed.host in ALL_CMS_HOSTS) parsed.newBuilder().host(activeHost).port(443).build().toString()
+                    else "https:" + value
+                }
                 value.startsWith("/") -> base.resolve(value)?.toString() ?: value
                 value.startsWith("http://", true) || value.startsWith("https://", true) -> {
                     val parsed = value.toHttpUrl()
