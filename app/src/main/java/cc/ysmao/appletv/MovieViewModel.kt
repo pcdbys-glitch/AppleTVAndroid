@@ -281,7 +281,9 @@ class MovieViewModel : ViewModel() {
 
     private companion object {
         const val CATEGORY_DISPLAY_PAGE_SIZE = 24
-        const val CATEGORY_API_PAGE_SIZE = 60
+        // Ask AppleCMS for larger batches so distant jumps need fewer round trips.
+        // The actual accepted limit is read from the API response and used below.
+        const val CATEGORY_API_PAGE_SIZE = 240
     }
 
     private suspend fun fetchCategoryTree(rootTypeId: Int, categories: List<MovieCategory>, page: Int): Pair<List<Movie>, Boolean> {
@@ -309,8 +311,9 @@ class MovieViewModel : ViewModel() {
                     val collected = mutableListOf<Movie>()
                     var lastPageCount = 1
                     var fetchedPages = 0
-                    for (apiPage in 1..apiPagesNeeded) {
-                        if (apiPage > lastPageCount) break
+                    var apiPage = 1
+                    var pagesNeeded = apiPagesNeeded
+                    while (apiPage <= pagesNeeded && apiPage <= lastPageCount) {
                         categorySemaphore.acquire()
                         try {
                             val response = withTimeout(8_500L) {
@@ -326,11 +329,19 @@ class MovieViewModel : ViewModel() {
                             collected += response.list
                             lastPageCount = response.pagecount.coerceAtLeast(1)
                             fetchedPages = apiPage
+                            if (apiPage == 1) {
+                                // Some AppleCMS servers cap pagesize. Recalculate from
+                                // the effective limit so we never skip records if capped.
+                                val actualPageSize = maxOf(response.limit, response.list.size, 1)
+                                pagesNeeded = ((requiredRows + actualPageSize - 1) / actualPageSize)
+                                    .coerceAtLeast(1)
+                            }
                         } catch (e: TimeoutCancellationException) {
                             throw IllegalStateException("分类刷新超时，已保留上次缓存", e)
                         } finally {
                             categorySemaphore.release()
                         }
+                        apiPage++
                     }
                     Triple(collected, lastPageCount, fetchedPages)
                 }
