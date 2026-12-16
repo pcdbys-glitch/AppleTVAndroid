@@ -243,4 +243,17 @@ return array (
     'value' => 5,
     'tip' => '同一设备两次APP搜索请求的最短间隔；0表示关闭。由服务端强制执行，建议设置3-10秒。',
   ),
+  61 => array('name'=>'home_banner_enabled','title'=>'首页横幅广告开关','type'=>'number','value'=>0,'tip'=>'1启用，0关闭。'),
+  62 => array('name'=>'home_banner_image','title'=>'首页横幅广告图片','type'=>'text','value'=>'','tip'=>'填写可公开访问的图片URL。'),
+  63 => array('name'=>'home_banner_link','title'=>'首页横幅广告跳转链接','type'=>'text','value'=>'','tip'=>'留空表示不可点击。'),
+  64 => array('name'=>'home_banner_vip_free','title'=>'VIP免首页横幅广告','type'=>'number','value'=>0,'tip'=>'1表示有效VIP不展示。'),
+  65 => array('name'=>'home_feed_enabled','title'=>'首页信息流广告开关','type'=>'number','value'=>0,'tip'=>'1启用，0关闭。'),
+  66 => array('name'=>'home_feed_image','title'=>'首页信息流广告图片','type'=>'text','value'=>'','tip'=>'建议使用横向图片。'),
+  67 => array('name'=>'home_feed_link','title'=>'首页信息流广告跳转链接','type'=>'text','value'=>'','tip'=>'留空表示不可点击。'),
+  68 => array('name'=>'home_feed_vip_free','title'=>'VIP免首页信息流广告','type'=>'number','value'=>0,'tip'=>'1表示有效VIP不展示。'),
+  69 => array('name'=>'detail_banner_enabled','title'=>'详情页横幅广告开关','type'=>'number','value'=>0,'tip'=>'1启用，0关闭。'),
+  70 => array('name'=>'detail_banner_image','title'=>'详情页横幅广告图片','type'=>'text','value'=>'','tip'=>'建议使用横向图片。'),
+  71 => array('name'=>'detail_banner_link','title'=>'详情页横幅广告跳转链接','type'=>'text','value'=>'','tip'=>'留空表示不可点击。'),
+  72 => array('name'=>'detail_banner_vip_free','title'=>'VIP免详情页横幅广告','type'=>'number','value'=>0,'tip'=>'1表示有效VIP不展示。'),
+
 );
