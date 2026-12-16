@@ -506,6 +506,26 @@ object CmsClient {
 
     fun currentBaseUrl(): String = "https://$activeHost/"
 
+    fun alternateCmsUrl(raw: String): String {
+        val resolved = resolveCmsUrl(raw)
+        return runCatching {
+            val parsed = resolved.toHttpUrl()
+            val alternate = when (parsed.host) {
+                PRIMARY_HOST -> BACKUP_HOSTS.firstOrNull()
+                in BACKUP_HOSTS -> PRIMARY_HOST
+                else -> null
+            } ?: return resolved
+            parsed.newBuilder().scheme("https").host(alternate).port(443).build().toString()
+        }.getOrDefault(resolved)
+    }
+
+    fun preferCmsUrlHost(raw: String) {
+        runCatching {
+            val host = raw.toHttpUrl().host
+            appContext?.let { setActiveHost(it, host) }
+        }
+    }
+
     fun resolveCmsUrl(raw: String): String {
         val value = raw.trim()
         if (value.isBlank()) return value
