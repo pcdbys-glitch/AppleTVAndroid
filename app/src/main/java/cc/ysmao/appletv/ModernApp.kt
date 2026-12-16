@@ -3674,34 +3674,128 @@ private fun ModernPlayer(
     }
 
     if (showResumeDialog && pendingResumePosition > 0L) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = {
                 player.seekTo(0L)
                 progressPrefs.edit().remove("progress_" + current.url).apply()
                 player.play()
                 showResumeDialog = false
                 controlsVisible = true
-            },
-            title = { Text("继续上次播放？") },
-            text = { Text("上次看到 ${formatPlaybackTime(pendingResumePosition)}，要从这里继续吗？") },
-            confirmButton = {
-                TextButton(onClick = {
-                    player.seekTo(pendingResumePosition)
-                    player.play()
-                    showResumeDialog = false
-                    controlsVisible = true
-                }) { Text("继续播放") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    player.seekTo(0L)
-                    progressPrefs.edit().remove("progress_" + current.url).apply()
-                    player.play()
-                    showResumeDialog = false
-                    controlsVisible = true
-                }) { Text("从头播放") }
             }
-        )
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 20.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFEAF3FF)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = ModernAccent,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "继续上次播放？",
+                                color = Color(0xFF202833),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "已为你保存上次观看进度",
+                                color = Color(0xFF8792A0),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        color = Color(0xFFF5F8FC)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                current.name.ifBlank { "当前播放内容" },
+                                color = Color(0xFF354253),
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("上次看到", color = Color(0xFF8792A0), style = MaterialTheme.typography.labelMedium)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    formatPlaybackTime(pendingResumePosition),
+                                    color = ModernAccent,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                player.seekTo(0L)
+                                progressPrefs.edit().remove("progress_" + current.url).apply()
+                                player.play()
+                                showResumeDialog = false
+                                controlsVisible = true
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE3E8EF)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF687586))
+                        ) {
+                            Text("从头播放", fontWeight = FontWeight.Medium)
+                        }
+                        Button(
+                            onClick = {
+                                player.seekTo(pendingResumePosition)
+                                player.play()
+                                showResumeDialog = false
+                                controlsVisible = true
+                            },
+                            modifier = Modifier.weight(1.35f).height(48.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ModernAccent,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("继续播放", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (downloadDialog && !offlineOnly) {
