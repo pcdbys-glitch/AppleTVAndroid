@@ -340,7 +340,16 @@ class Api extends Controller
 
         if ($cacheSeconds > 0) {
             $cached = Cache::get($cacheKey);
-            if (is_array($cached)) return json($cached);
+            if (is_array($cached)) {
+                $now = time();
+                foreach (array('splash_ad','popup_ad','preroll','pause_ad','home_banner','home_feed','detail_banner') as $adKey) {
+                    $expiryKey = $adKey . '_expires_at';
+                    $enabledKey = $adKey === 'preroll' ? 'preroll_enabled' : ($adKey === 'splash_ad' ? 'splash_ad_enabled' : ($adKey === 'popup_ad' ? 'popup_ad_enabled' : ($adKey . '_enabled')));
+                    $expiresAt = isset($cached['config'][$expiryKey]) ? intval($cached['config'][$expiryKey]) : 0;
+                    if ($expiresAt > 0 && $expiresAt <= $now && isset($cached['config'][$enabledKey])) $cached['config'][$enabledKey] = 0;
+                }
+                return json($cached);
+            }
         }
 
         try {
@@ -408,14 +417,16 @@ class Api extends Controller
                     'cache_seconds' => $cacheSeconds,
                     'splash_image' => isset($cfg['splash_image']) ? (string)$cfg['splash_image'] : '',
                     'splash_duration' => isset($cfg['splash_duration']) ? max(1000, min(30000, intval($cfg['splash_duration']))) : 2200,
-                    'splash_ad_enabled' => isset($cfg['splash_ad_enabled']) ? intval($cfg['splash_ad_enabled']) : 0,
+                    'splash_ad_enabled' => (isset($cfg['splash_ad_enabled']) ? intval($cfg['splash_ad_enabled']) : 0) && (empty($cfg['splash_ad_expires_at']) || intval($cfg['splash_ad_expires_at']) > time()) ? 1 : 0,
+                    'splash_ad_expires_at' => isset($cfg['splash_ad_expires_at']) ? max(0,intval($cfg['splash_ad_expires_at'])) : 0,
                     'splash_media_type' => isset($cfg['splash_media_type']) ? (string)$cfg['splash_media_type'] : 'image',
                     'splash_video' => isset($cfg['splash_video']) ? (string)$cfg['splash_video'] : '',
                     'splash_skip_enabled' => isset($cfg['splash_skip_enabled']) ? intval($cfg['splash_skip_enabled']) : 1,
                     'splash_skip_after' => isset($cfg['splash_skip_after']) ? max(0,min(30,intval($cfg['splash_skip_after']))) : 5,
                     'splash_click_url' => isset($cfg['splash_click_url']) ? (string)$cfg['splash_click_url'] : '',
                     'splash_vip_free' => isset($cfg['splash_vip_free']) ? intval($cfg['splash_vip_free']) : 0,
-                    'preroll_enabled' => isset($cfg['preroll_enabled']) ? intval($cfg['preroll_enabled']) : 0,
+                    'preroll_enabled' => (isset($cfg['preroll_enabled']) ? intval($cfg['preroll_enabled']) : 0) && (empty($cfg['preroll_expires_at']) || intval($cfg['preroll_expires_at']) > time()) ? 1 : 0,
+                    'preroll_expires_at' => isset($cfg['preroll_expires_at']) ? max(0,intval($cfg['preroll_expires_at'])) : 0,
                     'preroll_media_type' => isset($cfg['preroll_media_type']) ? (string)$cfg['preroll_media_type'] : 'video',
                     'preroll_media_url' => isset($cfg['preroll_media_url']) ? (string)$cfg['preroll_media_url'] : '',
                     'preroll_click_url' => isset($cfg['preroll_click_url']) ? (string)$cfg['preroll_click_url'] : '',
@@ -424,14 +435,16 @@ class Api extends Controller
                     'preroll_skip_after' => isset($cfg['preroll_skip_after']) ? max(0,min(120,intval($cfg['preroll_skip_after']))) : 5,
                     'preroll_vip_free' => isset($cfg['preroll_vip_free']) ? intval($cfg['preroll_vip_free']) : 0,
                     'preroll_each_episode' => isset($cfg['preroll_each_episode']) ? intval($cfg['preroll_each_episode']) : 0,
-                    'pause_ad_enabled' => isset($cfg['pause_ad_enabled']) ? intval($cfg['pause_ad_enabled']) : 0,
+                    'pause_ad_enabled' => (isset($cfg['pause_ad_enabled']) ? intval($cfg['pause_ad_enabled']) : 0) && (empty($cfg['pause_ad_expires_at']) || intval($cfg['pause_ad_expires_at']) > time()) ? 1 : 0,
+                    'pause_ad_expires_at' => isset($cfg['pause_ad_expires_at']) ? max(0,intval($cfg['pause_ad_expires_at'])) : 0,
                     'pause_ad_media_type' => isset($cfg['pause_ad_media_type']) ? (string)$cfg['pause_ad_media_type'] : 'image',
                     'pause_ad_media_url' => isset($cfg['pause_ad_media_url']) ? (string)$cfg['pause_ad_media_url'] : '',
                     'pause_ad_delay' => isset($cfg['pause_ad_delay']) ? max(0,min(600,intval($cfg['pause_ad_delay']))) : 5,
                     'pause_ad_link' => isset($cfg['pause_ad_link']) ? (string)$cfg['pause_ad_link'] : '',
                     'pause_ad_vip_free' => isset($cfg['pause_ad_vip_free']) ? intval($cfg['pause_ad_vip_free']) : 0,
                     'pause_ad_frequency' => isset($cfg['pause_ad_frequency']) ? max(0,min(60,intval($cfg['pause_ad_frequency']))) : 1,
-                    'popup_ad_enabled' => isset($cfg['popup_ad_enabled']) ? intval($cfg['popup_ad_enabled']) : 0,
+                    'popup_ad_enabled' => (isset($cfg['popup_ad_enabled']) ? intval($cfg['popup_ad_enabled']) : 0) && (empty($cfg['popup_ad_expires_at']) || intval($cfg['popup_ad_expires_at']) > time()) ? 1 : 0,
+                    'popup_ad_expires_at' => isset($cfg['popup_ad_expires_at']) ? max(0,intval($cfg['popup_ad_expires_at'])) : 0,
                     'popup_ad_image' => isset($cfg['popup_ad_image']) ? (string)$cfg['popup_ad_image'] : '',
                     'popup_ad_click_url' => isset($cfg['popup_ad_click_url']) ? (string)$cfg['popup_ad_click_url'] : '',
                     'popup_ad_pages' => isset($cfg['popup_ad_pages']) ? (string)$cfg['popup_ad_pages'] : 'home,category',
@@ -439,15 +452,18 @@ class Api extends Controller
                     'popup_ad_daily_limit' => isset($cfg['popup_ad_daily_limit']) ? max(0,min(100,intval($cfg['popup_ad_daily_limit']))) : 2,
                     'popup_ad_cooldown_hours' => isset($cfg['popup_ad_cooldown_hours']) ? max(0,min(168,intval($cfg['popup_ad_cooldown_hours']))) : 12,
                     'popup_ad_vip_free' => isset($cfg['popup_ad_vip_free']) ? intval($cfg['popup_ad_vip_free']) : 1,
-                    'home_banner_enabled' => isset($cfg['home_banner_enabled']) ? intval($cfg['home_banner_enabled']) : 0,
+                    'home_banner_enabled' => (isset($cfg['home_banner_enabled']) ? intval($cfg['home_banner_enabled']) : 0) && (empty($cfg['home_banner_expires_at']) || intval($cfg['home_banner_expires_at']) > time()) ? 1 : 0,
+                    'home_banner_expires_at' => isset($cfg['home_banner_expires_at']) ? max(0,intval($cfg['home_banner_expires_at'])) : 0,
                     'home_banner_image' => isset($cfg['home_banner_image']) ? (string)$cfg['home_banner_image'] : '',
                     'home_banner_link' => isset($cfg['home_banner_link']) ? (string)$cfg['home_banner_link'] : '',
                     'home_banner_vip_free' => isset($cfg['home_banner_vip_free']) ? intval($cfg['home_banner_vip_free']) : 0,
-                    'home_feed_enabled' => isset($cfg['home_feed_enabled']) ? intval($cfg['home_feed_enabled']) : 0,
+                    'home_feed_enabled' => (isset($cfg['home_feed_enabled']) ? intval($cfg['home_feed_enabled']) : 0) && (empty($cfg['home_feed_expires_at']) || intval($cfg['home_feed_expires_at']) > time()) ? 1 : 0,
+                    'home_feed_expires_at' => isset($cfg['home_feed_expires_at']) ? max(0,intval($cfg['home_feed_expires_at'])) : 0,
                     'home_feed_image' => isset($cfg['home_feed_image']) ? (string)$cfg['home_feed_image'] : '',
                     'home_feed_link' => isset($cfg['home_feed_link']) ? (string)$cfg['home_feed_link'] : '',
                     'home_feed_vip_free' => isset($cfg['home_feed_vip_free']) ? intval($cfg['home_feed_vip_free']) : 0,
-                    'detail_banner_enabled' => isset($cfg['detail_banner_enabled']) ? intval($cfg['detail_banner_enabled']) : 0,
+                    'detail_banner_enabled' => (isset($cfg['detail_banner_enabled']) ? intval($cfg['detail_banner_enabled']) : 0) && (empty($cfg['detail_banner_expires_at']) || intval($cfg['detail_banner_expires_at']) > time()) ? 1 : 0,
+                    'detail_banner_expires_at' => isset($cfg['detail_banner_expires_at']) ? max(0,intval($cfg['detail_banner_expires_at'])) : 0,
                     'detail_banner_image' => isset($cfg['detail_banner_image']) ? (string)$cfg['detail_banner_image'] : '',
                     'detail_banner_link' => isset($cfg['detail_banner_link']) ? (string)$cfg['detail_banner_link'] : '',
                     'detail_banner_vip_free' => isset($cfg['detail_banner_vip_free']) ? intval($cfg['detail_banner_vip_free']) : 0,
