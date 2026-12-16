@@ -204,7 +204,19 @@ data class HomePluginConfig(
     @SerializedName("popup_ad_delay") val popupAdDelay: Int = 3,
     @SerializedName("popup_ad_daily_limit") val popupAdDailyLimit: Int = 2,
     @SerializedName("popup_ad_cooldown_hours") val popupAdCooldownHours: Int = 12,
-    @SerializedName("popup_ad_vip_free") val popupAdVipFree: Int = 1
+    @SerializedName("popup_ad_vip_free") val popupAdVipFree: Int = 1,
+    @SerializedName("home_banner_enabled") val homeBannerEnabled: Int = 0,
+    @SerializedName("home_banner_image") val homeBannerImage: String = "",
+    @SerializedName("home_banner_link") val homeBannerLink: String = "",
+    @SerializedName("home_banner_vip_free") val homeBannerVipFree: Int = 0,
+    @SerializedName("home_feed_enabled") val homeFeedEnabled: Int = 0,
+    @SerializedName("home_feed_image") val homeFeedImage: String = "",
+    @SerializedName("home_feed_link") val homeFeedLink: String = "",
+    @SerializedName("home_feed_vip_free") val homeFeedVipFree: Int = 0,
+    @SerializedName("detail_banner_enabled") val detailBannerEnabled: Int = 0,
+    @SerializedName("detail_banner_image") val detailBannerImage: String = "",
+    @SerializedName("detail_banner_link") val detailBannerLink: String = "",
+    @SerializedName("detail_banner_vip_free") val detailBannerVipFree: Int = 0
 )
 data class HomePluginResponse(
     val code: Int = 0,
