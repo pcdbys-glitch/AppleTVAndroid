@@ -491,7 +491,38 @@ object CmsClient {
     }
 
     private const val BASE_URL = "https://ysmao.cc/"
+    private const val PRIMARY_HOST = "ysmao.cc"
+    private val BACKUP_HOSTS = listOf("3210880.xyz")
+    private val ALL_CMS_HOSTS = listOf(PRIMARY_HOST) + BACKUP_HOSTS
+    @Volatile private var activeHost: String = PRIMARY_HOST
     @Volatile private var apiInstance: CmsApi? = null
+
+    private fun setActiveHost(context: Context, host: String) {
+        if (host !in ALL_CMS_HOSTS) return
+        activeHost = host
+        context.applicationContext.getSharedPreferences("cms_network", Context.MODE_PRIVATE)
+            .edit().putString("active_host", host).apply()
+    }
+
+    fun currentBaseUrl(): String = "https://$activeHost/"
+
+    fun resolveCmsUrl(raw: String): String {
+        val value = raw.trim()
+        if (value.isBlank()) return value
+        val base = currentBaseUrl().toHttpUrl()
+        return runCatching {
+            when {
+                value.startsWith("//") -> "https:" + value
+                value.startsWith("/") -> base.resolve(value)?.toString() ?: value
+                value.startsWith("http://", true) || value.startsWith("https://", true) -> {
+                    val parsed = value.toHttpUrl()
+                    if (parsed.host in ALL_CMS_HOSTS) parsed.newBuilder().scheme("https").host(activeHost).port(443).build().toString()
+                    else value
+                }
+                else -> base.resolve(value)?.toString() ?: value
+            }
+        }.getOrDefault(value)
+    }
     @Volatile var playerRemarks: Map<String, String> = emptyMap()
     @Volatile private var permissionSnapshotUser: String = ""
     @Volatile private var permissionSnapshotAt: Long = 0L
@@ -547,32 +578,34 @@ object CmsClient {
         synchronized(this) {
             if (apiInstance != null) return
             val prefs = context.applicationContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val networkPrefs = context.applicationContext.getSharedPreferences("cms_network", Context.MODE_PRIVATE)
+            activeHost = networkPrefs.getString("active_host", PRIMARY_HOST)?.takeIf { it in ALL_CMS_HOSTS } ?: PRIMARY_HOST
             val cookieJar = object : CookieJar {
                 private val lock = Any()
-                private fun readCookies(): MutableList<Cookie> {
-                    val raw = SecureSessionStore.get(context, "cookies").orEmpty()
+                private fun cookieKey(host: String) = "cookies_${host.lowercase()}"
+                private fun readCookies(url: HttpUrl): MutableList<Cookie> {
+                    val stored = SecureSessionStore.get(context, cookieKey(url.host))
+                        ?: if (url.host == PRIMARY_HOST) SecureSessionStore.get(context, "cookies") else null
+                    val raw = stored.orEmpty()
                     if (raw.isBlank()) return mutableListOf()
                     val builder = Headers.Builder()
                     raw.lineSequence().filter { it.isNotBlank() }.forEach { builder.add("Set-Cookie", it) }
-                    return Cookie.parseAll(BASE_URL.toHttpUrl(), builder.build()).filterNot { it.expiresAt <= System.currentTimeMillis() }.toMutableList()
+                    return Cookie.parseAll(url, builder.build())
+                        .filterNot { it.expiresAt <= System.currentTimeMillis() }.toMutableList()
                 }
                 override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                    val cmsUrl = BASE_URL.toHttpUrl()
-                    if (cookies.isEmpty() || !url.host.equals(cmsUrl.host, ignoreCase = true)) return
+                    if (url.host !in ALL_CMS_HOSTS || cookies.isEmpty()) return
                     synchronized(lock) {
-                        val merged = readCookies()
-                        cookies.filter { it.matches(cmsUrl) }.forEach { incoming ->
+                        val merged = readCookies(url)
+                        cookies.filter { it.matches(url) }.forEach { incoming ->
                             merged.removeAll { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
                             if (incoming.expiresAt > System.currentTimeMillis()) merged.add(incoming)
                         }
-                        SecureSessionStore.put(context, "cookies", merged.joinToString("\n") { it.toString() })
+                        SecureSessionStore.put(context, cookieKey(url.host), merged.joinToString("\n") { it.toString() })
                     }
                 }
                 override fun loadForRequest(url: HttpUrl): List<Cookie> {
-                    synchronized(lock) {
-                        val valid = readCookies().filter { it.matches(url) }
-                        return valid
-                    }
+                    synchronized(lock) { return readCookies(url).filter { it.matches(url) } }
                 }
             }
             val client = OkHttpClient.Builder().cookieJar(cookieJar)
@@ -580,23 +613,42 @@ object CmsClient {
                 .followRedirects(false)
                 .followSslRedirects(false)
                 .addInterceptor { chain ->
-                    val requestBuilder = chain.request().newBuilder()
-                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-                        .header("Referer", BASE_URL)
-                        .header("Accept", "application/json, text/plain, */*")
+                    val original = chain.request()
                     val deviceKey = context.applicationContext
                         .getSharedPreferences("app_device", Context.MODE_PRIVATE)
                         .getString("device_key", null)
-                    if (!deviceKey.isNullOrBlank()) requestBuilder.header("X-Device-Key", deviceKey)
                     val sessionToken = SecureSessionStore.get(context, "session_token")
-                    if (!sessionToken.isNullOrBlank()) requestBuilder.header("X-App-Session", sessionToken)
-                    val response = chain.proceed(requestBuilder.build())
-                    val payload = runCatching { response.peekBody(2048).string() }.getOrDefault("")
-                    if (payload.contains("\"code\":1409") || payload.contains("\"code\": 1409")) {
-                        SecureSessionStore.remove(context, "session_token", "cookies")
-                        prefs.edit().remove("username").remove("nickname").apply()
+                    val preferred = listOf(activeHost) + ALL_CMS_HOSTS
+                    var lastError: java.io.IOException? = null
+                    var finalResponse: okhttp3.Response? = null
+                    for (host in preferred.distinct()) {
+                        val targetUrl = original.url.newBuilder().scheme("https").host(host).port(443).build()
+                        val requestBuilder = original.newBuilder()
+                            .url(targetUrl)
+                            .header("User-Agent", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+                            .header("Referer", "https://$host/")
+                            .header("Accept", "application/json, text/plain, */*")
+                        if (!deviceKey.isNullOrBlank()) requestBuilder.header("X-Device-Key", deviceKey)
+                        if (!sessionToken.isNullOrBlank()) requestBuilder.header("X-App-Session", sessionToken)
+                        try {
+                            val response = chain.proceed(requestBuilder.build())
+                            if (response.code in 500..599 && host != preferred.distinct().last()) {
+                                response.close()
+                                continue
+                            }
+                            setActiveHost(context, host)
+                            val payload = runCatching { response.peekBody(2048).string() }.getOrDefault("")
+                            if (payload.contains("\\"code\\":1409") || payload.contains("\\"code\\": 1409")) {
+                                SecureSessionStore.remove(context, "session_token", "cookies", "cookies_ysmao.cc", "cookies_3210880.xyz")
+                                prefs.edit().remove("username").remove("nickname").apply()
+                            }
+                            finalResponse = response
+                            break
+                        } catch (error: java.io.IOException) {
+                            lastError = error
+                        }
                     }
-                    response
+                    finalResponse ?: throw (lastError ?: java.io.IOException("主域名和备用域名均无法连接"))
                 }
                 .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
                 .writeTimeout(12, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS)
