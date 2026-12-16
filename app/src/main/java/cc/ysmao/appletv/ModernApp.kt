@@ -303,6 +303,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var splashSkipCountdown by remember { mutableIntStateOf(0) }
     var splashMemberIsVip by remember { mutableStateOf(false) }
     var splashVipChecked by remember { mutableStateOf(false) }
+    var splashStartupReady by remember { mutableStateOf(false) }
+    var splashVideoFinished by remember { mutableStateOf(false) }
+    var popupAdVisible by remember { mutableStateOf(false) }
+    var popupVipChecked by remember { mutableStateOf(false) }
+    var popupMemberIsVip by remember { mutableStateOf(false) }
+    val popupAdPrefs = remember(context) { context.getSharedPreferences("popup_ad_state", Context.MODE_PRIVATE) }
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
     var permissionCheckFailed by remember { mutableStateOf(false) }
@@ -517,6 +523,17 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
         splashVipChecked = true
     }
+    LaunchedEffect(state.adConfig?.popupAdEnabled, state.adConfig?.popupAdVipFree) {
+        val checkVip = state.adConfig?.popupAdEnabled == 1 && state.adConfig.popupAdVipFree == 1
+        popupVipChecked = !checkVip
+        popupMemberIsVip = false
+        if (checkVip) {
+            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val username = sessionPrefs.getString("username", "").orEmpty()
+            popupMemberIsVip = StartupDataCache.loadMemberInfo(context, username)?.isVip == true
+        }
+        popupVipChecked = true
+    }
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter) {
         val splashAdConfig = state.adConfig
         if (splashVisible && splashAdConfig?.splashAdEnabled == 1 && splashAdConfig.splashSkipEnabled == 1) {
@@ -598,7 +615,28 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val minDuration = vm.state.value.splashDuration.coerceIn(1000, 10000).toLong()
         val elapsed = System.currentTimeMillis() - started
         if (elapsed < minDuration) delay(minDuration - elapsed)
-        splashVisible = false
+        splashStartupReady = true
+    }
+    LaunchedEffect(splashVisible, splashStartupReady, state.adConfig, state.splashImageUrl,
+        state.splashDuration, splashVipChecked, splashMemberIsVip, splashVideoFinished) {
+        if (!splashVisible || !splashStartupReady) return@LaunchedEffect
+        val cfg = state.adConfig
+        if (cfg?.splashVipFree == 1 && !splashVipChecked) return@LaunchedEffect
+        val vipExempt = cfg?.splashVipFree == 1 && splashMemberIsVip
+        val hasImage = !state.splashImageUrl.isNullOrBlank()
+        val hasVideo = cfg?.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
+        val activeAd = cfg?.splashAdEnabled == 1 && !vipExempt &&
+            (if (cfg.splashMediaType == "video") hasVideo else hasImage)
+        if (!activeAd) {
+            splashVisible = false
+        } else if (cfg?.splashMediaType == "video") {
+            if (splashVideoFinished) splashVisible = false
+        } else {
+            val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
+            val skipDuration = if (cfg.splashSkipEnabled == 1) cfg.splashSkipAfter.coerceIn(0, 30) * 1000L else 0L
+            delay(maxOf(baseDuration, skipDuration))
+            splashVisible = false
+        }
     }
     var lastHomeBackAt by remember { mutableLongStateOf(0L) }
     BackHandler {
@@ -969,6 +1007,87 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
         }
     }
+    val popupRoute = when {
+        movie != null -> ""
+        tab == 0 -> "home"
+        tab == 1 -> "category"
+        else -> ""
+    }
+    LaunchedEffect(popupRoute, category?.typeId, state.adConfig?.popupAdEnabled,
+        state.adConfig?.popupAdImage, state.adConfig?.popupAdPages, state.adConfig?.popupAdDelay,
+        state.adConfig?.popupAdDailyLimit, state.adConfig?.popupAdCooldownHours,
+        state.adConfig?.popupAdVipFree, popupVipChecked, popupMemberIsVip,
+        splashVisible, showUpdateDialog, forceUpdateRequired, movie?.vodId) {
+        popupAdVisible = false
+        val cfg = state.adConfig ?: return@LaunchedEffect
+        if (cfg.popupAdEnabled != 1 || popupRoute.isBlank() || cfg.popupAdImage.isBlank() ||
+            splashVisible || showUpdateDialog || forceUpdateRequired) return@LaunchedEffect
+        val pages = cfg.popupAdPages.split(',').map { it.trim().lowercase() }
+        val pageAllowed = "both" in pages || popupRoute in pages
+        if (!pageAllowed) return@LaunchedEffect
+        if (cfg.popupAdVipFree == 1 && !popupVipChecked) return@LaunchedEffect
+        if (cfg.popupAdVipFree == 1 && popupMemberIsVip) return@LaunchedEffect
+        val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+        val shownToday = popupAdPrefs.getInt("count_$dayKey", 0)
+        val dailyLimit = cfg.popupAdDailyLimit.coerceIn(0, 100)
+        if (dailyLimit > 0 && shownToday >= dailyLimit) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        val lastShown = popupAdPrefs.getLong("last_shown_at", 0L)
+        val cooldownMs = cfg.popupAdCooldownHours.coerceIn(0, 168) * 60L * 60L * 1000L
+        if (cooldownMs > 0L && lastShown > 0L && now - lastShown < cooldownMs) return@LaunchedEffect
+        delay(cfg.popupAdDelay.coerceIn(0, 60) * 1000L)
+        if (popupRoute.isNotBlank() && movie == null && !splashVisible && !showUpdateDialog && !forceUpdateRequired) {
+            popupAdVisible = true
+            popupAdPrefs.edit().putInt("count_$dayKey", shownToday + 1)
+                .putLong("last_shown_at", System.currentTimeMillis()).apply()
+        }
+    }
+    if (popupAdVisible && state.adConfig?.popupAdEnabled == 1) {
+        val cfg = state.adConfig!!
+        Dialog(
+            onDismissRequest = { popupAdVisible = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = true,
+                dismissOnClickOutside = true,
+                usePlatformDefaultWidth = false
+            )
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.88f).widthIn(max = 420.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                shadowElevation = 22.dp
+            ) {
+                Box {
+                    AsyncImage(
+                        model = posterUrl(cfg.popupAdImage),
+                        contentDescription = "广告",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                            .clickable(enabled = cfg.popupAdClickUrl.isNotBlank()) {
+                                popupAdVisible = false
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cfg.popupAdClickUrl))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            },
+                        contentScale = ContentScale.Fit
+                    )
+                    Text("广告", color = Color.White,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                            .clip(RoundedCornerShape(7.dp)).background(Color(0xAA111820))
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    IconButton(
+                        onClick = { popupAdVisible = false },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                            .size(36.dp).clip(RoundedCornerShape(50)).background(Color(0xCC111820))
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭广告", tint = Color.White)
+                    }
+                }
+            }
+        }
+    }
     if (splashVisible) {
         Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
             val splash = posterUrl(state.splashImageUrl)
@@ -980,11 +1099,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 ModernAdPlayback(
                     mediaType = "video",
                     mediaUrl = splashConfig.splashVideo,
-                    durationSeconds = ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
+                    durationSeconds = maxOf(
+                        ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
+                        if (splashConfig.splashSkipEnabled == 1) splashConfig.splashSkipAfter.coerceIn(0, 30) else 1
+                    ).coerceIn(1, 30),
                     skipEnabled = splashConfig.splashSkipEnabled == 1,
                     skipAfterSeconds = splashConfig.splashSkipAfter,
                     clickUrl = splashClickUrl,
-                    onFinished = { splashVisible = false }
+                    onFinished = { splashVideoFinished = true }
                 )
             } else if (!splash.isNullOrBlank() && !(splashConfig?.splashVipFree == 1 && splashMemberIsVip)) {
                 AsyncImage(splash, "影视猫开屏图片",
@@ -1965,6 +2087,7 @@ private fun ModernPlayer(
     var mediaLoadGeneration by remember(episodes, index) { mutableIntStateOf(0) }
     val mediaLoadGenerations = remember(episodes, index) { mutableMapOf<String, Int>() }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
+    var playerScreenResumed by remember { mutableStateOf(true) }
     var pauseAdVisible by remember { mutableStateOf(false) }
     var pauseAdDismissed by remember { mutableStateOf(false) }
     var pauseAdShownCount by remember { mutableIntStateOf(0) }
@@ -2295,8 +2418,9 @@ private fun ModernPlayer(
             if (playerPanel.isBlank() && playbackState != Player.STATE_BUFFERING) controlsVisible = false
         }
     }
-    LaunchedEffect(isPlaying, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
-        adConfig?.pauseAdDelay, adConfig?.pauseAdFrequency, isVip, offlineOnly) {
+    LaunchedEffect(isPlaying, player.playWhenReady, playbackState, playerScreenResumed,
+        activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
+        adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay, adConfig?.pauseAdFrequency, isVip, offlineOnly) {
         if (isPlaying) {
             pauseAdVisible = false
             pauseAdDismissed = false
@@ -2304,13 +2428,17 @@ private fun ModernPlayer(
             val cfg = adConfig
             val frequency = cfg?.pauseAdFrequency ?: 0
             val underLimit = frequency == 0 || pauseAdShownCount < frequency
-            val eligible = !offlineOnly && hasStartedPlayback && playbackState != Player.STATE_ENDED &&
-                cfg?.pauseAdEnabled == 1 && cfg.pauseAdMediaType == "image" &&
-                cfg.pauseAdMediaUrl.isNotBlank() && !(cfg.pauseAdVipFree == 1 && isVip) &&
-                !pauseAdDismissed && underLimit
+            val explicitlyPaused = !player.playWhenReady && playbackState == Player.STATE_READY &&
+                playerScreenResumed && activeDlnaDevice == null
+            val eligible = explicitlyPaused && !offlineOnly && hasStartedPlayback &&
+                playbackState != Player.STATE_ENDED && cfg?.pauseAdEnabled == 1 &&
+                cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
+                !(cfg.pauseAdVipFree == 1 && isVip) && !pauseAdDismissed && underLimit
             if (eligible) {
                 delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
-                if (!isPlaying && !pauseAdDismissed) {
+                val stillExplicitlyPaused = !player.playWhenReady && playbackState == Player.STATE_READY &&
+                    playerScreenResumed && activeDlnaDevice == null
+                if (stillExplicitlyPaused && !pauseAdDismissed) {
                     pauseAdVisible = true
                     pauseAdShownCount += 1
                     controlsVisible = false
@@ -2322,7 +2450,10 @@ private fun ModernPlayer(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+            if (event == Lifecycle.Event.ON_RESUME) {
+                playerScreenResumed = true
+            } else if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                playerScreenResumed = false
                 // Do not resume automatically when the app returns to foreground.
                 if (player.isPlaying || player.playWhenReady) player.pause()
             }
@@ -5116,7 +5247,7 @@ private fun ModernDetail(
             preRollReleasePending = false
         }
     }
-    LaunchedEffect(eps.firstOrNull()?.url, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip, vipStatusLoaded) {
+    LaunchedEffect(eps.firstOrNull()?.url, adEpisodeKey, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip, vipStatusLoaded) {
         if (offlineEpisode != null) {
             preRollComplete = true
             preRollStarted = false
