@@ -3923,125 +3923,126 @@ private fun ModernPlayer(
         }
     }
     if (dlnaDialog) {
-        ModalBottomSheet(
-            onDismissRequest = { dlnaDialog = false },
-            containerColor = Color.White,
-            contentColor = Color(0xFF20242B),
-            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-            dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD7DDE5)) }
-        ) {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+        Dialog(onDismissRequest = { dlnaDialog = false }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 18.dp
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("投屏到设备", style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold, color = Color(0xFF20242B))
-                        Text("确保手机与电视连接同一 Wi-Fi", color = ModernMuted,
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("投屏到设备", style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold, color = Color(0xFF20242B))
+                            Text("确保手机与电视连接同一 Wi-Fi", color = ModernMuted,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        IconButton(onClick = { dlnaDialog = false }) {
+                            Icon(Icons.Default.Close, contentDescription = "关闭", tint = ModernMuted)
+                        }
+                    }
+                    if (dlnaSearching) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFFF4F6F8)).padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ModernAccent)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("正在搜索附近设备", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
+                                Text("请稍候，正在扫描局域网", color = ModernMuted,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    if (dlnaDevices.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            dlnaDevices.forEach { device ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                        .background(Color(0xFFF4F6F8)).clickable {
+                                            dlnaMessage = "正在连接：${device.name}"
+                                            scope.launch {
+                                                if (checkFeaturePermission("cast") != true) {
+                                                    dlnaMessage = "当前账号暂无投屏权限，请先检查会员状态。"
+                                                    dlnaDevices = emptyList()
+                                                    return@launch
+                                                }
+                                                player.pause()
+                                                player.playWhenReady = false
+                                                activeDlnaDevice = device
+                                            }
+                                        }.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
+                                            .background(Color(0xFFE7F0FC)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Tv, null, tint = ModernAccent, modifier = Modifier.size(23.dp))
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(device.name, color = Color(0xFF263445),
+                                            fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Text("DLNA 设备", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
+                                }
+                            }
+                        }
+                    } else if (!dlnaSearching && dlnaMessage.isBlank()) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFFF4F6F8)).padding(vertical = 24.dp, horizontal = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.TvOff, null, tint = Color(0xFF98A3B2), modifier = Modifier.size(34.dp))
+                            Text("暂未发现可用设备", color = Color(0xFF344054), fontWeight = FontWeight.SemiBold)
+                            Text("检查电视投屏功能和 Wi-Fi 连接后重试", color = ModernMuted,
+                                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        }
+                    }
+                    if (dlnaMessage.isNotBlank()) {
+                        Text(dlnaMessage, color = if (dlnaMessage.contains("失败") || dlnaMessage.contains("暂无")) Color(0xFFB54747) else ModernMuted,
                             style = MaterialTheme.typography.bodySmall)
                     }
-                    IconButton(onClick = { dlnaDialog = false }) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭", tint = ModernMuted)
-                    }
-                }
-                if (dlnaSearching) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFF4F6F8)).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ModernAccent)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("正在搜索附近设备", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
-                            Text("请稍候，正在扫描局域网", color = ModernMuted,
-                                style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-                if (dlnaDevices.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        dlnaDevices.forEach { device ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                                    .background(Color(0xFFF4F6F8)).clickable {
-                                        dlnaMessage = "正在连接：${device.name}"
-                                        scope.launch {
-                                            if (checkFeaturePermission("cast") != true) {
-                                                dlnaMessage = "当前账号暂无投屏权限，请先检查会员状态。"
-                                                dlnaDevices = emptyList()
-                                                return@launch
-                                            }
-                                            player.pause()
-                                            player.playWhenReady = false
-                                            activeDlnaDevice = device
-                                        }
-                                    }.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
-                                        .background(Color(0xFFE7F0FC)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Tv, null, tint = ModernAccent, modifier = Modifier.size(23.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                dlnaSearching = true
+                                dlnaDevices = emptyList()
+                                val allowed = checkFeaturePermission("cast") == true
+                                if (!allowed) {
+                                    dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
+                                    dlnaSearching = false
+                                    return@launch
                                 }
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(device.name, color = Color(0xFF263445),
-                                        fontWeight = FontWeight.SemiBold, maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis)
-                                    Text("DLNA 设备", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
-                                }
-                                Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
-                            }
-                        }
-                    }
-                } else if (!dlnaSearching && dlnaMessage.isBlank()) {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFF4F6F8)).padding(vertical = 24.dp, horizontal = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Default.TvOff, null, tint = Color(0xFF98A3B2), modifier = Modifier.size(34.dp))
-                        Text("暂未发现可用设备", color = Color(0xFF344054), fontWeight = FontWeight.SemiBold)
-                        Text("检查电视投屏功能和 Wi-Fi 连接后重试", color = ModernMuted,
-                            style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                    }
-                }
-                if (dlnaMessage.isNotBlank()) {
-                    Text(dlnaMessage, color = if (dlnaMessage.contains("失败") || dlnaMessage.contains("暂无")) Color(0xFFB54747) else ModernMuted,
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            dlnaSearching = true
-                            dlnaDevices = emptyList()
-                            val allowed = checkFeaturePermission("cast") == true
-                            if (!allowed) {
-                                dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
+                                dlnaMessage = ""
+                                runCatching { DlnaRenderer.discover(context) }
+                                    .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi。" }
+                                    .onFailure { dlnaMessage = it.message ?: "搜索失败" }
                                 dlnaSearching = false
-                                return@launch
                             }
-                            dlnaMessage = ""
-                            runCatching { DlnaRenderer.discover(context) }
-                                .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi。" }
-                                .onFailure { dlnaMessage = it.message ?: "搜索失败" }
-                            dlnaSearching = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    enabled = !dlnaSearching
-                ) {
-                    Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text(if (dlnaSearching) "正在搜索…" else "重新搜索设备")
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        enabled = !dlnaSearching
+                    ) {
+                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (dlnaSearching) "正在搜索…" else "重新搜索设备")
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
             }
         }
     }
