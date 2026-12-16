@@ -86,7 +86,8 @@ data class CmsAnnouncement(
     @SerializedName("force_popup") val forcePopup: Int = 0,
     @SerializedName("popup_interval") val popupInterval: Int = 0,
     @SerializedName("notice_version") val noticeVersion: Int = 1,
-    @SerializedName("should_popup") val shouldPopup: Int = 0
+    @SerializedName("should_popup") val shouldPopup: Int = 0,
+    @SerializedName("home_display") val homeDisplay: Int = 1
 )
 data class AnnouncementResponse(val code: Int = 0, val msg: String? = null, val data: List<CmsAnnouncement> = emptyList())
 data class AppConfigData(
