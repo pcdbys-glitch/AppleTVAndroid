@@ -1041,7 +1041,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             if (StartupDataCache.loadMemberInfo(context, username)?.isVip == true) return@LaunchedEffect
         }
         val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-        val shownToday = popupAdPrefs.getInt("count_$dayKey", 0)
+        val shownToday = if (popupAdPrefs.getString("count_day", "") == dayKey)
+            popupAdPrefs.getInt("count", 0) else 0
         val dailyLimit = cfg.popupAdDailyLimit.coerceIn(0, 100)
         if (dailyLimit > 0 && shownToday >= dailyLimit) return@LaunchedEffect
         val now = System.currentTimeMillis()
@@ -1051,7 +1052,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         delay(cfg.popupAdDelay.coerceIn(0, 60) * 1000L)
         if (popupRoute.isNotBlank() && movie == null && !splashVisible && !showUpdateDialog && !forceUpdateRequired) {
             popupAdVisible = true
-            popupAdPrefs.edit().putInt("count_$dayKey", shownToday + 1)
+            popupAdPrefs.edit().putString("count_day", dayKey).putInt("count", shownToday + 1)
                 .putLong("last_shown_at", System.currentTimeMillis()).apply()
         }
     }
