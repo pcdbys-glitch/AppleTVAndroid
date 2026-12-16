@@ -3380,13 +3380,41 @@ private fun ModernPlayer(
                                     modifier = Modifier.size(38.dp)) {
                                     Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
                                 }
-                                DropdownMenu(
-                                    expanded = playerPanel == "more",
+                                Popup(
                                     onDismissRequest = { playerPanel = "" },
-                                    modifier = Modifier.background(Color(0xFF18212C))
-                                        .widthIn(max = 286.dp).heightIn(max = 390.dp)
+                                    popupPositionProvider = remember {
+                                        object : androidx.compose.ui.window.PopupPositionProvider {
+                                            override fun calculatePosition(
+                                                anchorBounds: androidx.compose.ui.unit.IntRect,
+                                                windowSize: androidx.compose.ui.unit.IntSize,
+                                                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                                                popupContentSize: androidx.compose.ui.unit.IntSize
+                                            ): androidx.compose.ui.unit.IntOffset {
+                                                val x = (anchorBounds.right - popupContentSize.width)
+                                                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                                                val below = anchorBounds.bottom
+                                                val above = anchorBounds.top - popupContentSize.height
+                                                val y = if (below + popupContentSize.height <= windowSize.height) below
+                                                    else above.coerceAtLeast(0)
+                                                return androidx.compose.ui.unit.IntOffset(x, y)
+                                            }
+                                        }
+                                    },
+                                    properties = androidx.compose.ui.window.PopupProperties(
+                                        focusable = true,
+                                        dismissOnBackPress = true,
+                                        dismissOnClickOutside = true
+                                    )
                                 ) {
-                                    if (playerPanel == "more") {
+                                    Surface(
+                                        modifier = Modifier.widthIn(max = 286.dp).heightIn(max = 390.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF18212C)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.verticalScroll(rememberScrollState())
+                                        ) {
+                                            if (playerPanel == "more") {
                                         DropdownMenuItem(
                                             text = {
                                                 Row(
@@ -3523,6 +3551,8 @@ private fun ModernPlayer(
                                                 playerPrefs.edit().putBoolean("show_network_monitor", showNetworkMonitor).apply()
                                             }
                                         )
+                                            }
+                                        }
                                     }
                                 }
                             }
