@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -2090,6 +2092,7 @@ private fun ModernPlayer(
     val scope = rememberCoroutineScope()
     var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
     var playerPanel by remember { mutableStateOf("") }
+    val moreMenuTransition = remember { MutableTransitionState(false) }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
@@ -3376,156 +3379,177 @@ private fun ModernPlayer(
                                 }
                             }
                             Box {
-                                IconButton(onClick = { playerPanel = if (playerPanel == "more") "" else "more" },
-                                    modifier = Modifier.size(38.dp)) {
+                                IconButton(
+                                    onClick = {
+                                        playerPanel = ""
+                                        moreMenuTransition.targetState = !moreMenuTransition.targetState
+                                    },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
                                     Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
                                 }
-                                DropdownMenu(
-                                    expanded = playerPanel == "more",
-                                    onDismissRequest = { playerPanel = "" },
-                                    modifier = Modifier.background(Color(0xFF18212C))
-                                        .widthIn(max = 286.dp).heightIn(max = 390.dp)
-                                ) {
-                                    if (playerPanel == "more") {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically
+                                if (moreMenuTransition.currentState || moreMenuTransition.targetState) {
+                                    Popup(
+                                        alignment = Alignment.BottomEnd,
+                                        onDismissRequest = { moreMenuTransition.targetState = false },
+                                        properties = PopupProperties(focusable = true)
+                                    ) {
+                                        AnimatedVisibility(
+                                            visibleState = moreMenuTransition,
+                                            enter = fadeIn(animationSpec = tween(150)) +
+                                                scaleIn(initialScale = 0.96f, animationSpec = tween(150)),
+                                            exit = fadeOut(animationSpec = tween(120)) +
+                                                scaleOut(targetScale = 0.96f, animationSpec = tween(120))
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier.widthIn(max = 286.dp)
+                                                    .heightIn(max = 390.dp),
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = Color(0xFF18212C),
+                                                shadowElevation = 12.dp
+                                            ) {
+                                                Column {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                                 ) {
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                                    ) {
-                                                        Text(
-                                                            "手机自动连播",
-                                                            color = Color(0xFFF5F7FA),
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            style = MaterialTheme.typography.bodyMedium
-                                                        )
-                                                        Text(
-                                                            if (autoNextEnabled) "当前集播放结束后，自动接着播放下一集" else "当前集播放结束后，停止播放",
-                                                            color = Color(0xFFB8C3D0),
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
-                                                    Switch(
-                                                        checked = autoNextEnabled,
-                                                        onCheckedChange = null,
-                                                        enabled = false,
-                                                        modifier = Modifier.padding(start = 10.dp),
-                                                        colors = SwitchDefaults.colors(
-                                                            checkedThumbColor = Color.White,
-                                                            checkedTrackColor = ModernAccent,
-                                                            uncheckedThumbColor = Color(0xFFD5DCE5),
-                                                            uncheckedTrackColor = Color(0xFF566272),
-                                                            disabledCheckedThumbColor = Color.White,
-                                                            disabledCheckedTrackColor = ModernAccent,
-                                                            disabledUncheckedThumbColor = Color(0xFFD5DCE5),
-                                                            disabledUncheckedTrackColor = Color(0xFF566272)
-                                                        )
+                                                    Text(
+                                                        "手机自动连播",
+                                                        color = Color(0xFFF5F7FA),
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                    Text(
+                                                        if (autoNextEnabled) "当前集播放结束后，自动接着播放下一集" else "当前集播放结束后，停止播放",
+                                                        color = Color(0xFFB8C3D0),
+                                                        style = MaterialTheme.typography.labelSmall
                                                     )
                                                 }
-                                            },
-                                            onClick = {
-                                                autoNextEnabled = !autoNextEnabled
-                                                playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
-                                                if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                                                Switch(
+                                                    checked = autoNextEnabled,
+                                                    onCheckedChange = null,
+                                                    enabled = false,
+                                                    modifier = Modifier.padding(start = 10.dp),
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedThumbColor = Color.White,
+                                                        checkedTrackColor = ModernAccent,
+                                                        uncheckedThumbColor = Color(0xFFD5DCE5),
+                                                        uncheckedTrackColor = Color(0xFF566272),
+                                                        disabledCheckedThumbColor = Color.White,
+                                                        disabledCheckedTrackColor = ModernAccent,
+                                                        disabledUncheckedThumbColor = Color(0xFFD5DCE5),
+                                                        disabledUncheckedTrackColor = Color(0xFF566272)
+                                                    )
+                                                )
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically
+                                        },
+                                        onClick = {
+                                            autoNextEnabled = !autoNextEnabled
+                                            playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
+                                            if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                                 ) {
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                                    ) {
-                                                        Text(
-                                                            "投屏自动连播",
-                                                            color = Color(0xFFF5F7FA),
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            style = MaterialTheme.typography.bodyMedium
-                                                        )
-                                                        Text(
-                                                            if (castAutoNextEnabled) "当前集播放结束后，投屏自动切换下一集" else "当前集播放结束后，投屏停留在本集",
-                                                            color = Color(0xFFB8C3D0),
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
-                                                    Switch(
-                                                        checked = castAutoNextEnabled,
-                                                        onCheckedChange = null,
-                                                        enabled = false,
-                                                        modifier = Modifier.padding(start = 10.dp),
-                                                        colors = SwitchDefaults.colors(
-                                                            checkedThumbColor = Color.White,
-                                                            checkedTrackColor = ModernAccent,
-                                                            uncheckedThumbColor = Color(0xFFD5DCE5),
-                                                            uncheckedTrackColor = Color(0xFF566272),
-                                                            disabledCheckedThumbColor = Color.White,
-                                                            disabledCheckedTrackColor = ModernAccent,
-                                                            disabledUncheckedThumbColor = Color(0xFFD5DCE5),
-                                                            disabledUncheckedTrackColor = Color(0xFF566272)
-                                                        )
+                                                    Text(
+                                                        "投屏自动连播",
+                                                        color = Color(0xFFF5F7FA),
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                    Text(
+                                                        if (castAutoNextEnabled) "当前集播放结束后，投屏自动切换下一集" else "当前集播放结束后，投屏停留在本集",
+                                                        color = Color(0xFFB8C3D0),
+                                                        style = MaterialTheme.typography.labelSmall
                                                     )
                                                 }
-                                            },
-                                            onClick = {
-                                                castAutoNextEnabled = !castAutoNextEnabled
-                                                playerPrefs.edit().putBoolean("cast_auto_next", castAutoNextEnabled).apply()
+                                                Switch(
+                                                    checked = castAutoNextEnabled,
+                                                    onCheckedChange = null,
+                                                    enabled = false,
+                                                    modifier = Modifier.padding(start = 10.dp),
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedThumbColor = Color.White,
+                                                        checkedTrackColor = ModernAccent,
+                                                        uncheckedThumbColor = Color(0xFFD5DCE5),
+                                                        uncheckedTrackColor = Color(0xFF566272),
+                                                        disabledCheckedThumbColor = Color.White,
+                                                        disabledCheckedTrackColor = ModernAccent,
+                                                        disabledUncheckedThumbColor = Color(0xFFD5DCE5),
+                                                        disabledUncheckedTrackColor = Color(0xFF566272)
+                                                    )
+                                                )
                                             }
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically
+                                        },
+                                        onClick = {
+                                            castAutoNextEnabled = !castAutoNextEnabled
+                                            playerPrefs.edit().putBoolean("cast_auto_next", castAutoNextEnabled).apply()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                                 ) {
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                                    ) {
-                                                        Text(
-                                                            "显示播放网速",
-                                                            color = Color(0xFFF5F7FA),
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            style = MaterialTheme.typography.bodyMedium
-                                                        )
-                                                        Text(
-                                                            if (showNetworkMonitor) "全屏时显示播放状态和最近分片速度" else "已隐藏播放状态和网速显示",
-                                                            color = Color(0xFFB8C3D0),
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
-                                                    Switch(
-                                                        checked = showNetworkMonitor,
-                                                        onCheckedChange = null,
-                                                        enabled = false,
-                                                        modifier = Modifier.padding(start = 10.dp),
-                                                        colors = SwitchDefaults.colors(
-                                                            checkedThumbColor = Color.White,
-                                                            checkedTrackColor = ModernAccent,
-                                                            uncheckedThumbColor = Color(0xFFD5DCE5),
-                                                            uncheckedTrackColor = Color(0xFF566272),
-                                                            disabledCheckedThumbColor = Color.White,
-                                                            disabledCheckedTrackColor = ModernAccent,
-                                                            disabledUncheckedThumbColor = Color(0xFFD5DCE5),
-                                                            disabledUncheckedTrackColor = Color(0xFF566272)
-                                                        )
+                                                    Text(
+                                                        "显示播放网速",
+                                                        color = Color(0xFFF5F7FA),
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                    Text(
+                                                        if (showNetworkMonitor) "全屏时显示播放状态和最近分片速度" else "已隐藏播放状态和网速显示",
+                                                        color = Color(0xFFB8C3D0),
+                                                        style = MaterialTheme.typography.labelSmall
                                                     )
                                                 }
-                                            },
-                                            onClick = {
-                                                showNetworkMonitor = !showNetworkMonitor
-                                                playerPrefs.edit().putBoolean("show_network_monitor", showNetworkMonitor).apply()
+                                                Switch(
+                                                    checked = showNetworkMonitor,
+                                                    onCheckedChange = null,
+                                                    enabled = false,
+                                                    modifier = Modifier.padding(start = 10.dp),
+                                                    colors = SwitchDefaults.colors(
+                                                        checkedThumbColor = Color.White,
+                                                        checkedTrackColor = ModernAccent,
+                                                        uncheckedThumbColor = Color(0xFFD5DCE5),
+                                                        uncheckedTrackColor = Color(0xFF566272),
+                                                        disabledCheckedThumbColor = Color.White,
+                                                        disabledCheckedTrackColor = ModernAccent,
+                                                        disabledUncheckedThumbColor = Color(0xFFD5DCE5),
+                                                        disabledUncheckedTrackColor = Color(0xFF566272)
+                                                    )
+                                                )
                                             }
-                                        )
+                                        },
+                                        onClick = {
+                                            showNetworkMonitor = !showNetworkMonitor
+                                            playerPrefs.edit().putBoolean("show_network_monitor", showNetworkMonitor).apply()
+                                        }
+                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
-                            }
                             }
                             if (!embedded) {
                                 IconButton(onClick = onToggleOrientation, modifier = Modifier.size(38.dp)) {
