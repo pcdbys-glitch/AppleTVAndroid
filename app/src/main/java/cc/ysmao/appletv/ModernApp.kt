@@ -1958,7 +1958,6 @@ private fun ModernPlayer(
     var episodeDescending by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
-    var mediaBytesSinceTick by remember(episodes, index) { mutableLongStateOf(0L) }
     var lastMediaDataAtMs by remember(episodes, index) { mutableLongStateOf(0L) }
     var downloadRateBps by remember(episodes, index) { mutableLongStateOf(0L) }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
@@ -1970,6 +1969,10 @@ private fun ModernPlayer(
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
     var dlnaMessage by remember { mutableStateOf("") }
     var activeDlnaDevice by remember { mutableStateOf<DlnaDevice?>(null) }
+    val playerPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
+    var showNetworkMonitor by remember(playerPrefs) {
+        mutableStateOf(playerPrefs.getBoolean("show_network_monitor", true))
+    }
     var speed by remember(context) {
         mutableFloatStateOf(context.getSharedPreferences("player_settings", Context.MODE_PRIVATE).getFloat("speed", 1f))
     }
@@ -1991,7 +1994,6 @@ private fun ModernPlayer(
     var temporaryBoost by remember { mutableStateOf(false) }
     var controlsLocked by remember { mutableStateOf(false) }
     var gestureHint by remember { mutableStateOf("") }
-    val playerPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
     var autoNextEnabled by remember(context) { mutableStateOf(playerPrefs.getBoolean("auto_next", true)) }
     var castAutoNextEnabled by remember(context) { mutableStateOf(playerPrefs.getBoolean("cast_auto_next", false)) }
     var autoNextCountdown by remember { mutableIntStateOf(0) }
@@ -2260,16 +2262,9 @@ private fun ModernPlayer(
         player.setPlaybackSpeed(speed)
     }
     LaunchedEffect(current.url) {
-        mediaBytesSinceTick = 0L
+        // Each completed HLS media segment updates the displayed rate directly.
         lastMediaDataAtMs = 0L
         downloadRateBps = 0L
-        while (true) {
-            delay(1_000L)
-            val now = System.currentTimeMillis()
-            val received = mediaBytesSinceTick.coerceAtLeast(0L)
-            mediaBytesSinceTick = 0L
-            downloadRateBps = if (lastMediaDataAtMs > 0L && now - lastMediaDataAtMs <= 3_000L) received else 0L
-        }
     }
     LaunchedEffect(player, current.url) {
         while (true) {
@@ -2337,7 +2332,6 @@ private fun ModernPlayer(
                 reason: Int
             ) {
                 // A seek invalidates the previous segment's speed; wait for data at the new position.
-                mediaBytesSinceTick = 0L
                 lastMediaDataAtMs = 0L
                 downloadRateBps = 0L
             }
@@ -2388,13 +2382,13 @@ private fun ModernPlayer(
             ) {
                 if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
                     val elapsedMs = loadEventInfo.loadDurationMs.coerceAtLeast(1L)
-                    val kbps = loadEventInfo.bytesLoaded * 8L / elapsedMs
-                    // This listener belongs to the foreground player only (not the HLS preloader).
-                    mediaBytesSinceTick = (mediaBytesSinceTick + loadEventInfo.bytesLoaded).coerceAtLeast(0L)
+                    // bytes/sec for this completed media segment (not a one-second aggregate).
+                    downloadRateBps = (loadEventInfo.bytesLoaded.coerceAtLeast(0L) * 1_000L / elapsedMs)
+                        .coerceAtLeast(0L)
                     lastMediaDataAtMs = System.currentTimeMillis()
                     android.util.Log.d(
                         "YSMaoPlayer",
-                        "hlsSegmentLoaded host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} throughput=${kbps}kbps"
+                        "hlsSegmentLoaded host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} rateBytesPerSecond=${downloadRateBps}"
                     )
                 }
             }
@@ -2616,24 +2610,27 @@ private fun ModernPlayer(
             )
         }
 
-        if (!embedded && !offlineOnly && activeDlnaDevice == null &&
+        if (showNetworkMonitor && !embedded && !offlineOnly && activeDlnaDevice == null &&
             permissionGranted == true && playbackError.isBlank() &&
             playbackState != Player.STATE_ENDED) {
+            val segmentJustLoaded = lastMediaDataAtMs > 0L &&
+                System.currentTimeMillis() - lastMediaDataAtMs <= 1_200L
             val statusLabel = when {
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
                 playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
-                playbackState == Player.STATE_READY && isPlaying -> "正在播放"
-                playbackState == Player.STATE_READY -> "已暂停"
-                playbackState == Player.STATE_IDLE -> "等待视频数据"
-                else -> "正在获取视频"
+                segmentJustLoaded -> "分片已加载"
+                playbackState == Player.STATE_READY && !isPlaying -> "已暂停"
+                playbackState == Player.STATE_READY -> "等待分片"
+                playbackState == Player.STATE_IDLE -> "正在连接视频源"
+                else -> "正在加载分片"
             }
             val rateLabel = when {
-                lastMediaDataAtMs == 0L -> "测速中"
+                lastMediaDataAtMs == 0L -> "尚未测速"
                 downloadRateBps >= 1024L * 1024L ->
-                    String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
+                    String.format(java.util.Locale.US, "最近分片 %.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
                 downloadRateBps >= 1024L ->
-                    String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
-                else -> "$downloadRateBps B/s"
+                    String.format(java.util.Locale.US, "最近分片 %.0f KB/s", downloadRateBps / 1024.0)
+                else -> String.format(java.util.Locale.US, "最近分片 %.0f B/s", downloadRateBps.toDouble())
             }
             Row(
                 Modifier.align(Alignment.BottomEnd)
