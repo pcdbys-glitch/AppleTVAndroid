@@ -5392,6 +5392,9 @@ private fun ModernDetail(
         expanded = false
     }
     val adConfig = homeState.adConfig
+    val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+    val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
+    val detailIsVip = StartupDataCache.loadMemberInfo(context, detailUsername)?.isVip == true
     val adEpisodeKey = if (adConfig?.prerollEachEpisode == 1) selectedEpisodeIndex else 0
     var preRollComplete by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) {
         mutableStateOf(offlineEpisode != null)
@@ -5569,14 +5572,10 @@ private fun ModernDetail(
                 }
             }
 
-            val detailAdConfig = homeState.adConfig
-            val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
-            val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
-            val detailIsVip = StartupDataCache.loadMemberInfo(context, detailUsername)?.isVip == true
-            if (detailAdConfig?.detailBannerEnabled == 1 && detailAdConfig.detailBannerImage.isNotBlank() &&
-                !(detailAdConfig.detailBannerVipFree == 1 && detailIsVip)) {
+            if (adConfig?.detailBannerEnabled == 1 && adConfig.detailBannerImage.isNotBlank() &&
+                !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
                 item {
-                    ModernImageAd(detailAdConfig.detailBannerImage, detailAdConfig.detailBannerLink,
+                    ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
                         "详情页横幅广告", Modifier.padding(horizontal = 2.dp))
                 }
             }
