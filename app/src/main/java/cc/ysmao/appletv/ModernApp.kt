@@ -5110,6 +5110,8 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
     var confirmDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
     var storageBytes by remember { mutableStateOf(OfflineDownloads.storageBytes()) }
     var downloadsPaused by remember { mutableStateOf(OfflineDownloads.isPausedByUser) }
+    var parallelMenuExpanded by remember { mutableStateOf(false) }
+    var maxParallelDownloads by remember { mutableIntStateOf(OfflineDownloads.maxParallelDownloads()) }
     LaunchedEffect(Unit) {
         var refreshCount = 0
         while (true) {
@@ -5125,6 +5127,36 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回") }
             Text("离线下载", color = Color(0xFF20242B), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
+            Box {
+                TextButton(
+                    onClick = { parallelMenuExpanded = true },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text("同时下载", color = ModernMuted, style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.width(3.dp))
+                    Text(if (maxParallelDownloads < 0) "全部" else "$maxParallelDownloads", color = ModernAccent,
+                        fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Default.ArrowDropDown, null, tint = ModernMuted, modifier = Modifier.size(18.dp))
+                }
+                DropdownMenu(
+                    expanded = parallelMenuExpanded,
+                    onDismissRequest = { parallelMenuExpanded = false }
+                ) {
+                    listOf(1, 2, 3, 4, -1).forEach { count ->
+                        DropdownMenuItem(
+                            text = { Text(if (count < 0) "全部" else "$count 个") },
+                            onClick = {
+                                OfflineDownloads.setMaxParallelDownloads(context, count)
+                                maxParallelDownloads = count
+                                parallelMenuExpanded = false
+                            },
+                            trailingIcon = {
+                                if (maxParallelDownloads == count) Icon(Icons.Default.Check, null, tint = ModernAccent)
+                            }
+                        )
+                    }
+                }
+            }
             TextButton(onClick = {
                 manageMode = !manageMode
                 selectedIds = emptySet()
