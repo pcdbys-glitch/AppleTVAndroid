@@ -814,6 +814,7 @@ class Api extends Controller
                 'id'=>intval($row['id']),'title'=>(string)$row['title'],'content'=>(string)$row['content'],
                 'card_code'=>(string)(isset($row['card_code']) ? $row['card_code'] : ''),
                 'type'=>(string)$row['notice_type'],'is_top'=>intval($row['is_top']),
+                'home_display'=>intval(isset($row['home_display']) ? $row['home_display'] : 1),
                 'created_at'=>intval($row['created_at']),'force_popup'=>$force ? 1 : 0,
                 'popup_interval'=>max(0,intval(isset($row['popup_interval']) ? $row['popup_interval'] : 0)),
                 'notice_version'=>$version,
