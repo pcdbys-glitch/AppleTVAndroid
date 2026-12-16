@@ -231,7 +231,7 @@ return array (
   53 => array('name'=>'popup_ad_enabled','title'=>'弹窗图片广告开关','type'=>'number','value'=>0,'tip'=>'1启用，0关闭；默认关闭。'),
   54 => array('name'=>'popup_ad_image','title'=>'弹窗广告图片地址','type'=>'text','value'=>'','tip'=>'填写可公开访问的图片URL。'),
   55 => array('name'=>'popup_ad_click_url','title'=>'弹窗广告点击跳转','type'=>'text','value'=>'','tip'=>'留空表示图片不可点击。'),
-  56 => array('name'=>'popup_ad_pages','title'=>'弹窗广告展示页面','type'=>'text','value'=>'home,category','tip'=>'home首页、category分类页；详情和播放器不弹出。'),
+  56 => array('name'=>'popup_ad_pages','title'=>'弹窗广告展示页面','type'=>'text','value'=>'both','tip'=>'home首页、category分类页；详情和播放器不弹出。'),
   57 => array('name'=>'popup_ad_delay','title'=>'进入页面后延迟（秒）','type'=>'number','value'=>3,'tip'=>'建议2-5秒。'),
   58 => array('name'=>'popup_ad_daily_limit','title'=>'每日最多展示次数','type'=>'number','value'=>2,'tip'=>'0表示不限制；按设备本地日期计数。'),
   59 => array('name'=>'popup_ad_cooldown_hours','title'=>'两次展示最小间隔（小时）','type'=>'number','value'=>12,'tip'=>'0表示不限制间隔。'),
