@@ -109,17 +109,17 @@ private fun cleanVodDescription(raw: String?): String {
         ""
     )
     val withLineBreaks = withoutExecutableBlocks
-        .replace(Regex("(?i)<br\\s*/?>|</p\\s*>|</div\\s*>|</li\\s*>|</h[1-6]\\s*>"), "\\n")
+        .replace(Regex("(?i)<br\\s*/?>|</p\\s*>|</div\\s*>|</li\\s*>|</h[1-6]\\s*>"), "\n")
     val plainText = withLineBreaks.replace(Regex("<[^>]*>"), "")
     return android.text.Html.fromHtml(
         plainText,
         android.text.Html.FROM_HTML_MODE_LEGACY
     ).toString()
-        .replace('\\u00A0', ' ')
+        .replace('\u00A0', ' ')
         .lines()
         .map { it.trim() }
         .filter { it.isNotEmpty() }
-        .joinToString("\\n")
+        .joinToString("\n")
         .trim()
 }
 
