@@ -213,6 +213,39 @@ class MovieViewModel : ViewModel() {
         }
     }
 
+    fun loadCategoryPage(typeId: Int, page: Int) {
+        if (page < 1 || typeId in _state.value.loadingCategoryIds) return
+        if (page > 1 && _state.value.categoryHasMore[typeId] != true) return
+        viewModelScope.launch {
+            val categories = _state.value.categories
+            _state.value = _state.value.copy(
+                loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
+                categoryErrors = _state.value.categoryErrors - typeId
+            )
+            try {
+                val (pageMovies, hasMore) = fetchCategoryTree(typeId, categories, page)
+                val result = pageMovies.distinctBy { it.vodId }
+                    .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
+                        .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
+                if (result.isEmpty()) throw IllegalStateException("这一页暂时没有影片，已保留当前页面")
+                _state.value = _state.value.copy(
+                    loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryMovies = _state.value.categoryMovies + (typeId to result),
+                    categoryPages = _state.value.categoryPages + (typeId to page),
+                    categoryHasMore = _state.value.categoryHasMore + (typeId to hasMore)
+                )
+                CmsClient.saveHomeCache(_state.value)
+                CmsClient.markCategoryCacheFresh(typeId)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _state.value = _state.value.copy(
+                    loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "分类分页加载失败"))
+                )
+            }
+        }
+    }
+
     fun loadMoreCategory(typeId: Int) {
         if (typeId in _state.value.loadingCategoryIds || _state.value.categoryHasMore[typeId] != true) return
         viewModelScope.launch {
