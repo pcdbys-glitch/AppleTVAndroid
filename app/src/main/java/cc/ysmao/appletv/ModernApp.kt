@@ -3394,6 +3394,7 @@ private fun ModernPlayer(
                                         onDismissRequest = { moreMenuTransition.targetState = false },
                                         properties = PopupProperties(focusable = true)
                                     ) {
+                                        Box {
                                         AnimatedVisibility(
                                             visibleState = moreMenuTransition,
                                             enter = fadeIn(animationSpec = tween(150)) +
@@ -3547,6 +3548,7 @@ private fun ModernPlayer(
                                     )
                                                 }
                                             }
+                                        }
                                         }
                                     }
                                 }
