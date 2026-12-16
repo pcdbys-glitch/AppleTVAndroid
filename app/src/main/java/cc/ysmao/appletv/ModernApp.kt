@@ -1628,6 +1628,7 @@ private fun ModernCategories(
         val categoryError = state.categoryErrors[activeTypeId]
         val hasMore = state.categoryHasMore[activeTypeId] == true
         val currentPage = state.categoryPages[activeTypeId] ?: 1
+        var retryPage by rememberSaveable(activeTypeId) { mutableIntStateOf(currentPage) }
         LaunchedEffect(activeTypeId) { categoryGridState.scrollToItem(0) }
         Column(Modifier.fillMaxSize().background(ModernBg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1737,14 +1738,17 @@ private fun ModernCategories(
                                     style = MaterialTheme.typography.bodySmall)
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                    TextButton(onClick = { onLoadPage(activeTypeId, currentPage - 1) },
-                                        enabled = !isLoading && currentPage > 1) {
+                                    TextButton(onClick = {
+                                        retryPage = currentPage - 1
+                                        onLoadPage(activeTypeId, retryPage)
+                                    }, enabled = !isLoading && currentPage > 1) {
                                         Text("上一页", color = if (currentPage > 1) ModernAccent else ModernMuted)
                                     }
                                     Text(if (isLoading) "正在加载…" else "第 $currentPage 页",
                                         color = ModernMuted, style = MaterialTheme.typography.labelMedium)
                                     TextButton(onClick = {
-                                        onLoadPage(activeTypeId, if (categoryError != null) currentPage else currentPage + 1)
+                                        if (categoryError == null) retryPage = currentPage + 1
+                                        onLoadPage(activeTypeId, if (categoryError != null) retryPage else retryPage)
                                     }, enabled = !isLoading && (hasMore || categoryError != null)) {
                                         Text(if (categoryError != null) "重试" else "下一页",
                                             color = if (hasMore || categoryError != null) ModernAccent else ModernMuted)
