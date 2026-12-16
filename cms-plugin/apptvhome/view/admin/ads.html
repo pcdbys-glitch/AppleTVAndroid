@@ -37,6 +37,7 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="ad-tabs" role="tablist">
 <button type="button" class="active" data-ad-tab="startup">启动与弹窗</button>
 <button type="button" data-ad-tab="playback">播放广告</button>
+<button type="button" data-ad-tab="pages">页面广告</button>
 </div>
 <div class="ad-pane active" data-ad-pane="startup">
 <section class="panel"><h2>APP 开屏广告（升级原有开屏图片管理）</h2><div class="grid">
@@ -80,6 +81,26 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="field"><label>两次展示最小间隔（小时）</label><input type="number" min="0" max="168" name="popup_ad_cooldown_hours" value="{$cfg.popup_ad_cooldown_hours|intval}"><small>0表示不限制间隔。</small></div>
 <div class="field"><label>VIP免弹窗广告</label><select name="popup_ad_vip_free"><option value="1" {if condition="$cfg.popup_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.popup_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
 </div></section>
+</div>
+</div><div class="ad-pane" data-ad-pane="pages">
+<section class="panel"><h2>首页横幅广告</h2><div class="grid">
+<div class="field"><label>启用首页横幅</label><select name="home_banner_enabled"><option value="1" {if condition="$cfg.home_banner_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.home_banner_enabled eq 0"}selected{/if}>关闭</option></select></div>
+<div class="field"><label>VIP 免广告</label><select name="home_banner_vip_free"><option value="1" {if condition="$cfg.home_banner_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_banner_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>横幅图片地址</label><input name="home_banner_image" value="{$cfg.home_banner_image|htmlspecialchars}" placeholder="https://.../banner.jpg"></div>
+<div class="field"><label>点击跳转链接</label><input name="home_banner_link" value="{$cfg.home_banner_link|htmlspecialchars}" placeholder="https://..."></div>
+</div></section>
+<section class="panel"><h2>首页信息流广告</h2><div class="grid">
+<div class="field"><label>启用信息流广告</label><select name="home_feed_enabled"><option value="1" {if condition="$cfg.home_feed_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.home_feed_enabled eq 0"}selected{/if}>关闭</option></select></div>
+<div class="field"><label>VIP 免广告</label><select name="home_feed_vip_free"><option value="1" {if condition="$cfg.home_feed_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_feed_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>信息流广告图片地址</label><input name="home_feed_image" value="{$cfg.home_feed_image|htmlspecialchars}" placeholder="https://.../feed.jpg"></div>
+<div class="field"><label>点击跳转链接</label><input name="home_feed_link" value="{$cfg.home_feed_link|htmlspecialchars}" placeholder="https://..."></div>
+</div><small>信息流广告插入首页热播内容之后，不会替换或遮挡影片卡片。</small></section>
+<section class="panel"><h2>详情页横幅广告</h2><div class="grid">
+<div class="field"><label>启用详情页横幅</label><select name="detail_banner_enabled"><option value="1" {if condition="$cfg.detail_banner_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.detail_banner_enabled eq 0"}selected{/if}>关闭</option></select></div>
+<div class="field"><label>VIP 免广告</label><select name="detail_banner_vip_free"><option value="1" {if condition="$cfg.detail_banner_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.detail_banner_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>横幅图片地址</label><input name="detail_banner_image" value="{$cfg.detail_banner_image|htmlspecialchars}" placeholder="https://.../detail.jpg"></div>
+<div class="field"><label>点击跳转链接</label><input name="detail_banner_link" value="{$cfg.detail_banner_link|htmlspecialchars}" placeholder="https://..."></div>
+</div><small>展示在影片信息卡片和选集区域之间，不覆盖剧情、选集或播放器。</small></section>
 </div>
 <div class="savebar"><span class="muted">各广告位独立生效 · APP 下次刷新配置后生效</span><button type="submit">保存广告配置</button></div>
 </form></main>
