@@ -1337,11 +1337,33 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
     }
 }
 
+@Composable
+private fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
+        .then(if (clickUrl.isNotBlank()) Modifier.clickable {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } else Modifier)) {
+        AsyncImage(
+            model = posterUrl(imageUrl),
+            contentDescription = label,
+            modifier = Modifier.fillMaxWidth().aspectRatio(3.25f).clip(RoundedCornerShape(14.dp)),
+            contentScale = ContentScale.Crop
+        )
+        Text("广告", color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+            .clip(RoundedCornerShape(6.dp)).background(Color(0xAA111820))
+            .padding(horizontal = 7.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
 private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundation.lazy.LazyListState, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit, allowAnnouncementPopup: Boolean) {
     val state by vm.state.collectAsState()
     val homeContext = LocalContext.current
+    val homeSessionPrefs = remember(homeContext) { homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+    val homeUsername = homeSessionPrefs.getString("username", "").orEmpty()
+    val homeIsVip = StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.isVip == true
     var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(homeContext)) }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
@@ -1481,6 +1503,11 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 }
             }
         }
+        val adConfig = state.adConfig
+        if (adConfig?.homeBannerEnabled == 1 && adConfig.homeBannerImage.isNotBlank() &&
+            !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
+            item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp)) }
+        }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(topCategories.take(8)) { item ->
@@ -1521,6 +1548,10 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(newestOnly(state.movies).take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
+        }
+        if (adConfig?.homeFeedEnabled == 1 && adConfig.homeFeedImage.isNotBlank() &&
+            !(adConfig.homeFeedVipFree == 1 && homeIsVip)) {
+            item { ModernImageAd(adConfig.homeFeedImage, adConfig.homeFeedLink, "首页信息流广告", Modifier.padding(horizontal = 16.dp)) }
         }
         topCategories.take(8).forEach { cat ->
             val childIds = categories.filter { it.typePid == cat.typeId }.map { it.typeId }.toSet() + cat.typeId
@@ -5538,6 +5569,17 @@ private fun ModernDetail(
                 }
             }
 
+            val detailAdConfig = homeState.adConfig
+            val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
+            val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
+            val detailIsVip = StartupDataCache.loadMemberInfo(context, detailUsername)?.isVip == true
+            if (detailAdConfig?.detailBannerEnabled == 1 && detailAdConfig.detailBannerImage.isNotBlank() &&
+                !(detailAdConfig.detailBannerVipFree == 1 && detailIsVip)) {
+                item {
+                    ModernImageAd(detailAdConfig.detailBannerImage, detailAdConfig.detailBannerLink,
+                        "详情页横幅广告", Modifier.padding(horizontal = 2.dp))
+                }
+            }
             if (sources.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
