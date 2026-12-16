@@ -622,7 +622,18 @@ object CmsClient {
                         .getSharedPreferences("app_device", Context.MODE_PRIVATE)
                         .getString("device_key", null)
                     val sessionToken = SecureSessionStore.get(context, "session_token")
-                    val preferred = listOf(activeHost) + ALL_CMS_HOSTS
+                    val networkPrefs = context.applicationContext.getSharedPreferences("cms_network", Context.MODE_PRIVATE)
+                    val now = System.currentTimeMillis()
+                    val shouldProbePrimary = activeHost != PRIMARY_HOST &&
+                        now - networkPrefs.getLong("last_primary_probe_at", 0L) >= 60_000L
+                    if (shouldProbePrimary) {
+                        networkPrefs.edit().putLong("last_primary_probe_at", now).apply()
+                    }
+                    val preferred = if (shouldProbePrimary) {
+                        listOf(PRIMARY_HOST, activeHost) + ALL_CMS_HOSTS
+                    } else {
+                        listOf(activeHost) + ALL_CMS_HOSTS
+                    }
                     var lastError: java.io.IOException? = null
                     var finalResponse: okhttp3.Response? = null
                     for (host in preferred.distinct()) {
