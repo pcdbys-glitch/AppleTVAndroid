@@ -529,7 +529,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val vipExempt = cfg?.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip)
         val hasImage = !state.splashImageUrl.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
-        val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && !vipExempt &&
+        val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
         if (activeAd) {
             if (splashAdStartedAtMs == 0L) splashAdStartedAtMs = System.currentTimeMillis()
@@ -537,10 +537,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             splashAdStartedAtMs = 0L
         }
     }
-    LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter,
+    LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashAdExpiresAt, state.adConfig?.splashSkipAfter,
         splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType) {
         val splashAdConfig = state.adConfig
-        val splashAdActive = splashAdConfig != null && splashAdConfig.splashAdEnabled == 1 &&
+        val splashAdActive = splashAdConfig != null && splashAdConfig.splashAdEnabled == 1 && (splashAdConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashAdConfig.splashAdExpiresAt) &&
             !(splashAdConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
         if (splashVisible && splashAdActive && splashAdConfig != null &&
             splashAdConfig.splashMediaType != "video" && splashAdConfig.splashSkipEnabled == 1) {
@@ -632,7 +632,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val vipExempt = cfg?.splashVipFree == 1 && splashMemberIsVip
         val hasImage = !state.splashImageUrl.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
-        val activeAd = cfg != null && cfg.splashAdEnabled == 1 && !vipExempt &&
+        val activeAd = cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
         if (cfg == null || !activeAd) {
             splashVisible = false
@@ -1035,14 +1035,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         tab == 1 -> "category"
         else -> ""
     }
-    LaunchedEffect(popupRoute, category?.typeId, state.adConfig?.popupAdEnabled,
+    LaunchedEffect(popupRoute, category?.typeId, state.adConfig?.popupAdEnabled, state.adConfig?.popupAdExpiresAt,
         state.adConfig?.popupAdImage, state.adConfig?.popupAdPages, state.adConfig?.popupAdDelay,
         state.adConfig?.popupAdDailyLimit, state.adConfig?.popupAdCooldownHours,
         state.adConfig?.popupAdVipFree,
         splashVisible, showUpdateDialog, forceUpdateRequired, movie?.vodId) {
         popupAdVisible = false
         val cfg = state.adConfig ?: return@LaunchedEffect
-        if (cfg.popupAdEnabled != 1 || popupRoute.isBlank() || cfg.popupAdImage.isBlank() ||
+        if (!(cfg.popupAdEnabled == 1 && (cfg.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.popupAdExpiresAt)) || popupRoute.isBlank() || cfg.popupAdImage.isBlank() ||
             splashVisible || showUpdateDialog || forceUpdateRequired) return@LaunchedEffect
         val pages = cfg.popupAdPages.split(',').map { it.trim().lowercase() }
         val pageAllowed = "both" in pages || popupRoute in pages
@@ -1062,13 +1062,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val cooldownMs = cfg.popupAdCooldownHours.coerceIn(0, 168) * 60L * 60L * 1000L
         if (cooldownMs > 0L && lastShown > 0L && now - lastShown < cooldownMs) return@LaunchedEffect
         delay(cfg.popupAdDelay.coerceIn(0, 60) * 1000L)
-        if (popupRoute.isNotBlank() && movie == null && !splashVisible && !showUpdateDialog && !forceUpdateRequired) {
+        if (cfg.popupAdEnabled == 1 && (cfg.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.popupAdExpiresAt) && popupRoute.isNotBlank() && movie == null && !splashVisible && !showUpdateDialog && !forceUpdateRequired) {
             popupAdVisible = true
             popupAdPrefs.edit().putString("count_day", dayKey).putInt("count", shownToday + 1)
                 .putLong("last_shown_at", System.currentTimeMillis()).apply()
         }
     }
-    if (popupAdVisible && state.adConfig?.popupAdEnabled == 1) {
+    if (popupAdVisible && state.adConfig?.let { it.popupAdEnabled == 1 && (it.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < it.popupAdExpiresAt) } == true) {
         val cfg = state.adConfig!!
         Dialog(
             onDismissRequest = { popupAdVisible = false },
@@ -1119,7 +1119,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splash = posterUrl(state.splashImageUrl)
             val splashConfig = state.adConfig
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
-            val splashAdVisible = splashConfig != null && splashConfig.splashAdEnabled == 1 &&
+            val splashAdVisible = splashConfig != null && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
                 !(splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
             if (splashAdVisible && splashConfig != null && splashConfig.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
                 ModernAdPlayback(
@@ -1134,7 +1134,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     clickUrl = splashClickUrl,
                     onFinished = { splashVideoFinished = true }
                 )
-            } else if (!splash.isNullOrBlank() && !(splashConfig != null && splashConfig.splashAdEnabled == 1 &&
+            } else if (!splash.isNullOrBlank() && !(splashConfig != null && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
                 splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))) {
                 AsyncImage(splash, "影视猫开屏图片",
                     Modifier.fillMaxSize().clickable(enabled = splashAdVisible && splashClickUrl.isNotBlank()) {
@@ -1508,7 +1508,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             }
         }
         val adConfig = state.adConfig
-        if (adConfig?.homeBannerEnabled == 1 && adConfig.homeBannerImage.isNotBlank() &&
+        if (adConfig?.homeBannerEnabled ?: 0 == 1 && (adConfig?.homeBannerExpiresAt ?: 0L <= 0L || System.currentTimeMillis() / 1000L < adConfig?.homeBannerExpiresAt ?: 0L) && adConfig.homeBannerImage.isNotBlank() &&
             !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
             item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp)) }
         }
@@ -1553,7 +1553,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 items(newestOnly(state.movies).take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
         }
-        if (adConfig?.homeFeedEnabled == 1 && adConfig.homeFeedImage.isNotBlank() &&
+        if (adConfig?.homeFeedEnabled ?: 0 == 1 && (adConfig?.homeFeedExpiresAt ?: 0L <= 0L || System.currentTimeMillis() / 1000L < adConfig?.homeFeedExpiresAt ?: 0L) && adConfig.homeFeedImage.isNotBlank() &&
             !(adConfig.homeFeedVipFree == 1 && homeIsVip)) {
             item { ModernImageAd(adConfig.homeFeedImage, adConfig.homeFeedLink, "首页信息流广告", Modifier.padding(horizontal = 16.dp)) }
         }
@@ -2510,7 +2510,7 @@ private fun ModernPlayer(
         }
     }
     LaunchedEffect(isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,
-        activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
+        activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled, adConfig?.pauseAdExpiresAt,
         adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay, adConfig?.pauseAdFrequency, isVip, offlineOnly) {
         if (isPlaying) {
             pauseAdVisible = false
@@ -2522,14 +2522,14 @@ private fun ModernPlayer(
             val explicitlyPaused = userPauseRequested && !player.playWhenReady &&
                 playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
             val eligible = explicitlyPaused && !offlineOnly && hasStartedPlayback &&
-                playbackState != Player.STATE_ENDED && cfg?.pauseAdEnabled == 1 &&
+                playbackState != Player.STATE_ENDED && cfg?.let { it.pauseAdEnabled == 1 && (it.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < it.pauseAdExpiresAt) } == true &&
                 cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
                 !(cfg.pauseAdVipFree == 1 && isVip) && !pauseAdDismissed && underLimit
             if (eligible) {
                 delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
                 val stillExplicitlyPaused = userPauseRequested && !player.playWhenReady &&
                     playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
-                if (stillExplicitlyPaused && !pauseAdDismissed) {
+                if (stillExplicitlyPaused && !pauseAdDismissed && cfg != null && cfg.pauseAdEnabled == 1 && (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt)) {
                     pauseAdVisible = true
                     pauseAdShownCount += 1
                     controlsVisible = false
@@ -5440,7 +5440,7 @@ private fun ModernDetail(
             } else if (cfg.prerollVipFree == 1 && !vipStatusLoaded) {
                 // Wait for membership verification before deciding whether to show a paid ad.
             } else {
-                val needsAd = cfg.prerollEnabled == 1 && cfg.prerollMediaUrl.isNotBlank() &&
+                val needsAd = cfg.prerollEnabled == 1 && (cfg.prerollExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.prerollExpiresAt) && cfg.prerollMediaUrl.isNotBlank() &&
                     !(cfg.prerollVipFree == 1 && memberIsVip)
                 if (needsAd) preRollStarted = true
                 else { preRollComplete = true; preRollStarted = false }
@@ -5580,7 +5580,7 @@ private fun ModernDetail(
                 }
             }
 
-            if (adConfig?.detailBannerEnabled == 1 && adConfig.detailBannerImage.isNotBlank() &&
+            if (adConfig?.detailBannerEnabled ?: 0 == 1 && (adConfig?.detailBannerExpiresAt ?: 0L <= 0L || System.currentTimeMillis() / 1000L < adConfig?.detailBannerExpiresAt ?: 0L) && adConfig.detailBannerImage.isNotBlank() &&
                 !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
