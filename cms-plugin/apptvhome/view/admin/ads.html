@@ -3,11 +3,22 @@
 <title>广告管理 - 影视猫</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6fa;--ink:#17243a;--muted:#718096;--line:#e7edf5;--blue:#3478df}
-*{box-sizing:border-box}body{margin:0;padding:28px 30px 45px 260px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:28px 30px 105px 260px;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1200px;margin:auto}.apptv-admin-nav{position:fixed;inset:0 auto 0 0;width:238px;display:flex;flex-direction:column;gap:5px;overflow:auto;padding:22px 15px;background:#17263f}
 .admin-brand{padding:5px 12px 20px;color:#fff;font-size:20px;font-weight:800}.admin-brand small{display:block;color:#8fa2bd;font-size:9px;letter-spacing:2px}
 .admin-nav-group{margin:12px 12px 5px;color:#8294ae;font-size:11px}.apptv-admin-nav a{padding:10px 13px;border-radius:9px;color:#c5d0df;text-decoration:none;font-weight:600}.apptv-admin-nav a.active{background:#3478df;color:#fff}.admin-nav-foot{margin-top:auto;padding:15px 12px;color:#8192aa;font-size:11px}
-h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:18px 0;padding:22px;background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 28px rgba(24,48,80,.04)}h2{font-size:17px;margin:0 0 15px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.field{min-width:0}.field label{display:block;margin-bottom:6px;font-weight:700;color:#34445c}.field input,.field select{width:100%;min-height:40px;padding:8px 10px;border:1px solid #dfe6ef;border-radius:8px;background:#fff;color:#26364d;font:inherit}.field small{display:block;margin-top:5px;font-size:12px}.notice{padding:12px 15px;border-radius:10px;background:#effaf4;color:#187653}.actions{display:flex;align-items:center;gap:12px;margin-top:17px}button{min-height:40px;padding:9px 18px;border:0;border-radius:9px;background:var(--blue);color:#fff;font-weight:700}
+h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:18px 0;padding:22px;background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 28px rgba(24,48,80,.04)}h2{font-size:17px;margin:0 0 15px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.field{min-width:0}.field label{display:block;margin-bottom:6px;font-weight:700;color:#34445c}.field input,.field select{width:100%;min-height:40px;padding:8px 10px;border:1px solid #dfe6ef;border-radius:8px;background:#fff;color:#26364d;font:inherit}.field small{display:block;margin-top:5px;font-size:12px}.notice{padding:12px 15px;border-radius:10px;background:#effaf4;color:#187653}
+.ad-tabs{display:flex;gap:8px;flex-wrap:wrap;padding:7px;margin:18px 0 14px;background:#fff;border:1px solid var(--line);border-radius:13px}
+.ad-tabs button{background:transparent;color:#64748b;min-height:38px;padding:8px 15px;border-radius:9px}
+.ad-tabs button.active{background:#edf4ff;color:#246ed0}
+.ad-pane{display:none}.ad-pane.active{display:block}
+.panel{margin:12px 0;padding:19px}.panel h2{margin-bottom:13px}
+.ad-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
+.ad-summary div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 15px}
+.ad-summary b{display:block;font-size:19px;color:#24364d}.ad-summary span{font-size:12px;color:var(--muted)}
+.savebar{position:fixed;z-index:25;left:238px;right:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:13px 30px;background:rgba(255,255,255,.94);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
+.savebar button{min-height:42px;padding:9px 22px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-weight:700}
+@media(max-width:760px){.savebar{left:0;padding:12px}.ad-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-tabs{overflow-x:auto;flex-wrap:nowrap}.ad-tabs button{white-space:nowrap;flex:0 0 auto}}
 @media(max-width:760px){body{padding:12px}.apptv-admin-nav{position:relative;width:100%;height:auto;flex-direction:row;overflow-x:auto;padding:9px;margin-bottom:18px;border-radius:12px}.admin-brand,.admin-nav-group,.admin-nav-foot{display:none}.apptv-admin-nav a{white-space:nowrap;padding:9px}.grid{grid-template-columns:1fr}.panel{padding:15px}}
 </style></head><body><nav class="apptv-admin-nav">
 <div class="admin-brand">影视猫<small>ADMIN CONSOLE</small></div><div class="admin-nav-group">工作台</div>
@@ -19,7 +30,15 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="admin-nav-foot">影视猫 · APP 管理中心</div></nav>
 <main class="wrap"><h1>广告管理</h1><div class="muted">统一管理 APP 开屏、播放前、暂停和弹窗图片广告。原有开屏图片字段继续沿用，不会创建第二套开屏配置。</div>
 {if condition="$message neq ''"}<div class="notice" style="margin-top:15px">{$message|htmlspecialchars}</div>{/if}
+<div class="ad-summary">
+<div><b>4 类</b><span>现有广告场景</span></div><div><b>独立开关</b><span>各广告位互不影响</span></div><div><b>支持 VIP 规则</b><span>按广告位单独设置</span></div><div><b>统一保存</b><span>配置集中管理</span></div>
+</div>
 <form method="post"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
+<div class="ad-tabs" role="tablist">
+<button type="button" class="active" data-ad-tab="startup">启动与弹窗</button>
+<button type="button" data-ad-tab="playback">播放广告</button>
+</div>
+<div class="ad-pane active" data-ad-pane="startup">
 <section class="panel"><h2>APP 开屏广告（升级原有开屏图片管理）</h2><div class="grid">
 <div class="field"><label>启用开屏广告</label><select name="splash_ad_enabled"><option value="1" {if condition="$cfg.splash_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.splash_ad_enabled eq 0"}selected{/if}>关闭</option></select><small>关闭时仍可使用 APP 原生启动画面。</small></div>
 <div class="field"><label>素材类型</label><select name="splash_media_type"><option value="image" {if condition="$cfg.splash_media_type eq 'image'"}selected{/if}>图片</option><option value="video" {if condition="$cfg.splash_media_type eq 'video'"}selected{/if}>视频</option></select></div>
@@ -31,7 +50,7 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="field"><label>点击跳转链接</label><input name="splash_click_url" value="{$cfg.splash_click_url|htmlspecialchars}" placeholder="https://..."></div>
 <div class="field"><label>VIP 免开屏广告</label><select name="splash_vip_free"><option value="1" {if condition="$cfg.splash_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.splash_vip_free eq 0"}selected{/if}>否</option></select></div>
 </div><small>开屏配置仍复用首页配置中的 splash_image / splash_duration；视频地址和跳过/免广告规则由此页统一维护。</small></section>
-<section class="panel"><h2>播放前广告</h2><div class="grid">
+</div><div class="ad-pane" data-ad-pane="playback"><section class="panel"><h2>播放前广告</h2><div class="grid">
 <div class="field"><label>启用播放前广告</label><select name="preroll_enabled"><option value="1" {if condition="$cfg.preroll_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.preroll_enabled eq 0"}selected{/if}>关闭</option></select></div>
 <div class="field"><label>素材类型</label><select name="preroll_media_type"><option value="video" {if condition="$cfg.preroll_media_type eq 'video'"}selected{/if}>视频</option><option value="image" {if condition="$cfg.preroll_media_type eq 'image'"}selected{/if}>图片</option></select></div>
 <div class="field"><label>素材地址</label><input name="preroll_media_url" value="{$cfg.preroll_media_url|htmlspecialchars}" placeholder="https://.../ad.mp4"></div>
@@ -50,8 +69,8 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="field"><label>点击跳转链接</label><input name="pause_ad_link" value="{$cfg.pause_ad_link|htmlspecialchars}" placeholder="https://..."></div>
 <div class="field"><label>VIP 免暂停广告</label><select name="pause_ad_vip_free"><option value="1" {if condition="$cfg.pause_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.pause_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
 <div class="field"><label>单次播放最多展示次数</label><input type="number" min="0" max="60" name="pause_ad_frequency" value="{$cfg.pause_ad_frequency|intval}"><small>0 表示不限；关闭后本次暂停不再重复展示。</small></div>
-</div><div class="actions"><button type="submit">保存广告配置</button><span class="muted">APP 下次刷新配置后生效。</span></div></section>
-<section class="panel"><h2>弹窗图片广告</h2><div class="grid">
+</div></section>
+</div><div class="ad-pane" data-ad-pane="startup"><section class="panel"><h2>弹窗图片广告</h2><div class="grid">
 <div class="field"><label>启用弹窗广告</label><select name="popup_ad_enabled"><option value="1" {if condition="$cfg.popup_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.popup_ad_enabled eq 0"}selected{/if}>关闭</option></select><small>默认关闭；开启后按下方规则展示。</small></div>
 <div class="field"><label>展示页面</label><select name="popup_ad_pages"><option value="home" {if condition="$cfg.popup_ad_pages eq 'home'"}selected{/if}>仅首页</option><option value="category" {if condition="$cfg.popup_ad_pages eq 'category'"}selected{/if}>仅分类页</option><option value="both" {if condition="$cfg.popup_ad_pages eq 'both'"}selected{/if}>首页和分类页</option></select><small>详情页、播放器、投屏期间不会弹出。</small></div>
 <div class="field"><label>广告图片地址</label><input name="popup_ad_image" value="{$cfg.popup_ad_image|htmlspecialchars}" placeholder="https://.../popup.jpg"></div>
@@ -60,5 +79,19 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="field"><label>每日最多展示次数</label><input type="number" min="0" max="100" name="popup_ad_daily_limit" value="{$cfg.popup_ad_daily_limit|intval}"><small>0表示不限制。</small></div>
 <div class="field"><label>两次展示最小间隔（小时）</label><input type="number" min="0" max="168" name="popup_ad_cooldown_hours" value="{$cfg.popup_ad_cooldown_hours|intval}"><small>0表示不限制间隔。</small></div>
 <div class="field"><label>VIP免弹窗广告</label><select name="popup_ad_vip_free"><option value="1" {if condition="$cfg.popup_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.popup_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
-</div><div class="actions"><button type="submit">保存广告配置</button><span class="muted">弹窗广告关闭后不会影响其他广告位。</span></div></section>
-</form></main></body></html>
+</div></section>
+</div>
+<div class="savebar"><span class="muted">各广告位独立生效 · APP 下次刷新配置后生效</span><button type="submit">保存广告配置</button></div>
+</form></main>
+<script>
+(function(){
+ const tabs=document.querySelectorAll('[data-ad-tab]');
+ const panes=document.querySelectorAll('[data-ad-pane]');
+ tabs.forEach(function(tab){tab.addEventListener('click',function(){
+   const key=tab.getAttribute('data-ad-tab');
+   tabs.forEach(function(item){item.classList.toggle('active',item===tab);});
+   panes.forEach(function(pane){pane.classList.toggle('active',pane.getAttribute('data-ad-pane')===key);});
+ });});
+})();
+</script>
+</body></html>
