@@ -2088,6 +2088,7 @@ private fun ModernPlayer(
     val mediaLoadGenerations = remember(episodes, index) { mutableMapOf<String, Int>() }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
     var playerScreenResumed by remember { mutableStateOf(true) }
+    var userPauseRequested by remember { mutableStateOf(false) }
     var pauseAdVisible by remember { mutableStateOf(false) }
     var pauseAdDismissed by remember { mutableStateOf(false) }
     var pauseAdShownCount by remember { mutableIntStateOf(0) }
@@ -2383,6 +2384,7 @@ private fun ModernPlayer(
         player.setPlaybackSpeed(if (temporaryBoost) boostSpeed else speed)
     }
     LaunchedEffect(current.url) {
+        userPauseRequested = false
         // A temporary boost must never leak into the next episode.
         temporaryBoost = false
         gestureHint = ""
@@ -2418,7 +2420,7 @@ private fun ModernPlayer(
             if (playerPanel.isBlank() && playbackState != Player.STATE_BUFFERING) controlsVisible = false
         }
     }
-    LaunchedEffect(isPlaying, player.playWhenReady, playbackState, playerScreenResumed,
+    LaunchedEffect(isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,
         activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
         adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay, adConfig?.pauseAdFrequency, isVip, offlineOnly) {
         if (isPlaying) {
@@ -2428,16 +2430,16 @@ private fun ModernPlayer(
             val cfg = adConfig
             val frequency = cfg?.pauseAdFrequency ?: 0
             val underLimit = frequency == 0 || pauseAdShownCount < frequency
-            val explicitlyPaused = !player.playWhenReady && playbackState == Player.STATE_READY &&
-                playerScreenResumed && activeDlnaDevice == null
+            val explicitlyPaused = userPauseRequested && !player.playWhenReady &&
+                playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
             val eligible = explicitlyPaused && !offlineOnly && hasStartedPlayback &&
                 playbackState != Player.STATE_ENDED && cfg?.pauseAdEnabled == 1 &&
                 cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
                 !(cfg.pauseAdVipFree == 1 && isVip) && !pauseAdDismissed && underLimit
             if (eligible) {
                 delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
-                val stillExplicitlyPaused = !player.playWhenReady && playbackState == Player.STATE_READY &&
-                    playerScreenResumed && activeDlnaDevice == null
+                val stillExplicitlyPaused = userPauseRequested && !player.playWhenReady &&
+                    playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
                 if (stillExplicitlyPaused && !pauseAdDismissed) {
                     pauseAdVisible = true
                     pauseAdShownCount += 1
@@ -2452,8 +2454,10 @@ private fun ModernPlayer(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 playerScreenResumed = true
+                userPauseRequested = false
             } else if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
                 playerScreenResumed = false
+                userPauseRequested = false
                 // Do not resume automatically when the app returns to foreground.
                 if (player.isPlaying || player.playWhenReady) player.pause()
             }
@@ -2631,7 +2635,8 @@ private fun ModernPlayer(
                                 },
                                 onDoubleTap = {
                                     if (!controlsLocked) {
-                                        if (player.isPlaying) player.pause() else player.play()
+                                        if (player.isPlaying) { userPauseRequested = true; player.pause() }
+                                        else { userPauseRequested = false; player.play() }
                                     }
                                 },
                                 onLongPress = {
@@ -3051,7 +3056,10 @@ private fun ModernPlayer(
                 if (playbackState != Player.STATE_BUFFERING) {
                     Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                        IconButton(onClick = {
+                            if (player.isPlaying) { userPauseRequested = true; player.pause() }
+                            else { userPauseRequested = false; player.play() }
+                        },
                             modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
                             Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
                                 contentDescription = if (isPlaying) "暂停" else "播放", tint = Color.White,
@@ -3144,7 +3152,10 @@ private fun ModernPlayer(
                         ) {
                             // Secondary play/pause control occupies the former bottom-left lock position.
                             IconButton(
-                                onClick = { if (player.isPlaying) player.pause() else player.play() },
+                                onClick = {
+                                    if (player.isPlaying) { userPauseRequested = true; player.pause() }
+                                    else { userPauseRequested = false; player.play() }
+                                },
                                 modifier = Modifier.size(if (embedded) 34.dp else 40.dp)
                             ) {
                                 Icon(
