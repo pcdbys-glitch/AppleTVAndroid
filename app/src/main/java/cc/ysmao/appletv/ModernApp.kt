@@ -2328,18 +2328,6 @@ private fun ModernPlayer(
             showResumeDialog = false
         }
     }
-    LaunchedEffect(current.url, mediaLoadCompletedAtMs) {
-        val completedAt = mediaLoadCompletedAtMs
-        if (completedAt > 0L) {
-            delay(1_800L)
-            if (mediaLoadCompletedAtMs == completedAt) {
-                mediaLoadCompleted = false
-                downloadRateBps = 0L
-                lastMediaDataAtMs = 0L
-                mediaLoadCompletedAtMs = 0L
-            }
-        }
-    }
     LaunchedEffect(player, current.url) {
         while (true) {
             delay(1_000L)
@@ -2442,11 +2430,6 @@ private fun ModernPlayer(
             bufferedPosition = player.bufferedPosition.coerceAtLeast(0L)
             bufferingSeconds = if (playbackState == Player.STATE_BUFFERING && bufferingSinceMs > 0L)
                 ((System.currentTimeMillis() - bufferingSinceMs) / 1000L).toInt() else 0
-            // Keep the most recent measured media speed briefly, then clear stale values.
-            if (lastMediaDataAtMs > 0L && System.currentTimeMillis() - lastMediaDataAtMs > 4_000L) {
-                lastMediaDataAtMs = 0L
-                downloadRateBps = 0L
-            }
             delay(400)
         }
     }
@@ -2868,13 +2851,18 @@ private fun ModernPlayer(
                 isPlaying -> "正在播放 · 空闲"
                 else -> "已暂停"
             }
+            val networkDemandActive = mediaLoadInProgress ||
+                playbackState == Player.STATE_BUFFERING || mediaLoadCompleted
+            val hasFreshSpeedSample = downloadRateBps > 0L && lastMediaDataAtMs > 0L &&
+                System.currentTimeMillis() - lastMediaDataAtMs <= 4_000L
             val rateLabel = when {
+                !networkDemandActive -> ""
+                !hasFreshSpeedSample -> "测速中"
                 downloadRateBps >= 1024L * 1024L ->
                     String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
                 downloadRateBps >= 1024L ->
                     String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
-                downloadRateBps > 0L -> "$downloadRateBps B/s"
-                else -> ""
+                else -> "$downloadRateBps B/s"
             }
             if (statusLabel.isNotBlank()) {
                 Row(
@@ -2895,9 +2883,7 @@ private fun ModernPlayer(
                     ))
                     Text(statusLabel, color = Color(0xFFE5EBF2),
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    if (rateLabel.isNotBlank() &&
-                        lastMediaDataAtMs > 0L &&
-                        System.currentTimeMillis() - lastMediaDataAtMs <= 4_000L) {
+                    if (rateLabel.isNotBlank()) {
                         Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
                         Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.labelSmall, maxLines = 1)
