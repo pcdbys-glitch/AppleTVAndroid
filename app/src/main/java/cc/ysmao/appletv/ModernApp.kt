@@ -5564,6 +5564,23 @@ private fun ModernDetail(
                             }
                         }
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            "查看影片详情 / 了解更多",
+                            color = Color(0xFF8A8F98),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = Color(0xFF8A8F98),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
