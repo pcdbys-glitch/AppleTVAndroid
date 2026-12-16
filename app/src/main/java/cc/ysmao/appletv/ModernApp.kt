@@ -372,6 +372,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     downloadUrl = CmsClient.resolveCmsUrl(info.apkUrl)
                     token = null
                 }
+                updatePrefs.edit()
+                    .putString("download_url", downloadUrl)
+                    .putInt("download_domain_retry_count", 0)
+                    .apply()
+                if (!token.isNullOrBlank()) SecureSessionStore.put(context, "update_download_token", token)
+                else SecureSessionStore.remove(context, "update_download_token")
                 val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                 val request = DownloadManager.Request(Uri.parse(downloadUrl))
                     .setTitle("影视猫 ${info.versionName}")
@@ -389,7 +395,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 downloadProgressDetail = ""
                 downloadComplete = false
                 updateStatus = "正在下载…"
-            }.onFailure { updateStatus = it.message ?: "无法开始下载。" }
+            }.onFailure {
+                SecureSessionStore.remove(context, "update_download_token")
+                updatePrefs.edit().remove("download_url").remove("download_domain_retry_count").apply()
+                updateStatus = it.message ?: "无法开始下载。"
+            }
             updateDownloadStarting = false
         }
     }
@@ -524,10 +534,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         if (verificationError == null) {
                             downloadComplete = true
                             updateStatus = "下载完成，SHA256、包名、版本号和签名校验均通过。"
+                            SecureSessionStore.remove(context, "update_download_token")
+                            updatePrefs.edit().remove("download_url").remove("download_domain_retry_count").apply()
                             finished = true
                         } else {
                             manager.remove(id)
-                            updatePrefs.edit().remove("download_id").remove("download_version").apply()
+                            SecureSessionStore.remove(context, "update_download_token")
+                            updatePrefs.edit().remove("download_id").remove("download_version")
+                                .remove("download_url").remove("download_domain_retry_count").apply()
                             downloadId = null
                             downloadComplete = false
                             updateStatus = "校验失败：$verificationError。已删除安装包，请重新下载。"
@@ -536,16 +550,47 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     }
                 } else if (status == DownloadManager.STATUS_FAILED) {
                     val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                    updateStatus = "下载失败（$reason），请检查网络后重新下载。"
-                    updatePrefs.edit().remove("download_id").remove("download_version").apply()
-                    downloadId = null
+                    val retryCount = updatePrefs.getInt("download_domain_retry_count", 0)
+                    val failedUrl = updatePrefs.getString("download_url", "").orEmpty()
+                    val alternateUrl = CmsClient.alternateCmsUrl(failedUrl)
+                    if (retryCount == 0 && failedUrl.isNotBlank() && alternateUrl != failedUrl) {
+                        manager.remove(id)
+                        val retryRequest = DownloadManager.Request(Uri.parse(alternateUrl))
+                            .setTitle("影视猫 ${updateInfo?.versionName.orEmpty()}")
+                            .setDescription("正在切换备用域名重试下载")
+                            .setMimeType("application/vnd.android.package-archive")
+                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS,
+                                "YSMao-${updateInfo?.versionName.orEmpty()}-${System.currentTimeMillis()}.apk")
+                        SecureSessionStore.get(context, "update_download_token")?.takeIf { it.isNotBlank() }?.let { token ->
+                            retryRequest.addRequestHeader("X-Update-Token", token)
+                            retryRequest.addRequestHeader("X-Device-Key", updateDeviceKey)
+                        }
+                        val retryId = manager.enqueue(retryRequest)
+                        downloadId = retryId
+                        updatePrefs.edit().putLong("download_id", retryId)
+                            .putString("download_url", alternateUrl)
+                            .putInt("download_domain_retry_count", 1).apply()
+                        CmsClient.preferCmsUrlHost(alternateUrl)
+                        downloadProgress = 0
+                        downloadProgressDetail = ""
+                        updateStatus = "当前线路下载失败，正在切换备用域名重试…"
+                    } else {
+                        updateStatus = "下载失败（$reason），请检查网络后重新下载。"
+                        SecureSessionStore.remove(context, "update_download_token")
+                        updatePrefs.edit().remove("download_id").remove("download_version")
+                            .remove("download_url").remove("download_domain_retry_count").apply()
+                        downloadId = null
+                    }
                     finished = true
                 } else if (status == DownloadManager.STATUS_PAUSED) {
                     updateStatus = "系统下载暂时暂停，请检查网络或存储空间。"
                 }
             } else {
                 updateStatus = "系统下载任务不存在，请重新下载。"
-                updatePrefs.edit().remove("download_id").remove("download_version").apply()
+                SecureSessionStore.remove(context, "update_download_token")
+                updatePrefs.edit().remove("download_id").remove("download_version")
+                    .remove("download_url").remove("download_domain_retry_count").apply()
                 downloadId = null
                 downloadComplete = false
                 finished = true
