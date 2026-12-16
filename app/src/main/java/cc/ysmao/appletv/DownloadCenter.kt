@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -325,7 +326,12 @@ object OfflineDownloads {
         val selectedCache = if (offlineOnly) checkNotNull(offlineCache) else checkNotNull(streamCache)
         val factory = CacheDataSource.Factory().setCache(selectedCache)
         if (!offlineOnly) factory.setUpstreamDataSourceFactory(upstreamDataSourceFactory())
-        return DefaultMediaSourceFactory(factory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(factory)
+        if (!offlineOnly) {
+            // Bounded retries with Media3's backoff; offline playback remains untouched.
+            mediaSourceFactory.setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(4))
+        }
+        return mediaSourceFactory
     }
 
     fun isCompleted(id: String): Boolean {
