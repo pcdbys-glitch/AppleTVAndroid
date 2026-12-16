@@ -540,8 +540,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val splashAdConfig = state.adConfig
         val splashAdActive = splashAdConfig != null && splashAdConfig.splashAdEnabled == 1 &&
             !(splashAdConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
-        if (splashVisible && splashAdActive && splashAdConfig?.splashMediaType != "video" &&
-            splashAdConfig?.splashSkipEnabled == 1) {
+        if (splashVisible && splashAdActive && splashAdConfig != null &&
+            splashAdConfig.splashMediaType != "video" && splashAdConfig.splashSkipEnabled == 1) {
             var remaining = splashAdConfig.splashSkipAfter.coerceIn(0, 30)
             splashSkipCountdown = remaining
             while (remaining > 0 && splashVisible) {
@@ -632,9 +632,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = cfg != null && cfg.splashAdEnabled == 1 && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
-        if (!activeAd) {
+        if (cfg == null || !activeAd) {
             splashVisible = false
-        } else if (cfg?.splashMediaType == "video") {
+        } else if (cfg.splashMediaType == "video") {
             if (splashVideoFinished) splashVisible = false
         } else {
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
