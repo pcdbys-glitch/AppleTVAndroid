@@ -1013,6 +1013,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
         }
     }
+    // Keep image popups on browsing screens only; never cover detail playback or casting.
     val popupRoute = when {
         movie != null -> ""
         tab == 0 -> "home"
