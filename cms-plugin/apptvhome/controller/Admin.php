@@ -152,6 +152,18 @@ class Admin extends Controller
                 'popup_ad_daily_limit'=>max(0,min(100,intval($this->request->post('popup_ad_daily_limit',2)))),
                 'popup_ad_cooldown_hours'=>max(0,min(168,intval($this->request->post('popup_ad_cooldown_hours',12)))),
                 'popup_ad_vip_free'=>intval($this->request->post('popup_ad_vip_free',1))===1?1:0,
+                'home_banner_enabled'=>intval($this->request->post('home_banner_enabled',0))===1?1:0,
+                'home_banner_image'=>trim((string)$this->request->post('home_banner_image','')),
+                'home_banner_link'=>trim((string)$this->request->post('home_banner_link','')),
+                'home_banner_vip_free'=>intval($this->request->post('home_banner_vip_free',0))===1?1:0,
+                'home_feed_enabled'=>intval($this->request->post('home_feed_enabled',0))===1?1:0,
+                'home_feed_image'=>trim((string)$this->request->post('home_feed_image','')),
+                'home_feed_link'=>trim((string)$this->request->post('home_feed_link','')),
+                'home_feed_vip_free'=>intval($this->request->post('home_feed_vip_free',0))===1?1:0,
+                'detail_banner_enabled'=>intval($this->request->post('detail_banner_enabled',0))===1?1:0,
+                'detail_banner_image'=>trim((string)$this->request->post('detail_banner_image','')),
+                'detail_banner_link'=>trim((string)$this->request->post('detail_banner_link','')),
+                'detail_banner_vip_free'=>intval($this->request->post('detail_banner_vip_free',0))===1?1:0,
             );
             $schema=include ADDON_PATH.'apptvhome'.DS.'config.php';
             foreach($schema as &$item) if(isset($values[$item['name']])) $item['value']=$values[$item['name']];
@@ -168,7 +180,10 @@ class Admin extends Controller
             'pause_ad_enabled'=>0,'pause_ad_media_type'=>'image','pause_ad_media_url'=>'','pause_ad_delay'=>5,
             'pause_ad_link'=>'','pause_ad_vip_free'=>0,'pause_ad_frequency'=>1,
             'popup_ad_enabled'=>0,'popup_ad_image'=>'','popup_ad_click_url'=>'','popup_ad_pages'=>'both',
-            'popup_ad_delay'=>3,'popup_ad_daily_limit'=>2,'popup_ad_cooldown_hours'=>12,'popup_ad_vip_free'=>1
+            'popup_ad_delay'=>3,'popup_ad_daily_limit'=>2,'popup_ad_cooldown_hours'=>12,'popup_ad_vip_free'=>1,
+            'home_banner_enabled'=>0,'home_banner_image'=>'','home_banner_link'=>'','home_banner_vip_free'=>0,
+            'home_feed_enabled'=>0,'home_feed_image'=>'','home_feed_link'=>'','home_feed_vip_free'=>0,
+            'detail_banner_enabled'=>0,'detail_banner_image'=>'','detail_banner_link'=>'','detail_banner_vip_free'=>0
         );
         return $this->fetch('admin/ads',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
     }
