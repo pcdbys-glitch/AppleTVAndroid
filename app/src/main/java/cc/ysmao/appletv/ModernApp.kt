@@ -2524,7 +2524,8 @@ private fun ModernPlayer(
             val explicitlyPaused = userPauseRequested && !player.playWhenReady &&
                 playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
             val eligible = explicitlyPaused && !offlineOnly && hasStartedPlayback &&
-                playbackState != Player.STATE_ENDED && cfg?.let { it.pauseAdEnabled == 1 && (it.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < it.pauseAdExpiresAt) } == true &&
+                playbackState != Player.STATE_ENDED && cfg != null && cfg.pauseAdEnabled == 1 &&
+                (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt) &&
                 cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
                 !(cfg.pauseAdVipFree == 1 && isVip) && !pauseAdDismissed && underLimit
             if (eligible) {
