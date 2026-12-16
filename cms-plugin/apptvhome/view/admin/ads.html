@@ -110,7 +110,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <section class="panel"><h2>首页横幅广告</h2><div class="grid">
 <div class="field"><label>启用首页横幅</label><select name="home_banner_enabled"><option value="1" {if condition="$cfg.home_banner_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.home_banner_enabled eq 0"}selected{/if}>关闭</option></select></div>
 <div class="field"><label>VIP 免广告</label><select name="home_banner_vip_free"><option value="1" {if condition="$cfg.home_banner_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_banner_vip_free eq 0"}selected{/if}>否</option></select></div>
-<div class="field"><label>横幅图片地址</label><input name="home_banner_image" value="{$cfg.home_banner_image|htmlspecialchars}" placeholder="https://.../banner.jpg"><small>推荐 1200×369（约 3.25:1）；横向铺满并裁切，文字和 Logo 请避开上下边缘。</small></div>
+<div class="field"><label>横幅图片地址</label><input name="home_banner_image" value="{$cfg.home_banner_image|htmlspecialchars}" placeholder="https://.../banner.jpg"><small>推荐 1200×480（2.5:1）；横向铺满并裁切，画面高度更充足，文字和 Logo 请避开上下边缘。</small></div>
 <div class="field"><label>首页横幅广告到期时间</label><input type="datetime-local" name="home_banner_expires_at" value="{$cfg.home_banner_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
 <div class="field"><label>点击跳转链接</label><input name="home_banner_link" value="{$cfg.home_banner_link|htmlspecialchars}" placeholder="https://..."></div>
 </div></section>
