@@ -1363,7 +1363,11 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     val homeContext = LocalContext.current
     val homeSessionPrefs = remember(homeContext) { homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val homeUsername = homeSessionPrefs.getString("username", "").orEmpty()
-    val homeIsVip = StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.isVip == true
+    var homeIsVip by remember(homeUsername) { mutableStateOf(false) }
+    LaunchedEffect(homeUsername) {
+        homeIsVip = if (homeUsername.isBlank()) false
+            else StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.isVip == true
+    }
     var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(homeContext)) }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
@@ -5394,7 +5398,11 @@ private fun ModernDetail(
     val adConfig = homeState.adConfig
     val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
-    val detailIsVip = StartupDataCache.loadMemberInfo(context, detailUsername)?.isVip == true
+    var detailIsVip by remember(detailUsername) { mutableStateOf(false) }
+    LaunchedEffect(detailUsername) {
+        detailIsVip = if (detailUsername.isBlank()) false
+            else StartupDataCache.loadMemberInfo(context, detailUsername)?.isVip == true
+    }
     val adEpisodeKey = if (adConfig?.prerollEachEpisode == 1) selectedEpisodeIndex else 0
     var preRollComplete by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) {
         mutableStateOf(offlineEpisode != null)
