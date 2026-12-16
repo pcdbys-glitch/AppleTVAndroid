@@ -1508,8 +1508,9 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             }
         }
         val adConfig = state.adConfig
-        if (adConfig?.homeBannerEnabled ?: 0 == 1 && (adConfig?.homeBannerExpiresAt ?: 0L <= 0L || System.currentTimeMillis() / 1000L < adConfig?.homeBannerExpiresAt ?: 0L) && adConfig.homeBannerImage.isNotBlank() &&
-            !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
+        if (adConfig != null && adConfig.homeBannerEnabled == 1 &&
+            (adConfig.homeBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.homeBannerExpiresAt) &&
+            adConfig.homeBannerImage.isNotBlank() && !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
             item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp)) }
         }
         item {
@@ -1553,8 +1554,9 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 items(newestOnly(state.movies).take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
         }
-        if (adConfig?.homeFeedEnabled ?: 0 == 1 && (adConfig?.homeFeedExpiresAt ?: 0L <= 0L || System.currentTimeMillis() / 1000L < adConfig?.homeFeedExpiresAt ?: 0L) && adConfig.homeFeedImage.isNotBlank() &&
-            !(adConfig.homeFeedVipFree == 1 && homeIsVip)) {
+        if (adConfig != null && adConfig.homeFeedEnabled == 1 &&
+            (adConfig.homeFeedExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.homeFeedExpiresAt) &&
+            adConfig.homeFeedImage.isNotBlank() && !(adConfig.homeFeedVipFree == 1 && homeIsVip)) {
             item { ModernImageAd(adConfig.homeFeedImage, adConfig.homeFeedLink, "首页信息流广告", Modifier.padding(horizontal = 16.dp)) }
         }
         topCategories.take(8).forEach { cat ->
@@ -5580,8 +5582,9 @@ private fun ModernDetail(
                 }
             }
 
-            if (adConfig?.detailBannerEnabled ?: 0 == 1 && (adConfig?.detailBannerExpiresAt ?: 0L <= 0L || System.currentTimeMillis() / 1000L < adConfig?.detailBannerExpiresAt ?: 0L) && adConfig.detailBannerImage.isNotBlank() &&
-                !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
+            if (adConfig != null && adConfig.detailBannerEnabled == 1 &&
+                (adConfig.detailBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.detailBannerExpiresAt) &&
+                adConfig.detailBannerImage.isNotBlank() && !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
                         "详情页横幅广告", Modifier.padding(horizontal = 2.dp))
