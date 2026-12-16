@@ -2426,6 +2426,11 @@ private fun ModernPlayer(
             bufferedPosition = player.bufferedPosition.coerceAtLeast(0L)
             bufferingSeconds = if (playbackState == Player.STATE_BUFFERING && bufferingSinceMs > 0L)
                 ((System.currentTimeMillis() - bufferingSinceMs) / 1000L).toInt() else 0
+            // Keep the most recent measured media speed briefly, then clear stale values.
+            if (lastMediaDataAtMs > 0L && System.currentTimeMillis() - lastMediaDataAtMs > 4_000L) {
+                lastMediaDataAtMs = 0L
+                downloadRateBps = 0L
+            }
             delay(400)
         }
     }
@@ -2556,8 +2561,6 @@ private fun ModernPlayer(
                     if (mediaLoadGeneration == mediaLoadGenerations[loadEventInfo.uri.toString()]) {
                         mediaLoadInProgress = true
                         mediaLoadCompleted = false
-                        lastMediaDataAtMs = 0L
-                        downloadRateBps = 0L
                     }
                 }
             }
@@ -2575,10 +2578,11 @@ private fun ModernPlayer(
                         // representation of network throughput.
                         val elapsedMs = loadEventInfo.loadDurationMs
                         val bytes = loadEventInfo.bytesLoaded.coerceAtLeast(0L)
-                        downloadRateBps = if (elapsedMs >= 100L && bytes >= 16L * 1024L) {
-                            bytes * 1_000L / elapsedMs
-                        } else 0L
-                        lastMediaDataAtMs = 0L
+                        // Ignore tiny or near-instant cache-like samples that create false spikes.
+                        if (elapsedMs >= 250L && bytes >= 64L * 1024L) {
+                            downloadRateBps = bytes * 1_000L / elapsedMs
+                            lastMediaDataAtMs = System.currentTimeMillis()
+                        }
                     }
                     android.util.Log.d(
                         "YSMaoPlayer",
@@ -2832,16 +2836,20 @@ private fun ModernPlayer(
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
                 playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
                 !isPlaying && playbackState == Player.STATE_READY -> "已暂停"
-                mediaLoadCompleted && downloadRateBps > 0L -> "最近加载速度 · " +
-                    when {
-                        downloadRateBps >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
-                        else -> String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
-                    }
-                mediaLoadCompleted -> "视频加载完成"
                 mediaLoadInProgress -> "正在加载视频"
-                playbackState == Player.STATE_READY -> "正在等待数据"
+                playbackState == Player.STATE_READY && isPlaying -> "正在播放"
+                mediaLoadCompleted -> "视频加载完成"
+                playbackState == Player.STATE_READY -> "等待视频数据"
                 playbackState == Player.STATE_IDLE -> "正在连接视频源"
                 else -> "正在准备视频"
+            }
+            val rateLabel = when {
+                downloadRateBps >= 1024L * 1024L ->
+                    String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
+                downloadRateBps >= 1024L ->
+                    String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
+                downloadRateBps > 0L -> "$downloadRateBps B/s"
+                else -> ""
             }
             Row(
                 Modifier.align(Alignment.BottomEnd)
@@ -2861,7 +2869,11 @@ private fun ModernPlayer(
                 ))
                 Text(statusLabel, color = Color(0xFFE5EBF2),
                     style = MaterialTheme.typography.labelSmall, maxLines = 1)
-
+                if (rateLabel.isNotBlank() && lastMediaDataAtMs > 0L) {
+                    Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
+                    Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
             }
         }
         if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true &&
