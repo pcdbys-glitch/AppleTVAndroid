@@ -1444,7 +1444,6 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                     }
                     Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
                 }
-                )
             }
         }
         if (state.featuredMovies.isNotEmpty()) item {
