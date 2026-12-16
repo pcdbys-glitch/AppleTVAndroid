@@ -307,8 +307,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var splashVideoFinished by remember { mutableStateOf(false) }
     var splashAdStartedAtMs by remember { mutableLongStateOf(0L) }
     var popupAdVisible by remember { mutableStateOf(false) }
-    var popupVipChecked by remember { mutableStateOf(false) }
-    var popupMemberIsVip by remember { mutableStateOf(false) }
     val popupAdPrefs = remember(context) { context.getSharedPreferences("popup_ad_state", Context.MODE_PRIVATE) }
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
@@ -523,18 +521,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             splashMemberIsVip = StartupDataCache.loadMemberInfo(context, username)?.isVip == true
         }
         splashVipChecked = true
-    }
-    LaunchedEffect(state.adConfig?.popupAdEnabled, state.adConfig?.popupAdVipFree) {
-        val popupConfig = state.adConfig
-        val checkVip = popupConfig != null && popupConfig.popupAdEnabled == 1 && popupConfig.popupAdVipFree == 1
-        popupVipChecked = !checkVip
-        popupMemberIsVip = false
-        if (checkVip) {
-            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-            val username = sessionPrefs.getString("username", "").orEmpty()
-            popupMemberIsVip = StartupDataCache.loadMemberInfo(context, username)?.isVip == true
-        }
-        popupVipChecked = true
     }
     LaunchedEffect(splashVisible, state.adConfig, state.splashImageUrl, splashVipChecked, splashMemberIsVip) {
         val cfg = state.adConfig
@@ -1040,7 +1026,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(popupRoute, category?.typeId, state.adConfig?.popupAdEnabled,
         state.adConfig?.popupAdImage, state.adConfig?.popupAdPages, state.adConfig?.popupAdDelay,
         state.adConfig?.popupAdDailyLimit, state.adConfig?.popupAdCooldownHours,
-        state.adConfig?.popupAdVipFree, popupVipChecked, popupMemberIsVip,
+        state.adConfig?.popupAdVipFree,
         splashVisible, showUpdateDialog, forceUpdateRequired, movie?.vodId) {
         popupAdVisible = false
         val cfg = state.adConfig ?: return@LaunchedEffect
@@ -1049,8 +1035,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val pages = cfg.popupAdPages.split(',').map { it.trim().lowercase() }
         val pageAllowed = "both" in pages || popupRoute in pages
         if (!pageAllowed) return@LaunchedEffect
-        if (cfg.popupAdVipFree == 1 && !popupVipChecked) return@LaunchedEffect
-        if (cfg.popupAdVipFree == 1 && popupMemberIsVip) return@LaunchedEffect
+        if (cfg.popupAdVipFree == 1) {
+            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            val username = sessionPrefs.getString("username", "").orEmpty()
+            if (StartupDataCache.loadMemberInfo(context, username)?.isVip == true) return@LaunchedEffect
+        }
         val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
         val shownToday = popupAdPrefs.getInt("count_$dayKey", 0)
         val dailyLimit = cfg.popupAdDailyLimit.coerceIn(0, 100)
