@@ -1338,7 +1338,7 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 }
 
 @Composable
-private fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, modifier: Modifier = Modifier, aspectRatio: Float = 3.25f) {
+private fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, modifier: Modifier = Modifier, aspectRatio: Float = 3.25f, heightDp: Float? = null) {
     val context = LocalContext.current
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
         .then(if (clickUrl.isNotBlank()) Modifier.clickable {
@@ -1347,7 +1347,8 @@ private fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, mod
         AsyncImage(
             model = posterUrl(imageUrl),
             contentDescription = label,
-            modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio).clip(RoundedCornerShape(14.dp)),
+            modifier = (if (heightDp != null) Modifier.fillMaxWidth().height(heightDp.dp)
+                else Modifier.fillMaxWidth().aspectRatio(aspectRatio)).clip(RoundedCornerShape(14.dp)),
             contentScale = ContentScale.Crop
         )
         Text("广告", color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
@@ -1492,7 +1493,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                     pager.animateScrollToPage((pager.currentPage + 1) % featured.size)
                 }
             }
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(258.dp)) { page ->
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(210.dp)) { page ->
                 val hero = featured[page]
                 Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(26.dp)).background(ModernRaised).clickable { onMovie(hero) }) {
@@ -1511,7 +1512,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         if (adConfig != null && adConfig.homeBannerEnabled == 1 &&
             (adConfig.homeBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.homeBannerExpiresAt) &&
             adConfig.homeBannerImage.isNotBlank() && !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
-            item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp), aspectRatio = 3.25f) }
+            item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f) }
         }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
