@@ -144,6 +144,14 @@ class Admin extends Controller
                 'pause_ad_link'=>trim((string)$this->request->post('pause_ad_link','')),
                 'pause_ad_vip_free'=>intval($this->request->post('pause_ad_vip_free',0))===1?1:0,
                 'pause_ad_frequency'=>max(0,min(60,intval($this->request->post('pause_ad_frequency',1)))),
+                'popup_ad_enabled'=>intval($this->request->post('popup_ad_enabled',0))===1?1:0,
+                'popup_ad_image'=>trim((string)$this->request->post('popup_ad_image','')),
+                'popup_ad_click_url'=>trim((string)$this->request->post('popup_ad_click_url','')),
+                'popup_ad_pages'=>in_array($this->request->post('popup_ad_pages','both'),array('home','category','both'),true)?$this->request->post('popup_ad_pages','both'):'both',
+                'popup_ad_delay'=>max(0,min(60,intval($this->request->post('popup_ad_delay',3)))),
+                'popup_ad_daily_limit'=>max(0,min(100,intval($this->request->post('popup_ad_daily_limit',2)))),
+                'popup_ad_cooldown_hours'=>max(0,min(168,intval($this->request->post('popup_ad_cooldown_hours',12)))),
+                'popup_ad_vip_free'=>intval($this->request->post('popup_ad_vip_free',1))===1?1:0,
             );
             $schema=include ADDON_PATH.'apptvhome'.DS.'config.php';
             foreach($schema as &$item) if(isset($values[$item['name']])) $item['value']=$values[$item['name']];
@@ -158,7 +166,9 @@ class Admin extends Controller
             'preroll_enabled'=>0,'preroll_media_type'=>'video','preroll_media_url'=>'','preroll_click_url'=>'','preroll_duration'=>15,
             'preroll_skip_enabled'=>1,'preroll_skip_after'=>5,'preroll_vip_free'=>0,'preroll_each_episode'=>0,
             'pause_ad_enabled'=>0,'pause_ad_media_type'=>'image','pause_ad_media_url'=>'','pause_ad_delay'=>5,
-            'pause_ad_link'=>'','pause_ad_vip_free'=>0,'pause_ad_frequency'=>1
+            'pause_ad_link'=>'','pause_ad_vip_free'=>0,'pause_ad_frequency'=>1,
+            'popup_ad_enabled'=>0,'popup_ad_image'=>'','popup_ad_click_url'=>'','popup_ad_pages'=>'both',
+            'popup_ad_delay'=>3,'popup_ad_daily_limit'=>2,'popup_ad_cooldown_hours'=>12,'popup_ad_vip_free'=>1
         );
         return $this->fetch('admin/ads',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
     }
