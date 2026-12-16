@@ -2599,7 +2599,7 @@ private fun ModernPlayer(
                         val elapsedMs = loadEventInfo.loadDurationMs
                         val bytes = loadEventInfo.bytesLoaded.coerceAtLeast(0L)
                         // Ignore tiny or near-instant cache-like samples that create false spikes.
-                        if (elapsedMs >= 100L && bytes >= 16L * 1024L) {
+                        if (elapsedMs >= 250L && bytes >= 64L * 1024L) {
                             downloadRateBps = bytes * 1_000L / elapsedMs
                             lastMediaDataAtMs = System.currentTimeMillis()
                         }
@@ -2855,16 +2855,18 @@ private fun ModernPlayer(
                 playbackState == Player.STATE_BUFFERING ||
                 playbackState == Player.STATE_IDLE ||
                 mediaLoadInProgress ||
-                mediaLoadCompleted
+                mediaLoadCompleted ||
+                isPlaying ||
+                (hasStartedPlayback && !isPlaying && playbackState == Player.STATE_READY)
             )
         if (showNetworkStatus) {
             val statusLabel = when {
-                playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
-                playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE -> "正在连接视频源"
-                mediaLoadInProgress && !hasStartedPlayback -> "正在预加载"
-                mediaLoadInProgress && hasStartedPlayback -> "正在播放"
-                mediaLoadCompleted -> "缓冲完成"
-                else -> ""
+                playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "正在缓冲"
+                playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE -> "正在连接"
+                mediaLoadInProgress -> "正在加载"
+                mediaLoadCompleted -> "正在加载"
+                isPlaying -> "正在播放 · 空闲"
+                else -> "已暂停"
             }
             val rateLabel = when {
                 downloadRateBps >= 1024L * 1024L ->
@@ -2893,7 +2895,8 @@ private fun ModernPlayer(
                     ))
                     Text(statusLabel, color = Color(0xFFE5EBF2),
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    if (rateLabel.isNotBlank() && lastMediaDataAtMs > 0L &&
+                    if (rateLabel.isNotBlank() && mediaLoadCompleted &&
+                        lastMediaDataAtMs > 0L &&
                         System.currentTimeMillis() - lastMediaDataAtMs <= 4_000L) {
                         Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
                         Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
