@@ -638,7 +638,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             if (splashVideoFinished) splashVisible = false
         } else {
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
-            val skipDuration = if (cfg.splashSkipEnabled == 1) cfg.splashSkipAfter.coerceIn(0, 30) * 1000L else 0L
+            val skipDuration = if (cfg.splashSkipEnabled == 1)
+                (cfg.splashSkipAfter.coerceIn(0, 30) + 2) * 1000L else 0L
             delay(maxOf(baseDuration, skipDuration))
             splashVisible = false
         }
@@ -1106,8 +1107,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     mediaUrl = splashConfig.splashVideo,
                     durationSeconds = maxOf(
                         ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
-                        if (splashConfig.splashSkipEnabled == 1) splashConfig.splashSkipAfter.coerceIn(0, 30) else 1
-                    ).coerceIn(1, 30),
+                        if (splashConfig.splashSkipEnabled == 1) splashConfig.splashSkipAfter.coerceIn(0, 30) + 2 else 1
+                    ).coerceIn(1, 32),
                     skipEnabled = splashConfig.splashSkipEnabled == 1,
                     skipAfterSeconds = splashConfig.splashSkipAfter,
                     clickUrl = splashClickUrl,
