@@ -2851,19 +2851,22 @@ private fun ModernPlayer(
             )
         }
 
-        if (showNetworkMonitor && !embedded && !offlineOnly && activeDlnaDevice == null &&
-            permissionGranted == true && playbackError.isBlank() &&
-            playbackState != Player.STATE_ENDED) {
+        val showNetworkStatus = showNetworkMonitor && !embedded && !offlineOnly &&
+            activeDlnaDevice == null && permissionGranted == true && playbackError.isBlank() &&
+            playbackState != Player.STATE_ENDED && (
+                playbackState == Player.STATE_BUFFERING ||
+                playbackState == Player.STATE_IDLE ||
+                mediaLoadInProgress ||
+                mediaLoadCompleted
+            )
+        if (showNetworkStatus) {
             val statusLabel = when {
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
+                playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE -> "正在连接视频源"
                 mediaLoadInProgress && !hasStartedPlayback -> "正在预加载"
-                playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
-                !isPlaying && playbackState == Player.STATE_READY -> "已暂停"
+                mediaLoadInProgress && hasStartedPlayback -> "正在播放"
                 mediaLoadCompleted -> "缓冲完成"
-                playbackState == Player.STATE_READY && isPlaying -> "正在播放"
-                playbackState == Player.STATE_READY -> "等待视频数据"
-                playbackState == Player.STATE_IDLE -> "正在连接视频源"
-                else -> "正在准备视频"
+                else -> ""
             }
             val rateLabel = when {
                 downloadRateBps >= 1024L * 1024L ->
@@ -2873,28 +2876,30 @@ private fun ModernPlayer(
                 downloadRateBps > 0L -> "$downloadRateBps B/s"
                 else -> ""
             }
-            Row(
-                Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 78.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xB817202B))
-                    .padding(horizontal = 11.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(
-                    when {
-                        playbackState == Player.STATE_BUFFERING -> Color(0xFFFFC66D)
-                        isPlaying -> Color(0xFF65D6A0)
-                        else -> Color(0xFF9AA8B8)
-                    }
-                ))
-                Text(statusLabel, color = Color(0xFFE5EBF2),
-                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                if (rateLabel.isNotBlank() && mediaLoadCompleted && lastMediaDataAtMs > 0L) {
-                    Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
-                    Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
+            if (statusLabel.isNotBlank()) {
+                Row(
+                    Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 78.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xB817202B))
+                        .padding(horizontal = 11.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(
+                        when {
+                            playbackState == Player.STATE_BUFFERING -> Color(0xFFFFC66D)
+                            isPlaying -> Color(0xFF65D6A0)
+                            else -> Color(0xFF9AA8B8)
+                        }
+                    ))
+                    Text(statusLabel, color = Color(0xFFE5EBF2),
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    if (rateLabel.isNotBlank() && mediaLoadCompleted && lastMediaDataAtMs > 0L) {
+                        Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
+                        Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
                 }
             }
         }
