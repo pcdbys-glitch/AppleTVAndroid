@@ -75,6 +75,7 @@ import androidx.media3.common.C
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -2258,6 +2259,34 @@ private fun ModernPlayer(
             }
         }
         val analyticsListener = object : AnalyticsListener {
+            override fun onLoadCompleted(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
+            ) {
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                    val elapsedMs = loadEventInfo.loadDurationMs.coerceAtLeast(1L)
+                    val kbps = loadEventInfo.bytesLoaded * 8L / elapsedMs
+                    android.util.Log.d(
+                        "YSMaoPlayer",
+                        "hlsSegmentLoaded host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} throughput=${kbps}kbps"
+                    )
+                }
+            }
+            override fun onLoadError(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData,
+                error: java.io.IOException,
+                wasCanceled: Boolean
+            ) {
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                    android.util.Log.w(
+                        "YSMaoPlayer",
+                        "hlsSegmentLoadError host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} canceled=$wasCanceled error=${error.javaClass.simpleName}:${error.message}"
+                    )
+                }
+            }
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 android.util.Log.d("YSMaoPlayer", "firstFrame renderedAt=$renderTimeMs")
             }
@@ -4843,8 +4872,13 @@ private fun ModernDetail(
         if (!preRollComplete) null else {
             val renderersFactory = DefaultRenderersFactory(context.applicationContext)
                 .setEnableDecoderFallback(true)
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(30_000, 90_000, 3_000, 6_000)
+                .build()
             ExoPlayer.Builder(context.applicationContext, renderersFactory)
-                .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineEpisode != null)).build()
+                .setLoadControl(loadControl)
+                .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, offlineEpisode != null))
+                .build()
         }
     }
     DisposableEffect(player) { onDispose { player?.release() } }
