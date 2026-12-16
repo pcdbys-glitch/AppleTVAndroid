@@ -2614,9 +2614,9 @@ private fun ModernPlayer(
         }
 
         if (!embedded && !offlineOnly && activeDlnaDevice == null &&
-            permissionGranted == true && playbackState != Player.STATE_ENDED) {
+            permissionGranted == true && playbackError.isBlank() &&
+            playbackState != Player.STATE_ENDED) {
             val statusLabel = when {
-                playbackError.isNotBlank() -> "播放失败 · 点击重试"
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
                 playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
                 playbackState == Player.STATE_READY && isPlaying -> "正在播放"
@@ -2637,18 +2637,12 @@ private fun ModernPlayer(
                     .padding(end = 16.dp, bottom = 78.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xB817202B))
-                    .clickable(enabled = playbackError.isNotBlank()) {
-                        playbackError = ""
-                        player.prepare()
-                        player.playWhenReady = true
-                    }
                     .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(
                     when {
-                        playbackError.isNotBlank() -> Color(0xFFFF7373)
                         playbackState == Player.STATE_BUFFERING -> Color(0xFFFFC66D)
                         isPlaying -> Color(0xFF65D6A0)
                         else -> Color(0xFF9AA8B8)
