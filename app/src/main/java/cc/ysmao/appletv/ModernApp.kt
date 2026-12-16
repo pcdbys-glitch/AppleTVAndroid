@@ -524,7 +524,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         splashVipChecked = true
     }
     LaunchedEffect(state.adConfig?.popupAdEnabled, state.adConfig?.popupAdVipFree) {
-        val checkVip = state.adConfig?.popupAdEnabled == 1 && state.adConfig.popupAdVipFree == 1
+        val popupConfig = state.adConfig
+        val checkVip = popupConfig != null && popupConfig.popupAdEnabled == 1 && popupConfig.popupAdVipFree == 1
         popupVipChecked = !checkVip
         popupMemberIsVip = false
         if (checkVip) {
@@ -537,7 +538,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter,
         splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType) {
         val splashAdConfig = state.adConfig
-        val splashAdActive = splashAdConfig?.splashAdEnabled == 1 &&
+        val splashAdActive = splashAdConfig != null && splashAdConfig.splashAdEnabled == 1 &&
             !(splashAdConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
         if (splashVisible && splashAdActive && splashAdConfig?.splashMediaType != "video" &&
             splashAdConfig?.splashSkipEnabled == 1) {
@@ -628,8 +629,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         if (cfg?.splashVipFree == 1 && !splashVipChecked) return@LaunchedEffect
         val vipExempt = cfg?.splashVipFree == 1 && splashMemberIsVip
         val hasImage = !state.splashImageUrl.isNullOrBlank()
-        val hasVideo = cfg?.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
-        val activeAd = cfg?.splashAdEnabled == 1 && !vipExempt &&
+        val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
+        val activeAd = cfg != null && cfg.splashAdEnabled == 1 && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
         if (!activeAd) {
             splashVisible = false
@@ -1112,7 +1113,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     clickUrl = splashClickUrl,
                     onFinished = { splashVideoFinished = true }
                 )
-            } else if (!splash.isNullOrBlank() && !(splashConfig?.splashAdEnabled == 1 &&
+            } else if (!splash.isNullOrBlank() && !(splashConfig != null && splashConfig.splashAdEnabled == 1 &&
                 splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))) {
                 AsyncImage(splash, "影视猫开屏图片",
                     Modifier.fillMaxSize().clickable(enabled = splashAdVisible && splashClickUrl.isNotBlank()) {
