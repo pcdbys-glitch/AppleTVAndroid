@@ -534,9 +534,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
         popupVipChecked = true
     }
-    LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter) {
+    LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter,
+        splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType) {
         val splashAdConfig = state.adConfig
-        if (splashVisible && splashAdConfig?.splashAdEnabled == 1 && splashAdConfig.splashSkipEnabled == 1) {
+        val splashAdActive = splashAdConfig?.splashAdEnabled == 1 &&
+            !(splashAdConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
+        if (splashVisible && splashAdActive && splashAdConfig?.splashMediaType != "video" &&
+            splashAdConfig?.splashSkipEnabled == 1) {
             var remaining = splashAdConfig.splashSkipAfter.coerceIn(0, 30)
             splashSkipCountdown = remaining
             while (remaining > 0 && splashVisible) {
@@ -1108,7 +1112,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     clickUrl = splashClickUrl,
                     onFinished = { splashVideoFinished = true }
                 )
-            } else if (!splash.isNullOrBlank() && !(splashConfig?.splashVipFree == 1 && splashMemberIsVip)) {
+            } else if (!splash.isNullOrBlank() && !(splashConfig?.splashAdEnabled == 1 &&
+                splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))) {
                 AsyncImage(splash, "影视猫开屏图片",
                     Modifier.fillMaxSize().clickable(enabled = splashAdVisible && splashClickUrl.isNotBlank()) {
                         runCatching {
@@ -2258,6 +2263,7 @@ private fun ModernPlayer(
     }
     LaunchedEffect(current.url, player, permissionGranted, activeDlnaDevice) {
         if (activeDlnaDevice != null) {
+            userPauseRequested = false
             player.pause()
             player.playWhenReady = false
             showResumeDialog = false
@@ -2471,7 +2477,10 @@ private fun ModernPlayer(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (playing) hasStartedPlayback = true
+                if (playing) {
+                    hasStartedPlayback = true
+                    userPauseRequested = false
+                }
             }
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
