@@ -1958,9 +1958,9 @@ private fun ModernPlayer(
     var episodeDescending by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
-    var mediaBytesSinceTick by remember(current.url) { mutableLongStateOf(0L) }
-    var lastMediaDataAtMs by remember(current.url) { mutableLongStateOf(0L) }
-    var downloadRateBps by remember(current.url) { mutableLongStateOf(0L) }
+    var mediaBytesSinceTick by remember(episodes, index) { mutableLongStateOf(0L) }
+    var lastMediaDataAtMs by remember(episodes, index) { mutableLongStateOf(0L) }
+    var downloadRateBps by remember(episodes, index) { mutableLongStateOf(0L) }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
     var pauseAdVisible by remember { mutableStateOf(false) }
     var pauseAdDismissed by remember { mutableStateOf(false) }
@@ -2106,7 +2106,7 @@ private fun ModernPlayer(
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
-    var pendingResumePosition by remember(current.url) { mutableLongStateOf(0L) }
+    var pendingResumePosition by remember(episodes, index) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
     LaunchedEffect(current.url) {
         val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
