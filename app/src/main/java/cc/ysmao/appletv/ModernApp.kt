@@ -683,6 +683,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     val homeListState = rememberLazyListState()
     val categoriesListState = rememberLazyListState()
     val categoryGridState = rememberLazyGridState()
+    val categoryGridScope = rememberCoroutineScope()
     val searchResultsGridState = rememberLazyGridState()
     val searchDiscoverGridState = rememberLazyGridState()
     val profileScrollState = rememberScrollState()
@@ -749,7 +750,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
-                    0 -> ModernHome(vm, homeListState, { movie = it }, { category = it; vm.loadCategory(it.typeId); tab = 1 }, { tab = 2 }, allowAnnouncementPopup = !splashVisible)
+                    0 -> ModernHome(vm, homeListState, { movie = it }, { category ->
+                        categoryGridScope.launch { categoryGridState.scrollToItem(0) }
+                        category = category
+                        vm.loadCategory(category.typeId)
+                        tab = 1
+                    }, { tab = 2 }, allowAnnouncementPopup = !splashVisible)
                     1 -> ModernCategories(state, category, categoriesListState, categoryGridState,
                         { category = it; vm.loadCategory(it.typeId) },
                         { typeId -> vm.loadCategory(typeId) },
@@ -1620,6 +1626,7 @@ private fun ModernCategories(
         }
     } else {
         var activeTypeId by rememberSaveable(selected.typeId) { mutableIntStateOf(selected.typeId) }
+        val categoryScope = rememberCoroutineScope()
         val childCategories = state.categories.filter { it.typePid == selected.typeId }
         val activeCategory = childCategories.firstOrNull { it.typeId == activeTypeId }
         val activeName = activeCategory?.typeName ?: "全部"
@@ -1629,7 +1636,6 @@ private fun ModernCategories(
         val hasMore = state.categoryHasMore[activeTypeId] == true
         val currentPage = state.categoryPages[activeTypeId] ?: 1
         var retryPage by rememberSaveable(activeTypeId) { mutableIntStateOf(currentPage) }
-        LaunchedEffect(activeTypeId) { categoryGridState.scrollToItem(0) }
         Column(Modifier.fillMaxSize().background(ModernBg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "返回") }
@@ -1652,6 +1658,7 @@ private fun ModernCategories(
                                 .background(if (selectedChip) Color(0xFFE5F1FF) else Color.White)
                                 .clickable {
                                     activeTypeId = selected.typeId
+                                    categoryScope.launch { categoryGridState.scrollToItem(0) }
                                     onLoadCategory(selected.typeId)
                                 }
                                 .padding(horizontal = 17.dp, vertical = 9.dp)
@@ -1668,6 +1675,7 @@ private fun ModernCategories(
                                 .background(if (selectedChip) Color(0xFFE5F1FF) else Color.White)
                                 .clickable {
                                     activeTypeId = child.typeId
+                                    categoryScope.launch { categoryGridState.scrollToItem(0) }
                                     onLoadCategory(child.typeId)
                                 }
                                 .padding(horizontal = 17.dp, vertical = 9.dp)
@@ -1740,6 +1748,7 @@ private fun ModernCategories(
                                     horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                     TextButton(onClick = {
                                         retryPage = currentPage - 1
+                                        categoryScope.launch { categoryGridState.scrollToItem(0) }
                                         onLoadPage(activeTypeId, retryPage)
                                     }, enabled = !isLoading && currentPage > 1) {
                                         Text("上一页", color = if (currentPage > 1) ModernAccent else ModernMuted)
@@ -1748,7 +1757,8 @@ private fun ModernCategories(
                                         color = ModernMuted, style = MaterialTheme.typography.labelMedium)
                                     TextButton(onClick = {
                                         if (categoryError == null) retryPage = currentPage + 1
-                                        onLoadPage(activeTypeId, if (categoryError != null) retryPage else retryPage)
+                                        categoryScope.launch { categoryGridState.scrollToItem(0) }
+                                        onLoadPage(activeTypeId, retryPage)
                                     }, enabled = !isLoading && (hasMore || categoryError != null)) {
                                         Text(if (categoryError != null) "重试" else "下一页",
                                             color = if (hasMore || categoryError != null) ModernAccent else ModernMuted)
