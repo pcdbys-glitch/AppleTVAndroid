@@ -1159,6 +1159,7 @@ class Admin extends Controller
                     $data = array(
                         'title' => $title, 'content' => $content, 'card_code' => $cardCode,
                         'notice_type' => $noticeType, 'audience' => $audience,
+                        'home_display' => intval($this->request->post('home_display',0)) === 1 ? 1 : 0,
                         'is_top' => intval($this->request->post('is_top',0)) ? 1 : 0,
                         'force_popup' => $forcePopup, 'popup_interval' => $popupInterval,
                         'status' => intval($this->request->post('status',1)) ? 1 : 0,
