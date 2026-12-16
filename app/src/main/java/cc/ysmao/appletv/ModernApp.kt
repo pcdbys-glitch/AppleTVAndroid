@@ -1370,13 +1370,15 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             else StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.isVip == true
     }
     var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(homeContext)) }
+    val homeNotices = remember(notices) { notices.filter { it.homeDisplay == 1 } }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var noticeIndex by remember { mutableIntStateOf(0) }
     val homeScope = rememberCoroutineScope()
     fun applyHomeNotices(data: List<CmsAnnouncement>) {
         notices = data
-        if (noticeIndex >= data.size) noticeIndex = 0
+        val visibleCount = data.count { it.homeDisplay == 1 }
+        if (noticeIndex >= visibleCount) noticeIndex = 0
         val sessionPrefs = homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
         val loggedIn = !sessionPrefs.getString("username", "").isNullOrBlank()
         val current = forceNotice
@@ -1397,12 +1399,12 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         applyHomeNotices(StartupDataCache.cachedAnnouncements(homeContext))
         if (!StartupDataCache.isAnnouncementsFresh(homeContext)) refreshHomeNotices()
     }
-    LaunchedEffect(notices.size, noticeIndex) {
-        if (notices.size <= 1) {
+    LaunchedEffect(homeNotices.size, noticeIndex) {
+        if (homeNotices.size <= 1) {
             noticeIndex = 0
         } else {
             delay(5000)
-            noticeIndex = (noticeIndex + 1) % notices.size
+            noticeIndex = (noticeIndex + 1) % homeNotices.size
         }
     }
     val categories = if (state.categories.isNotEmpty()) state.categories.distinctBy { it.typeId }
@@ -1437,9 +1439,9 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
             }
         }
         item {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
+            if (homeNotices.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
                 contentAlignment = Alignment.Center) {
-                if (notices.isNotEmpty()) AnimatedContent(
+                AnimatedContent(
                 targetState = noticeIndex,
                 transitionSpec = {
                     (slideInHorizontally { it / 4 } + fadeIn(animationSpec = tween(220)))
@@ -1447,14 +1449,14 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 },
                 label = "announcement-swipe-transition",
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                    .pointerInput(notices.size, noticeIndex) {
+                    .pointerInput(homeNotices.size, noticeIndex) {
                         var dragDistance = 0f
                         detectHorizontalDragGestures(
                             onHorizontalDrag = { _, dragAmount -> dragDistance += dragAmount },
                             onDragEnd = {
-                                if (notices.size > 1 && abs(dragDistance) > 36f) {
+                                if (homeNotices.size > 1 && abs(dragDistance) > 36f) {
                                     val step = if (dragDistance < 0f) 1 else -1
-                                    noticeIndex = (noticeIndex + step + notices.size) % notices.size
+                                    noticeIndex = (noticeIndex + step + homeNotices.size) % homeNotices.size
                                 }
                                 dragDistance = 0f
                             },
@@ -1462,7 +1464,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                         )
                     }
             ) { animatedIndex ->
-                val notice = notices.getOrNull(animatedIndex) ?: notices.first()
+                val notice = homeNotices.getOrNull(animatedIndex) ?: homeNotices.first()
                 Row(Modifier.fillMaxWidth().background(ModernCard)
                     .clickable { selectedNotice = notice }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1474,8 +1476,8 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                     Spacer(Modifier.width(9.dp))
                     Text(notice.title, modifier = Modifier.weight(1f), color = Color(0xFF20242B),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    if (notices.size > 1) {
-                        Text("${animatedIndex + 1}/${notices.size}", color = ModernMuted,
+                    if (homeNotices.size > 1) {
+                        Text("${animatedIndex + 1}/${homeNotices.size}", color = ModernMuted,
                             style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.width(4.dp))
                     }
