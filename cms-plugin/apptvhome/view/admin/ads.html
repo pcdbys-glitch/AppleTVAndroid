@@ -117,7 +117,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <section class="panel"><h2>首页信息流广告</h2><div class="grid">
 <div class="field"><label>启用信息流广告</label><select name="home_feed_enabled"><option value="1" {if condition="$cfg.home_feed_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.home_feed_enabled eq 0"}selected{/if}>关闭</option></select></div>
 <div class="field"><label>VIP 免广告</label><select name="home_feed_vip_free"><option value="1" {if condition="$cfg.home_feed_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_feed_vip_free eq 0"}selected{/if}>否</option></select></div>
-<div class="field"><label>信息流广告图片地址</label><input name="home_feed_image" value="{$cfg.home_feed_image|htmlspecialchars}" placeholder="https://.../feed.jpg"><small>推荐 1200×369（约 3.25:1）；横向铺满并裁切，尽量使用与首页横幅相同的比例。</small></div>
+<div class="field"><label>信息流广告图片地址</label><input name="home_feed_image" value="{$cfg.home_feed_image|htmlspecialchars}" placeholder="https://.../feed.jpg"><small>推荐 1200×369（约 3.25:1）；横向铺满并裁切，适合穿插在影片列表中的细长信息流广告。</small></div>
 <div class="field"><label>首页信息流广告到期时间</label><input type="datetime-local" name="home_feed_expires_at" value="{$cfg.home_feed_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
 <div class="field"><label>点击跳转链接</label><input name="home_feed_link" value="{$cfg.home_feed_link|htmlspecialchars}" placeholder="https://..."></div>
 </div><small>信息流广告插入首页热播内容之后，不会替换或遮挡影片卡片。</small></section>
