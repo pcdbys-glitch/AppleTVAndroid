@@ -79,6 +79,10 @@ private val SettingsInk = Color(0xFF17202D)
 @Composable
 fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
+    val playerPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
+    var showNetworkMonitor by remember(playerPrefs) {
+        mutableStateOf(playerPrefs.getBoolean("show_network_monitor", true))
+    }
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val username = prefs.getString("username", "").orEmpty()
     var nickname by remember { mutableStateOf(prefs.getString("nickname", "").orEmpty()) }
@@ -181,6 +185,30 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
             Text("账号与安全", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("显示播放网速", color = Color(0xFF202B39), fontWeight = FontWeight.SemiBold)
+                    Text("在全屏播放器显示播放状态和最近一次分片下载速度",
+                        color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = showNetworkMonitor,
+                    onCheckedChange = {
+                        showNetworkMonitor = it
+                        playerPrefs.edit().putBoolean("show_network_monitor", it).apply()
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = SettingsAccent
+                    )
+                )
+            }
         }
 
         // 名称卡片：回到简洁白卡，铅笔改昵称
