@@ -3380,6 +3380,7 @@ private fun ModernPlayer(
                                     modifier = Modifier.size(38.dp)) {
                                     Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
                                 }
+                                if (playerPanel == "more") {
                                 Popup(
                                     onDismissRequest = { playerPanel = "" },
                                     popupPositionProvider = remember {
@@ -3554,6 +3555,7 @@ private fun ModernPlayer(
                                             }
                                         }
                                     }
+                                }
                                 }
                             }
                             }
