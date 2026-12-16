@@ -255,5 +255,12 @@ return array (
   70 => array('name'=>'detail_banner_image','title'=>'详情页横幅广告图片','type'=>'text','value'=>'','tip'=>'建议使用横向图片。'),
   71 => array('name'=>'detail_banner_link','title'=>'详情页横幅广告跳转链接','type'=>'text','value'=>'','tip'=>'留空表示不可点击。'),
   72 => array('name'=>'detail_banner_vip_free','title'=>'VIP免详情页横幅广告','type'=>'number','value'=>0,'tip'=>'1表示有效VIP不展示。'),
+  73 => array('name'=>'splash_ad_expires_at','title'=>'开屏广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
+  74 => array('name'=>'popup_ad_expires_at','title'=>'弹窗广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
+  75 => array('name'=>'preroll_expires_at','title'=>'播放前广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
+  76 => array('name'=>'pause_ad_expires_at','title'=>'暂停广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
+  77 => array('name'=>'home_banner_expires_at','title'=>'首页横幅广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
+  78 => array('name'=>'home_feed_expires_at','title'=>'首页信息流广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
+  79 => array('name'=>'detail_banner_expires_at','title'=>'详情页横幅广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
 
 );
