@@ -74,6 +74,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.C
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -2341,12 +2342,13 @@ private fun ModernPlayer(
             }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 renderedVideoSize = "${videoSize.width}x${videoSize.height}"
-                val rawRatio = if (videoSize.height > 0) {
+                val rawRatio = if (videoSize.width > 0 && videoSize.height > 0 &&
+                    videoSize.pixelWidthHeightRatio > 0f) {
                     videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio / videoSize.height.toFloat()
                 } else 0f
-                videoAspectRatio = if (rawRatio > 0f) {
-                    if (videoSize.unappliedRotationDegrees % 180 != 0) 1f / rawRatio else rawRatio
-                } else null
+                // Media3 1.5 handles decoder rotation internally on supported Android versions.
+                // Do not invert the ratio using the deprecated unappliedRotationDegrees field.
+                videoAspectRatio = rawRatio.takeIf { it.isFinite() && it > 0f }
                 android.util.Log.d("YSMaoPlayer", "videoSize=$renderedVideoSize aspectRatio=$videoAspectRatio rotation=${videoSize.unappliedRotationDegrees}")
             }
             override fun onPlayerError(error: PlaybackException) {
@@ -2502,14 +2504,20 @@ private fun ModernPlayer(
                                 }
                             )
                         }
-                        .pointerInput(controlsLocked) {
+                        .pointerInput(controlsLocked, embedded) {
                             var adjustSide = 0
                             var volumeAtDragStart = 0
                             var accumulatedVolumeDrag = 0f
                             var maxVolumeAtDragStart = 1
+                            val topSystemGestureExclusionPx = 72.dp.toPx()
                             detectVerticalDragGestures(
                                 onDragStart = { offset ->
-                                    adjustSide = if (offset.x < size.width / 2f) -1 else 1
+                                    // In fullscreen, reserve the top edge for Android's
+                                    // status-bar / notification-shade swipe. Never treat
+                                    // that gesture as a player brightness or volume drag.
+                                    adjustSide = if (!embedded && offset.y <= topSystemGestureExclusionPx) {
+                                        0
+                                    } else if (offset.x < size.width / 2f) -1 else 1
                                     if (adjustSide > 0) {
                                         volumeAtDragStart = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                                         maxVolumeAtDragStart = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
@@ -2517,7 +2525,7 @@ private fun ModernPlayer(
                                     }
                                 },
                                 onVerticalDrag = { change, dragAmount ->
-                                    if (!controlsLocked) {
+                                    if (!controlsLocked && adjustSide != 0) {
                                         if (adjustSide < 0) {
                                             val attrs = activity?.window?.attributes
                                             if (attrs != null) {
@@ -2549,17 +2557,32 @@ private fun ModernPlayer(
         androidx.compose.runtime.key(player) {
             AndroidView(
             factory = { ctx ->
-                TextureView(ctx).also { textureView ->
+                val textureView = TextureView(ctx)
+                AspectRatioFrameLayout(ctx).apply {
+                    setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                    setAspectRatio(0f)
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    addView(textureView, android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    ))
                     // Let Media3 own TextureView.SurfaceTextureListener. A second
                     // listener replaces Media3's listener and can break surface lifecycle.
                     player.setVideoTextureView(textureView)
-                    android.util.Log.d("YSMaoPlayer", "TextureView attached")
+                    android.util.Log.d("YSMaoPlayer", "TextureView attached inside FIT frame")
                 }
             },
-            modifier = (if (videoAspectRatio != null) {
-                Modifier.fillMaxSize().wrapContentSize(Alignment.Center).aspectRatio(videoAspectRatio!!)
-            } else Modifier.fillMaxSize()),
-            onRelease = { view -> player.clearVideoTextureView(view) }
+            modifier = Modifier.fillMaxSize(),
+            update = { frame ->
+                val ratio = videoAspectRatio ?: 0f
+                frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                frame.setAspectRatio(ratio)
+                frame.getChildAt(0)?.visibility =
+                    if (ratio.isFinite() && ratio > 0f) View.VISIBLE else View.INVISIBLE
+            },
+            onRelease = { frame ->
+                (frame.getChildAt(0) as? TextureView)?.let(player::clearVideoTextureView)
+            }
             )
         }
 
