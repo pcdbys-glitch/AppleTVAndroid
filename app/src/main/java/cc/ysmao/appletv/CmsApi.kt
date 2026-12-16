@@ -642,7 +642,7 @@ object CmsClient {
                             }
                             setActiveHost(context, host)
                             val payload = runCatching { response.peekBody(2048).string() }.getOrDefault("")
-                            if (payload.contains("\\"code\\":1409") || payload.contains("\\"code\\": 1409")) {
+                            if (payload.contains("\"code\":1409") || payload.contains("\"code\": 1409")) {
                                 SecureSessionStore.remove(context, "session_token", "cookies", "cookies_ysmao.cc", "cookies_3210880.xyz")
                                 prefs.edit().remove("username").remove("nickname").apply()
                             }
