@@ -507,7 +507,12 @@ object CmsClient {
     fun currentBaseUrl(): String = "https://$activeHost/"
 
     fun alternateCmsUrl(raw: String): String {
-        val resolved = resolveCmsUrl(raw)
+        val value = raw.trim()
+        val resolved = if (value.startsWith("http://", true) || value.startsWith("https://", true) || value.startsWith("//")) {
+            if (value.startsWith("//")) "https:$value" else value
+        } else {
+            resolveCmsUrl(value)
+        }
         return runCatching {
             val parsed = resolved.toHttpUrl()
             val alternate = when (parsed.host) {
