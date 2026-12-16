@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -3383,8 +3384,7 @@ private fun ModernPlayer(
                                 if (playerPanel == "more") {
                                 Popup(
                                     onDismissRequest = { playerPanel = "" },
-                                    popupPositionProvider = remember {
-                                        object : androidx.compose.ui.window.PopupPositionProvider {
+                                    popupPositionProvider = object : androidx.compose.ui.window.PopupPositionProvider {
                                             override fun calculatePosition(
                                                 anchorBounds: androidx.compose.ui.unit.IntRect,
                                                 windowSize: androidx.compose.ui.unit.IntSize,
@@ -3399,8 +3399,7 @@ private fun ModernPlayer(
                                                     else above.coerceAtLeast(0)
                                                 return androidx.compose.ui.unit.IntOffset(x, y)
                                             }
-                                        }
-                                    },
+                                        },
                                     properties = androidx.compose.ui.window.PopupProperties(
                                         focusable = true,
                                         dismissOnBackPress = true,
