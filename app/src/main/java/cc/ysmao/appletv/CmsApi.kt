@@ -196,7 +196,15 @@ data class HomePluginConfig(
     @SerializedName("pause_ad_delay") val pauseAdDelay: Int = 5,
     @SerializedName("pause_ad_link") val pauseAdLink: String = "",
     @SerializedName("pause_ad_vip_free") val pauseAdVipFree: Int = 0,
-    @SerializedName("pause_ad_frequency") val pauseAdFrequency: Int = 1
+    @SerializedName("pause_ad_frequency") val pauseAdFrequency: Int = 1,
+    @SerializedName("popup_ad_enabled") val popupAdEnabled: Int = 0,
+    @SerializedName("popup_ad_image") val popupAdImage: String = "",
+    @SerializedName("popup_ad_click_url") val popupAdClickUrl: String = "",
+    @SerializedName("popup_ad_pages") val popupAdPages: String = "home,category",
+    @SerializedName("popup_ad_delay") val popupAdDelay: Int = 3,
+    @SerializedName("popup_ad_daily_limit") val popupAdDailyLimit: Int = 2,
+    @SerializedName("popup_ad_cooldown_hours") val popupAdCooldownHours: Int = 12,
+    @SerializedName("popup_ad_vip_free") val popupAdVipFree: Int = 1
 )
 data class HomePluginResponse(
     val code: Int = 0,
