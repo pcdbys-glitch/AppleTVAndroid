@@ -2864,7 +2864,7 @@ private fun ModernPlayer(
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "正在缓冲"
                 playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE -> "正在连接"
                 mediaLoadInProgress -> "正在加载"
-                mediaLoadCompleted -> "正在加载"
+                mediaLoadCompleted && !isPlaying -> "正在加载"
                 isPlaying -> "正在播放 · 空闲"
                 else -> "已暂停"
             }
