@@ -1998,6 +1998,102 @@ private fun ModernPlayer(
         mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
     }
     val current = episodes[index]
+    // A silent secondary ExoPlayer can fill the shared streaming cache ahead of the
+    // main player during sustained stalls. It is deliberately bounded and never
+    // runs for offline playback, paused playback, or DLNA casting.
+    val hlsPreloader: ExoPlayer? = remember(player, current.url, offlineOnly) {
+        if (offlineOnly) null else {
+            val preloadLoadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(8_000, 30_000, 1_500, 3_000)
+                .build()
+            ExoPlayer.Builder(context.applicationContext)
+                .setLoadControl(preloadLoadControl)
+                .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false))
+                .build()
+                .apply { volume = 0f }
+        }
+    }
+    DisposableEffect(hlsPreloader) {
+        onDispose { hlsPreloader?.release() }
+    }
+    LaunchedEffect(hlsPreloader, player, current.url, offlineOnly, activeDlnaDevice,
+        permissionGranted, hasStartedPlayback) {
+        val preloader = hlsPreloader ?: return@LaunchedEffect
+        if (offlineOnly || activeDlnaDevice != null || permissionGranted != true ||
+            !hasStartedPlayback) return@LaunchedEffect
+
+        var prepared = false
+        var lastSeekAtMs = 0L
+        var lastBufferingAtMs = 0L
+        while (true) {
+            val now = System.currentTimeMillis()
+            val mainPosition = player.currentPosition.coerceAtLeast(0L)
+            val mainDuration = player.duration
+            val mainBufferAhead = (player.bufferedPosition - mainPosition).coerceAtLeast(0L)
+            val activelyTryingToPlay = player.playWhenReady
+            val buffering = player.playbackState == Player.STATE_BUFFERING
+
+            if (!activelyTryingToPlay) {
+                preloader.pause()
+                lastBufferingAtMs = 0L
+            } else if (buffering) {
+                if (lastBufferingAtMs == 0L) lastBufferingAtMs = now
+            } else {
+                lastBufferingAtMs = 0L
+            }
+
+            val sustainedStall = buffering && lastBufferingAtMs > 0L &&
+                now - lastBufferingAtMs >= 1_200L
+            val lowBuffer = player.playbackState == Player.STATE_READY &&
+                mainBufferAhead < 8_000L
+            val shouldPreload = activelyTryingToPlay && (sustainedStall || lowBuffer) &&
+                mainDuration > 0L && mainPosition < mainDuration - 5_000L
+
+            if (shouldPreload) {
+                // Start just beyond the main player's already-buffered edge so the
+                // preloader focuses on later HLS segments instead of duplicating
+                // the segment the main player is currently waiting for.
+                val targetPosition = (mainPosition + mainBufferAhead + 2_000L)
+                    .coerceAtMost((mainDuration - 1L).coerceAtLeast(0L))
+                val cachedAheadTo = preloader.bufferedPosition
+                val needsInitialLoad = !prepared
+                val needsAdvance = prepared &&
+                    cachedAheadTo < mainPosition + 25_000L &&
+                    now - lastSeekAtMs >= 10_000L
+
+                if (needsInitialLoad) {
+                    runCatching {
+                        val item = MediaItem.Builder()
+                            .setUri(current.url)
+                            .setMimeType(MimeTypes.APPLICATION_M3U8)
+                            .build()
+                        preloader.setMediaItem(item, targetPosition)
+                        preloader.prepare()
+                        prepared = true
+                        lastSeekAtMs = now
+                        android.util.Log.d(
+                            "YSMaoPlayer",
+                            "HLS preload started targetMs=$targetPosition"
+                        )
+                    }.onFailure {
+                        android.util.Log.w("YSMaoPlayer", "HLS preload start failed: ${it.javaClass.simpleName}")
+                    }
+                } else if (needsAdvance) {
+                    runCatching {
+                        preloader.seekTo(targetPosition)
+                        lastSeekAtMs = now
+                        android.util.Log.d(
+                            "YSMaoPlayer",
+                            "HLS preload advanced targetMs=$targetPosition cachedAheadTo=$cachedAheadTo"
+                        )
+                    }.onFailure {
+                        android.util.Log.w("YSMaoPlayer", "HLS preload seek failed: ${it.javaClass.simpleName}")
+                    }
+                }
+            }
+            delay(1_500L)
+        }
+    }
     // Buffering is a recoverable playback state, not a blocking overlay:
     // keep transport controls available while the center loading hint is shown.
     // End-of-media has its own actionable panel and must not be blocked either.
