@@ -279,6 +279,11 @@ class MovieViewModel : ViewModel() {
         }
     }
 
+    private companion object {
+        const val CATEGORY_DISPLAY_PAGE_SIZE = 24
+        const val CATEGORY_API_PAGE_SIZE = 60
+    }
+
     private suspend fun fetchCategoryTree(rootTypeId: Int, categories: List<MovieCategory>, page: Int): Pair<List<Movie>, Boolean> {
         val childrenByParent = categories.groupBy { it.typePid }
         val typeIds = linkedSetOf<Int>()
@@ -289,34 +294,63 @@ class MovieViewModel : ViewModel() {
             if (!typeIds.add(current)) continue
             childrenByParent[current].orEmpty().forEach { pending.add(it.typeId) }
         }
+
+        // A category can contain several child types. Fetching page N from every child
+        // and merging those pages creates oversized pages and skips rows when moving
+        // between global pages. Build enough rows from each child first, then paginate
+        // the merged, de-duplicated result as one list.
+        val requiredRows = page * CATEGORY_DISPLAY_PAGE_SIZE
+        val apiPagesNeeded = ((requiredRows + CATEGORY_API_PAGE_SIZE - 1) / CATEGORY_API_PAGE_SIZE)
+            .coerceAtLeast(1)
+
         return coroutineScope {
-            typeIds.map { id ->
+            val childResults = typeIds.map { id ->
                 async {
-                    categorySemaphore.acquire()
-                    try {
-                        withTimeout(8_500L) {
-                            val response = CmsClient.api.category(typeId = id, page = page, pageSize = 60)
+                    val collected = mutableListOf<Movie>()
+                    var lastPageCount = 1
+                    var fetchedPages = 0
+                    for (apiPage in 1..apiPagesNeeded) {
+                        if (apiPage > lastPageCount) break
+                        categorySemaphore.acquire()
+                        try {
+                            val response = withTimeout(8_500L) {
+                                CmsClient.api.category(
+                                    typeId = id,
+                                    page = apiPage,
+                                    pageSize = CATEGORY_API_PAGE_SIZE
+                                )
+                            }
                             if (response.code != 1) {
                                 throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
                             }
-                            response.list to (response.page < response.pagecount)
+                            collected += response.list
+                            lastPageCount = response.pagecount.coerceAtLeast(1)
+                            fetchedPages = apiPage
+                        } catch (e: TimeoutCancellationException) {
+                            throw IllegalStateException("分类刷新超时，已保留上次缓存", e)
+                        } finally {
+                            categorySemaphore.release()
                         }
-                    } catch (e: TimeoutCancellationException) {
-                        throw IllegalStateException("分类刷新超时，已保留上次缓存", e)
-                    } finally {
-                        categorySemaphore.release()
                     }
+                    Triple(collected, lastPageCount, fetchedPages)
                 }
-            }.awaitAll().let { pages ->
-                pages.flattenByFirst().let { rows ->
-                    rows.first.distinctBy { it.vodId } to rows.second
-                }
+            }.awaitAll()
+
+            val merged = childResults.flatMap { it.first }
+                .distinctBy { it.vodId }
+                .sortedWith(
+                    compareByDescending<Movie> { it.vodTime.orEmpty() }
+                        .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+                )
+            val start = (page - 1) * CATEGORY_DISPLAY_PAGE_SIZE
+            val end = start + CATEGORY_DISPLAY_PAGE_SIZE
+            val pageRows = merged.drop(start).take(CATEGORY_DISPLAY_PAGE_SIZE)
+            val hasMore = merged.size > end || childResults.any { (_, pageCount, fetchedPages) ->
+                pageCount > fetchedPages
             }
+            pageRows to hasMore
         }
     }
-
-    private fun List<Pair<List<Movie>, Boolean>>.flattenByFirst(): Pair<List<Movie>, Boolean> =
-        flatMap { it.first } to any { it.second }
 
     fun loadRandomDiscover() {
         if (_state.value.randomLoading || _state.value.randomMovies.isNotEmpty()) return
