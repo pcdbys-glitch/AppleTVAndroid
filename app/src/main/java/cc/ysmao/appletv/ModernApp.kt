@@ -2599,7 +2599,7 @@ private fun ModernPlayer(
                         val elapsedMs = loadEventInfo.loadDurationMs
                         val bytes = loadEventInfo.bytesLoaded.coerceAtLeast(0L)
                         // Ignore tiny or near-instant cache-like samples that create false spikes.
-                        if (elapsedMs >= 250L && bytes >= 64L * 1024L) {
+                        if (elapsedMs >= 150L && bytes >= 32L * 1024L) {
                             downloadRateBps = bytes * 1_000L / elapsedMs
                             lastMediaDataAtMs = System.currentTimeMillis()
                         }
@@ -2895,7 +2895,7 @@ private fun ModernPlayer(
                     ))
                     Text(statusLabel, color = Color(0xFFE5EBF2),
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    if (rateLabel.isNotBlank() && mediaLoadCompleted &&
+                    if (rateLabel.isNotBlank() &&
                         lastMediaDataAtMs > 0L &&
                         System.currentTimeMillis() - lastMediaDataAtMs <= 4_000L) {
                         Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
