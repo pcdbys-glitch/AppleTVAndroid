@@ -3250,6 +3250,51 @@ private fun ModernPlayer(
                                                 castAutoNextEnabled = !castAutoNextEnabled
                                                 playerPrefs.edit().putBoolean("cast_auto_next", castAutoNextEnabled).apply()
                                             }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Text(
+                                                            "显示播放网速",
+                                                            color = Color(0xFFF5F7FA),
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            style = MaterialTheme.typography.bodyMedium
+                                                        )
+                                                        Text(
+                                                            if (showNetworkMonitor) "全屏时显示播放状态和最近分片速度" else "已隐藏播放状态和网速显示",
+                                                            color = Color(0xFFB8C3D0),
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                    }
+                                                    Switch(
+                                                        checked = showNetworkMonitor,
+                                                        onCheckedChange = null,
+                                                        enabled = false,
+                                                        modifier = Modifier.padding(start = 10.dp),
+                                                        colors = SwitchDefaults.colors(
+                                                            checkedThumbColor = Color.White,
+                                                            checkedTrackColor = ModernAccent,
+                                                            uncheckedThumbColor = Color(0xFFD5DCE5),
+                                                            uncheckedTrackColor = Color(0xFF566272),
+                                                            disabledCheckedThumbColor = Color.White,
+                                                            disabledCheckedTrackColor = ModernAccent,
+                                                            disabledUncheckedThumbColor = Color(0xFFD5DCE5),
+                                                            disabledUncheckedTrackColor = Color(0xFF566272)
+                                                        )
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                showNetworkMonitor = !showNetworkMonitor
+                                                playerPrefs.edit().putBoolean("show_network_monitor", showNetworkMonitor).apply()
+                                            }
+                                        )
                                         )
                                     }
                                 }
