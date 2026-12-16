@@ -305,6 +305,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var splashVipChecked by remember { mutableStateOf(false) }
     var splashStartupReady by remember { mutableStateOf(false) }
     var splashVideoFinished by remember { mutableStateOf(false) }
+    var splashAdStartedAtMs by remember { mutableLongStateOf(0L) }
     var popupAdVisible by remember { mutableStateOf(false) }
     var popupVipChecked by remember { mutableStateOf(false) }
     var popupMemberIsVip by remember { mutableStateOf(false) }
@@ -535,6 +536,19 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
         popupVipChecked = true
     }
+    LaunchedEffect(splashVisible, state.adConfig, state.splashImageUrl, splashVipChecked, splashMemberIsVip) {
+        val cfg = state.adConfig
+        val vipExempt = cfg?.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip)
+        val hasImage = !state.splashImageUrl.isNullOrBlank()
+        val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
+        val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && !vipExempt &&
+            (if (cfg.splashMediaType == "video") hasVideo else hasImage)
+        if (activeAd) {
+            if (splashAdStartedAtMs == 0L) splashAdStartedAtMs = System.currentTimeMillis()
+        } else {
+            splashAdStartedAtMs = 0L
+        }
+    }
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashSkipAfter,
         splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType) {
         val splashAdConfig = state.adConfig
@@ -623,7 +637,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         splashStartupReady = true
     }
     LaunchedEffect(splashVisible, splashStartupReady, state.adConfig, state.splashImageUrl,
-        state.splashDuration, splashVipChecked, splashMemberIsVip, splashVideoFinished) {
+        state.splashDuration, splashVipChecked, splashMemberIsVip, splashVideoFinished, splashAdStartedAtMs) {
         if (!splashVisible || !splashStartupReady) return@LaunchedEffect
         val cfg = state.adConfig
         if (cfg?.splashVipFree == 1 && !splashVipChecked) return@LaunchedEffect
@@ -640,7 +654,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
             val skipDuration = if (cfg.splashSkipEnabled == 1)
                 (cfg.splashSkipAfter.coerceIn(0, 30) + 2) * 1000L else 0L
-            delay(maxOf(baseDuration, skipDuration))
+            val totalDuration = maxOf(baseDuration, skipDuration)
+            val elapsed = if (splashAdStartedAtMs > 0L)
+                (System.currentTimeMillis() - splashAdStartedAtMs).coerceAtLeast(0L) else 0L
+            delay((totalDuration - elapsed).coerceAtLeast(0L))
             splashVisible = false
         }
     }
