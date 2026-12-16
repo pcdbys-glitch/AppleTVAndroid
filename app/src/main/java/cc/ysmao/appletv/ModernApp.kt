@@ -1511,7 +1511,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         if (adConfig != null && adConfig.homeBannerEnabled == 1 &&
             (adConfig.homeBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.homeBannerExpiresAt) &&
             adConfig.homeBannerImage.isNotBlank() && !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
-            item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp), aspectRatio = 2.5f) }
+            item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp), aspectRatio = 3.25f) }
         }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
