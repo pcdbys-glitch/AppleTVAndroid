@@ -280,9 +280,11 @@ object OfflineDownloads {
                 .setCache(downloadsCache)
                 .setUpstreamDataSourceFactory(upstream)
             val downloadManager = DownloadManager(
-                app, database, downloadsCache, downloadCacheFactory, Executors.newFixedThreadPool(3)
+                app, database, downloadsCache, downloadCacheFactory, Executors.newCachedThreadPool()
             )
-            downloadManager.maxParallelDownloads = 2
+            val downloadPrefs = app.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
+            val savedParallelCount = downloadPrefs.getInt("max_parallel_downloads", 2)
+            downloadManager.maxParallelDownloads = if (savedParallelCount <= 0) Int.MAX_VALUE else savedParallelCount.coerceIn(1, 4)
             downloadManager.addListener(listener)
             // Media3 may restore queued work from its index on process start.
             // Hold the queue until the app has revalidated server-side permission.
@@ -367,6 +369,19 @@ object OfflineDownloads {
         val target = manager ?: return false
         target.setStopReason(entry.id, Download.STOP_REASON_NONE)
         return true
+    }
+
+    fun maxParallelDownloads(): Int {
+        val appManager = manager ?: return 2
+        return if (appManager.maxParallelDownloads == Int.MAX_VALUE) -1
+            else appManager.maxParallelDownloads.coerceIn(1, 4)
+    }
+
+    fun setMaxParallelDownloads(context: Context, count: Int) {
+        val normalized = if (count <= 0) -1 else count.coerceIn(1, 4)
+        context.applicationContext.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
+            .edit().putInt("max_parallel_downloads", normalized).apply()
+        manager?.maxParallelDownloads = if (normalized < 0) Int.MAX_VALUE else normalized
     }
 
     fun pauseAll() {
