@@ -20,7 +20,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v11')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v12')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -155,6 +155,8 @@ class Schema
         // Idempotent upgrades: verify each column before altering. A failed
         // migration must abort instead of caching a partially upgraded schema.
         self::ensureColumn($p.'apptvhome_notice','card_code',"varchar(120) NOT NULL DEFAULT '' AFTER content");
+        // Existing notices remain visible on the homepage; new notices can opt in individually.
+        self::ensureColumn($p.'apptvhome_notice','home_display',"tinyint(1) NOT NULL DEFAULT 1 AFTER audience");
         self::ensureColumn($p.'apptvhome_notice','force_popup',"tinyint(1) NOT NULL DEFAULT 0 AFTER is_top");
         self::ensureColumn($p.'apptvhome_notice','popup_interval',"int(11) NOT NULL DEFAULT 0 AFTER force_popup");
         self::ensureColumn($p.'apptvhome_notice','notice_version',"int(11) NOT NULL DEFAULT 1 AFTER popup_interval");
