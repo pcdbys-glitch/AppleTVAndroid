@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -753,7 +754,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         { category = it; vm.loadCategory(it.typeId) },
                         { typeId -> vm.loadCategory(typeId) },
                         { typeId -> vm.loadCategory(typeId, forceRefresh = true) },
-                        { typeId -> vm.loadMoreCategory(typeId) },
+                        { typeId, page -> vm.loadCategoryPage(typeId, page) },
                         { category = null }, { movie = it })
                     2 -> ModernSearch(vm, state.searchMovies, searchResultsGridState, searchDiscoverGridState) { movie = it }
                     3 -> ModernDownloads(downloadsListState, onBack = { tab = 4 }, onRetry = { entry ->
@@ -1330,12 +1331,12 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 @Composable
 private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundation.lazy.LazyListState, onMovie: (Movie) -> Unit, onCategory: (MovieCategory) -> Unit, onSearch: () -> Unit, allowAnnouncementPopup: Boolean) {
     val state by vm.state.collectAsState()
-    var notices by remember { mutableStateOf<List<CmsAnnouncement>>(emptyList()) }
+    val homeContext = LocalContext.current
+    var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(homeContext)) }
     var selectedNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var forceNotice by remember { mutableStateOf<CmsAnnouncement?>(null) }
     var noticeIndex by remember { mutableIntStateOf(0) }
     val homeScope = rememberCoroutineScope()
-    val homeContext = LocalContext.current
     fun applyHomeNotices(data: List<CmsAnnouncement>) {
         notices = data
         if (noticeIndex >= data.size) noticeIndex = 0
@@ -1398,15 +1399,17 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 }
             }
         }
-        if (notices.isNotEmpty()) item {
-            AnimatedContent(
+        item {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
+                contentAlignment = Alignment.Center) {
+                if (notices.isNotEmpty()) AnimatedContent(
                 targetState = noticeIndex,
                 transitionSpec = {
                     (slideInHorizontally { it / 4 } + fadeIn(animationSpec = tween(220)))
                         .togetherWith(slideOutHorizontally { -it / 4 } + fadeOut(animationSpec = tween(160)))
                 },
                 label = "announcement-swipe-transition",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(13.dp))
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
                     .pointerInput(notices.size, noticeIndex) {
                         var dragDistance = 0f
                         detectHorizontalDragGestures(
@@ -1441,6 +1444,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                     }
                     Icon(Icons.Default.ChevronRight, null, tint = ModernMuted)
                 }
+                )
             }
         }
         if (state.featuredMovies.isNotEmpty()) item {
@@ -1568,7 +1572,7 @@ private fun ModernCategories(
     onSelect: (MovieCategory) -> Unit,
     onLoadCategory: (Int) -> Unit,
     onRefreshCategory: (Int) -> Unit,
-    onLoadMore: (Int) -> Unit,
+    onLoadPage: (Int, Int) -> Unit,
     onBack: () -> Unit, onMovie: (Movie) -> Unit
 ) {
     val categories = if (state.categories.isNotEmpty()) state.categories.filter { it.typePid == 0 }
@@ -1616,7 +1620,7 @@ private fun ModernCategories(
             }
         }
     } else {
-        var activeTypeId by remember(selected.typeId) { mutableIntStateOf(selected.typeId) }
+        var activeTypeId by rememberSaveable(selected.typeId) { mutableIntStateOf(selected.typeId) }
         val childCategories = state.categories.filter { it.typePid == selected.typeId }
         val activeCategory = childCategories.firstOrNull { it.typeId == activeTypeId }
         val activeName = activeCategory?.typeName ?: "全部"
@@ -1624,6 +1628,7 @@ private fun ModernCategories(
         val isLoading = activeTypeId in state.loadingCategoryIds
         val categoryError = state.categoryErrors[activeTypeId]
         val hasMore = state.categoryHasMore[activeTypeId] == true
+        val currentPage = state.categoryPages[activeTypeId] ?: 1
         LaunchedEffect(activeTypeId) { categoryGridState.scrollToItem(0) }
         Column(Modifier.fillMaxSize().background(ModernBg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1725,27 +1730,31 @@ private fun ModernCategories(
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
-                        if (hasMore || isLoading || categoryError != null) {
-                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    if (categoryError != null) Text(categoryError, color = ModernMuted, style = MaterialTheme.typography.bodySmall)
-                                    TextButton(
-                                        onClick = { onLoadMore(activeTypeId) },
-                                        enabled = !isLoading
-                                    ) {
-                                        Text(when {
-                                            isLoading -> "正在加载…"
-                                            categoryError != null -> "重试加载"
-                                            else -> "加载更多"
-                                        }, color = ModernAccent)
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (categoryError != null) Text(categoryError, color = Color(0xFFD06A6A),
+                                    style = MaterialTheme.typography.bodySmall)
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    TextButton(onClick = { onLoadPage(activeTypeId, currentPage - 1) },
+                                        enabled = !isLoading && currentPage > 1) {
+                                        Text("上一页", color = if (currentPage > 1) ModernAccent else ModernMuted)
+                                    }
+                                    Text(if (isLoading) "正在加载…" else "第 $currentPage 页",
+                                        color = ModernMuted, style = MaterialTheme.typography.labelMedium)
+                                    TextButton(onClick = {
+                                        onLoadPage(activeTypeId, if (categoryError != null) currentPage else currentPage + 1)
+                                    }, enabled = !isLoading && (hasMore || categoryError != null)) {
+                                        Text(if (categoryError != null) "重试" else "下一页",
+                                            color = if (hasMore || categoryError != null) ModernAccent else ModernMuted)
                                     }
                                 }
-                            }
-                        } else {
-                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                Text("已经到底了", color = ModernMuted, style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                if (!hasMore && categoryError == null && !isLoading) {
+                                    Text("已经是最后一页", color = ModernMuted,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
                             }
                         }
                     }
