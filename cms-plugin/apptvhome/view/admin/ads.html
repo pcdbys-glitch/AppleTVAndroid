@@ -51,4 +51,14 @@ h1{font-size:25px;margin:0 0 5px}.muted,small{color:var(--muted)}.panel{margin:1
 <div class="field"><label>VIP 免暂停广告</label><select name="pause_ad_vip_free"><option value="1" {if condition="$cfg.pause_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.pause_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
 <div class="field"><label>单次播放最多展示次数</label><input type="number" min="0" max="60" name="pause_ad_frequency" value="{$cfg.pause_ad_frequency|intval}"><small>0 表示不限；关闭后本次暂停不再重复展示。</small></div>
 </div><div class="actions"><button type="submit">保存广告配置</button><span class="muted">APP 下次刷新配置后生效。</span></div></section>
+<section class="panel"><h2>弹窗图片广告</h2><div class="grid">
+<div class="field"><label>启用弹窗广告</label><select name="popup_ad_enabled"><option value="1" {if condition="$cfg.popup_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.popup_ad_enabled eq 0"}selected{/if}>关闭</option></select><small>默认关闭；开启后按下方规则展示。</small></div>
+<div class="field"><label>展示页面</label><select name="popup_ad_pages"><option value="home" {if condition="$cfg.popup_ad_pages eq 'home'"}selected{/if}>仅首页</option><option value="category" {if condition="$cfg.popup_ad_pages eq 'category'"}selected{/if}>仅分类页</option><option value="both" {if condition="$cfg.popup_ad_pages eq 'both'"}selected{/if}>首页和分类页</option></select><small>详情页、播放器、投屏期间不会弹出。</small></div>
+<div class="field"><label>广告图片地址</label><input name="popup_ad_image" value="{$cfg.popup_ad_image|htmlspecialchars}" placeholder="https://.../popup.jpg"></div>
+<div class="field"><label>点击跳转链接</label><input name="popup_ad_click_url" value="{$cfg.popup_ad_click_url|htmlspecialchars}" placeholder="https://..."></div>
+<div class="field"><label>进入页面后延迟（秒）</label><input type="number" min="0" max="60" name="popup_ad_delay" value="{$cfg.popup_ad_delay|intval}"></div>
+<div class="field"><label>每日最多展示次数</label><input type="number" min="0" max="100" name="popup_ad_daily_limit" value="{$cfg.popup_ad_daily_limit|intval}"><small>0表示不限制。</small></div>
+<div class="field"><label>两次展示最小间隔（小时）</label><input type="number" min="0" max="168" name="popup_ad_cooldown_hours" value="{$cfg.popup_ad_cooldown_hours|intval}"><small>0表示不限制间隔。</small></div>
+<div class="field"><label>VIP免弹窗广告</label><select name="popup_ad_vip_free"><option value="1" {if condition="$cfg.popup_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.popup_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
+</div><div class="actions"><button type="submit">保存广告配置</button><span class="muted">弹窗广告关闭后不会影响其他广告位。</span></div></section>
 </form></main></body></html>
