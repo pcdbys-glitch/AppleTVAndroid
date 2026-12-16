@@ -1958,6 +1958,9 @@ private fun ModernPlayer(
     var episodeDescending by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
+    var mediaBytesSinceTick by remember(current.url) { mutableLongStateOf(0L) }
+    var lastMediaDataAtMs by remember(current.url) { mutableLongStateOf(0L) }
+    var downloadRateBps by remember(current.url) { mutableLongStateOf(0L) }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
     var pauseAdVisible by remember { mutableStateOf(false) }
     var pauseAdDismissed by remember { mutableStateOf(false) }
@@ -2098,8 +2101,7 @@ private fun ModernPlayer(
     // Buffering is a recoverable playback state, not a blocking overlay:
     // keep transport controls available while the center loading hint is shown.
     // End-of-media has its own actionable panel and must not be blocked either.
-    val playerOverlayBlocking = playbackError.isNotBlank() ||
-        (permissionGranted == null && !offlineOnly && !isPlaying)
+    val playerOverlayBlocking = permissionGranted == null && !offlineOnly && !isPlaying
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
@@ -2257,6 +2259,18 @@ private fun ModernPlayer(
         gestureHint = ""
         player.setPlaybackSpeed(speed)
     }
+    LaunchedEffect(current.url) {
+        mediaBytesSinceTick = 0L
+        lastMediaDataAtMs = 0L
+        downloadRateBps = 0L
+        while (true) {
+            delay(1_000L)
+            val now = System.currentTimeMillis()
+            val received = mediaBytesSinceTick.coerceAtLeast(0L)
+            mediaBytesSinceTick = 0L
+            downloadRateBps = if (lastMediaDataAtMs > 0L && now - lastMediaDataAtMs <= 3_000L) received else 0L
+        }
+    }
     LaunchedEffect(player, current.url) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0L)
@@ -2317,6 +2331,16 @@ private fun ModernPlayer(
                 isPlaying = playing
                 if (playing) hasStartedPlayback = true
             }
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                // A seek invalidates the previous segment's speed; wait for data at the new position.
+                mediaBytesSinceTick = 0L
+                lastMediaDataAtMs = 0L
+                downloadRateBps = 0L
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
                 bufferingSinceMs = if (state == Player.STATE_BUFFERING) System.currentTimeMillis() else 0L
@@ -2365,6 +2389,9 @@ private fun ModernPlayer(
                 if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
                     val elapsedMs = loadEventInfo.loadDurationMs.coerceAtLeast(1L)
                     val kbps = loadEventInfo.bytesLoaded * 8L / elapsedMs
+                    // This listener belongs to the foreground player only (not the HLS preloader).
+                    mediaBytesSinceTick = (mediaBytesSinceTick + loadEventInfo.bytesLoaded).coerceAtLeast(0L)
+                    lastMediaDataAtMs = System.currentTimeMillis()
                     android.util.Log.d(
                         "YSMaoPlayer",
                         "hlsSegmentLoaded host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} throughput=${kbps}kbps"
@@ -2586,6 +2613,54 @@ private fun ModernPlayer(
             )
         }
 
+        if (!embedded && !offlineOnly && activeDlnaDevice == null &&
+            permissionGranted == true && playbackState != Player.STATE_ENDED) {
+            val statusLabel = when {
+                playbackError.isNotBlank() -> "播放失败 · 点击重试"
+                playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
+                playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
+                playbackState == Player.STATE_READY && isPlaying -> "正在播放"
+                playbackState == Player.STATE_READY -> "已暂停"
+                playbackState == Player.STATE_IDLE -> "等待视频数据"
+                else -> "正在获取视频"
+            }
+            val rateLabel = when {
+                lastMediaDataAtMs == 0L -> "测速中"
+                downloadRateBps >= 1024L * 1024L ->
+                    String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
+                downloadRateBps >= 1024L ->
+                    String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
+                else -> "$downloadRateBps B/s"
+            }
+            Row(
+                Modifier.align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 78.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xB817202B))
+                    .clickable(enabled = playbackError.isNotBlank()) {
+                        playbackError = ""
+                        player.prepare()
+                        player.playWhenReady = true
+                    }
+                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(
+                    when {
+                        playbackError.isNotBlank() -> Color(0xFFFF7373)
+                        playbackState == Player.STATE_BUFFERING -> Color(0xFFFFC66D)
+                        isPlaying -> Color(0xFF65D6A0)
+                        else -> Color(0xFF9AA8B8)
+                    }
+                ))
+                Text(statusLabel, color = Color(0xFFE5EBF2),
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
+                Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
         if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true &&
             adConfig.pauseAdMediaType == "video") {
             ModernAdPlayback(
@@ -2631,22 +2706,8 @@ private fun ModernPlayer(
                 }
             }
         }
-        if (playbackError.isNotBlank()) {
-            Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp))
-                .background(Color(0xE6222933)).padding(18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.ErrorOutline, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                Text("视频加载失败", color = Color.White, fontWeight = FontWeight.Bold)
-                Text(playbackError, color = Color(0xFFE3E8EF), style = MaterialTheme.typography.bodySmall,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
-                TextButton(onClick = {
-                    playbackError = ""
-                    player.prepare()
-                    player.playWhenReady = permissionGranted == true || offlineOnly
-                }) { Text("重试", color = Color.White) }
-            }
-        } else if ((permissionGranted == true || offlineOnly) && playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+        if (playbackError.isBlank() && (permissionGranted == true || offlineOnly) &&
+            playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
             Column(Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
