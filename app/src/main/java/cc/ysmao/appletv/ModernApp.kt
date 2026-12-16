@@ -5496,8 +5496,6 @@ private fun ModernDetail(
             ?: parsePlaySources(data, CmsClient.playerRemarks)
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
-    // Display the highest episode count available from any source as the site's current update count.
-    val updatedEpisodeCount = sources.maxOfOrNull { it.episodes.size } ?: 0
     var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
     fun switchPlaybackSource(newIndex: Int) {
         if (newIndex !in sources.indices || newIndex == sourceIndex) return
@@ -5720,8 +5718,11 @@ private fun ModernDetail(
                             Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.weight(1f))
-                            Text("已更新 $updatedEpisodeCount 集", color = Color(0xFF536477),
-                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+                            data.vodRemarks?.trim()?.takeIf { it.isNotBlank() }?.let { latestRemark ->
+                                Text(latestRemark, color = Color(0xFF536477),
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             sources.forEachIndexed { idx, src ->
