@@ -1960,6 +1960,10 @@ private fun ModernPlayer(
     var playbackError by remember { mutableStateOf("") }
     var lastMediaDataAtMs by remember(episodes, index) { mutableLongStateOf(0L) }
     var downloadRateBps by remember(episodes, index) { mutableLongStateOf(0L) }
+    var mediaLoadInProgress by remember(episodes, index) { mutableStateOf(false) }
+    var mediaLoadCompleted by remember(episodes, index) { mutableStateOf(false) }
+    var mediaLoadGeneration by remember(episodes, index) { mutableIntStateOf(0) }
+    val mediaLoadGenerations = remember(episodes, index) { mutableMapOf<String, Int>() }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
     var pauseAdVisible by remember { mutableStateOf(false) }
     var pauseAdDismissed by remember { mutableStateOf(false) }
@@ -2262,9 +2266,17 @@ private fun ModernPlayer(
         player.setPlaybackSpeed(speed)
     }
     LaunchedEffect(current.url) {
-        // Each completed HLS media segment updates the displayed rate directly.
         lastMediaDataAtMs = 0L
         downloadRateBps = 0L
+        mediaLoadInProgress = false
+        mediaLoadCompleted = false
+        mediaLoadGenerations.clear()
+    }
+    LaunchedEffect(mediaLoadCompleted) {
+        if (mediaLoadCompleted) {
+            delay(1_000L)
+            mediaLoadCompleted = false
+        }
     }
     LaunchedEffect(player, current.url) {
         while (true) {
@@ -2331,7 +2343,12 @@ private fun ModernPlayer(
                 newPosition: Player.PositionInfo,
                 reason: Int
             ) {
-                // A seek invalidates the previous segment's speed; wait for data at the new position.
+                // Invalidate all requests started before this seek so late callbacks
+                // cannot overwrite the new position's loading state.
+                mediaLoadGeneration += 1
+                mediaLoadGenerations.clear()
+                mediaLoadInProgress = false
+                mediaLoadCompleted = false
                 lastMediaDataAtMs = 0L
                 downloadRateBps = 0L
             }
@@ -2375,20 +2392,43 @@ private fun ModernPlayer(
             }
         }
         val analyticsListener = object : AnalyticsListener {
+            override fun onLoadStarted(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
+            ) {
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                    mediaLoadGenerations[loadEventInfo.uri.toString()] = mediaLoadGeneration
+                    if (mediaLoadGeneration == mediaLoadGenerations[loadEventInfo.uri.toString()]) {
+                        mediaLoadInProgress = true
+                        mediaLoadCompleted = false
+                        lastMediaDataAtMs = 0L
+                        downloadRateBps = 0L
+                    }
+                }
+            }
             override fun onLoadCompleted(
                 eventTime: AnalyticsListener.EventTime,
                 loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
                 mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
             ) {
                 if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
-                    val elapsedMs = loadEventInfo.loadDurationMs.coerceAtLeast(1L)
-                    // bytes/sec for this completed media segment (not a one-second aggregate).
-                    downloadRateBps = (loadEventInfo.bytesLoaded.coerceAtLeast(0L) * 1_000L / elapsedMs)
-                        .coerceAtLeast(0L)
-                    lastMediaDataAtMs = System.currentTimeMillis()
+                    val requestGeneration = mediaLoadGenerations.remove(loadEventInfo.uri.toString())
+                    if (requestGeneration == mediaLoadGeneration) {
+                        mediaLoadInProgress = false
+                        mediaLoadCompleted = true
+                        // Ignore tiny/instant/cache-like loads; they are not a useful
+                        // representation of network throughput.
+                        val elapsedMs = loadEventInfo.loadDurationMs
+                        val bytes = loadEventInfo.bytesLoaded.coerceAtLeast(0L)
+                        downloadRateBps = if (elapsedMs >= 100L && bytes >= 16L * 1024L) {
+                            bytes * 1_000L / elapsedMs
+                        } else 0L
+                        lastMediaDataAtMs = 0L
+                    }
                     android.util.Log.d(
                         "YSMaoPlayer",
-                        "hlsSegmentLoaded host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} rateBytesPerSecond=${downloadRateBps}"
+                        "mediaLoadCompleted host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} acceptedGeneration=${requestGeneration == mediaLoadGeneration}"
                     )
                 }
             }
@@ -2613,24 +2653,20 @@ private fun ModernPlayer(
         if (showNetworkMonitor && !embedded && !offlineOnly && activeDlnaDevice == null &&
             permissionGranted == true && playbackError.isBlank() &&
             playbackState != Player.STATE_ENDED) {
-            val segmentJustLoaded = lastMediaDataAtMs > 0L &&
-                System.currentTimeMillis() - lastMediaDataAtMs <= 1_200L
             val statusLabel = when {
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
                 playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
-                segmentJustLoaded -> "分片已加载"
-                playbackState == Player.STATE_READY && !isPlaying -> "已暂停"
-                playbackState == Player.STATE_READY -> "等待分片"
+                !isPlaying && playbackState == Player.STATE_READY -> "已暂停"
+                mediaLoadInProgress && downloadRateBps > 0L -> "正在加载 · " +
+                    when {
+                        downloadRateBps >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
+                        else -> String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
+                    }
+                mediaLoadInProgress -> "正在准备视频"
+                mediaLoadCompleted -> "视频加载完成"
+                playbackState == Player.STATE_READY -> "正在等待数据"
                 playbackState == Player.STATE_IDLE -> "正在连接视频源"
-                else -> "正在加载分片"
-            }
-            val rateLabel = when {
-                lastMediaDataAtMs == 0L -> "尚未测速"
-                downloadRateBps >= 1024L * 1024L ->
-                    String.format(java.util.Locale.US, "最近分片 %.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
-                downloadRateBps >= 1024L ->
-                    String.format(java.util.Locale.US, "最近分片 %.0f KB/s", downloadRateBps / 1024.0)
-                else -> String.format(java.util.Locale.US, "最近分片 %.0f B/s", downloadRateBps.toDouble())
+                else -> "正在准备视频"
             }
             Row(
                 Modifier.align(Alignment.BottomEnd)
@@ -2650,9 +2686,7 @@ private fun ModernPlayer(
                 ))
                 Text(statusLabel, color = Color(0xFFE5EBF2),
                     style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
-                Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+
             }
         }
         if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true &&
