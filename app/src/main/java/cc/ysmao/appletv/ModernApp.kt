@@ -3083,12 +3083,49 @@ private fun ModernPlayer(
                                 ) {
                                     if (playerPanel == "more") {
                                         DropdownMenuItem(
-                                            text = { Text(if (autoNextEnabled) "关闭本地自动连播" else "开启本地自动连播", color = Color.White) },
+                                            text = {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Text(
+                                                            "手机自动连播",
+                                                            color = Color(0xFFF5F7FA),
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            style = MaterialTheme.typography.bodyMedium
+                                                        )
+                                                        Text(
+                                                            if (autoNextEnabled) "当前集播放结束后，自动接着播放下一集" else "当前集播放结束后，停止播放",
+                                                            color = Color(0xFFB8C3D0),
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                    }
+                                                    Switch(
+                                                        checked = autoNextEnabled,
+                                                        onCheckedChange = null,
+                                                        enabled = false,
+                                                        modifier = Modifier.padding(start = 10.dp),
+                                                        colors = SwitchDefaults.colors(
+                                                            checkedThumbColor = Color.White,
+                                                            checkedTrackColor = ModernAccent,
+                                                            uncheckedThumbColor = Color(0xFFD5DCE5),
+                                                            uncheckedTrackColor = Color(0xFF566272),
+                                                            disabledCheckedThumbColor = Color.White,
+                                                            disabledCheckedTrackColor = ModernAccent,
+                                                            disabledUncheckedThumbColor = Color(0xFFD5DCE5),
+                                                            disabledUncheckedTrackColor = Color(0xFF566272)
+                                                        )
+                                                    )
+                                                }
+                                            },
                                             onClick = {
                                                 autoNextEnabled = !autoNextEnabled
                                                 playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
                                                 if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
-                                                playerPanel = ""
                                             }
                                         )
                                         DropdownMenuItem(
@@ -3108,7 +3145,7 @@ private fun ModernPlayer(
                                                             style = MaterialTheme.typography.bodyMedium
                                                         )
                                                         Text(
-                                                            if (castAutoNextEnabled) "投屏结束后自动播放下一集" else "关闭后停留在当前集",
+                                                            if (castAutoNextEnabled) "当前集播放结束后，投屏自动切换下一集" else "当前集播放结束后，投屏停留在本集",
                                                             color = Color(0xFFB8C3D0),
                                                             style = MaterialTheme.typography.labelSmall
                                                         )
@@ -3147,9 +3184,10 @@ private fun ModernPlayer(
                             }
                             IconButton(
                                 onClick = {
-                                    val width = renderedVideoSize.substringBefore("x").toIntOrNull()
-                                    val height = renderedVideoSize.substringAfter("x").toIntOrNull()
-                                    onToggleFullscreen(width != null && height != null && width > height)
+                                    // If the video has not reported its dimensions yet, enter fullscreen
+                                    // in landscape; once known, use the rotation-corrected display ratio.
+                                    val videoLandscape = videoAspectRatio?.let { it > 1f } ?: true
+                                    onToggleFullscreen(videoLandscape)
                                 },
                                 modifier = Modifier.size(if (embedded) 36.dp else 38.dp)
                             ) {
