@@ -2100,6 +2100,7 @@ private fun ModernPlayer(
     var downloadRateBps by remember(episodes, index) { mutableLongStateOf(0L) }
     var mediaLoadInProgress by remember(episodes, index) { mutableStateOf(false) }
     var mediaLoadCompleted by remember(episodes, index) { mutableStateOf(false) }
+    var mediaLoadCompletedAtMs by remember(episodes, index) { mutableLongStateOf(0L) }
     var mediaLoadGeneration by remember(episodes, index) { mutableIntStateOf(0) }
     val mediaLoadGenerations = remember(episodes, index) { mutableMapOf<String, Int>() }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
@@ -2251,6 +2252,7 @@ private fun ModernPlayer(
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
+    var firstFrameRendered by remember { mutableStateOf(false) }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(episodes, index) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
@@ -2293,7 +2295,9 @@ private fun ModernPlayer(
         val sameMediaAlreadyLoaded = loadedUri == current.url
         player.setPlaybackSpeed(speed)
         if (!sameMediaAlreadyLoaded) {
-            // Hide controls immediately; ExoPlayer may take a moment to report BUFFERING.
+            // A new episode must render its own first frame and report its own dimensions
+            // before any playback controls or video pixels are revealed.
+            firstFrameRendered = false
             controlsVisible = false
             playbackState = Player.STATE_BUFFERING
             // Fully tear down the previous playlist before installing the next one.
@@ -2323,7 +2327,18 @@ private fun ModernPlayer(
             pendingResumePosition = 0L
             showResumeDialog = false
         }
-        controlsVisible = true
+    }
+    LaunchedEffect(current.url, mediaLoadCompletedAtMs) {
+        val completedAt = mediaLoadCompletedAtMs
+        if (completedAt > 0L) {
+            delay(1_800L)
+            if (mediaLoadCompletedAtMs == completedAt) {
+                mediaLoadCompleted = false
+                downloadRateBps = 0L
+                lastMediaDataAtMs = 0L
+                mediaLoadCompletedAtMs = 0L
+            }
+        }
     }
     LaunchedEffect(player, current.url) {
         while (true) {
@@ -2488,7 +2503,7 @@ private fun ModernPlayer(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    DisposableEffect(activity, player) {
+    DisposableEffect(activity, player, current.url) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
@@ -2516,9 +2531,8 @@ private fun ModernPlayer(
                 playbackState = state
                 bufferingSinceMs = if (state == Player.STATE_BUFFERING) System.currentTimeMillis() else 0L
                 if (state != Player.STATE_BUFFERING) bufferingSeconds = 0
-                if (state == Player.STATE_BUFFERING && (permissionGranted == true || offlineOnly)) {
-                    // Surface the controls as soon as playback stalls so users can pause,
-                    // retry via the error UI, or inspect the timeline without waiting.
+                if (state == Player.STATE_BUFFERING && firstFrameRendered && videoAspectRatio != null &&
+                    (permissionGranted == true || offlineOnly)) {
                     controlsVisible = true
                 }
                 android.util.Log.d("YSMaoPlayer", "state=$state url=${current.url}")
@@ -2562,6 +2576,9 @@ private fun ModernPlayer(
                     if (mediaLoadGeneration == mediaLoadGenerations[loadEventInfo.uri.toString()]) {
                         mediaLoadInProgress = true
                         mediaLoadCompleted = false
+                        mediaLoadCompletedAtMs = 0L
+                        downloadRateBps = 0L
+                        lastMediaDataAtMs = 0L
                     }
                 }
             }
@@ -2575,6 +2592,7 @@ private fun ModernPlayer(
                     if (requestGeneration == mediaLoadGeneration) {
                         mediaLoadInProgress = false
                         mediaLoadCompleted = true
+                        mediaLoadCompletedAtMs = System.currentTimeMillis()
                         // Ignore tiny/instant/cache-like loads; they are not a useful
                         // representation of network throughput.
                         val elapsedMs = loadEventInfo.loadDurationMs
@@ -2626,7 +2644,9 @@ private fun ModernPlayer(
                 }
             }
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
-                android.util.Log.d("YSMaoPlayer", "firstFrame renderedAt=$renderTimeMs")
+                firstFrameRendered = true
+                if (videoAspectRatio != null) controlsVisible = true
+                android.util.Log.d("YSMaoPlayer", "firstFrame renderedAt=$renderTimeMs ratio=$videoAspectRatio")
             }
             override fun onVideoDecoderInitialized(
                 eventTime: AnalyticsListener.EventTime,
@@ -2798,7 +2818,7 @@ private fun ModernPlayer(
         androidx.compose.runtime.key(player) {
             AndroidView(
             factory = { ctx ->
-                val textureView = TextureView(ctx)
+                val textureView = TextureView(ctx).apply { alpha = 0f }
                 AspectRatioFrameLayout(ctx).apply {
                     setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
                     setAspectRatio(0f)
@@ -2815,14 +2835,14 @@ private fun ModernPlayer(
             },
             modifier = Modifier.fillMaxSize(),
             update = { frame ->
-                val ratio = videoAspectRatio ?: 0f
+                val ratio = videoAspectRatio
                 frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
-                frame.setAspectRatio(ratio)
-                // Never hide the video surface while waiting for the decoder's
-                // first valid VideoSize callback; audio can already be playing then.
-                // Keep the surface attached and let the frame use its default fit
-                // behavior until a valid aspect ratio arrives.
-                frame.getChildAt(0)?.visibility = View.VISIBLE
+                if (ratio != null && ratio.isFinite() && ratio > 0f) {
+                    frame.setAspectRatio(ratio)
+                }
+                // Keep the TextureView attached so Media3 retains surface ownership,
+                // but reveal pixels only after this episode has a valid ratio and frame.
+                frame.getChildAt(0)?.alpha = if (firstFrameRendered && ratio != null && ratio > 0f) 1f else 0f
             },
             onRelease = { frame ->
                 (frame.getChildAt(0) as? TextureView)?.let(player::clearVideoTextureView)
@@ -2837,9 +2857,9 @@ private fun ModernPlayer(
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
                 playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
                 !isPlaying && playbackState == Player.STATE_READY -> "已暂停"
-                mediaLoadInProgress -> "正在加载视频"
+                mediaLoadInProgress && !hasStartedPlayback -> "正在预加载"
+                mediaLoadCompleted -> "缓冲完成"
                 playbackState == Player.STATE_READY && isPlaying -> "正在播放"
-                mediaLoadCompleted -> "视频加载完成"
                 playbackState == Player.STATE_READY -> "等待视频数据"
                 playbackState == Player.STATE_IDLE -> "正在连接视频源"
                 else -> "正在准备视频"
@@ -2870,7 +2890,7 @@ private fun ModernPlayer(
                 ))
                 Text(statusLabel, color = Color(0xFFE5EBF2),
                     style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                if (rateLabel.isNotBlank() && lastMediaDataAtMs > 0L) {
+                if (rateLabel.isNotBlank() && mediaLoadCompleted && lastMediaDataAtMs > 0L) {
                     Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
                     Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -3040,7 +3060,8 @@ private fun ModernPlayer(
             }
         }
         if (!playerOverlayBlocking && playbackState != Player.STATE_ENDED &&
-            (permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked) {
+            (permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked &&
+            firstFrameRendered && videoAspectRatio != null) {
             // Keep the overlay on the exact video bounds. Fullscreen edge controls avoid the cutout;
             // the center transport controls must remain centered on the actual video surface.
             Box(Modifier.fillMaxSize().background(
@@ -3565,10 +3586,8 @@ private fun ModernPlayer(
                             }
                             IconButton(
                                 onClick = {
-                                    // If the video has not reported its dimensions yet, enter fullscreen
-                                    // in landscape; once known, use the rotation-corrected display ratio.
-                                    val videoLandscape = videoAspectRatio?.let { it > 1f } ?: true
-                                    onToggleFullscreen(videoLandscape)
+                                    val ratio = videoAspectRatio ?: return@IconButton
+                                    onToggleFullscreen(ratio > 1f)
                                 },
                                 modifier = Modifier.size(if (embedded) 36.dp else 38.dp)
                             ) {
