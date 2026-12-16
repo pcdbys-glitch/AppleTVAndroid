@@ -5515,14 +5515,16 @@ private fun ModernDetail(
             }
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)
-                        .clickable { showMovieInfo = true }.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(data.vodName, modifier = Modifier.weight(1f), color = Color(0xFF1D1D1F),
-                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
+                            .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影片信息" },
+                            modifier = Modifier.weight(1f), color = Color(0xFF858585),
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
                         if (data.vodId > 0) {
                             IconButton(onClick = {
                                 val loggedIn = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
@@ -5532,54 +5534,33 @@ private fun ModernDetail(
                                     favorite = nextSaved
                                     writeFavorite(context, data, nextSaved)
                                 }
-                            }, modifier = Modifier.size(36.dp)) {
+                            }, modifier = Modifier.size(30.dp)) {
                                 Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                     contentDescription = if (favorite) "取消收藏" else "收藏",
                                     tint = if (favorite) Color(0xFFE45B78) else Color(0xFF858585),
-                                    modifier = Modifier.size(22.dp))
+                                    modifier = Modifier.size(19.dp))
                             }
                         }
-                        Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA1AA))
-                    }
-                    Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
-                        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影片信息" },
-                        color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall)
-                    if (!data.vodDirector.isNullOrBlank()) Text("导演  ${data.vodDirector}",
-                        color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!data.vodActor.isNullOrBlank()) Text("演员  ${data.vodActor}",
-                        color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!data.vodRemarks.isNullOrBlank()) {
-                            Surface(color = Color(0xFFEAF3FF), shape = RoundedCornerShape(8.dp)) {
-                                Text("更新状态：${data.vodRemarks}", color = Color(0xFF2878D0),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
-                            }
-                        }
-                        Text("当前选集：${eps.getOrNull(selectedEpisodeIndex)?.name ?: "尚未选择"}",
-                            color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall)
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF4F7FB))
-                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Info, contentDescription = null,
-                            tint = Color(0xFF6B829D), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text("查看影片详情", color = Color(0xFF536477),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.weight(1f))
-                        Text("了解更多", color = Color(0xFF8796A8),
-                            style = MaterialTheme.typography.labelSmall)
-                        Icon(Icons.Default.ChevronRight, contentDescription = null,
-                            tint = Color(0xFF8796A8), modifier = Modifier.size(17.dp))
+                        if (!data.vodRemarks.isNullOrBlank()) {
+                            Surface(color = Color(0xFFEAF3FF), shape = RoundedCornerShape(7.dp)) {
+                                Text("更新状态：${data.vodRemarks}", color = Color(0xFF2878D0),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                        data.vodTime?.take(10)?.takeIf { it.isNotBlank() }?.let { updateDate ->
+                            Text("最近更新：$updateDate", color = Color(0xFF858585),
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
                     }
+                    Text("当前选集：${eps.getOrNull(selectedEpisodeIndex)?.name ?: "尚未选择"}",
+                        color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
