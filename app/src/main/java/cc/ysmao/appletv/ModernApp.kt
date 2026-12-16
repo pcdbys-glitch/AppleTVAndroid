@@ -2586,6 +2586,20 @@ private fun ModernPlayer(
                     )
                 }
             }
+            override fun onLoadCanceled(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
+            ) {
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                    val requestGeneration = mediaLoadGenerations.remove(loadEventInfo.uri.toString())
+                    if (requestGeneration == mediaLoadGeneration) {
+                        mediaLoadInProgress = false
+                        mediaLoadCompleted = false
+                        downloadRateBps = 0L
+                    }
+                }
+            }
             override fun onLoadError(
                 eventTime: AnalyticsListener.EventTime,
                 loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
@@ -2594,6 +2608,12 @@ private fun ModernPlayer(
                 wasCanceled: Boolean
             ) {
                 if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                    val requestGeneration = mediaLoadGenerations.remove(loadEventInfo.uri.toString())
+                    if (requestGeneration == mediaLoadGeneration) {
+                        mediaLoadInProgress = false
+                        mediaLoadCompleted = false
+                        downloadRateBps = 0L
+                    }
                     android.util.Log.w(
                         "YSMaoPlayer",
                         "hlsSegmentLoadError host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} canceled=$wasCanceled error=${error.javaClass.simpleName}:${error.message}"
@@ -2812,13 +2832,13 @@ private fun ModernPlayer(
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
                 playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
                 !isPlaying && playbackState == Player.STATE_READY -> "已暂停"
-                mediaLoadInProgress && downloadRateBps > 0L -> "正在加载 · " +
+                mediaLoadCompleted && downloadRateBps > 0L -> "最近加载速度 · " +
                     when {
                         downloadRateBps >= 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
                         else -> String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
                     }
-                mediaLoadInProgress -> "正在准备视频"
                 mediaLoadCompleted -> "视频加载完成"
+                mediaLoadInProgress -> "正在加载视频"
                 playbackState == Player.STATE_READY -> "正在等待数据"
                 playbackState == Player.STATE_IDLE -> "正在连接视频源"
                 else -> "正在准备视频"
