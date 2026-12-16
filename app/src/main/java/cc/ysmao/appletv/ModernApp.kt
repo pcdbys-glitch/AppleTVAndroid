@@ -750,14 +750,18 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
-                    0 -> ModernHome(vm, homeListState, { movie = it }, { category ->
+                    0 -> ModernHome(vm, homeListState, { movie = it }, { selectedCategory ->
                         categoryGridScope.launch { categoryGridState.scrollToItem(0) }
-                        category = category
-                        vm.loadCategory(category.typeId)
+                        category = selectedCategory
+                        vm.loadCategory(selectedCategory.typeId)
                         tab = 1
                     }, { tab = 2 }, allowAnnouncementPopup = !splashVisible)
                     1 -> ModernCategories(state, category, categoriesListState, categoryGridState,
-                        { category = it; vm.loadCategory(it.typeId) },
+                        { selectedCategory ->
+                            categoryGridScope.launch { categoryGridState.scrollToItem(0) }
+                            category = selectedCategory
+                            vm.loadCategory(selectedCategory.typeId)
+                        },
                         { typeId -> vm.loadCategory(typeId) },
                         { typeId -> vm.loadCategory(typeId, forceRefresh = true) },
                         { typeId, page -> vm.loadCategoryPage(typeId, page) },
