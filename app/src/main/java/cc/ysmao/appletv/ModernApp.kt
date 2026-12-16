@@ -1641,6 +1641,8 @@ private fun ModernCategories(
         val hasMore = state.categoryHasMore[activeTypeId] == true
         val currentPage = state.categoryPages[activeTypeId] ?: 1
         var retryPage by rememberSaveable(activeTypeId) { mutableIntStateOf(currentPage) }
+        var showJumpPageDialog by rememberSaveable(activeTypeId) { mutableStateOf(false) }
+        var jumpPageText by rememberSaveable(activeTypeId) { mutableStateOf("") }
         Column(Modifier.fillMaxSize().background(ModernBg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "返回") }
@@ -1650,6 +1652,41 @@ private fun ModernCategories(
                     Text(if (activeTypeId == selected.typeId) "全部内容" else activeName,
                         color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            if (showJumpPageDialog) {
+                AlertDialog(
+                    onDismissRequest = { showJumpPageDialog = false },
+                    title = { Text("跳转到指定页") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("请输入页码", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(
+                                value = jumpPageText,
+                                onValueChange = { value -> jumpPageText = value.filter(Char::isDigit).take(5) },
+                                singleLine = true,
+                                placeholder = { Text("例如：5") }
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val targetPage = jumpPageText.toIntOrNull()
+                            if (targetPage != null && targetPage > 0 && targetPage != currentPage) {
+                                retryPage = targetPage
+                                showJumpPageDialog = false
+                                categoryScope.launch { categoryGridState.scrollToItem(0) }
+                                onLoadPage(activeTypeId, targetPage)
+                            } else if (targetPage == currentPage) {
+                                showJumpPageDialog = false
+                            }
+                        }, enabled = jumpPageText.toIntOrNull()?.let { it > 0 } == true) {
+                            Text("跳转")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showJumpPageDialog = false }) { Text("取消") }
+                    }
+                )
             }
             if (childCategories.isNotEmpty()) {
                 LazyRow(
@@ -1750,7 +1787,14 @@ private fun ModernCategories(
                                 if (categoryError != null) Text(categoryError, color = Color(0xFFD06A6A),
                                     style = MaterialTheme.typography.bodySmall)
                                 Row(verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        retryPage = 1
+                                        categoryScope.launch { categoryGridState.scrollToItem(0) }
+                                        onLoadPage(activeTypeId, 1)
+                                    }, enabled = !isLoading && currentPage > 1) {
+                                        Text("首页", color = if (currentPage > 1) ModernAccent else ModernMuted)
+                                    }
                                     TextButton(onClick = {
                                         retryPage = currentPage - 1
                                         categoryScope.launch { categoryGridState.scrollToItem(0) }
@@ -1760,6 +1804,12 @@ private fun ModernCategories(
                                     }
                                     Text(if (isLoading) "正在加载…" else "第 $currentPage 页",
                                         color = ModernMuted, style = MaterialTheme.typography.labelMedium)
+                                    TextButton(onClick = {
+                                        jumpPageText = ""
+                                        showJumpPageDialog = true
+                                    }, enabled = !isLoading && hasMore) {
+                                        Text("跳页", color = if (hasMore) ModernAccent else ModernMuted)
+                                    }
                                     TextButton(onClick = {
                                         if (categoryError == null) retryPage = currentPage + 1
                                         categoryScope.launch { categoryGridState.scrollToItem(0) }
