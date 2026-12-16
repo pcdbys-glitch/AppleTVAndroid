@@ -3250,6 +3250,7 @@ private fun ModernPlayer(
                                                 castAutoNextEnabled = !castAutoNextEnabled
                                                 playerPrefs.edit().putBoolean("cast_auto_next", castAutoNextEnabled).apply()
                                             }
+                                        )
                                         DropdownMenuItem(
                                             text = {
                                                 Row(
@@ -3294,7 +3295,6 @@ private fun ModernPlayer(
                                                 showNetworkMonitor = !showNetworkMonitor
                                                 playerPrefs.edit().putBoolean("show_network_monitor", showNetworkMonitor).apply()
                                             }
-                                        )
                                         )
                                     }
                                 }
