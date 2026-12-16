@@ -2926,7 +2926,7 @@ private fun ModernPlayer(
         } else if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true) {
             Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
                 AsyncImage(
-                    model = adConfig.pauseAdMediaUrl,
+                    model = posterUrl(adConfig.pauseAdMediaUrl),
                     contentDescription = "暂停广告",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                         .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
