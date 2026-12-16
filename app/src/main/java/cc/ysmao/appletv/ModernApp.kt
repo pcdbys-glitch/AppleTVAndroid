@@ -98,6 +98,31 @@ private val ModernRaised = Color(0xFFE9EDF2)
 private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
+private fun cleanVodDescription(raw: String?): String {
+    if (raw.isNullOrBlank()) return ""
+    val decoded = android.text.Html.fromHtml(
+        raw,
+        android.text.Html.FROM_HTML_MODE_LEGACY
+    ).toString()
+    val withoutExecutableBlocks = decoded.replace(
+        Regex("(?is)<(script|style)\\b[^>]*>.*?</\\1\\s*>"),
+        ""
+    )
+    val withLineBreaks = withoutExecutableBlocks
+        .replace(Regex("(?i)<br\\s*/?>|</p\\s*>|</div\\s*>|</li\\s*>|</h[1-6]\\s*>"), "\\n")
+    val plainText = withLineBreaks.replace(Regex("<[^>]*>"), "")
+    return android.text.Html.fromHtml(
+        plainText,
+        android.text.Html.FROM_HTML_MODE_LEGACY
+    ).toString()
+        .replace('\\u00A0', ' ')
+        .lines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString("\\n")
+        .trim()
+}
+
 private fun formatUpdateBytes(bytes: Long): String {
     val value = bytes.coerceAtLeast(0L)
     return when {
@@ -6002,7 +6027,7 @@ private fun ModernDetail(
                 HorizontalDivider(color = Color(0xFFEEF0F3))
                 Text("剧情简介", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium)
-                Text(data.vodContent.orEmpty().ifBlank { "暂无剧情简介" },
+                Text(cleanVodDescription(data.vodContent).ifBlank { "暂无剧情简介" },
                     color = Color(0xFF59616B), style = MaterialTheme.typography.bodyMedium)
             }
         }
