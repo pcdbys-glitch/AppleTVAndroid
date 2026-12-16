@@ -5516,6 +5516,7 @@ private fun ModernDetail(
             item {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+                        .clickable { showMovieInfo = true }
                         .padding(horizontal = 13.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -5542,10 +5543,7 @@ private fun ModernDetail(
                             }
                         }
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         if (!data.vodRemarks.isNullOrBlank()) {
                             Surface(color = Color(0xFFEAF3FF), shape = RoundedCornerShape(7.dp)) {
                                 Text("更新状态：${data.vodRemarks}", color = Color(0xFF2878D0),
@@ -5553,14 +5551,16 @@ private fun ModernDetail(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                             }
                         }
+                        Spacer(Modifier.weight(1f))
                         data.vodTime?.take(10)?.takeIf { it.isNotBlank() }?.let { updateDate ->
-                            Text("最近更新：$updateDate", color = Color(0xFF858585),
-                                style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            Surface(color = Color(0xFFF4F5F7), shape = RoundedCornerShape(7.dp)) {
+                                Text("最近更新：$updateDate", color = Color(0xFF6F7782),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    maxLines = 1)
+                            }
                         }
                     }
-                    Text("当前选集：${eps.getOrNull(selectedEpisodeIndex)?.name ?: "尚未选择"}",
-                        color = Color(0xFF858585), style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
