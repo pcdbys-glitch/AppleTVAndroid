@@ -2604,8 +2604,11 @@ private fun ModernPlayer(
                 val ratio = videoAspectRatio ?: 0f
                 frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
                 frame.setAspectRatio(ratio)
-                frame.getChildAt(0)?.visibility =
-                    if (ratio.isFinite() && ratio > 0f) View.VISIBLE else View.INVISIBLE
+                // Never hide the video surface while waiting for the decoder's
+                // first valid VideoSize callback; audio can already be playing then.
+                // Keep the surface attached and let the frame use its default fit
+                // behavior until a valid aspect ratio arrives.
+                frame.getChildAt(0)?.visibility = View.VISIBLE
             },
             onRelease = { frame ->
                 (frame.getChildAt(0) as? TextureView)?.let(player::clearVideoTextureView)
