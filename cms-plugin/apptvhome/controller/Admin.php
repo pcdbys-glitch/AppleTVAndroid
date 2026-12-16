@@ -118,7 +118,20 @@ class Admin extends Controller
         $message = '';
         if ($this->request->isPost()) {
             $types = array('image','video');
+            $readExpiry = function($name) use ($cfg) {
+                $raw = trim((string)$this->request->post($name, ''));
+                if ($raw === '') return 0;
+                $parsed = strtotime(str_replace('T', ' ', $raw));
+                return $parsed !== false ? $parsed : (isset($cfg[$name]) ? max(0, intval($cfg[$name])) : 0);
+            };
             $values = array(
+                'splash_ad_expires_at'=>$readExpiry('splash_ad_expires_at'),
+                'popup_ad_expires_at'=>$readExpiry('popup_ad_expires_at'),
+                'preroll_expires_at'=>$readExpiry('preroll_expires_at'),
+                'pause_ad_expires_at'=>$readExpiry('pause_ad_expires_at'),
+                'home_banner_expires_at'=>$readExpiry('home_banner_expires_at'),
+                'home_feed_expires_at'=>$readExpiry('home_feed_expires_at'),
+                'detail_banner_expires_at'=>$readExpiry('detail_banner_expires_at'),
                 'splash_ad_enabled'=>intval($this->request->post('splash_ad_enabled',0))===1?1:0,
                 'splash_media_type'=>in_array($this->request->post('splash_media_type','image'),$types,true)?$this->request->post('splash_media_type','image'):'image',
                 'splash_image'=>trim((string)$this->request->post('splash_image',isset($cfg['splash_image'])?$cfg['splash_image']:'')),
@@ -173,6 +186,8 @@ class Admin extends Controller
             } else $message='保存失败，请检查 addons 目录写入权限。';
         }
         $defaults=array(
+            'splash_ad_expires_at'=>0,'popup_ad_expires_at'=>0,'preroll_expires_at'=>0,
+            'pause_ad_expires_at'=>0,'home_banner_expires_at'=>0,'home_feed_expires_at'=>0,'detail_banner_expires_at'=>0,
             'splash_ad_enabled'=>0,'splash_media_type'=>'image','splash_image'=>'','splash_video'=>'','splash_duration'=>2200,
             'splash_skip_enabled'=>1,'splash_skip_after'=>5,'splash_click_url'=>'','splash_vip_free'=>0,
             'preroll_enabled'=>0,'preroll_media_type'=>'video','preroll_media_url'=>'','preroll_click_url'=>'','preroll_duration'=>15,
@@ -185,7 +200,12 @@ class Admin extends Controller
             'home_feed_enabled'=>0,'home_feed_image'=>'','home_feed_link'=>'','home_feed_vip_free'=>0,
             'detail_banner_enabled'=>0,'detail_banner_image'=>'','detail_banner_link'=>'','detail_banner_vip_free'=>0
         );
-        return $this->fetch('admin/ads',array('cfg'=>array_merge($defaults,$cfg),'message'=>$message));
+        $viewCfg = array_merge($defaults,$cfg);
+        foreach (array('splash_ad_expires_at','popup_ad_expires_at','preroll_expires_at','pause_ad_expires_at','home_banner_expires_at','home_feed_expires_at','detail_banner_expires_at') as $expiryKey) {
+            $expiryValue = max(0, intval($viewCfg[$expiryKey]));
+            $viewCfg[$expiryKey . '_input'] = $expiryValue > 0 ? date('Y-m-d\\TH:i', $expiryValue) : '';
+        }
+        return $this->fetch('admin/ads',array('cfg'=>$viewCfg,'message'=>$message));
     }
 
     private function latestGithubRelease()
