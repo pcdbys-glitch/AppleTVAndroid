@@ -2558,6 +2558,7 @@ private fun ModernPlayer(
                 // Media3 1.5 handles decoder rotation internally on supported Android versions.
                 // Do not invert the ratio using the deprecated unappliedRotationDegrees field.
                 videoAspectRatio = rawRatio.takeIf { it.isFinite() && it > 0f }
+                if (firstFrameRendered && videoAspectRatio != null) controlsVisible = true
                 android.util.Log.d("YSMaoPlayer", "videoSize=$renderedVideoSize aspectRatio=$videoAspectRatio rotation=${videoSize.unappliedRotationDegrees}")
             }
             override fun onPlayerError(error: PlaybackException) {
@@ -2855,9 +2856,9 @@ private fun ModernPlayer(
             playbackState != Player.STATE_ENDED) {
             val statusLabel = when {
                 playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "视频缓冲中"
+                mediaLoadInProgress && !hasStartedPlayback -> "正在预加载"
                 playbackState == Player.STATE_BUFFERING -> "正在连接视频源"
                 !isPlaying && playbackState == Player.STATE_READY -> "已暂停"
-                mediaLoadInProgress && !hasStartedPlayback -> "正在预加载"
                 mediaLoadCompleted -> "缓冲完成"
                 playbackState == Player.STATE_READY && isPlaying -> "正在播放"
                 playbackState == Player.STATE_READY -> "等待视频数据"
