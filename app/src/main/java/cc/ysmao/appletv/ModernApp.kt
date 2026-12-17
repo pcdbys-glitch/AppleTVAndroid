@@ -6332,7 +6332,7 @@ private fun ModernDetail(
                 }
                 Text(sourceMismatchMessage, color = Color(0xFFB9C1CC),
                     fontSize = 13.sp, lineHeight = 19.sp)
-undefined                Button(
+                Button(
                     onClick = {
                         showSourceMismatch = false
                         // The player also opens its episode picker automatically when this
