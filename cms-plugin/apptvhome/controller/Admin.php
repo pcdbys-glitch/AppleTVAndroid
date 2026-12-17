@@ -1296,7 +1296,20 @@ class Admin extends Controller
             $adRows = Db::name('apptvhome_stat_daily')->where('event_type','in',array('ad_impression','ad_click'))
                 ->where('stat_day','between',array($queryStartDay,$today))->group('event_type,dimension')->field('event_type,dimension,SUM(event_count) AS total')->select();
             if (is_object($adRows) && method_exists($adRows,'toArray')) $adRows = $adRows->toArray();
+            if (is_object($adRows) && method_exists($adRows,'toArray')) $adRows = $adRows->toArray();
             if (!is_array($adRows)) $adRows = array();
+            $adSummary = array();
+            foreach ($adRows as $adRow) {
+                $slotName = (string)$adRow['dimension'];
+                if (!isset($adSummary[$slotName])) $adSummary[$slotName] = array('slot'=>$slotName,'impressions'=>0,'clicks'=>0,'ctr'=>0);
+                if ($adRow['event_type'] === 'ad_impression') $adSummary[$slotName]['impressions'] = intval($adRow['total']);
+                if ($adRow['event_type'] === 'ad_click') $adSummary[$slotName]['clicks'] = intval($adRow['total']);
+            }
+            foreach ($adSummary as &$adItem) {
+                $adItem['ctr'] = $adItem['impressions'] > 0 ? round($adItem['clicks'] * 100 / $adItem['impressions'],2) : 0;
+            }
+            unset($adItem);
+            $adRows = array_values($adSummary);
             $trendMap = array();
             foreach ($dailyRows as $row) {
                 $key = $row['stat_day'].'|'.$row['event_type'];
