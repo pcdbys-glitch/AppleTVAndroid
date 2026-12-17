@@ -33,6 +33,42 @@ import kotlinx.coroutines.launch
 
 
 @Composable
+fun SvipCrownAvatar(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val violet = Color(0xFF7054B5)
+        val bright = Color(0xFFC7B4FF)
+        drawCircle(
+            color = Color(0xFF9B83E0),
+            radius = w * 0.47f,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.055f)
+        )
+        val diamond = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.50f, h * 0.12f)
+            lineTo(w * 0.82f, h * 0.43f)
+            lineTo(w * 0.50f, h * 0.84f)
+            lineTo(w * 0.18f, h * 0.43f)
+            close()
+        }
+        drawPath(diamond, color = bright)
+        drawLine(
+            color = violet,
+            start = androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.43f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.82f, h * 0.43f),
+            strokeWidth = w * 0.045f
+        )
+        drawLine(
+            color = violet.copy(alpha = 0.75f),
+            start = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.12f),
+            end = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.84f),
+            strokeWidth = w * 0.035f
+        )
+        drawCircle(color = Color.White, radius = w * 0.045f, center = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.43f))
+    }
+}
+
+@Composable
 fun VipCrownAvatar(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width
@@ -99,6 +135,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var message by remember { mutableStateOf("") }
     var messageOk by remember { mutableStateOf(true) }
     var vipAppearance by remember { mutableStateOf(false) }
+    var svipAppearance by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
@@ -129,8 +166,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         val config = StartupDataCache.loadAppConfig(context)
         if (config != null) {
             passwordVerifyMode = config.passwordChangeVerifyMode
-            vipAppearance = config.vipAvatarEnabled == 1 && memberData?.isVip == true &&
-                memberData.memberType != "experience"
+            vipAppearance = config.vipAvatarEnabled == 1 && memberData?.isVip == true
+            svipAppearance = vipAppearance && memberData.memberType != "experience"
         }
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
@@ -196,7 +233,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     contentAlignment = Alignment.Center
                 ) {
                     if (vipAppearance) {
-                        VipCrownAvatar(Modifier.size(40.dp))
+                        if (svipAppearance) SvipCrownAvatar(Modifier.size(40.dp))
+                        else VipCrownAvatar(Modifier.size(40.dp))
                     } else {
                         Text(
                             displayName.take(1).ifBlank { "用" },
@@ -220,10 +258,17 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         )
                         if (vipAppearance) {
                             Spacer(Modifier.width(6.dp))
-                            Surface(color = Color(0xFFFFF1D2), shape = RoundedCornerShape(20.dp)) {
-                                Text("VIP", color = Color(0xFF9B6415), fontWeight = FontWeight.Bold,
+                            Surface(
+                                color = if (svipAppearance) Color(0xFFEDE8FF) else Color(0xFFFFF1D2),
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Text(
+                                    if (svipAppearance) "SVIP" else "VIP",
+                                    color = if (svipAppearance) Color(0xFF7054B5) else Color(0xFF9B6415),
+                                    fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
                             }
                         }
                         Spacer(Modifier.width(6.dp))
