@@ -2294,7 +2294,12 @@ private fun ModernPlayer(
     var lastAudibleVolume by remember(audioManager) {
         mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
     }
-    val current = episodes[index]
+    // During a cross-source mismatch the parent intentionally sets index = -1
+    // until the user chooses an episode. Never index the new source with that sentinel.
+    val safeEpisodeIndex = index.coerceIn(0, episodes.lastIndex)
+    val current = episodes.getOrNull(safeEpisodeIndex)
+        ?: episodes.firstOrNull()
+        ?: return
     // A silent secondary ExoPlayer can fill the shared streaming cache ahead of the
     // main player during sustained stalls. It is deliberately bounded and never
     // runs for offline playback, paused playback, or DLNA casting.
