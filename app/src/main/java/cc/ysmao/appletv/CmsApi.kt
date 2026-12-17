@@ -372,14 +372,15 @@ interface CmsApi {
     ): Response<CmsUserResponse>
 
     @FormUrlEncoded
-    @POST("index.php/user/reg_msg")
+    @POST("index.php/addons/apptvhome/api/sendRegistrationCode")
     suspend fun sendRegistrationCode(
         @Field("ac") mode: String = "email",
-        @Field("to") email: String
+        @Field("to") email: String,
+        @Field("username") username: String = ""
     ): Response<CmsUserResponse>
 
     @FormUrlEncoded
-    @POST("index.php/user/bindmsg")
+    @POST("index.php/addons/apptvhome/api/sendBindEmailCode")
     suspend fun sendBindEmailCode(@Field("ac") mode: String = "email", @Field("to") email: String): Response<CmsUserResponse>
 
     @FormUrlEncoded
