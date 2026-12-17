@@ -3551,17 +3551,8 @@ private fun ModernPlayer(
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (pendingSourceIndex >= 0) {
-                                                IconButton(
-                                                    onClick = { sourceDialog = false; playerPanel = "" },
-                                                    modifier = Modifier.size(30.dp)
-                                                ) {
-                                                    Icon(Icons.Default.ArrowBack, null,
-                                                        tint = Color(0xFFADB5C0), modifier = Modifier.size(18.dp))
-                                                }
-                                            }
                                             Text(
-                                                if (pendingSourceIndex >= 0) "选择播放集数" else "选择播放线路",
+                                                "选择播放线路",
                                                 color = Color.White, fontSize = 16.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.weight(1f)
@@ -3574,88 +3565,42 @@ private fun ModernPlayer(
                                                     tint = Color(0xFFADB5C0), modifier = Modifier.size(18.dp))
                                             }
                                         }
-                                        val pendingSource = sourceOptions.getOrNull(pendingSourceIndex)
-                                        if (pendingSource == null) {
-                                            Column(
-                                                Modifier.fillMaxWidth().heightIn(max = 320.dp)
-                                                    .verticalScroll(rememberScrollState()),
-                                                verticalArrangement = Arrangement.spacedBy(7.dp)
-                                            ) {
-                                                sourceOptions.forEachIndexed { sourceIndex, source ->
-                                                    val selected = sourceIndex == selectedSourceIndex
-                                                    Surface(
-                                                        modifier = Modifier.fillMaxWidth().clickable {
-                                                            // Let the detail-page source matcher decide whether this episode
-                                                            // can continue automatically; only unmatched sources need manual selection.
-                                                            onSourceSelected(sourceIndex)
-                                                            sourceDialog = false
-                                                            playerPanel = ""
-                                                            controlsVisible = true
-                                                        },
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38),
-                                                        border = if (selected) androidx.compose.foundation.BorderStroke(
-                                                            1.dp, Color(0xFF43B987)
-                                                        ) else null
+                                        Column(
+                                            Modifier.fillMaxWidth().heightIn(max = 320.dp)
+                                                .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            sourceOptions.forEachIndexed { sourceIndex, source ->
+                                                val selected = sourceIndex == selectedSourceIndex
+                                                Surface(
+                                                    modifier = Modifier.fillMaxWidth().clickable {
+                                                        // Route through the shared matcher. Matching episodes continue
+                                                        // immediately; unmatched episodes enter explicit manual selection.
+                                                        onSourceSelected(sourceIndex)
+                                                        sourceDialog = false
+                                                        playerPanel = ""
+                                                        controlsVisible = true
+                                                    },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38),
+                                                    border = if (selected) androidx.compose.foundation.BorderStroke(
+                                                        1.dp, Color(0xFF43B987)
+                                                    ) else null
+                                                ) {
+                                                    Row(
+                                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Row(
-                                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                                Text(source.name, color = Color.White,
-                                                                    fontSize = 14.sp,
-                                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                                Text("${source.episodes.size} 集", color = Color(0xFF9EA8B5),
-                                                                    fontSize = 11.sp)
-                                                            }
-                                                            Icon(Icons.Default.ChevronRight, null,
-                                                                tint = Color(0xFF8993A0), modifier = Modifier.size(18.dp))
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        } else {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(pendingSource.name, color = Color(0xFFE4E9F0),
-                                                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                                    modifier = Modifier.weight(1f))
-                                                TextButton(onClick = { episodeDescending = !episodeDescending }) {
-                                                    Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
-                                                }
-                                            }
-                                            Column(
-                                                Modifier.fillMaxWidth().heightIn(max = 340.dp)
-                                                    .verticalScroll(rememberScrollState()),
-                                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                                            ) {
-                                                (if (episodeDescending) pendingSource.episodes.reversed()
-                                                    else pendingSource.episodes).forEach { episode ->
-                                                    val episodeIndex = pendingSource.episodes.indexOf(episode)
-                                                    val selected = pendingSourceIndex == selectedSourceIndex &&
-                                                        episodeIndex == selectedIndex
-                                                    Surface(
-                                                        modifier = Modifier.fillMaxWidth().clickable {
-                                                            onSourceEpisodeSelected(pendingSourceIndex, episodeIndex)
-                                                            sourceDialog = false
-                                                            pendingSourceIndex = -1
-                                                            playerPanel = ""
-                                                            controlsVisible = true
-                                                        },
-                                                        shape = RoundedCornerShape(10.dp),
-                                                        color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38)
-                                                    ) {
-                                                        Row(
-                                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            Text(episode.name, color = Color.White,
-                                                                fontSize = 13.sp, modifier = Modifier.weight(1f),
+                                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                            Text(source.name, color = Color.White,
+                                                                fontSize = 14.sp,
+                                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                            if (selected) Icon(Icons.Default.Check, null,
-                                                                tint = Color(0xFF43C98B), modifier = Modifier.size(18.dp))
+                                                            Text("${source.episodes.size} 集", color = Color(0xFF9EA8B5),
+                                                                fontSize = 11.sp)
                                                         }
+                                                        Icon(Icons.Default.ChevronRight, null,
+                                                            tint = Color(0xFF8993A0), modifier = Modifier.size(18.dp))
                                                     }
                                                 }
                                             }
