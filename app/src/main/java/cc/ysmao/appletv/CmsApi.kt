@@ -309,6 +309,15 @@ interface CmsApi {
         @Field("notice_version") noticeVersion: Int
     ): Response<CmsUserResponse>
 
+    @FormUrlEncoded
+    @POST("index.php/addons/apptvhome/api/trackEvent")
+    suspend fun trackEvent(
+        @Field("event") event: String,
+        @Field("vod_id") vodId: Int = 0,
+        @Field("source") source: String = "",
+        @Field("slot") slot: String = ""
+    ): Response<CmsUserResponse>
+
     @GET("index.php/addons/apptvhome/api/appConfig")
     suspend fun appConfig(): AppConfigResponse
 
