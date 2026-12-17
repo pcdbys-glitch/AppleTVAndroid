@@ -157,27 +157,49 @@ private fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modif
 }
 
 @Composable
-fun PremiumIdentityPanel(isSvip:Boolean,title:String,subtitle:String,modifier:Modifier=Modifier) {
-    val transition=rememberInfiniteTransition(label="premium-identity-panel")
-    val sweep by transition.animateFloat(0f,1f,animationSpec=infiniteRepeatable(tween(5200,easing=LinearEasing)),label="premium-panel-sweep")
-    val accent=if(isSvip) Color(0xFFB98BFF) else Color(0xFFFFD36E)
-    val borderColors=if(isSvip) listOf(Color(0xFFE9D9FF),Color(0xFF8953D0),Color(0xFFC6A0FF)) else listOf(Color(0xFFFFE9A7),Color(0xFFB97819),Color(0xFFFFD76B))
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-        .background(Brush.linearGradient(if(isSvip) listOf(Color(0xFF120B20),Color(0xFF382052),Color(0xFF170F28)) else listOf(Color(0xFF1B1207),Color(0xFF51320D),Color(0xFF211505))))
-        .border(1.4.dp,Brush.linearGradient(borderColors),RoundedCornerShape(18.dp))
-        .drawWithContent {
-            drawContent()
-            val x=-size.width*.45f+size.width*1.9f*sweep
-            drawRect(Brush.linearGradient(listOf(Color.Transparent,accent.copy(alpha=.16f),Color.White.copy(alpha=.24f),Color.Transparent),
-                androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Offset(x+size.width*.24f,size.height)))
-        }.padding(horizontal=14.dp,vertical=12.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
-        Box(Modifier.size(76.dp),contentAlignment=Alignment.Center) { if(isSvip) SvipCrownAvatar(Modifier.fillMaxSize()) else VipCrownAvatar(Modifier.fillMaxSize()) }
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(title,color=if(isSvip) Color(0xFFE9D8FF) else Color(0xFFFFE3A0),fontWeight=FontWeight.Black,style=MaterialTheme.typography.titleLarge)
-            Text(subtitle,color=if(isSvip) Color(0xFFC9A9F4) else Color(0xFFE9C77F),style=MaterialTheme.typography.bodySmall)
-            Text(if(isSvip) "AMETHYST  ·  ELITE PRIVILEGE" else "ROYAL GOLD  ·  PREMIUM PRIVILEGE",color=accent.copy(alpha=.9f),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
-        }
+fun PremiumIdentityPanel(
+    isSvip: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val transition = rememberInfiniteTransition(label = "premium-identity-panel")
+    val sweep by transition.animateFloat(
+        0f, 1f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing)),
+        label = "premium-panel-sweep"
+    )
+    val accent = if (isSvip) Color(0xFFB98BFF) else Color(0xFFFFD36E)
+    val borderColors = if (isSvip) {
+        listOf(Color(0xFFE9D9FF), Color(0xFF8953D0), Color(0xFFC6A0FF))
+    } else {
+        listOf(Color(0xFFFFE9A7), Color(0xFFB97819), Color(0xFFFFD76B))
+    }
+    Column(
+        modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.linearGradient(
+                    if (isSvip) listOf(Color(0xFF120B20), Color(0xFF382052), Color(0xFF170F28))
+                    else listOf(Color(0xFF1B1207), Color(0xFF51320D), Color(0xFF211505))
+                )
+            )
+            .border(1.4.dp, Brush.linearGradient(borderColors), RoundedCornerShape(18.dp))
+            .drawWithContent {
+                drawContent()
+                val x = -size.width * .45f + size.width * 1.9f * sweep
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, accent.copy(alpha = .16f), Color.White.copy(alpha = .24f), Color.Transparent),
+                        androidx.compose.ui.geometry.Offset(x, 0f),
+                        androidx.compose.ui.geometry.Offset(x + size.width * .24f, size.height)
+                    ),
+                    size = size
+                )
+            }
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        content()
     }
 }
 
@@ -211,6 +233,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var vipAppearance by remember { mutableStateOf(false) }
     var svipAppearance by remember { mutableStateOf(false) }
     var vipAvatarStyleEnabled by remember { mutableStateOf(true) }
+    var memberIdentityFooter by remember { mutableStateOf("会员信息同步中") }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
@@ -247,6 +270,18 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         // The API's is_vip means paid VIP (shown as SVIP); experience VIP is reported separately.
         vipAppearance = isExperienceMember || isPaidSvipMember
         svipAppearance = isPaidSvipMember
+        val identityExpiresAt = if (isExperienceMember) memberData?.experienceExpiresAt ?: 0L
+            else memberData?.vipExpiresAt ?: 0L
+        val identityExpiryText = if (identityExpiresAt > 0L) {
+            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                .format(java.util.Date(identityExpiresAt * 1000L))
+        } else ""
+        memberIdentityFooter = when {
+            memberData?.memberType == "expired" -> "会员已过期"
+            isExperienceMember -> "体验会员" + if (identityExpiryText.isNotBlank()) " · 有效期至 $identityExpiryText" else " · 权益已生效"
+            isPaidSvipMember -> "SVIP会员" + if (identityExpiryText.isNotBlank()) " · 有效期至 $identityExpiryText" else " · 权益已生效"
+            else -> "普通用户 · 暂未开通会员"
+        }
         // This admin switch controls avatar decoration and nickname styling only, not the identity card.
         vipAvatarStyleEnabled = (config?.vipAvatarEnabled ?: 1) == 1
     }
@@ -324,50 +359,83 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (vipAppearance) {
-                PremiumIdentityPanel(
-                    isSvip = svipAppearance,
-                    title = if (svipAppearance) "SVIP会员" else "VIP会员",
-                    subtitle = if (svipAppearance) "紫晶典藏" else "鎏金尊享"
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                MemberAppIconAvatar(
-                    isVip = vipAppearance && vipAvatarStyleEnabled,
-                    isSvip = svipAppearance && vipAvatarStyleEnabled
-                )
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            displayName,
-                            color = if (vipAvatarStyleEnabled && svipAppearance) Color(0xFF6550A4) else if (vipAvatarStyleEnabled && vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                PremiumIdentityPanel(isSvip = svipAppearance) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                    ) {
+                        MemberAppIconAvatar(
+                            isVip = vipAppearance && vipAvatarStyleEnabled,
+                            isSvip = svipAppearance && vipAvatarStyleEnabled,
+                            modifier = Modifier.size(62.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Icon(
-                            Icons.Default.Edit,
-                            contentDescription = "修改昵称",
-                            tint = SettingsAccent,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    displayName,
+                                    color = if (svipAppearance) Color(0xFFE9D8FF) else Color(0xFFFFE3A0),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "修改昵称",
+                                    tint = if (svipAppearance) Color(0xFFC9A9F4) else Color(0xFFE9C77F),
+                                    modifier = Modifier.size(18.dp).clickable {
+                                        editingNickname = !editingNickname
+                                        if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
+                                    }
+                                )
+                            }
+                            Text("账号 $username", color = Color(0xFFB9B0C8), style = MaterialTheme.typography.bodySmall)
+                            Text("邮箱 $maskedEmail", color = Color(0xFFB9B0C8), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
+                    Text(
+                        memberIdentityFooter,
+                        color = if (svipAppearance) Color(0xFFD8C3F4) else Color(0xFFFFD98C),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    MemberAppIconAvatar(isVip = false, isSvip = false)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                displayName,
+                                color = Color(0xFF1D2735),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "修改昵称",
+                                tint = SettingsAccent,
+                                modifier = Modifier.size(18.dp).clickable {
                                     editingNickname = !editingNickname
                                     if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
                                 }
-                        )
+                            )
+                        }
+                        Text("账号 $username", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
+                        Text("邮箱 $maskedEmail", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("账号 $username", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("邮箱 $maskedEmail", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
