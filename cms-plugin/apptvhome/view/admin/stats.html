@@ -11,7 +11,7 @@
 h2{margin:0 0 6px;font-size:25px}.muted{color:var(--muted)}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
 .panel{margin:16px 0;padding:20px;background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 28px #1830500b}
 .panel h3{margin:0 0 15px;font-size:16px}.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.stat{padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff}.stat .num{font-size:25px;font-weight:800;line-height:1.3}.stat .label{margin-top:5px;color:var(--muted);font-size:12px}
+.stat{padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff}.stat:nth-child(4n+1){background:#eef5ff;border-color:#d8e7ff}.stat:nth-child(4n+2){background:#edfaf5;border-color:#d2f0e2}.stat:nth-child(4n+3){background:#fff6e9;border-color:#f7e5c5}.stat:nth-child(4n){background:#f5f0ff;border-color:#e5dcfa}.stat .num{font-size:25px;font-weight:800;line-height:1.3}.stat .label{margin-top:5px;color:var(--muted);font-size:12px}
 .filters{display:flex;gap:8px;flex-wrap:wrap}.filters a{padding:7px 12px;border:1px solid var(--line);border-radius:9px;color:#52627a;text-decoration:none}.filters a.active{background:#edf4ff;border-color:#cfe0fa;color:#286dcc;font-weight:700}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1px solid #edf1f6;text-align:left}th{background:#f7f9fc;color:#65748a;font-size:12px}tr:last-child td{border-bottom:0}
@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 <div class="panel"><h3>广告统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
 <div class="stat"><div class="num">{$stats.ad_impressions}</div><div class="label">广告展示</div></div><div class="stat"><div class="num">{$stats.ad_clicks}</div><div class="label">广告点击</div></div></div>
 <table><thead><tr><th>广告位</th><th>展示</th><th>点击</th><th>点击率</th></tr></thead><tbody>
-{volist name="ad_rows" id="item"}<tr><td>{$item.slot|htmlspecialchars}</td><td>{$item.impressions}</td><td>{$item.clicks}</td><td>{$item.ctr}%</td></tr>{/volist}
+{volist name="ad_rows" id="item"}<tr><td>{$item.slot_label|default=$item.slot|htmlspecialchars}</td><td>{$item.impressions}</td><td>{$item.clicks}</td><td>{$item.ctr}%</td></tr>{/volist}
 {if condition="count($ad_rows) eq 0"}<tr><td colspan="4" class="muted">暂无广告事件数据</td></tr>{/if}
 </tbody></table></div>
 <div class="panel"><h3>卡密统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -72,7 +72,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 {volist name="source_rows" id="item"}<tr><td>{$item.source|htmlspecialchars}</td><td>{$item.total}</td></tr>{/volist}
 {if condition="count($source_rows) eq 0"}<tr><td colspan="2" class="muted">暂无播放线路事件数据</td></tr>{/if}
 </tbody></table></div>
-<div class="panel"><h3>每日趋势</h3><div class="muted" style="margin-bottom:10px">新增用户、活跃用户、播放次数和广告展示。全部范围下展示最近一年趋势。</div><div style="overflow-x:auto"><table><thead><tr><th>日期</th><th>新增用户</th><th>活跃用户</th><th>播放次数</th><th>广告展示</th></tr></thead><tbody>
+<div class="panel"><h3>每日趋势</h3><div class="muted" style="margin-bottom:10px">新增用户、活跃用户、播放次数和广告展示；固定展示最近14天，避免页面过长。</div><div style="overflow-x:auto"><table><thead><tr><th>日期</th><th>新增用户</th><th>活跃用户</th><th>播放次数</th><th>广告展示</th></tr></thead><tbody>
 {volist name="trend" id="item"}<tr><td>{$item.day}</td><td>{$item.new_users}</td><td>{$item.active}</td><td>{$item.plays}</td><td>{$item.impressions}</td></tr>{/volist}
 </tbody></table></div></div>
 </div></body></html>
