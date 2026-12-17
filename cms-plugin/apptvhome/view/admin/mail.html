@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>邮件管理</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--ink:#17243a;--muted:#718096;--line:#e7edf5;--blue:#3478df}
+*{box-sizing:border-box}html{min-height:100%;background:var(--bg)}
+body{margin:0;padding:30px 34px 48px 270px;min-height:100vh;background:radial-gradient(ellipse at 12% 0%,#edf4ff 0,transparent 32%),var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{width:100%;max-width:1480px;margin:0 auto}
+.apptv-admin-nav{position:fixed;z-index:100;inset:0 auto 0 0;width:238px;height:100dvh;display:flex;flex-direction:column;gap:5px;overflow:auto;padding:24px 15px 18px;background:#17263f;box-shadow:8px 0 30px rgba(18,35,59,.09)}
+.admin-brand{display:flex;flex-direction:column;gap:2px;padding:5px 12px 25px;color:#fff;font-size:20px;font-weight:800}.admin-brand small{color:#8fa2bd;font-size:9px;letter-spacing:1.8px}
+.admin-nav-group{margin:12px 12px 5px;color:#8294ae;font-size:11px;font-weight:750;letter-spacing:1px}
+.apptv-admin-nav a{display:flex;align-items:center;gap:11px;min-height:43px;padding:0 13px;border-radius:10px;color:#c5d0df;text-decoration:none;font-size:13px;font-weight:600}
+.apptv-admin-nav a:hover{background:rgba(255,255,255,.07);color:#fff}.apptv-admin-nav a.active{background:var(--blue);color:#fff}
+.admin-nav-foot{margin-top:auto;padding:18px 12px 5px;border-top:1px solid rgba(255,255,255,.1);color:#8192aa;font-size:11px}
+.head{margin:0 0 22px}h1,h2{margin:0 0 7px;color:var(--ink);font-size:25px;line-height:1.35;font-weight:800}h3{margin:0 0 16px;color:#263750;font-size:16px;font-weight:750}
+.muted,small{color:var(--muted)}.panel{margin:18px 0;padding:23px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(24,48,80,.045)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}.field{min-width:0}.field label{display:block;margin:0 0 7px;color:#34445c;font-size:13px;font-weight:700}
+input:not([type=checkbox]),select,textarea{width:100%;max-width:100%;min-height:40px;padding:8px 11px;border:1px solid #dfe6ef;border-radius:9px;background:#fff;color:#26364d;font:inherit;outline:none}
+textarea{min-height:190px;resize:vertical;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+input:focus,select:focus,textarea:focus{border-color:#8db5ee;box-shadow:0 0 0 3px rgba(52,120,223,.10)}
+.field small{display:block;margin-top:6px;font-size:12px;line-height:1.55}
+button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;background:var(--blue);color:#fff;font:600 13px/1.4 inherit;cursor:pointer}
+.notice{margin:0 0 16px;padding:12px 15px;border:1px solid #dcefe6;border-radius:11px;background:#f0faf5;color:#187653}
+.warn{padding:12px 15px;border-radius:11px;background:#fff8e9;color:#95631a}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.template-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.85fr);gap:18px;align-items:start}
+.template-card{padding:17px;border:1px solid var(--line);border-radius:13px;margin:13px 0;background:#fff}
+.template-card h4{margin:0 0 12px;font-size:14px;color:#263750}
+.preview{width:100%;height:620px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.token-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.token{padding:4px 8px;border-radius:7px;background:#f2f5fa;color:#4d617d;font:12px ui-monospace,monospace}
+@media(max-width:1050px){body{padding-right:22px;padding-left:260px}.template-grid{grid-template-columns:1fr}}
+@media(max-width:760px){body{padding:12px 12px 28px}.wrap{width:100%;margin:0}.apptv-admin-nav{position:relative;inset:auto;width:100%;height:auto;min-height:0;flex-direction:row;align-items:center;padding:9px;margin:0 0 18px;border-radius:13px;overflow-x:auto;white-space:nowrap}.admin-brand,.admin-nav-group,.admin-nav-foot{display:none}.apptv-admin-nav a{min-height:38px;padding:0 11px;flex:0 0 auto;font-size:12px}.panel{margin:13px 0;padding:15px;border-radius:13px}.grid{grid-template-columns:1fr}.preview{height:520px}h1,h2{font-size:21px}}
+</style></head><body><div class="wrap">
+<nav class="apptv-admin-nav">
+<div class="admin-brand"><span>影视猫</span><small>ADMIN CONSOLE</small></div>
+<div class="admin-nav-group">工作台</div><a href="/addons/apptvhome/admin/index">首页配置</a>
+<div class="admin-nav-group">用户与运营</div><a href="/addons/apptvhome/admin/members">会员管理</a><a href="/addons/apptvhome/admin/cards">卡密管理</a><a href="/addons/apptvhome/admin/announcements">公告管理</a><a href="/addons/apptvhome/admin/devices">设备管理</a><a href="/addons/apptvhome/admin/ads">广告管理</a><a href="/addons/apptvhome/admin/stats">数据统计</a>
+<div class="admin-nav-group">系统管理</div><a href="/addons/apptvhome/admin/settings">注册设置</a><a class="active" href="/addons/apptvhome/admin/mail">邮件管理</a><a href="/addons/apptvhome/admin/updates">版本更新</a>
+<div class="admin-nav-foot">影视猫 · APP 管理中心</div></nav>
+<div class="head"><h2>邮件管理</h2><div class="muted">统一管理 APP 邮件模板、验证码策略与预览。邮件实际发送仍由 AppleCMS 原生邮件服务完成。</div></div>
+{if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
+<div class="warn">SMTP 服务器、发件邮箱和授权密码继续使用 AppleCMS 后台的原生邮件配置。本页面只管理邮件内容和 APP 验证码策略，不会另建或覆盖 SMTP 账号。</div>
+<form method="post" id="mailForm"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
+<div class="panel"><h3>邮件品牌与样式</h3><div class="grid">
+<div class="field"><label>邮件品牌名称</label><input name="mail_brand_name" value="{$cfg.mail_brand_name|htmlspecialchars}" placeholder="留空自动使用网站名称"><small>显示在邮件顶部和页脚，也支持在邮件主题中使用。</small></div>
+<div class="field"><label>主题色</label><input name="mail_accent_color" id="accentColor" value="{$cfg.mail_accent_color|htmlspecialchars}" placeholder="#3478df"><small>使用六位 HEX 颜色值。</small></div>
+</div></div>
+<div class="panel"><h3>验证码发送策略</h3><div class="grid">
+<div class="field"><label>常规邮件验证码间隔（秒）</label><input type="number" name="email_send_interval" min="0" max="3600" value="{$cfg.email_send_interval|intval}"><small>用于邮箱注册、绑定邮箱和登录后修改密码。0 关闭插件间隔限制，最高3600秒；AppleCMS原生限制仍生效。</small></div>
+<div class="field"><label>找回密码验证码间隔（秒）</label><input type="number" name="password_reset_send_interval" min="0" max="3600" value="{$cfg.password_reset_send_interval|intval}"><small>单独控制未登录找回密码。0 关闭插件间隔限制，最高3600秒。</small></div>
+<div class="field"><label>修改密码验证方式</label><select name="password_change_verify_mode"><option value="old" {if condition="$cfg.password_change_verify_mode eq 'old'"}selected{/if}>当前密码验证</option><option value="email" {if condition="$cfg.password_change_verify_mode eq 'email'"}selected{/if}>绑定邮箱验证码验证</option></select></div>
+<div class="field"><label>APP 找回密码</label><select name="password_reset_enabled"><option value="1" {if condition="$cfg.password_reset_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.password_reset_enabled eq 0"}selected{/if}>关闭</option></select></div>
+<div class="field"><label>修改密码：账号每日上限</label><input type="number" name="password_change_account_daily_limit" min="0" max="1000" value="{$cfg.password_change_account_daily_limit|intval}"><small>0 表示不限制。</small></div>
+<div class="field"><label>修改密码：IP每日上限</label><input type="number" name="password_change_ip_daily_limit" min="0" max="1000" value="{$cfg.password_change_ip_daily_limit|intval}"><small>0 表示不限制。</small></div>
+<div class="field"><label>找回密码：账号每日上限</label><input type="number" name="password_reset_account_daily_limit" min="0" max="1000" value="{$cfg.password_reset_account_daily_limit|intval}"><small>0 表示不限制。</small></div>
+<div class="field"><label>找回密码：IP每日上限</label><input type="number" name="password_reset_ip_daily_limit" min="0" max="1000" value="{$cfg.password_reset_ip_daily_limit|intval}"><small>0 表示不限制。</small></div>
+</div><p class="muted">每日额度与发送间隔分别生效。发送成功后才会在 AppleCMS 原生消息表中留下验证码记录；重复请求将识别已成功发送的验证码，不再误报为失败。</p></div>
+<div class="panel"><h3>邮件模板编辑与实时预览</h3>
+<p class="muted">四类邮件分别配置主题和 HTML 正文。模板变量会在真正发送时由服务器替换；预览使用模拟内容，不会发送邮件。</p>
+<div class="token-list"><span class="token">{$username}</span><span class="token">{$email}</span><span class="token">{$code}</span><span class="token">{$time}</span><span class="token">{$site_name}</span><span class="token">{$brand_name}</span><span class="token">{$accent_color}</span><span class="token">{$intro}</span></div>
+<div class="template-grid"><div>
+<div class="template-card"><h4>邮箱注册验证</h4><label>邮件主题</label><input name="mail_template_registration_subject" value="{$cfg.mail_template_registration_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_registration_body" oninput="updatePreview()">{$cfg.mail_template_registration_body|htmlspecialchars}</textarea></div>
+<div class="template-card"><h4>绑定 / 更换邮箱</h4><label>邮件主题</label><input name="mail_template_bind_subject" value="{$cfg.mail_template_bind_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_bind_body" oninput="updatePreview()">{$cfg.mail_template_bind_body|htmlspecialchars}</textarea></div>
+<div class="template-card"><h4>修改密码</h4><label>邮件主题</label><input name="mail_template_password_change_subject" value="{$cfg.mail_template_password_change_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_password_change_body" oninput="updatePreview()">{$cfg.mail_template_password_change_body|htmlspecialchars}</textarea></div>
+<div class="template-card"><h4>找回密码</h4><label>邮件主题</label><input name="mail_template_password_reset_subject" value="{$cfg.mail_template_password_reset_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_password_reset_body" oninput="updatePreview()">{$cfg.mail_template_password_reset_body|htmlspecialchars}</textarea></div>
+</div><div><div class="template-card" style="position:sticky;top:12px"><h4>邮件预览</h4><label>预览模板</label><select id="previewPurpose" onchange="updatePreview()"><option value="registration">邮箱注册验证</option><option value="bind">绑定 / 更换邮箱</option><option value="password_change">修改密码</option><option value="password_reset">找回密码</option></select><div class="muted" id="previewSubject" style="margin:10px 0 12px;overflow-wrap:anywhere"></div><iframe class="preview" id="previewFrame" sandbox="" title="邮件模板预览"></iframe><small>预览数据：用户名「示例用户」、验证码「482916」、有效期「5分钟」。保存后正式邮件才会使用新模板。</small></div></div></div>
+<div class="actions"><button type="submit">保存邮件设置</button><a class="btn" style="background:#eef3fa;color:#3f5877" href="/addons/apptvhome/admin/settings">返回注册设置</a></div>
+</div></form></div>
+<script>
+(function(){
+function val(name){var el=document.querySelector('[name="'+name+'"]');return el?el.value:''}
+function escapeHtml(v){return String(v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+window.updatePreview=function(){
+ var p=document.getElementById('previewPurpose').value;
+ var subject=val('mail_template_'+p+'_subject');
+ var html=val('mail_template_'+p+'_body');
+ var brand=val('mail_brand_name')||'影视猫';
+ var accent=val('mail_accent_color')||'#3478df';
+ var sample={username:'示例用户',email:'demo@example.com',code:'482916',time:'5',site_name:'影视猫',brand_name:brand,accent_color:accent,intro:'您正在进行账号验证，请使用以下验证码完成操作。'};
+ Object.keys(sample).forEach(function(k){html=html.split('{$'+k+'}').join(escapeHtml(sample[k]));subject=subject.split('{$'+k+'}').join(sample[k])});
+ document.getElementById('previewSubject').textContent='主题：'+subject;
+ document.getElementById('previewFrame').srcdoc=html;
+};
+document.getElementById('mailForm').addEventListener('input',function(){window.updatePreview()});
+window.updatePreview();
+})();
+</script></body></html>
