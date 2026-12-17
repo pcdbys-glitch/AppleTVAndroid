@@ -46,9 +46,10 @@ class Api extends Controller
             ? (string)$cfg[$bodyKey] : '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,sans-serif;color:#26364d;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #e7edf5;border-radius:14px;overflow:hidden;" cellspacing="0" cellpadding="0"><tr><td style="padding:25px 30px;border-bottom:1px solid #edf1f6;"><strong style="font-size:21px;color:{$accent_color};">{$brand_name}</strong></td></tr><tr><td style="padding:26px 30px 8px;font-size:15px;line-height:1.8;">您好，{$username}：<br>{$intro}</td></tr><tr><td style="padding:12px 30px;"><div style="padding:18px;text-align:center;background:#f3f6fb;border-radius:10px;font-size:32px;font-weight:700;letter-spacing:8px;color:{$accent_color};">{$code}</div></td></tr><tr><td style="padding:8px 30px 24px;font-size:13px;line-height:1.8;color:#718096;">验证码有效期 {$time} 分钟。若非本人操作，请忽略此邮件。</td></tr></table></td></tr></table></body></html>';
         $GLOBALS['config']['email']['tpl']['user_'.$item['native'].'_title'] = $subject;
         $GLOBALS['config']['email']['tpl']['user_'.$item['native'].'_body'] = $body;
+        $displayUsername = trim((string)$username) !== '' ? trim((string)$username) : '用户';
         try {
             \think\View::instance()->assign(array(
-                'username'=>(string)$username,
+                'username'=>$displayUsername,
                 'email'=>(string)$email,
                 'site_name'=>$siteName,
                 'brand_name'=>$brand,
