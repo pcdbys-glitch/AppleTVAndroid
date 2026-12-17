@@ -52,16 +52,16 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 <tr><td>正式 VIP（已过期）</td><td>{$stats.vip_expired}</td></tr><tr><td>体验会员（已过期）</td><td>{$stats.experience_expired}</td></tr>
 </tbody></table></div>
 <div class="panel"><h3>影片播放统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-<div class="stat"><div class="num">{$stats.play_count}</div><div class="label">播放次数</div></div><div class="stat"><div class="num">{$stats.play_users}</div><div class="label">播放用户数</div></div></div>
+<div class="stat"><div class="num">{$stats.play_count}</div><div class="label">播放次数</div></div><div class="stat"><div class="num">{$stats.play_users}</div><div class="label">播放用户数</div></div><div class="stat"><div class="num">{$stats.play_errors}</div><div class="label">播放失败次数</div></div></div>
 <h4>热门影片 TOP20 <span class="pill">近90天事件记录</span></h4><table><thead><tr><th>影片</th><th>播放次数</th></tr></thead><tbody>
 {volist name="top_movies" id="item"}<tr><td>{$item.vod_name|default='影片已删除'|htmlspecialchars}</td><td>{$item.total}</td></tr>{/volist}
 {if condition="count($top_movies) eq 0"}<tr><td colspan="2" class="muted">暂无播放事件数据</td></tr>{/if}
 </tbody></table></div>
 <div class="panel"><h3>广告统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
 <div class="stat"><div class="num">{$stats.ad_impressions}</div><div class="label">广告展示</div></div><div class="stat"><div class="num">{$stats.ad_clicks}</div><div class="label">广告点击</div></div></div>
-<table><thead><tr><th>广告位</th><th>展示 / 点击</th></tr></thead><tbody>
-{volist name="ad_rows" id="item"}<tr><td>{$item.dimension|htmlspecialchars} · {$item.event_type}</td><td>{$item.total}</td></tr>{/volist}
-{if condition="count($ad_rows) eq 0"}<tr><td colspan="2" class="muted">暂无广告事件数据</td></tr>{/if}
+<table><thead><tr><th>广告位</th><th>展示</th><th>点击</th><th>点击率</th></tr></thead><tbody>
+{volist name="ad_rows" id="item"}<tr><td>{$item.slot|htmlspecialchars}</td><td>{$item.impressions}</td><td>{$item.clicks}</td><td>{$item.ctr}%</td></tr>{/volist}
+{if condition="count($ad_rows) eq 0"}<tr><td colspan="4" class="muted">暂无广告事件数据</td></tr>{/if}
 </tbody></table></div>
 <div class="panel"><h3>卡密统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
 <div class="stat"><div class="num">{$stats.cards_total}</div><div class="label">卡密总发行量（现存）</div></div><div class="stat"><div class="num">{$stats.cards_used}</div><div class="label">已使用卡密</div></div>
