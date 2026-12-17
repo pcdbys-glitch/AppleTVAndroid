@@ -5548,11 +5548,11 @@ private fun ModernDetail(
     val context = LocalContext.current
     val detailListState = rememberLazyListState()
     val episodeGridState = rememberLazyGridState()
-    LaunchedEffect(sourceIndex, descending) { episodeGridState.scrollToItem(0) }
     val prefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var favorite by remember(data.vodId) { mutableStateOf(prefs.getBoolean(data.vodId.toString(), false)) }
     var sourceIndex by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableIntStateOf(0) }
     var descending by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
+    LaunchedEffect(sourceIndex, descending) { episodeGridState.scrollToItem(0) }
     var expanded by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
     var showMovieInfo by remember(data.vodId) { mutableStateOf(false) }
     var showSourceMismatch by remember { mutableStateOf(false) }
