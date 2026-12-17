@@ -963,13 +963,13 @@ class Api extends Controller
         $info = $check['info'];
         $userId = intval($info['user_id']);
         $event = trim((string)$this->request->post('event',''));
-        $allowed = array('active','play_start','ad_impression','ad_click');
+        $allowed = array('active','play_start','play_error','ad_impression','ad_click');
         if (!in_array($event,$allowed,true)) return json(array('code'=>0,'msg'=>'统计事件无效。'));
         $vodId = max(0,intval($this->request->post('vod_id',0)));
         $source = trim(strip_tags((string)$this->request->post('source','')));
         $source = function_exists('mb_substr') ? mb_substr($source,0,64,'UTF-8') : substr($source,0,64);
         $slot = trim((string)$this->request->post('slot',''));
-        if (($event === 'play_start' && $vodId < 1) ||
+        if ((in_array($event,array('play_start','play_error'),true) && $vodId < 1) ||
             (($event === 'ad_impression' || $event === 'ad_click') &&
              !in_array($slot,array('splash','popup','preroll','pause','home_banner','home_feed','detail_banner'),true))) {
             return json(array('code'=>0,'msg'=>'统计参数不完整。'));
@@ -985,7 +985,7 @@ class Api extends Controller
                 'vod_id'=>$vodId,'source'=>$source,'ad_slot'=>$slot,'created_at'=>$now
             ));
             $dimension = $event === 'active' ? 'users' :
-                ($event === 'play_start' ? 'vod:'.$vodId :
+                (in_array($event,array('play_start','play_error'),true) ? 'vod:'.$vodId :
                 (($event === 'ad_impression' || $event === 'ad_click') ? $slot : ''));
             $daily = array('stat_day'=>$day,'event_type'=>$event,'dimension'=>$dimension);
             try {
