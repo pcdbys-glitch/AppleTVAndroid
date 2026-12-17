@@ -2410,7 +2410,9 @@ private fun ModernPlayer(
             player.clearMediaItems()
             showResumeDialog = false
             firstFrameRendered = false
-            controlsVisible = false
+            // Keep an actionable episode picker visible instead of leaving a blank player.
+            controlsVisible = true
+            playerPanel = "episodes"
             playbackState = Player.STATE_IDLE
             return@LaunchedEffect
         }
@@ -3447,7 +3449,7 @@ private fun ModernPlayer(
                                         tint = if (index < episodes.lastIndex) Color.White else Color(0xFF777777))
                                 }
                             }
-                            if (!embedded) {
+                            if (episodes.size > 1) {
                             Box {
                                 TextButton(onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
                                     contentPadding = PaddingValues(horizontal = 4.dp)) {
@@ -3564,9 +3566,7 @@ private fun ModernPlayer(
                                                 }
                                             }
                                         }
-                                        Text("切换后会自动检查当前集数是否能对应。",
-                                            color = Color(0xFF9EA8B5), fontSize = 11.sp)
-                                    }
+                                     }
                                 }
                             }
                             }
@@ -5941,11 +5941,7 @@ private fun ModernDetail(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium)
-                            if (awaitingManualEpisodeSelection) {
-                                Text("当前线路的集数备注与上一条线路不同，请从下方手动选择一集播放。",
-                                    color = Color(0xFF2878D0), style = MaterialTheme.typography.labelSmall)
-                            }
-                            Spacer(Modifier.weight(1f))
+                             Spacer(Modifier.weight(1f))
                             data.vodRemarks?.trim()?.takeIf { it.isNotBlank() }?.let { latestRemark ->
                                 Text(latestRemark, color = Color(0xFF536477),
                                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium,
@@ -6336,18 +6332,13 @@ private fun ModernDetail(
                 }
                 Text(sourceMismatchMessage, color = Color(0xFFB9C1CC),
                     fontSize = 13.sp, lineHeight = 19.sp)
-                Surface(shape = RoundedCornerShape(11.dp), color = Color(0xFF2B3039)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, tint = Color(0xFFE9B45F),
-                            modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("不会自动播放其他集数，请手动选择。",
-                            color = Color(0xFFD5DAE2), fontSize = 11.sp)
-                    }
-                }
-                Button(
-                    onClick = { showSourceMismatch = false },
+undefined                Button(
+                    onClick = {
+                        showSourceMismatch = false
+                        // The player also opens its episode picker automatically when this
+                        // state is active; keep the action explicit for detail-page switches.
+                        awaitingManualEpisodeSelection = true
+                    },
                     modifier = Modifier.fillMaxWidth().height(42.dp),
                     shape = RoundedCornerShape(11.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -6356,7 +6347,7 @@ private fun ModernDetail(
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                 ) {
-                    Text("知道了，去选择集数", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("去选择集数", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
         }
