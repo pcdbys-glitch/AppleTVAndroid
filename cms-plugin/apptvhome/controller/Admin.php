@@ -1287,14 +1287,8 @@ class Admin extends Controller
             $color = trim((string)$this->request->post('mail_accent_color','#3478df'));
             if (!preg_match('/^#[0-9a-fA-F]{6}$/',$color)) $color = '#3478df';
             $values = array(
-                'email_send_interval'=>max(0,min(3600,intval($this->request->post('email_send_interval',60)))),
                 'password_change_verify_mode'=>$this->request->post('password_change_verify_mode','old') === 'email' ? 'email' : 'old',
                 'password_reset_enabled'=>intval($this->request->post('password_reset_enabled',1)) ? 1 : 0,
-                'password_reset_send_interval'=>max(0,min(3600,intval($this->request->post('password_reset_send_interval',60)))),
-                'password_change_account_daily_limit'=>max(0,min(1000,intval($this->request->post('password_change_account_daily_limit',5)))),
-                'password_change_ip_daily_limit'=>max(0,min(1000,intval($this->request->post('password_change_ip_daily_limit',10)))),
-                'password_reset_account_daily_limit'=>max(0,min(1000,intval($this->request->post('password_reset_account_daily_limit',5)))),
-                'password_reset_ip_daily_limit'=>max(0,min(1000,intval($this->request->post('password_reset_ip_daily_limit',10)))),
                 'mail_brand_name'=>substr(trim(strip_tags((string)$this->request->post('mail_brand_name',''))),0,80),
                 'mail_accent_color'=>$color,
             );
