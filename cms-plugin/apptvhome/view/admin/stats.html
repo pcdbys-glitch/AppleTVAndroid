@@ -26,14 +26,14 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 <div class="admin-nav-group">用户与运营</div><a href="/addons/apptvhome/admin/members">会员管理</a><a href="/addons/apptvhome/admin/cards">卡密管理</a><a href="/addons/apptvhome/admin/announcements">公告管理</a><a href="/addons/apptvhome/admin/devices">设备管理</a><a href="/addons/apptvhome/admin/ads">广告管理</a><a class="active" href="/addons/apptvhome/admin/stats">数据统计</a>
 <div class="admin-nav-group">系统管理</div><a href="/addons/apptvhome/admin/settings">注册设置</a><a href="/addons/apptvhome/admin/updates">版本更新</a>
 <div class="admin-nav-foot">影视猫 · APP 管理中心</div></nav>
-<div class="head"><div><h2>数据统计</h2><div class="muted">用户、会员、播放、广告与卡密核心数据；事件日志保留90天。</div></div><div class="filters">
+<div class="head"><div><h2>数据统计</h2><div class="muted">用户、会员、播放、广告与卡密核心数据；事件日志保留90天。</div></div><div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap"><a href="?range={$range}&export=csv" style="padding:7px 12px;border:1px solid #dfe6ef;border-radius:9px;background:#fff;color:#3478df;text-decoration:none">导出 CSV</a><div class="filters">
 <a href="?range=7" class="{if condition="$range eq '7'"}active{/if}">近7天</a><a href="?range=30" class="{if condition="$range eq '30'"}active{/if}">近30天</a><a href="?range=90" class="{if condition="$range eq '90'"}active{/if}">近90天</a><a href="?range=all" class="{if condition="$range eq 'all'"}active{/if}">全部</a>
-</div></div>
+</div></div></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
 <div class="panel"><h3>数据总览</h3><div class="stat-grid">
 <div class="stat"><div class="num">{$stats.users_total}</div><div class="label">用户总数</div></div>
 <div class="stat"><div class="num">{$stats.users_new}</div><div class="label">所选时间新增注册用户</div></div>
-<div class="stat"><div class="num">{$stats.active_users}</div><div class="label">所选时间活跃用户（去重）</div></div>
+<div class="stat"><div class="num">{$stats.active_users}</div><div class="label">{$active_label|htmlspecialchars}</div></div>
 <div class="stat"><div class="num">{$stats.play_count}</div><div class="label">播放次数</div></div>
 <div class="stat"><div class="num">{$stats.vip_active}</div><div class="label">当前正式 VIP</div></div>
 <div class="stat"><div class="num">{$stats.experience_active}</div><div class="label">当前体验会员</div></div>
@@ -44,7 +44,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 <div class="panel"><h3>用户统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
 <div class="stat"><div class="num">{$stats.users_total}</div><div class="label">用户总数</div></div>
 <div class="stat"><div class="num">{$stats.users_new}</div><div class="label">新增注册（插件注册记录）</div></div>
-<div class="stat"><div class="num">{$stats.active_users}</div><div class="label">活跃用户（已接入上报）</div></div>
+<div class="stat"><div class="num">{$stats.active_users}</div><div class="label">{$active_label|htmlspecialchars}</div></div>
 <div class="stat"><div class="num">{$stats.play_users}</div><div class="label">播放用户数</div></div>
 </div><p class="muted">新增注册统计基于插件注册记录；历史 AppleCMS 账号不会被反向推算为注册事件。</p></div>
 <div class="panel"><h3>会员统计</h3><table><tbody>
