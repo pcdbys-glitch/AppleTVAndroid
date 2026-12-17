@@ -671,11 +671,21 @@ class Api extends Controller
             \think\Log::record('apptvhome password code returned an unexpected native result','error');
             return json(array('code'=>0,'msg'=>'邮件服务返回异常，请稍后重试。'));
         }
-        // AppleCMS code 9002 means a valid code already exists in its own
-        // message window. Confirm that row before acknowledging success.
-        if (isset($result['code']) && intval($result['code']) === 9002) {
-            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
-            if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+
+        // Trust the persisted AppleCMS verification record over its response
+        // message: some native versions can deliver the email and persist the
+        // code, but still return a throttling/duplicate warning. Only report
+        // success when the matching, unexpired record actually exists.
+        $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
+        if ($recentCode) {
+            if (!isset($result['code']) || intval($result['code']) !== 1) {
+                \think\Log::record(
+                    'apptvhome password code native response reconciled with persisted code record; native_code='
+                    .(isset($result['code']) ? intval($result['code']) : 'missing'),
+                    'notice'
+                );
+            }
+            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
         }
         return json($result);
     }
