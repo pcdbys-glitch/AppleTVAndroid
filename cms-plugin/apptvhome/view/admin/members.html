@@ -116,20 +116,20 @@ a:hover{color:#1f5fb5}
  {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
  <div class="panel"><form class="search" method="get"><input type="text" name="wd" value="{$keyword|htmlspecialchars}" placeholder="按用户名或邮箱搜索"><button type="submit">搜索会员</button></form></div>
  <div class="panel">
-  <h3>批量调整 VIP 天数</h3>
+  <h3>批量调整 SVIP 天数</h3>
   <form id="bulk" method="post" class="bulk"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
    <input type="hidden" name="action" value="bulk_days">
    <select name="scope"><option value="selected">仅调整勾选用户</option><option value="all">全部用户</option></select>
-   <select name="operation"><option value="add">增加 VIP 天数</option><option value="subtract">减少 VIP 天数</option></select>
+   <select name="operation"><option value="add">增加 SVIP 天数</option><option value="subtract">减少 SVIP 天数</option></select>
    <input type="number" name="days" min="1" max="36500" value="7" style="width:100px" required>
    <span>天</span><button type="submit" onclick="return confirm('确定执行批量会员期限调整？全体用户将分批处理，不限制为固定人数。')">执行批量调整</button>
   </form>
-  <div class="hint">增加时，已过期或普通账号从当前时间开始计算；减少时仅调整当前 VIP，扣至过期则自动恢复普通用户。全体用户操作请谨慎。</div>
+  <div class="hint">增加时，已过期或普通账号从当前时间开始计算；减少时仅调整当前 SVIP，扣至过期则自动恢复普通用户。全体用户操作请谨慎。</div>
  </div>
  <div class="panel">
-  <div class="muted" style="margin-bottom:12px">当前筛选共 {$total_users} 个账号，每页显示 20 条。勾选后可批量调整 VIP 天数；资料修改请点击编辑，账号可单独禁用、恢复或永久删除；删除账号不会删除历史卡密兑换记录。</div>
+  <div class="muted" style="margin-bottom:12px">当前筛选共 {$total_users} 个账号，每页显示 20 条。勾选后可批量调整 SVIP 天数；资料修改请点击编辑，账号可单独禁用、恢复或永久删除；删除账号不会删除历史卡密兑换记录。</div>
   <div class="tablewrap"><table class="member-table">
-   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组</th><th>正式 VIP 到期</th><th>体验会员到期</th><th>状态</th><th>操作</th></tr></thead>
+   <thead><tr><th>选择</th><th>ID</th><th>账号</th><th>会员组</th><th>SVIP 到期</th><th>VIP 到期</th><th>状态</th><th>操作</th></tr></thead>
    <tbody>
     {volist name="users" id="vo"}
     <tr>
@@ -184,8 +184,8 @@ a:hover{color:#1f5fb5}
      <div class="field"><label>昵称</label><input name="user_nick_name" id="editNick" placeholder="昵称"></div>
      <div class="field"><label>邮箱</label><input type="email" name="user_email" id="editEmail" placeholder="邮箱"></div>
      <div class="field"><label>会员组</label><select name="group_id" id="editGroup">{volist name="groups" id="g"}<option value="{$g.group_id}">{$g.group_name|htmlspecialchars}</option>{/volist}</select></div>
-     <div class="field"><label>正式 VIP 到期时间</label><input type="datetime-local" name="vip_expires_at" id="editVipEnd"></div>
-      <div class="field"><label>体验会员到期时间</label><input type="datetime-local" name="experience_expires_at" id="editExperienceEnd"></div>
+     <div class="field"><label>SVIP 到期时间</label><input type="datetime-local" name="vip_expires_at" id="editVipEnd"></div>
+      <div class="field"><label>VIP 到期时间</label><input type="datetime-local" name="experience_expires_at" id="editExperienceEnd"></div>
      <div class="field"><label>设备上限（0 继承默认）</label><input type="number" name="device_limit" id="editDeviceLimit" min="0" max="100"></div>
      <div class="field"><label>重置密码（留空不修改）</label><input type="password" name="new_password" autocomplete="new-password" placeholder="至少6位"></div>
     </div>
