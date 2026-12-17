@@ -4915,7 +4915,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = if (memberType == "experience") 4600 else 3600, easing = LinearEasing),
+                    animation = tween(durationMillis = 5200, easing = LinearEasing),
                     repeatMode = RepeatMode.Restart
                 ),
                 label = "premium-member-card-sweep"
@@ -4959,8 +4959,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(when {
                         memberLoading -> "正在同步"
-                        memberType == "experience" -> "VIP 尊享会员"
-                        memberVip -> "SVIP 至尊会员"
+                        memberType == "experience" -> "VIP会员"
+                        memberVip -> "SVIP会员"
                         memberType == "expired" -> "会员已过期"
                         else -> "普通用户"
                     }, color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
