@@ -18,6 +18,47 @@ class Api extends Controller
         return new \app\common\model\User();
     }
 
+    /**
+     * Record native AppleCMS email-code results without exposing recipients or codes.
+     * Diagnostic-only: this never changes the native result or API response.
+     */
+    private function logNativeEmailResult($type, $result, $startedAt, $exception = null)
+    {
+        $entry = array(
+            'type' => (string)$type,
+            'duration_ms' => (int)round((microtime(true) - $startedAt) * 1000)
+        );
+        if ($exception instanceof \Throwable) {
+            $entry['exception'] = get_class($exception);
+            $entry['location'] = basename($exception->getFile()) . ':' . intval($exception->getLine());
+        } else {
+            $entry['code'] = is_array($result) && isset($result['code']) ? intval($result['code']) : null;
+            $message = is_array($result) && isset($result['msg']) ? (string)$result['msg'] : '';
+            $message = preg_replace('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', '[email]', $message);
+            $message = preg_replace('/(?<![0-9])[0-9]{4,8}(?![0-9])/', '[number]', $message);
+            $entry['message'] = substr($message, 0, 240);
+        }
+        try {
+            \think\Log::record('apptvhome native email diagnostic: ' . json_encode($entry, JSON_UNESCAPED_UNICODE), 'info');
+        } catch (\Throwable $ignored) {
+            // Diagnostics must never interfere with the native email flow.
+        }
+    }
+
+    /** Execute one native email-code operation and log its actual outcome. */
+    private function callNativeEmail($type, $callback)
+    {
+        $startedAt = microtime(true);
+        try {
+            $result = $callback();
+            $this->logNativeEmailResult($type, $result, $startedAt);
+            return $result;
+        } catch (\Throwable $e) {
+            $this->logNativeEmailResult($type, null, $startedAt, $e);
+            throw $e;
+        }
+    }
+
     /** Normalize ThinkPHP query results across array and Collection versions. */
     private function rowsToArray($rows)
     {
@@ -513,7 +554,9 @@ class Api extends Controller
         }
         // Keep the APP registration context; AppleCMS owns the complete mail flow.
         $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
-        return json($this->userModel()->reg_msg(array('ac'=>'email','to'=>$email)));
+        return json($this->callNativeEmail('registration', function () use ($email) {
+            return $this->userModel()->reg_msg(array('ac'=>'email','to'=>$email));
+        }));
     }
 
 
@@ -529,7 +572,9 @@ class Api extends Controller
         }
         // The native model owns code generation, throttling, storage and delivery.
         $GLOBALS['user'] = $check['info'];
-        return json($this->userModel()->bindmsg(array('ac'=>'email','to'=>$email)));
+        return json($this->callNativeEmail('email_bind', function () use ($email) {
+            return $this->userModel()->bindmsg(array('ac'=>'email','to'=>$email));
+        }));
     }
 
 
@@ -549,7 +594,9 @@ class Api extends Controller
         }
         // No APP template injection or APP-side mail quota; use native AppleCMS behavior.
         $GLOBALS['user'] = $check['info'];
-        return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
+        return json($this->callNativeEmail('password_change', function () use ($email) {
+            return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+        }));
     }
 
 
@@ -583,7 +630,9 @@ class Api extends Controller
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $GLOBALS['user'] = $user;
-            $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+            $this->callNativeEmail('password_reset', function () use ($email) {
+                return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+            });
         }
         return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
     }
