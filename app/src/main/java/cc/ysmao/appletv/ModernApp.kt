@@ -3569,10 +3569,12 @@ private fun ModernPlayer(
                                                                     Box(contentAlignment = Alignment.Center) {
                                                                         Text(
                                                                             ep.name,
-                                                                            modifier = Modifier.fillMaxWidth().basicMarquee(
-                                                                                iterations = Int.MAX_VALUE,
-                                                                                initialDelayMillis = 900,
-                                                                                repeatDelayMillis = 900
+                                                                            modifier = Modifier.fillMaxWidth().then(
+                                                                                if (selected) Modifier.basicMarquee(
+                                                                                    iterations = Int.MAX_VALUE,
+                                                                                    initialDelayMillis = 900,
+                                                                                    repeatDelayMillis = 900
+                                                                                ) else Modifier
                                                                             ),
                                                                             color = if (selected) ModernAccent else Color.White,
                                                                             style = MaterialTheme.typography.labelSmall,
@@ -6136,9 +6138,12 @@ private fun ModernDetail(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(ep.name,
-                                            modifier = Modifier.fillMaxWidth().basicMarquee(
-                                                iterations = Int.MAX_VALUE, initialDelayMillis = 900,
-                                                repeatDelayMillis = 900
+                                            modifier = Modifier.fillMaxWidth().then(
+                                                if (isCurrentEpisode) Modifier.basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    initialDelayMillis = 900,
+                                                    repeatDelayMillis = 900
+                                                ) else Modifier
                                             ),
                                             color = if (isCurrentEpisode) Color(0xFF1768B5) else Color(0xFF465264),
                                             fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
