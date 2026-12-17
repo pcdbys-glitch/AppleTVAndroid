@@ -1,6 +1,11 @@
 package cc.ysmao.appletv
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -247,6 +252,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         messageOk = ok
     }
 
+    LaunchedEffect(message) {
+        if (message.isNotBlank()) {
+            delay(if (messageOk) 2800L else 4200L)
+            message = ""
+        }
+    }
+
     LaunchedEffect(username) {
         if (username.isBlank()) {
             nickname = ""
@@ -336,6 +348,26 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         }
 
         // 名称卡片：回到简洁白卡，铅笔改昵称
+        AnimatedVisibility(
+            visible = message.isNotBlank(),
+            enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { -it / 3 }),
+            exit = fadeOut(tween(160)) + slideOutVertically(targetOffsetY = { -it / 3 })
+        ) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White)
+                    .border(1.dp, if (messageOk) Color(0xFFDCEDE3) else Color(0xFFF2DEDE), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (messageOk) Color(0xFFEAF6EF) else Color(0xFFFFEEEE)), contentAlignment = Alignment.Center) {
+                    Icon(if (messageOk) Icons.Default.CheckCircle else Icons.Default.Warning, null,
+                        tint = if (messageOk) Color(0xFF238653) else Color(0xFFC34B4B), modifier = Modifier.size(17.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(message, color = Color(0xFF263342), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+        }
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
@@ -489,28 +521,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             Text("退出登录")
         }
 
-        if (message.isNotBlank()) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(if (messageOk) Color(0xFFE8F6EE) else Color(0xFFFDECEC))
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    if (messageOk) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    null,
-                    tint = if (messageOk) Color(0xFF1F8A4C) else Color(0xFFC0392B),
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    message,
-                    color = if (messageOk) Color(0xFF1F5E3A) else Color(0xFF8A2B2B),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
@@ -544,7 +554,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                     flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
                                     if (ok) {
                                         val wait = StartupDataCache.cachedAppConfig(context)?.emailSendInterval ?: 60
-                                        emailCooldown = wait.coerceIn(30, 600)
+                                        emailCooldown = wait.coerceIn(0, 3600)
                                     }
                                 }.onFailure { flash(it.message ?: "验证码发送失败", false) }
                                 sendingEmailCode = false
@@ -630,7 +640,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                         flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
                                         if (ok) {
                                             val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
-                                            passwordCodeCooldown = wait.coerceIn(30, 600)
+                                            passwordCodeCooldown = wait.coerceIn(0, 3600)
                                         }
                                     }.onFailure { flash(it.message ?: "验证码发送失败", false) }
                                     sendingPasswordCode = false
