@@ -4907,7 +4907,7 @@ private fun ModernProfile(
                                     else {
                                         sendingCode = true
                                         scope.launch {
-                                            runCatching { CmsClient.api.sendRegistrationCode("email", email.trim()) }
+                                            runCatching { CmsClient.api.sendRegistrationCode("email", email.trim(), name.trim()) }
                                                 .onSuccess { response ->
                                                     val body = response.body()
                                                     message = body?.msg ?: "验证码发送请求失败"
