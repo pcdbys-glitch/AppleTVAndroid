@@ -46,16 +46,10 @@ button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;backgrou
 <div class="field"><label>邮件品牌名称</label><input name="mail_brand_name" value="{$cfg.mail_brand_name|htmlspecialchars}" placeholder="留空自动使用网站名称"><small>显示在邮件顶部和页脚，也支持在邮件主题中使用。</small></div>
 <div class="field"><label>主题色</label><input name="mail_accent_color" id="accentColor" value="{$cfg.mail_accent_color|htmlspecialchars}" placeholder="#3478df"><small>使用六位 HEX 颜色值。</small></div>
 </div></div>
-<div class="panel"><h3>验证码发送策略</h3><div class="grid">
-<div class="field"><label>常规邮件验证码间隔（秒）</label><input type="number" name="email_send_interval" min="0" max="3600" value="{$cfg.email_send_interval|intval}"><small>用于邮箱注册、绑定邮箱和登录后修改密码。0 关闭插件间隔限制，最高3600秒；AppleCMS原生限制仍生效。</small></div>
-<div class="field"><label>找回密码验证码间隔（秒）</label><input type="number" name="password_reset_send_interval" min="0" max="3600" value="{$cfg.password_reset_send_interval|intval}"><small>单独控制未登录找回密码。0 关闭插件间隔限制，最高3600秒。</small></div>
+<div class="panel"><h3>验证码发送策略</h3><p class="muted">验证码发送间隔与频率限制统一由 AppleCMS 后台原生邮件配置控制。本插件不再叠加第二套邮件限流，避免两套规则冲突。</p><div class="grid">
 <div class="field"><label>修改密码验证方式</label><select name="password_change_verify_mode"><option value="old" {if condition="$cfg.password_change_verify_mode eq 'old'"}selected{/if}>当前密码验证</option><option value="email" {if condition="$cfg.password_change_verify_mode eq 'email'"}selected{/if}>绑定邮箱验证码验证</option></select></div>
 <div class="field"><label>APP 找回密码</label><select name="password_reset_enabled"><option value="1" {if condition="$cfg.password_reset_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.password_reset_enabled eq 0"}selected{/if}>关闭</option></select></div>
-<div class="field"><label>修改密码：账号每日上限</label><input type="number" name="password_change_account_daily_limit" min="0" max="1000" value="{$cfg.password_change_account_daily_limit|intval}"><small>0 表示不限制。</small></div>
-<div class="field"><label>修改密码：IP每日上限</label><input type="number" name="password_change_ip_daily_limit" min="0" max="1000" value="{$cfg.password_change_ip_daily_limit|intval}"><small>0 表示不限制。</small></div>
-<div class="field"><label>找回密码：账号每日上限</label><input type="number" name="password_reset_account_daily_limit" min="0" max="1000" value="{$cfg.password_reset_account_daily_limit|intval}"><small>0 表示不限制。</small></div>
-<div class="field"><label>找回密码：IP每日上限</label><input type="number" name="password_reset_ip_daily_limit" min="0" max="1000" value="{$cfg.password_reset_ip_daily_limit|intval}"><small>0 表示不限制。</small></div>
-</div><p class="muted">每日额度与发送间隔分别生效。发送成功后才会在 AppleCMS 原生消息表中留下验证码记录；重复请求将识别已成功发送的验证码，不再误报为失败。</p></div>
+</div><p class="muted">验证码成功后由 AppleCMS 原生模型写入消息记录；本插件不修改验证码生成、校验及原生发送间隔。</p></div>
 <div class="panel"><h3>邮件模板编辑与实时预览</h3>
 <p class="muted">四类邮件分别配置主题和 HTML 正文。模板变量会在真正发送时由服务器替换；预览使用模拟内容，不会发送邮件。</p>
 <div class="token-list"><span class="token">&#123;$username&#125;</span><span class="token">&#123;$email&#125;</span><span class="token">&#123;$code&#125;</span><span class="token">&#123;$time&#125;</span><span class="token">&#123;$site_name&#125;</span><span class="token">&#123;$brand_name&#125;</span><span class="token">&#123;$accent_color&#125;</span><span class="token">&#123;$intro&#125;</span></div>
