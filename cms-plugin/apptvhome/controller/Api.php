@@ -990,13 +990,13 @@ class Api extends Controller
             $daily = array('stat_day'=>$day,'event_type'=>$event,'dimension'=>$dimension);
             try {
                 Db::name('apptvhome_stat_daily')->insert(array_merge($daily,array('event_count'=>1,'updated_at'=>$now)));
-            } catch (\\Exception $duplicate) {
+            } catch (\Exception $duplicate) {
                 Db::name('apptvhome_stat_daily')->where($daily)->setInc('event_count');
                 Db::name('apptvhome_stat_daily')->where($daily)->update(array('updated_at'=>$now));
             }
-        } catch (\\Exception $e) {
+        } catch (\Exception $e) {
             // Duplicate active-day events are expected and intentionally ignored.
-            if ($event !== 'active') \\think\\Log::record('apptvhome stat event: '.$e->getMessage(),'error');
+            if ($event !== 'active') \think\Log::record('apptvhome stat event: '.$e->getMessage(),'error');
         }
         return json(array('code'=>1,'msg'=>'ok'));
     }
