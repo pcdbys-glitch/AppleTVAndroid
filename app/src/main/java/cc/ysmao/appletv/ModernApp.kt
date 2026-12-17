@@ -2190,7 +2190,7 @@ private fun ModernPlayer(
     onToggleOrientation: () -> Unit = {},
     sourceOptions: List<PlaySource> = emptyList(),
     selectedSourceIndex: Int = 0,
-    onSourceEpisodeSelected: (Int, Int) -> Unit = { _, episodeIndex -> onEpisodeSelected(episodeIndex) },
+    onSourceSelected: (Int) -> Unit = {},
     permissionCheckFailed: Boolean = false,
     onRetryPermission: () -> Unit = {},
     adConfig: HomePluginConfig? = null,
@@ -2205,7 +2205,18 @@ private fun ModernPlayer(
     var skipInitialEpisodeCallback by remember(episodes, selectedIndex) { mutableStateOf(true) }
     var playerPanel by remember { mutableStateOf("") }
     var sourceDialog by remember { mutableStateOf(false) }
-    var pendingSourceIndex by remember { mutableIntStateOf(-1) }
+    val episodeRows = remember(episodes, episodeDescending) {
+        (if (episodeDescending) episodes.asReversed() else episodes).chunked(4)
+    }
+    val episodeListState = rememberLazyListState()
+    LaunchedEffect(playerPanel, index, episodeDescending, episodes) {
+        if (playerPanel == "episodes" && !embedded && episodeRows.isNotEmpty()) {
+            val orderedIndex = if (episodeDescending) episodes.lastIndex - index else index
+            val targetRow = (orderedIndex.coerceIn(0, episodes.lastIndex) / 4)
+            // The dropdown shows roughly six rows; place the active row around its vertical center.
+            episodeListState.animateScrollToItem((targetRow - 3).coerceAtLeast(0))
+        }
+    }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
@@ -2415,7 +2426,7 @@ private fun ModernPlayer(
             firstFrameRendered = false
             // Keep an actionable episode picker visible instead of leaving a blank player.
             controlsVisible = true
-            playerPanel = "episodes"
+            playerPanel = if (embedded) "" else "episodes"
             playbackState = Player.STATE_IDLE
             return@LaunchedEffect
         }
@@ -3451,7 +3462,7 @@ private fun ModernPlayer(
                                         tint = if (index < episodes.lastIndex) Color.White else Color(0xFF777777))
                                 }
                             }
-                            if (episodes.isNotEmpty()) {
+                            if (!embedded && episodes.isNotEmpty()) {
                                 Box {
                                     TextButton(
                                         onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
@@ -3473,8 +3484,15 @@ private fun ModernPlayer(
                                                 Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
                                             }
                                         }
-                                        (if (episodeDescending) episodes.reversed() else episodes).chunked(4).forEach { row ->
-                                            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        LazyColumn(
+                                            state = episodeListState,
+                                            modifier = Modifier.heightIn(max = 300.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            items(episodeRows.size) { rowIndex ->
+                                                val row = episodeRows[rowIndex]
+                                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 row.forEach { ep ->
                                                     val epIndex = episodes.indexOf(ep)
                                                     val selected = epIndex == selectedIndex
@@ -3501,15 +3519,15 @@ private fun ModernPlayer(
                                                     }
                                                 }
                                                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                            if (sourceOptions.size > 1) {
+                            if (!embedded && sourceOptions.size > 1) {
                                 TextButton(
                                     onClick = {
-                                        pendingSourceIndex = -1
                                         sourceDialog = true
                                         playerPanel = "source"
                                         controlsVisible = true
@@ -3520,7 +3538,7 @@ private fun ModernPlayer(
                                 }
                             }
                             if (sourceDialog) Dialog(
-                                onDismissRequest = { sourceDialog = false; pendingSourceIndex = -1; playerPanel = "" }
+                                onDismissRequest = { sourceDialog = false; playerPanel = "" }
                             ) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 360.dp),
@@ -3535,7 +3553,7 @@ private fun ModernPlayer(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             if (pendingSourceIndex >= 0) {
                                                 IconButton(
-                                                    onClick = { pendingSourceIndex = -1 },
+                                                    onClick = { sourceDialog = false; playerPanel = "" },
                                                     modifier = Modifier.size(30.dp)
                                                 ) {
                                                     Icon(Icons.Default.ArrowBack, null,
@@ -3549,7 +3567,7 @@ private fun ModernPlayer(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             IconButton(
-                                                onClick = { sourceDialog = false; pendingSourceIndex = -1; playerPanel = "" },
+                                                onClick = { sourceDialog = false; playerPanel = "" },
                                                 modifier = Modifier.size(30.dp)
                                             ) {
                                                 Icon(Icons.Default.Close, null,
@@ -3567,7 +3585,12 @@ private fun ModernPlayer(
                                                     val selected = sourceIndex == selectedSourceIndex
                                                     Surface(
                                                         modifier = Modifier.fillMaxWidth().clickable {
-                                                            pendingSourceIndex = sourceIndex
+                                                            // Let the detail-page source matcher decide whether this episode
+                                                            // can continue automatically; only unmatched sources need manual selection.
+                                                            onSourceSelected(sourceIndex)
+                                                            sourceDialog = false
+                                                            playerPanel = ""
+                                                            controlsVisible = true
                                                         },
                                                         shape = RoundedCornerShape(12.dp),
                                                         color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38),
@@ -6175,17 +6198,7 @@ private fun ModernDetail(
                     onDownload = onDownload,
                     embedded = !fullScreen,
                     sourceOptions = sources, selectedSourceIndex = sourceIndex,
-                    onSourceEpisodeSelected = { newSourceIndex, newEpisodeIndex ->
-                        if (newSourceIndex in sources.indices &&
-                            newEpisodeIndex in sources[newSourceIndex].episodes.indices) {
-                            sourceIndex = newSourceIndex
-                            selectedEpisodeIndex = newEpisodeIndex
-                            awaitingManualEpisodeSelection = false
-                            showSourceMismatch = false
-                            descending = false
-                            expanded = newEpisodeIndex >= 15
-                        }
-                    },
+                    onSourceSelected = { newSourceIndex -> switchPlaybackSource(newSourceIndex) },
                     onToggleFullscreen = { videoLandscape ->
                         if (offlineEpisode == null) {
                             if (fullScreen) fullScreen = false else {
