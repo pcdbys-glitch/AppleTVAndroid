@@ -1395,7 +1395,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(15.dp)) {
@@ -1416,8 +1416,8 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                 }
             }
         }
-        item {
-            if (homeNotices.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
+        if (homeNotices.isNotEmpty()) item {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp),
                 contentAlignment = Alignment.Center) {
                 AnimatedContent(
                 targetState = noticeIndex,
@@ -5692,7 +5692,7 @@ private fun ModernDetail(
                 adConfig.detailBannerImage.isNotBlank() && !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
-                        "详情页横幅广告", Modifier.padding(horizontal = 2.dp))
+                        "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f)
                 }
             }
             if (sources.isNotEmpty()) {
