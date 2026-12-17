@@ -1296,7 +1296,6 @@ class Admin extends Controller
             $adRows = Db::name('apptvhome_stat_daily')->where('event_type','in',array('ad_impression','ad_click'))
                 ->where('stat_day','between',array($queryStartDay,$today))->group('event_type,dimension')->field('event_type,dimension,SUM(event_count) AS total')->select();
             if (is_object($adRows) && method_exists($adRows,'toArray')) $adRows = $adRows->toArray();
-            if (is_object($adRows) && method_exists($adRows,'toArray')) $adRows = $adRows->toArray();
             if (!is_array($adRows)) $adRows = array();
             $adSummary = array();
             foreach ($adRows as $adRow) {
@@ -1310,6 +1309,12 @@ class Admin extends Controller
             }
             unset($adItem);
             $adRows = array_values($adSummary);
+            $trendStartAt = $startAt;
+            $registrationRows = Db::query("SELECT DATE_FORMAT(FROM_UNIXTIME(created_at),'%Y-%m-%d') AS stat_day,COUNT(*) AS total FROM ".$prefix."apptvhome_registration WHERE created_at>=".$trendStartAt." AND created_at<=".$endAt." GROUP BY stat_day");
+            $registrationMap = array();
+            foreach ($registrationRows ?: array() as $registrationRow) {
+                $registrationMap[$registrationRow['stat_day']] = intval($registrationRow['total']);
+            }
             $trendMap = array();
             foreach ($dailyRows as $row) {
                 $key = $row['stat_day'].'|'.$row['event_type'];
@@ -1319,6 +1324,7 @@ class Admin extends Controller
                 $day = date('Y-m-d',$startAt+$i*86400);
                 $trend[] = array(
                     'day'=>substr($day,5),
+                    'new_users'=>isset($registrationMap[$day])?$registrationMap[$day]:0,
                     'active'=>isset($trendMap[$day.'|active'])?$trendMap[$day.'|active']:0,
                     'plays'=>isset($trendMap[$day.'|play_start'])?$trendMap[$day.'|play_start']:0,
                     'impressions'=>isset($trendMap[$day.'|ad_impression'])?$trendMap[$day.'|ad_impression']:0
@@ -1336,8 +1342,8 @@ class Admin extends Controller
             }
             $output = fopen('php://output','w');
             fwrite($output,"\\xEF\\xBB\\xBF");
-            fputcsv($output,array('日期','活跃用户','播放次数','广告展示'));
-            foreach ($trend as $row) fputcsv($output,array($row['day'],$row['active'],$row['plays'],$row['impressions']));
+            fputcsv($output,array('日期','新增用户','活跃用户','播放次数','广告展示'));
+            foreach ($trend as $row) fputcsv($output,array($row['day'],$row['new_users'],$row['active'],$row['plays'],$row['impressions']));
             fclose($output);
             exit;
         }
