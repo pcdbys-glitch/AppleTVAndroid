@@ -20,7 +20,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v13')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v14')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -96,6 +96,13 @@ class Schema
             action varchar(80) NOT NULL DEFAULT '', target varchar(120) NOT NULL DEFAULT '',
             detail text, created_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (id),
             KEY idx_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_email_diagnostic (
+            id bigint(20) NOT NULL AUTO_INCREMENT, event_type varchar(32) NOT NULL DEFAULT '',
+            result_code int(11) DEFAULT NULL, message varchar(240) NOT NULL DEFAULT '',
+            duration_ms int(11) NOT NULL DEFAULT 0, exception varchar(120) NOT NULL DEFAULT '',
+            location varchar(160) NOT NULL DEFAULT '', created_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (id), KEY idx_created (created_at), KEY idx_event_created (event_type,created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_update_release (
             id tinyint(1) NOT NULL, version_name varchar(40) NOT NULL DEFAULT '',
