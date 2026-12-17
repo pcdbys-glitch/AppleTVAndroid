@@ -63,7 +63,7 @@ class Api extends Controller
     }
 
     /** Apply one APP template around the native AppleCMS email operation. */
-    private function callNativeEmail($type, $purpose, $callback)
+    private function callNativeEmail($type, $purpose, $recipient, $callback)
     {
         $startedAt = microtime(true);
         $emailConfigExists = isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email']);
@@ -87,9 +87,11 @@ class Api extends Controller
             $accent = isset($cfg['mail_accent_color']) && preg_match('/^#[0-9a-fA-F]{6}$/',(string)$cfg['mail_accent_color']) ? (string)$cfg['mail_accent_color'] : '#3478df';
             $user = isset($GLOBALS['user']) && is_array($GLOBALS['user']) ? $GLOBALS['user'] : array();
             $username = isset($user['user_name']) && trim((string)$user['user_name']) !== '' ? (string)$user['user_name'] : '用户';
-            $email = isset($user['user_email']) ? (string)$user['user_email'] : '';
+            $email = trim((string)$recipient);
             $subject = isset($cfg[$subjectKey]) ? trim((string)$cfg[$subjectKey]) : '';
             $body = isset($cfg[$bodyKey]) ? (string)$cfg[$bodyKey] : '';
+            if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email'])) $GLOBALS['config']['email'] = array();
+            if (!isset($GLOBALS['config']['email']['tpl']) || !is_array($GLOBALS['config']['email']['tpl'])) $GLOBALS['config']['email']['tpl'] = array();
             if ($subject !== '') $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_title'] = $subject;
             if (trim($body) !== '') $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_body'] = $body;
             \think\View::instance()->assign(array(
@@ -604,7 +606,7 @@ class Api extends Controller
         }
         // Keep the APP registration context; AppleCMS owns the complete mail flow.
         $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
-        return json($this->callNativeEmail('registration', 'registration', function () use ($email) {
+        return json($this->callNativeEmail('registration', 'registration', $email, function () use ($email) {
             return $this->userModel()->reg_msg(array('ac'=>'email','to'=>$email));
         }));
     }
@@ -622,7 +624,7 @@ class Api extends Controller
         }
         // The native model owns code generation, throttling, storage and delivery.
         $GLOBALS['user'] = $check['info'];
-        return json($this->callNativeEmail('email_bind', 'email_bind', function () use ($email) {
+        return json($this->callNativeEmail('email_bind', 'email_bind', $email, function () use ($email) {
             return $this->userModel()->bindmsg(array('ac'=>'email','to'=>$email));
         }));
     }
@@ -644,7 +646,7 @@ class Api extends Controller
         }
         // No APP template injection or APP-side mail quota; use native AppleCMS behavior.
         $GLOBALS['user'] = $check['info'];
-        return json($this->callNativeEmail('password_change', 'password_change', function () use ($email) {
+        return json($this->callNativeEmail('password_change', 'password_change', $email, function () use ($email) {
             return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
         }));
     }
@@ -680,7 +682,7 @@ class Api extends Controller
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $GLOBALS['user'] = $user;
-            $this->callNativeEmail('password_reset', 'password_reset', function () use ($email) {
+            $this->callNativeEmail('password_reset', 'password_reset', $email, function () use ($email) {
                 return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
             });
         }
