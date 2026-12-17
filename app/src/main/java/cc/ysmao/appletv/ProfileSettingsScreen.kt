@@ -161,53 +161,6 @@ private fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modif
     }
 }
 
-@Composable
-fun PremiumIdentityPanel(
-    isSvip: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val transition = rememberInfiniteTransition(label = "premium-identity-panel")
-    val sweep by transition.animateFloat(
-        0f, 1f,
-        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing)),
-        label = "premium-panel-sweep"
-    )
-    val accent = if (isSvip) Color(0xFFB98BFF) else Color(0xFFFFD36E)
-    val borderColors = if (isSvip) {
-        listOf(Color(0xFFE9D9FF), Color(0xFF8953D0), Color(0xFFC6A0FF))
-    } else {
-        listOf(Color(0xFFFFE9A7), Color(0xFFB97819), Color(0xFFFFD76B))
-    }
-    Column(
-        modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.linearGradient(
-                    if (isSvip) listOf(Color(0xFF120B20), Color(0xFF382052), Color(0xFF170F28))
-                    else listOf(Color(0xFF1B1207), Color(0xFF51320D), Color(0xFF211505))
-                )
-            )
-            .border(1.4.dp, Brush.linearGradient(borderColors), RoundedCornerShape(18.dp))
-            .drawWithContent {
-                drawContent()
-                val x = -size.width * .45f + size.width * 1.9f * sweep
-                drawRect(
-                    Brush.linearGradient(
-                        listOf(Color.Transparent, accent.copy(alpha = .16f), Color.White.copy(alpha = .24f), Color.Transparent),
-                        androidx.compose.ui.geometry.Offset(x, 0f),
-                        androidx.compose.ui.geometry.Offset(x + size.width * .24f, size.height)
-                    ),
-                    size = size
-                )
-            }
-            .padding(horizontal = 16.dp, vertical = 15.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        content()
-    }
-}
-
 private val SettingsBg = Color(0xFFF6F7F9)
 private val SettingsAccent = Color(0xFF2878D0)
 private val SettingsMuted = Color(0xFF687383)
@@ -235,8 +188,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var messageOk by remember { mutableStateOf(true) }
-    var vipAppearance by remember { mutableStateOf(false) }
-    var svipAppearance by remember { mutableStateOf(false) }
+    var memberTier by remember { mutableStateOf(MemberTier.NONE) }
+    val vipAppearance = memberTier != MemberTier.NONE
+    val svipAppearance = memberTier == MemberTier.SVIP
     var vipAvatarStyleEnabled by remember { mutableStateOf(true) }
     var memberIdentityFooter by remember { mutableStateOf("会员信息同步中") }
     val scope = rememberCoroutineScope()
@@ -277,11 +231,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         if (config != null) {
             passwordVerifyMode = config.passwordChangeVerifyMode
         }
-        val isExperienceMember = memberData?.isExperience == true || memberData?.memberType == "experience"
-        val isPaidSvipMember = memberData?.isVip == true && memberData?.memberType == "vip"
-        // The API's is_vip means paid VIP (shown as SVIP); experience VIP is reported separately.
-        vipAppearance = isExperienceMember || isPaidSvipMember
-        svipAppearance = isPaidSvipMember
+        memberTier = resolveMemberTier(
+            memberData?.memberType,
+            memberData?.isVip == true,
+            memberData?.isExperience == true
+        )
+        val isExperienceMember = memberTier == MemberTier.VIP
+        val isPaidSvipMember = memberTier == MemberTier.SVIP
         val identityExpiresAt = if (isExperienceMember) memberData?.experienceExpiresAt ?: 0L
             else memberData?.vipExpiresAt ?: 0L
         val identityExpiryText = if (identityExpiresAt > 0L) {
@@ -290,7 +246,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         } else ""
         memberIdentityFooter = when {
             memberData?.memberType == "expired" -> "会员已过期"
-            isExperienceMember -> "体验会员" + if (identityExpiryText.isNotBlank()) " · 有效期至 $identityExpiryText" else " · 权益已生效"
+            isExperienceMember -> "VIP会员" + if (identityExpiryText.isNotBlank()) " · 有效期至 $identityExpiryText" else " · 权益已生效"
             isPaidSvipMember -> "SVIP会员" + if (identityExpiryText.isNotBlank()) " · 有效期至 $identityExpiryText" else " · 权益已生效"
             else -> "普通用户 · 暂未开通会员"
         }
@@ -391,7 +347,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (vipAppearance) {
-                PremiumIdentityPanel(isSvip = svipAppearance) {
+                PremiumIdentityPanel(tier = memberTier) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
