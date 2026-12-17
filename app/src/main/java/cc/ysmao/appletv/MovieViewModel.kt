@@ -339,7 +339,7 @@ class MovieViewModel : ViewModel() {
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
                     categoryMovies = _state.value.categoryMovies + (typeId to merged),
                     categoryPages = _state.value.categoryPages + (typeId to nextPage),
-                    categoryHasMore = _state.value.categoryHasMore + (hasMore && newMovies.isNotEmpty())
+                    categoryHasMore = _state.value.categoryHasMore + (typeId to (hasMore && newMovies.isNotEmpty()))
                 )
                 CmsClient.saveHomeCache(_state.value)
                 CmsClient.markCategoryCacheFresh(typeId)
