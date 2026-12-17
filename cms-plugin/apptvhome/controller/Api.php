@@ -31,6 +31,12 @@ class Api extends Controller
         if ($exception instanceof \Throwable) {
             $entry['exception'] = get_class($exception);
             $entry['location'] = basename($exception->getFile()) . ':' . intval($exception->getLine());
+            // ClassNotFoundException messages identify the missing class.
+            // Keep the message in the existing diagnostic column, redacting email addresses.
+            $exceptionMessage = (string)$exception->getMessage();
+            $exceptionMessage = preg_replace('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', '[email]', $exceptionMessage);
+            $exceptionMessage = preg_replace('/[\x00-\x1F\x7F]/', ' ', $exceptionMessage);
+            $entry['message'] = substr(trim($exceptionMessage), 0, 240);
         } else {
             $entry['code'] = is_array($result) && isset($result['code']) ? intval($result['code']) : null;
             $message = is_array($result) && isset($result['msg']) ? (string)$result['msg'] : '';
