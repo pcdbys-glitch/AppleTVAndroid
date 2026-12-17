@@ -29,6 +29,8 @@ button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;backgrou
 .token-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.token{padding:4px 8px;border-radius:7px;background:#f2f5fa;color:#4d617d;font:12px ui-monospace,monospace}
 @media(max-width:1050px){body{padding-right:22px;padding-left:260px}.template-grid{grid-template-columns:1fr}}
 @media(max-width:760px){body{padding:12px 12px 28px}.wrap{width:100%;margin:0}.apptv-admin-nav{position:relative;inset:auto;width:100%;height:auto;min-height:0;flex-direction:row;align-items:center;padding:9px;margin:0 0 18px;border-radius:13px;overflow-x:auto;white-space:nowrap}.admin-brand,.admin-nav-group,.admin-nav-foot{display:none}.apptv-admin-nav a{min-height:38px;padding:0 11px;flex:0 0 auto;font-size:12px}.panel{margin:13px 0;padding:15px;border-radius:13px}.grid{grid-template-columns:1fr}.preview{height:520px}h1,h2{font-size:21px}}
+
+.apptv-admin-nav a[href*="/admin/mail"]:before{content:"✉"}
 </style></head><body><div class="wrap">
 <nav class="apptv-admin-nav">
 <div class="admin-brand"><span>影视猫</span><small>ADMIN CONSOLE</small></div>
@@ -39,7 +41,7 @@ button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;backgrou
 <div class="head"><h2>邮件管理</h2><div class="muted">统一管理 APP 邮件模板、验证码策略与预览。邮件实际发送仍由 AppleCMS 原生邮件服务完成。</div></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
 <div class="warn">SMTP 服务器、发件邮箱和授权密码继续使用 AppleCMS 后台的原生邮件配置。本页面只管理邮件内容和 APP 验证码策略，不会另建或覆盖 SMTP 账号。</div>
-<form method="post" id="mailForm"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
+<div class="panel"><h3>邮件发送测试</h3><p class="muted">向指定邮箱发送真实测试邮件，使用 AppleCMS 原生邮件服务及所选模板。测试邮件不会生成验证码记录，也不会占用 APP 验证码发送额度。</p><div class="grid"><div class="field"><label for="mailTestRecipient">测试收件邮箱</label><input type="email" id="mailTestRecipient" placeholder="请输入你可以接收邮件的邮箱" autocomplete="email"></div><div class="field"><label for="mailTestPurpose">测试邮件模板</label><select id="mailTestPurpose"><option value="registration">邮箱注册验证</option><option value="bind">绑定 / 更换邮箱</option><option value="password_change">修改密码</option><option value="password_reset">找回密码</option></select></div></div><div class="actions"><button type="button" id="sendMailTest">发送测试邮件</button><span class="muted" id="mailTestStatus" role="status">测试发送有 30 秒间隔，避免误触连续发送。</span></div></div><form method="post" id="mailForm"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <div class="panel"><h3>邮件品牌与样式</h3><div class="grid">
 <div class="field"><label>邮件品牌名称</label><input name="mail_brand_name" value="{$cfg.mail_brand_name|htmlspecialchars}" placeholder="留空自动使用网站名称"><small>显示在邮件顶部和页脚，也支持在邮件主题中使用。</small></div>
 <div class="field"><label>主题色</label><input name="mail_accent_color" id="accentColor" value="{$cfg.mail_accent_color|htmlspecialchars}" placeholder="#3478df"><small>使用六位 HEX 颜色值。</small></div>
@@ -83,4 +85,4 @@ window.updatePreview=function(){
 document.getElementById('mailForm').addEventListener('input',function(){window.updatePreview()});
 window.updatePreview();
 })();
-</script></body></html>
+</script><script>(function(){var btn=document.getElementById('sendMailTest');if(!btn)return;btn.addEventListener('click',function(){var email=document.getElementById('mailTestRecipient').value.trim(),purpose=document.getElementById('mailTestPurpose').value,status=document.getElementById('mailTestStatus'),csrf=document.querySelector('#mailForm input[name="_csrf"]');if(!email){status.textContent='请先填写测试收件邮箱。';return;}btn.disabled=true;btn.textContent='正在发送…';status.textContent='正在通过 AppleCMS 原生邮件服务发送，请稍候。';var data=new URLSearchParams({_csrf:csrf?csrf.value:'',test_email:email,purpose:purpose});fetch('/addons/apptvhome/admin/mailTest',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:data.toString(),credentials:'same-origin'}).then(function(r){return r.json();}).then(function(r){status.textContent=r.msg||'服务器未返回发送结果。';status.style.color=r.code===1?'#187653':'#b45309';}).catch(function(){status.textContent='请求失败，请检查后台登录状态和网站网络后重试。';status.style.color='#b45309';}).finally(function(){btn.disabled=false;btn.textContent='发送测试邮件';});});})();</script></body></html>
