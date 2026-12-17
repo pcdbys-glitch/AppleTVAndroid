@@ -63,7 +63,12 @@ class Admin extends Controller
                 'vip_avatar_enabled' => intval($this->request->post('vip_avatar_enabled', 0)) === 1 ? 1 : 0,
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
-            foreach ($schema as &$item) if (isset($values[$item['name']])) $item['value'] = $values[$item['name']];
+            foreach ($schema as &$item) {
+                if (!isset($item['name'])) continue;
+                $name = $item['name'];
+                if (array_key_exists($name,$values)) $item['value'] = $values[$name];
+                elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
+            }
             unset($item);
             if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome', $schema)) {
                 $cfg = array_merge($cfg, $values); $message = '首页配置保存成功。';
@@ -1187,6 +1192,71 @@ class Admin extends Controller
         return $this->fetch('admin/announcements',array(
             'notices'=>$notices ?: array(),'message'=>$message,
             'edit_notice'=>$editNotice ?: array()
+        ));
+    }
+
+
+    public function mail()
+    {
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        $message = '';
+        $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
+        $defaults = array();
+        foreach ($schema as $item) {
+            if (isset($item['name']) && array_key_exists('value',$item)) $defaults[$item['name']] = $item['value'];
+        }
+
+        if ($this->request->isPost()) {
+            $color = trim((string)$this->request->post('mail_accent_color','#3478df'));
+            if (!preg_match('/^#[0-9a-fA-F]{6}$/',$color)) $color = '#3478df';
+            $values = array(
+                'email_send_interval'=>max(0,min(3600,intval($this->request->post('email_send_interval',60)))),
+                'password_change_verify_mode'=>$this->request->post('password_change_verify_mode','old') === 'email' ? 'email' : 'old',
+                'password_reset_enabled'=>intval($this->request->post('password_reset_enabled',1)) ? 1 : 0,
+                'password_reset_send_interval'=>max(0,min(3600,intval($this->request->post('password_reset_send_interval',60)))),
+                'password_change_account_daily_limit'=>max(0,min(1000,intval($this->request->post('password_change_account_daily_limit',5)))),
+                'password_change_ip_daily_limit'=>max(0,min(1000,intval($this->request->post('password_change_ip_daily_limit',10)))),
+                'password_reset_account_daily_limit'=>max(0,min(1000,intval($this->request->post('password_reset_account_daily_limit',5)))),
+                'password_reset_ip_daily_limit'=>max(0,min(1000,intval($this->request->post('password_reset_ip_daily_limit',10)))),
+                'mail_brand_name'=>substr(trim(strip_tags((string)$this->request->post('mail_brand_name',''))),0,80),
+                'mail_accent_color'=>$color,
+            );
+            foreach (array('bind','password_change','password_reset','registration') as $purpose) {
+                $subjectKey = 'mail_template_'.$purpose.'_subject';
+                $bodyKey = 'mail_template_'.$purpose.'_body';
+                $subject = trim(strip_tags((string)$this->request->post($subjectKey,'')));
+                $body = (string)$this->request->post($bodyKey,'');
+                if (strlen($subject) > 240) $subject = substr($subject,0,240);
+                if (strlen($body) > 50000) {
+                    $message = '模板正文过长，单个模板不能超过 50KB，本次未保存。';
+                    break;
+                }
+                $values[$subjectKey] = $subject;
+                $values[$bodyKey] = str_replace(array('<?','<%'), '', $body);
+            }
+            if ($message === '') {
+                foreach ($schema as &$item) {
+                    if (!isset($item['name'])) continue;
+                    $name = $item['name'];
+                    if (array_key_exists($name,$values)) $item['value'] = $values[$name];
+                    elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
+                }
+                unset($item);
+                if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
+                    $cfg = array_merge($cfg,$values);
+                    $message = '邮件模板与发送策略已保存。';
+                } else {
+                    $message = '保存失败，请检查插件配置写入权限。';
+                }
+            }
+        }
+
+        $cfg = array_merge($defaults,$cfg);
+        return $this->fetch('admin/mail',array(
+            'cfg'=>$cfg,
+            'message'=>$message,
+            'email_configured'=>isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email'])
         ));
     }
 
