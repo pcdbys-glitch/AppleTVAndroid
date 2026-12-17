@@ -159,7 +159,7 @@ class Schema
             ad_slot varchar(32) NOT NULL DEFAULT '', created_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id), UNIQUE KEY uk_event_key (event_key),
             KEY idx_type_time (event_type,created_at), KEY idx_vod_time (vod_id,created_at),
-            KEY idx_slot_time (ad_slot,created_at), KEY idx_user_time (user_id,created_at)
+            KEY idx_slot_time (ad_slot,created_at), KEY idx_user_time (user_id,created_at), KEY idx_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_stat_daily (
             stat_day char(10) NOT NULL, event_type varchar(24) NOT NULL,
