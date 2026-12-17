@@ -4560,8 +4560,6 @@ private fun ModernProfile(
                 Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
             }
             HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 16.dp))
-            val memberCardIsVip = memberTier == MemberTier.VIP
-            val memberCardIsSvip = memberTier == MemberTier.SVIP
             MemberTierSurface(
                 tier = memberTier,
                 modifier = Modifier.fillMaxWidth().padding(12.dp).clickable(onClick = onMember),
