@@ -1263,13 +1263,16 @@ class Admin extends Controller
         $sourceRows = array();
         $adRows = array();
         $trend = array();
+        $prefix = config('database.prefix');
+        if (!is_string($prefix)) $prefix = 'mac_';
+        $prefix = preg_replace('/[^a-zA-Z0-9_]/','',$prefix);
         try {
             $stats['users_total'] = intval(Db::name('user')->count());
             $stats['users_new'] = intval(Db::name('apptvhome_registration')->where('created_at','between',array($queryStartAt,$endAt))->count());
             $stats['active_users'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','active')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
-            $stats['play_count'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','play_start')->where('stat_day','between',array($startDay,$today))->sum('event_count'));
-            $stats['ad_impressions'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_impression')->where('stat_day','between',array($startDay,$today))->sum('event_count'));
-            $stats['ad_clicks'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_click')->where('stat_day','between',array($startDay,$today))->sum('event_count'));
+            $stats['play_count'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','play_start')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
+            $stats['ad_impressions'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_impression')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
+            $stats['ad_clicks'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_click')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
             $stats['vip_active'] = intval(Db::name('user')->where('user_end_time','>',$now)->where('group_id','>',2)->count());
             $stats['experience_active'] = intval(Db::name('apptvhome_member')->where('experience_expires_at','>',$now)->count());
             $stats['vip_expired'] = intval(Db::name('apptvhome_member')->where('vip_expires_at','>',0)->where('vip_expires_at','<=',$now)->count());
@@ -1286,9 +1289,6 @@ class Admin extends Controller
                 ->where('event_type','in',array('active','play_start','ad_impression','ad_click'))->select();
             if (is_object($dailyRows) && method_exists($dailyRows,'toArray')) $dailyRows = $dailyRows->toArray();
             if (!is_array($dailyRows)) $dailyRows = array();
-            $prefix = config('database.prefix');
-            if (!is_string($prefix)) $prefix = 'mac_';
-            $prefix = preg_replace('/[^a-zA-Z0-9_]/','',$prefix);
             $topMovies = Db::query("SELECT e.vod_id,COUNT(*) AS total,MAX(v.vod_name) AS vod_name FROM ".$prefix."apptvhome_stat_event e LEFT JOIN ".$prefix."vod v ON v.vod_id=e.vod_id WHERE e.event_type='play_start' AND e.created_at>=".$eventStartAt." AND e.created_at<=".$endAt." GROUP BY e.vod_id ORDER BY total DESC LIMIT 20");
             $sourceRows = Db::query("SELECT source,COUNT(*) AS total FROM ".$prefix."apptvhome_stat_event WHERE event_type='play_start' AND source<>'' AND created_at>=".$eventStartAt." AND created_at<=".$endAt." GROUP BY source ORDER BY total DESC LIMIT 20");
             $adRows = Db::name('apptvhome_stat_daily')->where('event_type','in',array('ad_impression','ad_click'))
