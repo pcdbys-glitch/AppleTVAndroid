@@ -759,6 +759,9 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'账号、绑定邮箱或验证码不正确。'));
         }
+        if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
+        // Match the user context used when the native code was created.
+        $GLOBALS['user'] = is_array($user) ? $user : array('user_id'=>0,'user_name'=>'游客');
         $result = $this->userModel()->findpass_reset(array(
             'ac'=>'email','to'=>$email,'code'=>$code,
             'user_pwd'=>$newPassword,'user_pwd2'=>$confirmPassword
