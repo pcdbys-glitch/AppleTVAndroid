@@ -180,6 +180,10 @@ fun PremiumIdentityPanel(isSvip:Boolean,title:String,subtitle:String,modifier:Mo
     }
 }
 
+private fun formatSettingsEpochDate(epochSeconds: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+        .format(java.util.Date(epochSeconds * 1000L))
+
 private val SettingsBg = Color(0xFFF6F7F9)
 private val SettingsAccent = Color(0xFF2878D0)
 private val SettingsMuted = Color(0xFF687383)
@@ -211,6 +215,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var svipAppearance by remember { mutableStateOf(false) }
     var vipAvatarStyleEnabled by remember { mutableStateOf(true) }
     var memberStatusExpires by remember { mutableLongStateOf(0L) }
+    var memberStatusType by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
@@ -242,6 +247,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         if (config != null) {
             passwordVerifyMode = config.passwordChangeVerifyMode
         }
+        memberStatusType = memberData?.memberType.orEmpty()
         memberStatusExpires = when (memberData?.memberType) {
             "experience" -> memberData.experienceExpiresAt
             "vip" -> memberData.vipExpiresAt
@@ -386,8 +392,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             Text(
                 when {
                     memberLoading -> "正在同步会员状态"
-                    svipAppearance -> "SVIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatEpochDate(memberStatusExpires) else " · 会员权益已生效"
-                    vipAppearance -> "VIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatEpochDate(memberStatusExpires) else " · 会员权益已生效"
+                    svipAppearance -> "SVIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatSettingsEpochDate(memberStatusExpires) else " · 会员权益已生效"
+                    vipAppearance -> "VIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatSettingsEpochDate(memberStatusExpires) else " · 会员权益已生效"
+                    memberStatusType == "expired" -> "会员已过期"
                     else -> "普通账号"
                 },
                 color = if (svipAppearance) Color(0xFF8060BE) else if (vipAppearance) Color(0xFFAD761E) else SettingsMuted,
