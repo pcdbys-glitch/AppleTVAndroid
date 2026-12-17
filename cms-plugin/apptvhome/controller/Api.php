@@ -1290,7 +1290,7 @@ class Api extends Controller
         $oldVerify = isset($userCfg['reg_verify']) ? intval($userCfg['reg_verify']) : 0;
         try {
             config('maccms.user.reg_verify', 0);
-            $this->applyAppEmailTemplates();
+            // Username-only registration does not send an email code.
             $result = $this->userModel()->register($param);
         } catch (\Throwable $e) {
             \think\Log::record('apptvhome username registration failed: '.$e->getMessage(),'error');
