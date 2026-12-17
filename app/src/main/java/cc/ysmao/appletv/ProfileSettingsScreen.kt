@@ -568,7 +568,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         containerColor = Color(0xFFEAF1FA)
                     )
                 ) {
-                    Text(when { sendingEmailCode -> "发送中"; emailCooldown > 0 -> "${emailCooldown}s"; else -> "获取验证码" },
+                    if (sendingEmailCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF315E8A))
+                    else Text(if (emailCooldown > 0) "${emailCooldown}s" else "获取验证码",
                         color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -654,7 +655,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                             containerColor = Color(0xFFEAF1FA)
                         )
                     ) {
-                        Text(when { sendingPasswordCode -> "发送中"; passwordCodeCooldown > 0 -> "${passwordCodeCooldown}s"; else -> "获取验证码" },
+                        if (sendingPasswordCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF315E8A))
+                        else Text(if (passwordCodeCooldown > 0) "${passwordCodeCooldown}s" else "获取验证码",
                             color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
                     }
                 }
