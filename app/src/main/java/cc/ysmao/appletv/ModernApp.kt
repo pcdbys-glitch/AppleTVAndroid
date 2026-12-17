@@ -3481,57 +3481,92 @@ private fun ModernPlayer(
                                             modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
                                         Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    DropdownMenu(
-                                        expanded = playerPanel == "episodes",
+                                    if (playerPanel == "episodes") Popup(
                                         onDismissRequest = { playerPanel = "" },
-                                        modifier = Modifier.background(Color(0xFF18212C)).heightIn(max = 300.dp)
-                                    ) {
-                                        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Text("选择集数", color = Color.White, modifier = Modifier.weight(1f))
-                                            TextButton(onClick = { episodeDescending = !episodeDescending }) {
-                                                Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
+                                        popupPositionProvider = object : androidx.compose.ui.window.PopupPositionProvider {
+                                            override fun calculatePosition(
+                                                anchorBounds: androidx.compose.ui.unit.IntRect,
+                                                windowSize: androidx.compose.ui.unit.IntSize,
+                                                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                                                popupContentSize: androidx.compose.ui.unit.IntSize
+                                            ): androidx.compose.ui.unit.IntOffset {
+                                                val x = (anchorBounds.right - popupContentSize.width)
+                                                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                                                val below = anchorBounds.bottom
+                                                val above = anchorBounds.top - popupContentSize.height
+                                                val y = if (below + popupContentSize.height <= windowSize.height) below
+                                                    else above.coerceAtLeast(0)
+                                                return androidx.compose.ui.unit.IntOffset(x, y)
                                             }
-                                        }
-                                        LazyColumn(
-                                            state = episodeListState,
-                                            modifier = Modifier.heightIn(max = 300.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        },
+                                        properties = androidx.compose.ui.window.PopupProperties(
+                                            focusable = true,
+                                            dismissOnBackPress = true,
+                                            dismissOnClickOutside = true
+                                        )
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.width(300.dp).heightIn(max = 340.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = Color(0xFF18212C),
+                                            shadowElevation = 16.dp
                                         ) {
-                                            item { Spacer(Modifier.height(130.dp)) }
-                                            items(episodeRows.size) { rowIndex ->
-                                                val row = episodeRows[rowIndex]
-                                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                row.forEach { ep ->
-                                                    val epIndex = episodes.indexOf(ep)
-                                                    val selected = epIndex == selectedIndex
-                                                    Surface(
-                                                        Modifier.weight(1f).padding(vertical = 3.dp).height(38.dp).clickable {
-                                                            index = epIndex
-                                                            onEpisodeSelected(epIndex)
-                                                            playerPanel = ""
-                                                            controlsVisible = true
-                                                        },
-                                                        shape = RoundedCornerShape(9.dp),
-                                                        color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)
-                                                    ) {
-                                                        Box(contentAlignment = Alignment.Center) {
-                                                            Text(ep.name,
-                                                                modifier = Modifier.fillMaxWidth().basicMarquee(
-                                                                    iterations = Int.MAX_VALUE, initialDelayMillis = 900,
-                                                                    repeatDelayMillis = 900
-                                                                ),
-                                                                color = if (selected) ModernAccent else Color.White,
-                                                                style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                                                                softWrap = false, textAlign = TextAlign.Center)
-                                                        }
+                                            Column(Modifier.fillMaxWidth()) {
+                                                Row(
+                                                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text("选择集数", color = Color.White, modifier = Modifier.weight(1f))
+                                                    TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                                                        Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
                                                     }
                                                 }
-                                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                                                LazyColumn(
+                                                    state = episodeListState,
+                                                    modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    item { Spacer(Modifier.height(130.dp)) }
+                                                    items(episodeRows.size) { rowIndex ->
+                                                        val row = episodeRows[rowIndex]
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                            row.forEach { ep ->
+                                                                val epIndex = episodes.indexOf(ep)
+                                                                val selected = epIndex == selectedIndex
+                                                                Surface(
+                                                                    Modifier.weight(1f).padding(vertical = 3.dp).height(38.dp).clickable {
+                                                                        index = epIndex
+                                                                        onEpisodeSelected(epIndex)
+                                                                        playerPanel = ""
+                                                                        controlsVisible = true
+                                                                    },
+                                                                    shape = RoundedCornerShape(9.dp),
+                                                                    color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)
+                                                                ) {
+                                                                    Box(contentAlignment = Alignment.Center) {
+                                                                        Text(
+                                                                            ep.name,
+                                                                            modifier = Modifier.fillMaxWidth().basicMarquee(
+                                                                                iterations = Int.MAX_VALUE,
+                                                                                initialDelayMillis = 900,
+                                                                                repeatDelayMillis = 900
+                                                                            ),
+                                                                            color = if (selected) ModernAccent else Color.White,
+                                                                            style = MaterialTheme.typography.labelSmall,
+                                                                            maxLines = 1,
+                                                                            softWrap = false,
+                                                                            textAlign = TextAlign.Center
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                                                        }
+                                                    }
+                                                    item { Spacer(Modifier.height(130.dp)) }
                                                 }
                                             }
-                                            item { Spacer(Modifier.height(130.dp)) }
                                         }
                                     }
                                 }
