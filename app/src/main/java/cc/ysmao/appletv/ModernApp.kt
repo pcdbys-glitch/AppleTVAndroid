@@ -5559,15 +5559,6 @@ private fun ModernDetail(
     var sourceIndex by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableIntStateOf(0) }
     var descending by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
     var expanded by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
-    LaunchedEffect(sourceIndex, descending, selectedEpisodeIndex, eps.size) {
-        if (eps.isNotEmpty()) {
-            val orderedIndex = if (descending) eps.lastIndex - selectedEpisodeIndex else selectedEpisodeIndex
-            if (orderedIndex >= 15) expanded = true
-            val targetIndex = orderedIndex.coerceIn(0, eps.lastIndex)
-            kotlinx.coroutines.yield()
-            episodeGridState.animateScrollToItem((targetIndex - 4).coerceAtLeast(0))
-        }
-    }
     var showMovieInfo by remember(data.vodId) { mutableStateOf(false) }
     var showSourceMismatch by remember { mutableStateOf(false) }
     var sourceMismatchMessage by remember { mutableStateOf("") }
@@ -5580,6 +5571,15 @@ private fun ModernDetail(
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
     var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
+    LaunchedEffect(sourceIndex, descending, selectedEpisodeIndex, eps.size) {
+        if (eps.isNotEmpty()) {
+            val orderedIndex = if (descending) eps.lastIndex - selectedEpisodeIndex else selectedEpisodeIndex
+            if (orderedIndex >= 15) expanded = true
+            val targetIndex = orderedIndex.coerceIn(0, eps.lastIndex)
+            kotlinx.coroutines.yield()
+            episodeGridState.animateScrollToItem((targetIndex - 4).coerceAtLeast(0))
+        }
+    }
     fun switchPlaybackSource(newIndex: Int) {
         if (newIndex !in sources.indices || newIndex == sourceIndex) return
         val currentEpisode = eps.getOrNull(selectedEpisodeIndex)
