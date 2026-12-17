@@ -72,7 +72,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 {volist name="source_rows" id="item"}<tr><td>{$item.source|htmlspecialchars}</td><td>{$item.total}</td></tr>{/volist}
 {if condition="count($source_rows) eq 0"}<tr><td colspan="2" class="muted">暂无播放线路事件数据</td></tr>{/if}
 </tbody></table></div>
-<div class="panel"><h3>每日趋势</h3><div class="muted" style="margin-bottom:10px">活跃用户、播放次数和广告展示。全部范围下展示最近一年趋势。</div><div style="overflow-x:auto"><table><thead><tr><th>日期</th><th>活跃用户</th><th>播放次数</th><th>广告展示</th></tr></thead><tbody>
-{volist name="trend" id="item"}<tr><td>{$item.day}</td><td>{$item.active}</td><td>{$item.plays}</td><td>{$item.impressions}</td></tr>{/volist}
+<div class="panel"><h3>每日趋势</h3><div class="muted" style="margin-bottom:10px">新增用户、活跃用户、播放次数和广告展示。全部范围下展示最近一年趋势。</div><div style="overflow-x:auto"><table><thead><tr><th>日期</th><th>新增用户</th><th>活跃用户</th><th>播放次数</th><th>广告展示</th></tr></thead><tbody>
+{volist name="trend" id="item"}<tr><td>{$item.day}</td><td>{$item.new_users}</td><td>{$item.active}</td><td>{$item.plays}</td><td>{$item.impressions}</td></tr>{/volist}
 </tbody></table></div></div>
 </div></body></html>
