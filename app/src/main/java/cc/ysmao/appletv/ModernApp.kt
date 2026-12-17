@@ -1046,6 +1046,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 .putLong("last_shown_at", System.currentTimeMillis()).apply()
         }
     }
+    LaunchedEffect(popupAdVisible, state.adConfig?.popupAdImage) {
+        if (popupAdVisible && context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                .getString("username", "").orEmpty().isNotBlank()) {
+            runCatching { CmsClient.api.trackEvent("ad_impression", slot = "popup") }
+        }
+    }
     if (popupAdVisible && state.adConfig?.let { it.popupAdEnabled == 1 && (it.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < it.popupAdExpiresAt) } == true) {
         val cfg = state.adConfig!!
         Dialog(
@@ -1069,6 +1075,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
                             .clickable(enabled = cfg.popupAdClickUrl.isNotBlank()) {
                                 popupAdVisible = false
+                                permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "popup") } }
                                 runCatching {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cfg.popupAdClickUrl))
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1099,6 +1106,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
             val splashAdVisible = splashConfig != null && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
                 !(splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
+            LaunchedEffect(splashAdVisible, splashConfig?.splashMediaType) {
+                if (splashAdVisible && splashConfig?.splashMediaType != "video" &&
+                    context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                        .getString("username", "").orEmpty().isNotBlank()) {
+                    runCatching { CmsClient.api.trackEvent("ad_impression", slot = "splash") }
+                }
+            }
             if (splashAdVisible && splashConfig != null && splashConfig.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
                 ModernAdPlayback(
                     mediaType = "video",
@@ -1117,6 +1131,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))) {
                 AsyncImage(splash, "影视猫开屏图片",
                     Modifier.fillMaxSize().clickable(enabled = splashAdVisible && splashClickUrl.isNotBlank()) {
+                        permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "splash") } }
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
