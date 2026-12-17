@@ -13,80 +13,9 @@ require_once __DIR__ . '/MsgModelCompat.php';
 class Api extends Controller
 {
 
-    /**
-     * Apply one editable APP mail template to the native AppleCMS mail pipeline.
-     * Native code generation, storage, validation and SMTP delivery are retained.
-     */
-    private function applyAppEmailTemplates($purpose, $username, $email)
-    {
-        if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email'])) return;
-        if (!isset($GLOBALS['config']['email']['tpl']) || !is_array($GLOBALS['config']['email']['tpl'])) {
-            $GLOBALS['config']['email']['tpl'] = array();
-        }
-        $map = array(
-            'bind'=>array('native'=>'bind','title'=>'账号邮箱验证','intro'=>'您正在绑定或更换账号邮箱，请使用以下验证码完成验证。'),
-            'password_change'=>array('native'=>'findpass','title'=>'修改密码验证','intro'=>'您正在修改账号密码，请使用以下验证码完成操作。'),
-            'password_reset'=>array('native'=>'findpass','title'=>'找回密码验证','intro'=>'您正在找回账号密码，请使用以下验证码完成操作。'),
-            'registration'=>array('native'=>'reg','title'=>'邮箱注册验证','intro'=>'欢迎注册，请使用以下验证码完成邮箱验证。')
-        );
-        if (!isset($map[$purpose])) $purpose = 'password_change';
-        $item = $map[$purpose];
-        $cfg = get_addon_config('apptvhome');
-        if (!is_array($cfg)) $cfg = array();
-        $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
-        $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : '影视猫';
-        $brand = isset($cfg['mail_brand_name']) && trim((string)$cfg['mail_brand_name']) !== '' ? trim((string)$cfg['mail_brand_name']) : $siteName;
-        $accent = isset($cfg['mail_accent_color']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string)$cfg['mail_accent_color'])
-            ? (string)$cfg['mail_accent_color'] : '#3478df';
-        $subjectKey = 'mail_template_'.$purpose.'_subject';
-        $bodyKey = 'mail_template_'.$purpose.'_body';
-        $subject = isset($cfg[$subjectKey]) && trim((string)$cfg[$subjectKey]) !== ''
-            ? (string)$cfg[$subjectKey] : $brand.' - '.$item['title'];
-        $body = isset($cfg[$bodyKey]) && trim((string)$cfg[$bodyKey]) !== ''
-            ? (string)$cfg[$bodyKey] : '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,sans-serif;color:#26364d;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #e7edf5;border-radius:14px;overflow:hidden;" cellspacing="0" cellpadding="0"><tr><td style="padding:25px 30px;border-bottom:1px solid #edf1f6;"><strong style="font-size:21px;color:{$accent_color};">{$brand_name}</strong></td></tr><tr><td style="padding:26px 30px 8px;font-size:15px;line-height:1.8;">您好，{$username}：<br>{$intro}</td></tr><tr><td style="padding:12px 30px;"><div style="padding:18px;text-align:center;background:#f3f6fb;border-radius:10px;font-size:32px;font-weight:700;letter-spacing:8px;color:{$accent_color};">{$code}</div></td></tr><tr><td style="padding:8px 30px 24px;font-size:13px;line-height:1.8;color:#718096;">验证码有效期 {$time} 分钟。若非本人操作，请忽略此邮件。</td></tr></table></td></tr></table></body></html>';
-        $GLOBALS['config']['email']['tpl']['user_'.$item['native'].'_title'] = $subject;
-        $GLOBALS['config']['email']['tpl']['user_'.$item['native'].'_body'] = $body;
-        $displayUsername = trim((string)$username) !== '' ? trim((string)$username) : '用户';
-        try {
-            \think\View::instance()->assign(array(
-                'username'=>$displayUsername,
-                'email'=>(string)$email,
-                'site_name'=>$siteName,
-                'brand_name'=>$brand,
-                'accent_color'=>$accent,
-                'intro'=>$item['intro']
-            ));
-        } catch (\Throwable $e) {
-            \think\Log::record('apptvhome email template variable assignment failed: '.$e->getMessage(),'error');
-        }
-    }
-
     private function userModel()
     {
         return new \app\common\model\User();
-    }
-
-    /**
-     * Return the latest still-valid native AppleCMS password-code record.
-     * AppleCMS stores a row only after its mail transport reports success.
-     * This lets duplicate APP requests acknowledge the already-sent code
-     * instead of turning a successful delivery into a misleading rate-limit error.
-     */
-    private function recentNativeCodeRecord($userId, $email, $type)
-    {
-        $emailConfig = isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email'])
-            ? $GLOBALS['config']['email'] : array();
-        $validMinutes = isset($emailConfig['time']) ? intval($emailConfig['time']) : 5;
-        if ($validMinutes <= 0) $validMinutes = 5;
-        $row = Db::name('msg')
-            ->where('user_id', intval($userId))
-            ->where('msg_type', intval($type))
-            ->where('msg_to', trim((string)$email))
-            ->where('msg_time', '>', time() - $validMinutes * 60)
-            ->order('msg_time desc')
-            ->find();
-        if (is_object($row) && method_exists($row, 'toArray')) $row = $row->toArray();
-        return is_array($row) && !empty($row['msg_id']) ? $row : null;
     }
 
     /** Normalize ThinkPHP query results across array and Collection versions. */
@@ -579,24 +508,15 @@ class Api extends Controller
         }
         $email = trim((string)$this->request->post('to',''));
         $username = trim((string)$this->request->post('username',''));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return json(array('code'=>0,'msg'=>'请输入有效的邮箱地址。'));
-        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
-        $ip = UpdateSecurity::clientIp();
-        $recent = $this->recentNativeCodeRecord(0,$email,3);
-        if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-        if ($interval > 0 && !$this->consumeRateLimit('mail:registration:cooldown:'.hash('sha256',strtolower($email)),1,$interval)) {
-            $recent = $this->recentNativeCodeRecord(0,$email,3);
-            if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-            return json(array('code'=>0,'msg'=>'验证码发送间隔尚未结束，请稍后再试。'));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return json(array('code'=>0,'msg'=>'请输入有效的邮箱地址。'));
         }
+        // Keep the APP registration context; AppleCMS owns the complete mail flow.
         $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
-        $this->applyAppEmailTemplates('registration',$username,$email);
-        $result = $this->userModel()->reg_msg(array('ac'=>'email','to'=>$email));
-        if (is_array($result) && isset($result['code']) && intval($result['code']) === 9002 && $this->recentNativeCodeRecord(0,$email,3)) {
-            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-        }
-        return json($result);
+        return json($this->userModel()->reg_msg(array('ac'=>'email','to'=>$email)));
     }
+
+
 
     /** Send an authenticated email-binding code through the native AppleCMS model. */
     public function sendBindEmailCode()
@@ -604,26 +524,15 @@ class Api extends Controller
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
         $email = trim((string)$this->request->post('to',''));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return json(array('code'=>0,'msg'=>'请输入有效的新邮箱地址。'));
-        $userId = intval($check['info']['user_id']);
-        $cfg = get_addon_config('apptvhome');
-        $cfg = is_array($cfg) ? $cfg : array();
-        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
-        $recent = $this->recentNativeCodeRecord($userId,$email,1);
-        if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-        if ($interval > 0 && !$this->consumeRateLimit('mail:bind:cooldown:user:'.$userId,1,$interval)) {
-            $recent = $this->recentNativeCodeRecord($userId,$email,1);
-            if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-            return json(array('code'=>0,'msg'=>'验证码发送间隔尚未结束，请稍后再试。'));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return json(array('code'=>0,'msg'=>'请输入有效的新邮箱地址。'));
         }
+        // The native model owns code generation, throttling, storage and delivery.
         $GLOBALS['user'] = $check['info'];
-        $this->applyAppEmailTemplates('bind',(string)$check['info']['user_name'],$email);
-        $result = $this->userModel()->bindmsg(array('ac'=>'email','to'=>$email));
-        if (is_array($result) && isset($result['code']) && intval($result['code']) === 9002 && $this->recentNativeCodeRecord($userId,$email,1)) {
-            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-        }
-        return json($result);
+        return json($this->userModel()->bindmsg(array('ac'=>'email','to'=>$email)));
     }
+
+
 
     public function sendPasswordCode()
     {
@@ -638,81 +547,12 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
-        $userId = intval($check['info']['user_id']);
-        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
-        $ip = UpdateSecurity::clientIp();
-        $requestTrace = substr(hash('sha256', uniqid('pwdchange_', true).mt_rand()), 0, 16);
-        \think\Log::record('apptvhome password-code request entered; trace='.$requestTrace.'; user_id='.$userId, 'notice');
-
-        // A previous request may already have delivered the code while a near-
-        // simultaneous duplicate request is rejected by the APP limiter. Treat
-        // the confirmed native delivery as success; do not send a second email.
-        $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
-        if ($recentCode) {
-            \think\Log::record('apptvhome password-code duplicate acknowledged; trace='.$requestTrace.'; user_id='.$userId, 'notice');
-            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-        }
-
-        // Every quota is controlled by plugin settings. A value of zero disables
-        // that particular limit; no hidden hard-coded daily caps remain.
-        if ($interval > 0 && !$this->consumeRateLimit('pwdchange:cooldown:user:'.$userId,1,$interval)) {
-            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
-            if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-            return json(array('code'=>0,'msg'=>'验证码发送间隔尚未结束，请稍后再试。'));
-        }
-        $ipLimit = isset($cfg['password_change_ip_daily_limit']) ? max(0,intval($cfg['password_change_ip_daily_limit'])) : 10;
-        $userLimit = isset($cfg['password_change_account_daily_limit']) ? max(0,intval($cfg['password_change_account_daily_limit'])) : 5;
-        if (($ipLimit > 0 && !$this->consumeRateLimit('pwdchange:ip:'.$ip,$ipLimit,86400))
-            || ($userLimit > 0 && !$this->consumeRateLimit('pwdchange:user:'.$userId,$userLimit,86400))) {
-            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
-            if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-            return json(array('code'=>0,'msg'=>'验证码每日申请次数已达到上限，请稍后再试。'));
-        }
-        // With interval=0 the normal cooldown bucket is intentionally disabled.
-        // Keep a separate short atomic guard so simultaneous requests cannot both
-        // pass the "recent code" check before AppleCMS persists the first message.
-        if ($interval <= 0 && !$this->consumeRateLimit('pwdchange:dedupe:user:'.$userId, 1, 30)) {
-            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
-            if ($recentCode) {
-                \think\Log::record('apptvhome password-code concurrent duplicate acknowledged; trace='.$requestTrace.'; user_id='.$userId, 'notice');
-                return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-            }
-            \think\Log::record('apptvhome password-code concurrent request suppressed; trace='.$requestTrace.'; user_id='.$userId, 'notice');
-            return json(array('code'=>0,'msg'=>'验证码请求正在处理中，请稍后再试。'));
-        }
-
-        $this->applyAppEmailTemplates('password_change', (string)$check['info']['user_name'], $email);
-        \think\Log::record('apptvhome password-code native send starting; trace='.$requestTrace.'; user_id='.$userId, 'notice');
-        $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
-        if (!is_array($result)) {
-            \think\Log::record('apptvhome password-code native result invalid; trace='.$requestTrace.'; user_id='.$userId, 'error');
-            return json(array('code'=>0,'msg'=>'邮件服务返回异常，请稍后重试。'));
-        }
-
-        // Trust the persisted AppleCMS verification record over its response
-        // message: some native versions can deliver the email and persist the
-        // code, but still return a throttling/duplicate warning. Only report
-        // success when the matching, unexpired record actually exists.
-        $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
-        \think\Log::record(
-            'apptvhome password-code native send finished; trace='.$requestTrace
-            .'; user_id='.$userId
-            .'; native_code='.(isset($result['code']) ? intval($result['code']) : 'missing')
-            .'; persisted_record='.($recentCode ? 'yes' : 'no'),
-            $recentCode ? 'notice' : 'error'
-        );
-        if ($recentCode) {
-            if (!isset($result['code']) || intval($result['code']) !== 1) {
-                \think\Log::record(
-                    'apptvhome password code native response reconciled with persisted code record; native_code='
-                    .(isset($result['code']) ? intval($result['code']) : 'missing'),
-                    'notice'
-                );
-            }
-            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
-        }
-        return json($result);
+        // No APP template injection or APP-side mail quota; use native AppleCMS behavior.
+        $GLOBALS['user'] = $check['info'];
+        return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
     }
+
+
 
     /** Update only the authenticated user's nickname; never accepts a client-supplied user id. */
     /**
@@ -728,44 +568,27 @@ class Api extends Controller
             return json(array('code'=>0,'msg'=>'当前暂未开放找回密码，请联系管理员。'));
         }
         $account = trim((string)$this->request->post('account',''));
-        if ($account === '' || strlen($account) > 120) return json(array('code'=>0,'msg'=>'请输入用户名或邮箱。'));
-        $ip = UpdateSecurity::clientIp();
-        $ipLimit = isset($cfg['password_reset_ip_daily_limit']) ? max(0,intval($cfg['password_reset_ip_daily_limit'])) : 10;
-        if ($ipLimit > 0 && !$this->consumeRateLimit('pwdreset:ip:'.$ip,$ipLimit,86400)) {
-            // Keep the response indistinguishable from an ordinary reset-code request.
-            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+        if ($account === '' || strlen($account) > 120) {
+            return json(array('code'=>0,'msg'=>'请输入用户名或邮箱。'));
         }
         $user = Db::name('user')->where('user_name',$account)->find();
         if (!$user && filter_var($account, FILTER_VALIDATE_EMAIL)) {
             $user = Db::name('user')->where('user_email',$account)->find();
         }
-        // Do not disclose whether an account exists or has a bound email.
+        // Preserve the non-enumerating response without plugin-side mail throttles.
         if (!$user || intval(isset($user['user_status']) ? $user['user_status'] : 0) !== 1) {
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
-        $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
-        }
-        $interval = isset($cfg['password_reset_send_interval']) ? max(0,min(3600,intval($cfg['password_reset_send_interval']))) : 60;
-        $accountLimit = isset($cfg['password_reset_account_daily_limit']) ? max(0,intval($cfg['password_reset_account_daily_limit'])) : 5;
-        // The reset flow remains non-enumerating; zero disables an individual limit.
-        if ($interval > 0 && !$this->consumeRateLimit('pwdreset:cooldown:'.strtolower($account),1,$interval)) {
-            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
-        }
-        if ($accountLimit > 0 && !$this->consumeRateLimit('pwdreset:account:'.strtolower($account),$accountLimit,86400)) {
-            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
-        }
-        // Native AppleCMS associates the verification row with the current global user.
-        // Set that context explicitly so the code is bound to the resolved account.
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
-        $GLOBALS['user'] = is_array($user) ? $user : array('user_id'=>0,'user_name'=>'游客');
-        $this->applyAppEmailTemplates('password_reset', (string)$user['user_name'], $email);
-        $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
-        if (!is_array($result)) \think\Log::record('apptvhome password reset mail returned an unexpected native result','error');
-        // Keep the response generic to avoid account enumeration.
+        $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $GLOBALS['user'] = $user;
+            $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+        }
         return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
     }
+
+
 
     public function resetPassword()
     {
