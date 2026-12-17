@@ -14,34 +14,49 @@ class Api extends Controller
 {
 
     /**
-     * Load the unified APP email templates immediately before native AppleCMS
-     * email-code methods run. Native code generation, throttling and delivery
-     * remain unchanged.
+     * Apply one editable APP mail template to the native AppleCMS mail pipeline.
+     * Native code generation, storage, validation and SMTP delivery are retained.
      */
-    private function applyAppEmailTemplates()
+    private function applyAppEmailTemplates($purpose, $username, $email)
     {
         if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email'])) return;
         if (!isset($GLOBALS['config']['email']['tpl']) || !is_array($GLOBALS['config']['email']['tpl'])) {
             $GLOBALS['config']['email']['tpl'] = array();
         }
-        $shell = '<!doctype html><html><body style="margin:0;padding:0;background:#f3f5f8;font-family:Arial,Helvetica,sans-serif;color:#202633;">'
-            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f5f8;padding:32px 12px;"><tr><td align="center">'
-            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #e8ebf0;border-radius:12px;overflow:hidden;">'
-            . '<tr><td style="padding:28px 32px 18px;border-bottom:1px solid #edf0f4;"><div style="font-size:20px;font-weight:700;color:#202633;">YSMao</div><div style="margin-top:6px;font-size:12px;color:#8992a1;letter-spacing:1px;">ACCOUNT SECURITY</div></td></tr>'
-            . '<tr><td style="padding:28px 32px 8px;font-size:16px;line-height:1.7;color:#303846;">{$intro}</td></tr>'
-            . '<tr><td style="padding:12px 32px 8px;"><div style="padding:18px 12px;background:#f6f8fb;border:1px solid #edf0f4;border-radius:8px;text-align:center;font-size:32px;line-height:1.3;font-weight:700;letter-spacing:8px;color:#202633;">{$code}</div></td></tr>'
-            . '<tr><td style="padding:10px 32px 4px;font-size:13px;line-height:1.8;color:#697386;">验证码有效期为 <strong style="color:#303846;">{$time} 分钟</strong>，请及时完成验证。</td></tr>'
-            . '<tr><td style="padding:14px 32px 28px;font-size:12px;line-height:1.8;color:#929baa;">如果这不是您本人的操作，请忽略此邮件。请勿向任何人透露验证码。</td></tr>'
-            . '<tr><td style="padding:16px 32px;background:#fafbfc;border-top:1px solid #edf0f4;font-size:11px;line-height:1.7;color:#a0a8b5;">此邮件由系统自动发送，请勿直接回复。<br>© YSMao</td></tr>'
-            . '</table></td></tr></table></body></html>';
-        $templates = array(
-            'bind'=>array('安全验证','您正在进行账号安全验证，请使用以下验证码完成操作。'),
-            'findpass'=>array('密码重置验证','您正在申请重置账号密码，请使用以下验证码继续操作。'),
-            'reg'=>array('邮箱注册验证','欢迎使用 YSMao，请使用以下验证码完成邮箱注册。')
+        $map = array(
+            'bind'=>array('native'=>'bind','title'=>'账号邮箱验证','intro'=>'您正在绑定或更换账号邮箱，请使用以下验证码完成验证。'),
+            'password_change'=>array('native'=>'findpass','title'=>'修改密码验证','intro'=>'您正在修改账号密码，请使用以下验证码完成操作。'),
+            'password_reset'=>array('native'=>'findpass','title'=>'找回密码验证','intro'=>'您正在找回账号密码，请使用以下验证码完成操作。'),
+            'registration'=>array('native'=>'reg','title'=>'邮箱注册验证','intro'=>'欢迎注册，请使用以下验证码完成邮箱验证。')
         );
-        foreach ($templates as $key=>$item) {
-            $GLOBALS['config']['email']['tpl']['user_'.$key.'_title'] = 'YSMao - '.$item[0];
-            $GLOBALS['config']['email']['tpl']['user_'.$key.'_body'] = str_replace('{$intro}',$item[1],$shell);
+        if (!isset($map[$purpose])) $purpose = 'password_change';
+        $item = $map[$purpose];
+        $cfg = get_addon_config('apptvhome');
+        if (!is_array($cfg)) $cfg = array();
+        $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
+        $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : '影视猫';
+        $brand = isset($cfg['mail_brand_name']) && trim((string)$cfg['mail_brand_name']) !== '' ? trim((string)$cfg['mail_brand_name']) : $siteName;
+        $accent = isset($cfg['mail_accent_color']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string)$cfg['mail_accent_color'])
+            ? (string)$cfg['mail_accent_color'] : '#3478df';
+        $subjectKey = 'mail_template_'.$purpose.'_subject';
+        $bodyKey = 'mail_template_'.$purpose.'_body';
+        $subject = isset($cfg[$subjectKey]) && trim((string)$cfg[$subjectKey]) !== ''
+            ? (string)$cfg[$subjectKey] : $brand.' - '.$item['title'];
+        $body = isset($cfg[$bodyKey]) && trim((string)$cfg[$bodyKey]) !== ''
+            ? (string)$cfg[$bodyKey] : '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,sans-serif;color:#26364d;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #e7edf5;border-radius:14px;overflow:hidden;" cellspacing="0" cellpadding="0"><tr><td style="padding:25px 30px;border-bottom:1px solid #edf1f6;"><strong style="font-size:21px;color:{$accent_color};">{$brand_name}</strong></td></tr><tr><td style="padding:26px 30px 8px;font-size:15px;line-height:1.8;">您好，{$username}：<br>{$intro}</td></tr><tr><td style="padding:12px 30px;"><div style="padding:18px;text-align:center;background:#f3f6fb;border-radius:10px;font-size:32px;font-weight:700;letter-spacing:8px;color:{$accent_color};">{$code}</div></td></tr><tr><td style="padding:8px 30px 24px;font-size:13px;line-height:1.8;color:#718096;">验证码有效期 {$time} 分钟。若非本人操作，请忽略此邮件。</td></tr></table></td></tr></table></body></html>';
+        $GLOBALS['config']['email']['tpl']['user_'.$item['native'].'_title'] = $subject;
+        $GLOBALS['config']['email']['tpl']['user_'.$item['native'].'_body'] = $body;
+        try {
+            \think\View::instance()->assign(array(
+                'username'=>(string)$username,
+                'email'=>(string)$email,
+                'site_name'=>$siteName,
+                'brand_name'=>$brand,
+                'accent_color'=>$accent,
+                'intro'=>$item['intro']
+            ));
+        } catch (\Throwable $e) {
+            \think\Log::record('apptvhome email template variable assignment failed: '.$e->getMessage(),'error');
         }
     }
 
@@ -56,7 +71,7 @@ class Api extends Controller
      * This lets duplicate APP requests acknowledge the already-sent code
      * instead of turning a successful delivery into a misleading rate-limit error.
      */
-    private function recentPasswordCodeRecord($userId, $email)
+    private function recentNativeCodeRecord($userId, $email, $type)
     {
         $emailConfig = isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email'])
             ? $GLOBALS['config']['email'] : array();
@@ -64,7 +79,7 @@ class Api extends Controller
         if ($validMinutes <= 0) $validMinutes = 5;
         $row = Db::name('msg')
             ->where('user_id', intval($userId))
-            ->where('msg_type', 2)
+            ->where('msg_type', intval($type))
             ->where('msg_to', trim((string)$email))
             ->where('msg_time', '>', time() - $validMinutes * 60)
             ->order('msg_time desc')
@@ -553,6 +568,62 @@ class Api extends Controller
             return json(array('code' => 0, 'msg' => '首页数据暂时不可用'));
         }
     }
+    /** Send a registration email code through the native AppleCMS message model. */
+    public function sendRegistrationCode()
+    {
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        if (!isset($cfg['registration_email_enabled']) || intval($cfg['registration_email_enabled']) !== 1) {
+            return json(array('code'=>0,'msg'=>'后台尚未开放邮箱注册。'));
+        }
+        $email = trim((string)$this->request->post('to',''));
+        $username = trim((string)$this->request->post('username',''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return json(array('code'=>0,'msg'=>'请输入有效的邮箱地址。'));
+        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
+        $ip = UpdateSecurity::clientIp();
+        $recent = $this->recentNativeCodeRecord(0,$email,3);
+        if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+        if ($interval > 0 && !$this->consumeRateLimit('mail:registration:cooldown:'.hash('sha256',strtolower($email)),1,$interval)) {
+            $recent = $this->recentNativeCodeRecord(0,$email,3);
+            if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+            return json(array('code'=>0,'msg'=>'验证码发送间隔尚未结束，请稍后再试。'));
+        }
+        $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
+        $this->applyAppEmailTemplates('registration',$username,$email);
+        $result = $this->userModel()->reg_msg(array('ac'=>'email','to'=>$email));
+        if (is_array($result) && isset($result['code']) && intval($result['code']) === 9002 && $this->recentNativeCodeRecord(0,$email,3)) {
+            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+        }
+        return json($result);
+    }
+
+    /** Send an authenticated email-binding code through the native AppleCMS model. */
+    public function sendBindEmailCode()
+    {
+        $check = $this->currentUser();
+        if (!is_array($check) || intval($check['code']) !== 1) return $this->authFailure($check,'请先登录。');
+        $email = trim((string)$this->request->post('to',''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return json(array('code'=>0,'msg'=>'请输入有效的新邮箱地址。'));
+        $userId = intval($check['info']['user_id']);
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
+        $recent = $this->recentNativeCodeRecord($userId,$email,1);
+        if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+        if ($interval > 0 && !$this->consumeRateLimit('mail:bind:cooldown:user:'.$userId,1,$interval)) {
+            $recent = $this->recentNativeCodeRecord($userId,$email,1);
+            if ($recent) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+            return json(array('code'=>0,'msg'=>'验证码发送间隔尚未结束，请稍后再试。'));
+        }
+        $GLOBALS['user'] = $check['info'];
+        $this->applyAppEmailTemplates('bind',(string)$check['info']['user_name'],$email);
+        $result = $this->userModel()->bindmsg(array('ac'=>'email','to'=>$email));
+        if (is_array($result) && isset($result['code']) && intval($result['code']) === 9002 && $this->recentNativeCodeRecord($userId,$email,1)) {
+            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+        }
+        return json($result);
+    }
+
     public function sendPasswordCode()
     {
         $cfg = get_addon_config('apptvhome');
@@ -573,7 +644,7 @@ class Api extends Controller
         // A previous request may already have delivered the code while a near-
         // simultaneous duplicate request is rejected by the APP limiter. Treat
         // the confirmed native delivery as success; do not send a second email.
-        $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+        $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
         if ($recentCode) {
             return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
         }
@@ -593,7 +664,7 @@ class Api extends Controller
             if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
             return json(array('code'=>0,'msg'=>'验证码每日申请次数已达到上限，请稍后再试。'));
         }
-        $this->applyAppEmailTemplates();
+        $this->applyAppEmailTemplates('password_change', (string)$check['info']['user_name'], $email);
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
         if (!is_array($result)) {
             \think\Log::record('apptvhome password code returned an unexpected native result','error');
@@ -650,8 +721,13 @@ class Api extends Controller
         if ($accountLimit > 0 && !$this->consumeRateLimit('pwdreset:account:'.strtolower($account),$accountLimit,86400)) {
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
-        $this->applyAppEmailTemplates();
+        // Native AppleCMS associates the verification row with the current global user.
+        // Set that context explicitly so the code is bound to the resolved account.
+        if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
+        $GLOBALS['user'] = is_array($user) ? $user : array('user_id'=>0,'user_name'=>'游客');
+        $this->applyAppEmailTemplates('password_reset', (string)$user['user_name'], $email);
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+        if (!is_array($result)) \think\Log::record('apptvhome password reset mail returned an unexpected native result','error');
         // Keep the response generic to avoid account enumeration.
         return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
     }
