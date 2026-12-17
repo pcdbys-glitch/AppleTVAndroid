@@ -111,7 +111,7 @@ a:hover{color:#1f5fb5}
 <div class="field"><label>同IP每日注册请求上限</label><input type="number" name="registration_ip_daily_limit" min="0" max="1000" value="{$cfg.registration_ip_daily_limit|intval}"><small>按访客真实IP限制每天注册尝试次数，默认20次；0表示不限制。共享网络用户会共用此额度。</small></div>
 <div class="field"><label>同账号同时在线数</label><input type="number" name="max_concurrent_sessions" min="0" max="100" value="{$cfg.max_concurrent_sessions|intval}"><small>同一账号允许同时登录的客户端数量；超过上限时，最早登录的会话自动失效；0表示不限。不会绑定设备。</small></div>
 <div class="field"><label>注册自动赠送会员</label><select name="registration_gift_enabled"><option value="1" {if condition="$cfg.registration_gift_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.registration_gift_enabled eq 0"}selected{/if}>关闭</option></select></div>
-<div class="field"><label>赠送会员类型</label><select name="registration_gift_type"><option value="experience" {if condition="$cfg.registration_gift_type eq 'experience'"}selected{/if}>体验会员</option><option value="vip" {if condition="$cfg.registration_gift_type eq 'vip'"}selected{/if}>正式 VIP</option></select></div>
+<div class="field"><label>赠送会员类型</label><select name="registration_gift_type"><option value="experience" {if condition="$cfg.registration_gift_type eq 'experience'"}selected{/if}>VIP</option><option value="vip" {if condition="$cfg.registration_gift_type eq 'vip'"}selected{/if}>SVIP</option></select></div>
 <div class="field"><label>赠送天数</label><input type="number" name="registration_gift_days" min="1" max="365" value="{$cfg.registration_gift_days|intval}"><small>仅APP注册流程触发；每个账号仅领取一次，期限从当前会员到期时间后叠加。</small></div>
 </div></div>
 <div class="panel"><h3>搜索设置</h3><div class="grid">
@@ -122,10 +122,10 @@ a:hover{color:#1f5fb5}
 <div class="field"><label>非会员允许下载</label><select name="allow_nonmember_download"><option value="1" {if condition="$cfg.allow_nonmember_download eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_nonmember_download eq 0"}selected{/if}>仅会员</option></select></div>
 <div class="field"><label>非会员允许投屏</label><select name="allow_nonmember_cast"><option value="1" {if condition="$cfg.allow_nonmember_cast eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_nonmember_cast eq 0"}selected{/if}>仅会员</option></select></div>
 </div></div>
-<div class="panel"><h3>体验会员权限</h3><div class="grid">
-<div class="field"><label>体验会员允许播放</label><select name="allow_experience_play"><option value="1" {if condition="$cfg.allow_experience_play eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_play eq 0"}selected{/if}>禁止</option></select></div>
-<div class="field"><label>体验会员允许下载</label><select name="allow_experience_download"><option value="1" {if condition="$cfg.allow_experience_download eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_download eq 0"}selected{/if}>禁止</option></select></div>
-<div class="field"><label>体验会员允许投屏</label><select name="allow_experience_cast"><option value="1" {if condition="$cfg.allow_experience_cast eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_cast eq 0"}selected{/if}>禁止</option></select><small>独立控制体验会员投屏，不影响正式 VIP 和非会员权限。</small></div>
+<div class="panel"><h3>VIP 权限</h3><div class="grid">
+<div class="field"><label>VIP 允许播放</label><select name="allow_experience_play"><option value="1" {if condition="$cfg.allow_experience_play eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_play eq 0"}selected{/if}>禁止</option></select></div>
+<div class="field"><label>VIP 允许下载</label><select name="allow_experience_download"><option value="1" {if condition="$cfg.allow_experience_download eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_download eq 0"}selected{/if}>禁止</option></select></div>
+<div class="field"><label>VIP 允许投屏</label><select name="allow_experience_cast"><option value="1" {if condition="$cfg.allow_experience_cast eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.allow_experience_cast eq 0"}selected{/if}>禁止</option></select><small>独立控制 VIP 投屏，不影响 SVIP 和非会员权限。</small></div>
 </div><p class="muted">提示：这些规则由APP接口读取并控制界面与操作；若要防止绕过客户端直接访问原始播放接口，还需在网站播放链路上做服务端鉴权。</p></div>
 <button type="submit">保存设置</button>
 </form></div><script>
