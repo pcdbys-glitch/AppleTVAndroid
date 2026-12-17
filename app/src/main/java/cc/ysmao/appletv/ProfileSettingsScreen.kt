@@ -68,6 +68,7 @@ fun SvipCrownAvatar(modifier: Modifier = Modifier) {
 fun VipCrownAvatar(modifier: Modifier = Modifier) {
     val transition=rememberInfiniteTransition(label="vip-avatar")
     val rotation by transition.animateFloat(0f,360f,animationSpec=infiniteRepeatable(tween(7600,easing=LinearEasing)),label="vip-avatar-rotation")
+    val pulse by transition.animateFloat(.78f,1f,animationSpec=infiniteRepeatable(tween(1800,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="vip-avatar-pulse")
     Canvas(modifier=modifier) {
         val w=size.width;val h=size.height;val c=androidx.compose.ui.geometry.Offset(w*.5f,h*.5f)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE9A5),Color(0xFFB87920),Color(0xFF271506)),c,w*.5f),w*.48f)
@@ -85,51 +86,51 @@ fun VipCrownAvatar(modifier: Modifier = Modifier) {
         drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFF0B8),Color(0xFFC17A16),Color(0xFF61330A))),androidx.compose.ui.geometry.Offset(w*.22f,h*.68f),androidx.compose.ui.geometry.Size(w*.56f,h*.14f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(w*.04f))
         listOf(androidx.compose.ui.geometry.Offset(w*.13f,h*.29f),androidx.compose.ui.geometry.Offset(w*.5f,h*.15f),androidx.compose.ui.geometry.Offset(w*.87f,h*.29f)).forEach { drawCircle(Color(0xFFFFF8DC),w*.06f,it);drawCircle(Color(0xFFFFB72E),w*.026f,it) }
         drawLine(Color.White.copy(alpha=.85f),androidx.compose.ui.geometry.Offset(w*.31f,h*.53f),androidx.compose.ui.geometry.Offset(w*.69f,h*.53f),w*.02f)
-        drawCircle(Color.White.copy(alpha=.92f),w*.026f,androidx.compose.ui.geometry.Offset(w*.5f,h*.53f))
+        drawCircle(Color.White.copy(alpha=pulse),w*.032f,androidx.compose.ui.geometry.Offset(w*.5f,h*.53f))
     }
 }
 
 @Composable
 private fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "member-app-icon-avatar")
-    val rotation by transition.animateFloat(
+    val sweep by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(if (isSvip) 5200 else 6800, easing = LinearEasing)
         ),
-        label = "member-avatar-ring"
+        label = "member-avatar-frame-sweep"
     )
     val accent = if (isSvip) Color(0xFFB98BFF) else Color(0xFFFFC64D)
     Box(modifier.size(62.dp), contentAlignment = Alignment.Center) {
         if (isVip) {
             Canvas(Modifier.fillMaxSize()) {
+                val inset = 3.dp.toPx()
+                val frameSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
+                val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+                val corner = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
                 val stroke = size.minDimension * 0.055f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        if (isSvip) listOf(Color(0x557C4CC5), Color.Transparent)
-                        else listOf(Color(0x55D49A2D), Color.Transparent)
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        if (isSvip) listOf(Color(0xFFEADFFF), Color(0xFF8953D0), Color(0xFFC6A0FF), Color(0xFF5B319B))
+                        else listOf(Color(0xFFFFF2C5), Color(0xFFB97819), Color(0xFFFFD76B), Color(0xFF8C510D))
                     ),
-                    radius = size.minDimension * 0.49f
+                    topLeft = topLeft,
+                    size = frameSize,
+                    cornerRadius = corner,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
                 )
-                drawCircle(
-                    color = accent.copy(alpha = 0.9f),
-                    radius = size.minDimension * 0.455f,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.72f)
-                )
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        listOf(Color.Transparent, Color.White, accent, Color.Transparent)
+                val x = -size.width * 0.8f + size.width * 2.6f * sweep
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.9f), accent.copy(alpha = 0.8f), Color.Transparent),
+                        start = androidx.compose.ui.geometry.Offset(x, 0f),
+                        end = androidx.compose.ui.geometry.Offset(x + size.width * 0.52f, size.height)
                     ),
-                    startAngle = rotation,
-                    sweepAngle = 105f,
-                    useCenter = false,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        stroke,
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                    ),
-                    topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.045f, size.height * 0.045f),
-                    size = androidx.compose.ui.geometry.Size(size.width * 0.91f, size.height * 0.91f)
+                    topLeft = topLeft,
+                    size = frameSize,
+                    cornerRadius = corner,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.9f)
                 )
             }
         }
@@ -138,8 +139,8 @@ private fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modif
             contentDescription = "影视猫应用头像",
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
-                .size(if (isVip) 48.dp else 52.dp)
-                .clip(RoundedCornerShape(15.dp))
+                .size(if (isVip) 50.dp else 52.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .then(
                     if (isVip) Modifier.border(
                         1.4.dp,
@@ -148,7 +149,7 @@ private fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modif
                         ) else Brush.linearGradient(
                             listOf(Color(0xFFFFF0B8), Color(0xFFB97819), Color(0xFFFFD76B))
                         ),
-                        RoundedCornerShape(15.dp)
+                        RoundedCornerShape(14.dp)
                     ) else Modifier
                 )
         )
@@ -209,6 +210,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var messageOk by remember { mutableStateOf(true) }
     var vipAppearance by remember { mutableStateOf(false) }
     var svipAppearance by remember { mutableStateOf(false) }
+    var vipAvatarStyleEnabled by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
@@ -240,8 +242,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         if (config != null) {
             passwordVerifyMode = config.passwordChangeVerifyMode
         }
-        vipAppearance = memberData?.isVip == true && (config?.vipAvatarEnabled ?: 1) == 1
-        svipAppearance = vipAppearance && memberData?.memberType != "experience"
+        val isExperienceMember = memberData?.isExperience == true || memberData?.memberType == "experience"
+        val isPaidSvipMember = memberData?.isVip == true && memberData?.memberType == "vip"
+        // The API's is_vip means paid VIP (shown as SVIP); experience VIP is reported separately.
+        vipAppearance = isExperienceMember || isPaidSvipMember
+        svipAppearance = isPaidSvipMember
+        // This admin switch controls avatar decoration and nickname styling only, not the identity card.
+        vipAvatarStyleEnabled = (config?.vipAvatarEnabled ?: 1) == 1
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
     LaunchedEffect(passwordCodeCooldown) { if (passwordCodeCooldown > 0) { delay(1000); passwordCodeCooldown-- } }
@@ -329,8 +336,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 horizontalArrangement = Arrangement.spacedBy(13.dp)
             ) {
                 MemberAppIconAvatar(
-                    isVip = vipAppearance,
-                    isSvip = svipAppearance
+                    isVip = vipAppearance && vipAvatarStyleEnabled,
+                    isSvip = svipAppearance && vipAvatarStyleEnabled
                 )
                 Column(
                     Modifier.weight(1f),
@@ -339,7 +346,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             displayName,
-                            color = if (svipAppearance) Color(0xFF6550A4) else if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
+                            color = if (vipAvatarStyleEnabled && svipAppearance) Color(0xFF6550A4) else if (vipAvatarStyleEnabled && vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
