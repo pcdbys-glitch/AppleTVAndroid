@@ -2402,9 +2402,21 @@ private fun ModernPlayer(
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
     var firstFrameRendered by remember { mutableStateOf(false) }
+    var firstFrameWaitSinceMs by remember(current.url) { mutableLongStateOf(0L) }
+    var firstFrameWaitSeconds by remember(current.url) { mutableIntStateOf(0) }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(episodes, index) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
+    LaunchedEffect(current.url, manualSelectionRequired) {
+        if (manualSelectionRequired) return@LaunchedEffect
+        while (!firstFrameRendered && playbackError.isBlank() && !manualSelectionRequired) {
+            if (firstFrameWaitSinceMs > 0L) {
+                firstFrameWaitSeconds = ((System.currentTimeMillis() - firstFrameWaitSinceMs) / 1000L)
+                    .coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            }
+            delay(1_000L)
+        }
+    }
     LaunchedEffect(current.url, manualSelectionRequired) {
         if (manualSelectionRequired) return@LaunchedEffect
         val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
@@ -2434,6 +2446,8 @@ private fun ModernPlayer(
             player.clearMediaItems()
             showResumeDialog = false
             firstFrameRendered = false
+            firstFrameWaitSinceMs = 0L
+            firstFrameWaitSeconds = 0
             // Keep an actionable episode picker visible instead of leaving a blank player.
             controlsVisible = true
             playerPanel = if (embedded) "" else "episodes"
@@ -2463,6 +2477,8 @@ private fun ModernPlayer(
             // A new episode must render its own first frame and report its own dimensions
             // before any playback controls or video pixels are revealed.
             firstFrameRendered = false
+            firstFrameWaitSinceMs = System.currentTimeMillis()
+            firstFrameWaitSeconds = 0
             controlsVisible = false
             playbackState = Player.STATE_BUFFERING
             // Fully tear down the previous playlist before installing the next one.
@@ -2820,6 +2836,8 @@ private fun ModernPlayer(
             }
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 firstFrameRendered = true
+                firstFrameWaitSinceMs = 0L
+                firstFrameWaitSeconds = 0
                 if (videoAspectRatio != null) controlsVisible = true
                 android.util.Log.d("YSMaoPlayer", "firstFrame renderedAt=$renderTimeMs ratio=$videoAspectRatio")
             }
@@ -3139,7 +3157,8 @@ private fun ModernPlayer(
             }
         }
         if (playbackError.isBlank() && (permissionGranted == true || offlineOnly) &&
-            playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+            player.playWhenReady && (playbackState == Player.STATE_BUFFERING ||
+                (!firstFrameRendered && firstFrameWaitSinceMs > 0L))) {
             Column(Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -3154,12 +3173,15 @@ private fun ModernPlayer(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
-                if (bufferingSeconds >= 15) {
-                    Text("网络响应较慢，已等待 ${bufferingSeconds} 秒", color = Color(0xFFE3E8EF),
+                val waitedSeconds = maxOf(bufferingSeconds, firstFrameWaitSeconds)
+                if (waitedSeconds >= 15) {
+                    Text("网络响应较慢，已等待 ${waitedSeconds} 秒", color = Color(0xFFE3E8EF),
                         style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = {
                         bufferingSinceMs = System.currentTimeMillis()
                         bufferingSeconds = 0
+                        firstFrameWaitSinceMs = System.currentTimeMillis()
+                        firstFrameWaitSeconds = 0
                         player.seekTo(player.currentPosition.coerceAtLeast(0L))
                         player.prepare()
                         player.playWhenReady = true
