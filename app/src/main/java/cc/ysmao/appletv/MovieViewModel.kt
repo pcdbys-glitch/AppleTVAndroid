@@ -206,15 +206,28 @@ class MovieViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Homepage-only refresh: query the selected root category once.
+     * AppleCMS returns the root category's aggregated movie list, so child IDs are
+     * deliberately not traversed here. Category pages continue using fetchCategoryTree().
+     */
     private suspend fun refreshHomeCategorySilently(typeId: Int) {
-        val categories = _state.value.categories
         _state.value = _state.value.copy(
             loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
             categoryErrors = _state.value.categoryErrors - typeId
         )
         try {
-            val (pageMovies, hasMore) = fetchCategoryTree(typeId, categories, 1)
-            val result = pageMovies.distinctBy { it.vodId }
+            val response = withTimeout(8_500L) {
+                CmsClient.api.category(
+                    typeId = typeId,
+                    page = 1,
+                    pageSize = CATEGORY_API_PAGE_SIZE
+                )
+            }
+            if (response.code != 1) {
+                throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
+            }
+            val result = response.list.distinctBy { it.vodId }
                 .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
                     .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
             if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
@@ -224,7 +237,7 @@ class MovieViewModel : ViewModel() {
                 loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
                 categoryMovies = _state.value.categoryMovies + (typeId to result),
                 categoryPages = _state.value.categoryPages + (typeId to 1),
-                categoryHasMore = _state.value.categoryHasMore + (typeId to hasMore)
+                categoryHasMore = _state.value.categoryHasMore + (typeId to (response.pagecount > 1))
             )
             _state.value = updated
             CmsClient.saveHomeCache(updated)
@@ -326,7 +339,7 @@ class MovieViewModel : ViewModel() {
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
                     categoryMovies = _state.value.categoryMovies + (typeId to merged),
                     categoryPages = _state.value.categoryPages + (typeId to nextPage),
-                    categoryHasMore = _state.value.categoryHasMore + (typeId to (hasMore && newMovies.isNotEmpty()))
+                    categoryHasMore = _state.value.categoryHasMore + (hasMore && newMovies.isNotEmpty())
                 )
                 CmsClient.saveHomeCache(_state.value)
                 CmsClient.markCategoryCacheFresh(typeId)
