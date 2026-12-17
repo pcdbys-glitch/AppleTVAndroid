@@ -966,8 +966,9 @@ class Api extends Controller
         $allowed = array('active','play_start','ad_impression','ad_click');
         if (!in_array($event,$allowed,true)) return json(array('code'=>0,'msg'=>'统计事件无效。'));
         $vodId = max(0,intval($this->request->post('vod_id',0)));
-        $source = substr(preg_replace('/[^a-zA-Z0-9_\\-]/','',(string)$this->request->post('source','')),0,64);
-        $slot = substr(preg_replace('/[^a-zA-Z0-9_\\-]/','',(string)$this->request->post('slot','')),0,32);
+        $source = trim(strip_tags((string)$this->request->post('source','')));
+        $source = function_exists('mb_substr') ? mb_substr($source,0,64,'UTF-8') : substr($source,0,64);
+        $slot = trim((string)$this->request->post('slot',''));
         if (($event === 'play_start' && $vodId < 1) ||
             (($event === 'ad_impression' || $event === 'ad_click') &&
              !in_array($slot,array('splash','popup','preroll','pause','home_banner','home_feed','detail_banner'),true))) {
@@ -977,7 +978,7 @@ class Api extends Controller
         $day = date('Y-m-d',$now);
         $eventKey = $event === 'active'
             ? hash('sha256','active:'.$userId.':'.$day)
-            : hash('sha256',$event.':'.$userId.':'.$now.':'.bin2hex(random_bytes(8)));
+            : hash('sha256',$event.':'.$userId.':'.$now.':'.uniqid('',true).':'.mt_rand());
         try {
             Db::name('apptvhome_stat_event')->insert(array(
                 'event_type'=>$event,'event_key'=>$eventKey,'user_id'=>$userId,
