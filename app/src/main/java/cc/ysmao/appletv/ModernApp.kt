@@ -20,6 +20,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -3206,8 +3207,7 @@ private fun ModernPlayer(
                     }
                     // Keep episode information in compact mode; only the movie title is removed.
                     Text(
-                        if (offlineOnly) "离线观看 · ${current.name}" else if (current.episodeNumber > 0)
-                            "第 ${current.episodeNumber} 集" else "第 ${index + 1} / ${episodes.size} 集",
+                        if (offlineOnly) "离线观看 · ${current.name}" else current.name,
                         color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.weight(1f)
                     )
@@ -3436,8 +3436,14 @@ private fun ModernPlayer(
                                                 }, shape = RoundedCornerShape(9.dp),
                                                     color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)) {
                                                     Box(contentAlignment = Alignment.Center) {
-                                                        Text(ep.name, color = if (selected) ModernAccent else Color.White,
-                                                            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                                        Text(ep.name,
+                                                            modifier = Modifier.fillMaxWidth().basicMarquee(
+                                                                iterations = Int.MAX_VALUE, initialDelayMillis = 900,
+                                                                repeatDelayMillis = 900
+                                                            ),
+                                                            color = if (selected) ModernAccent else Color.White,
+                                                            style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                                                            softWrap = false, textAlign = TextAlign.Center)
                                                     }
                                                 }
                                             }
@@ -5552,8 +5558,16 @@ private fun ModernDetail(
     var favorite by remember(data.vodId) { mutableStateOf(prefs.getBoolean(data.vodId.toString(), false)) }
     var sourceIndex by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableIntStateOf(0) }
     var descending by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
-    LaunchedEffect(sourceIndex, descending) { episodeGridState.scrollToItem(0) }
     var expanded by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
+    LaunchedEffect(sourceIndex, descending, selectedEpisodeIndex, eps.size) {
+        if (eps.isNotEmpty()) {
+            val orderedIndex = if (descending) eps.lastIndex - selectedEpisodeIndex else selectedEpisodeIndex
+            if (orderedIndex >= 15) expanded = true
+            val targetIndex = orderedIndex.coerceIn(0, eps.lastIndex)
+            kotlinx.coroutines.yield()
+            episodeGridState.animateScrollToItem((targetIndex - 4).coerceAtLeast(0))
+        }
+    }
     var showMovieInfo by remember(data.vodId) { mutableStateOf(false) }
     var showSourceMismatch by remember { mutableStateOf(false) }
     var sourceMismatchMessage by remember { mutableStateOf("") }
@@ -5793,14 +5807,32 @@ private fun ModernDetail(
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            sources.forEachIndexed { idx, src ->
-                                FilterChip(selected = idx == sourceIndex, onClick = {
-                                    switchPlaybackSource(idx)
-                                }, colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFF1D1D1F), selectedLabelColor = Color.White,
-                                    containerColor = Color(0xFFF1F1EF), labelColor = Color(0xFF555555)
-                                ), label = { Text(src.name, maxLines = 1) })
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(end = 4.dp)
+                        ) {
+                            items(sources.size) { idx ->
+                                val src = sources[idx]
+                                Surface(
+                                    modifier = Modifier.height(36.dp).clickable { switchPlaybackSource(idx) },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (idx == sourceIndex) Color(0xFF2878D0) else Color(0xFFF1F3F6),
+                                    border = if (idx == sourceIndex)
+                                        androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2878D0)) else null
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        if (idx == sourceIndex) Icon(Icons.Default.Check, null,
+                                            tint = Color.White, modifier = Modifier.size(14.dp))
+                                        Text(src.name, color = if (idx == sourceIndex) Color.White else Color(0xFF536174),
+                                            maxLines = 1, style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (idx == sourceIndex) FontWeight.SemiBold else FontWeight.Medium)
+                                    }
+                                }
                             }
                         }
                         Divider(color = Color(0xFFEBEBE8))
@@ -5817,10 +5849,10 @@ private fun ModernDetail(
                             }
                         }
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(5),
+                            columns = GridCells.Fixed(4),
                             state = episodeGridState,
                             modifier = Modifier.fillMaxWidth()
-                                .height(if (expanded) 252.dp else (((shown.size + 4) / 5).coerceAtMost(3) * 46 + 4).dp)
+                                .height(if (expanded) 252.dp else (((shown.size + 3) / 4).coerceAtMost(3) * 46 + 4).dp)
                                 .clip(RoundedCornerShape(14.dp)),
                             contentPadding = PaddingValues(2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -5840,15 +5872,19 @@ private fun ModernDetail(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(ep.name,
+                                            modifier = Modifier.fillMaxWidth().basicMarquee(
+                                                iterations = Int.MAX_VALUE, initialDelayMillis = 900,
+                                                repeatDelayMillis = 900
+                                            ),
                                             color = if (isCurrentEpisode) Color(0xFF1768B5) else Color(0xFF465264),
                                             fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.labelMedium)
+                                            maxLines = 1, softWrap = false,
+                                            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                                     }
                                 }
                             }
                         }
-                        if (eps.size > 15) {
+                        if (eps.size > 12) {
                             Row(modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically) {
