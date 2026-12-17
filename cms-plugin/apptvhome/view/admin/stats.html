@@ -35,8 +35,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 <div class="stat"><div class="num">{$stats.users_new}</div><div class="label">所选时间新增注册用户</div></div>
 <div class="stat"><div class="num">{$stats.active_users}</div><div class="label">{$active_label|htmlspecialchars}</div></div>
 <div class="stat"><div class="num">{$stats.play_count}</div><div class="label">播放次数</div></div>
-<div class="stat"><div class="num">{$stats.vip_active}</div><div class="label">当前正式 VIP</div></div>
-<div class="stat"><div class="num">{$stats.experience_active}</div><div class="label">当前体验会员</div></div>
+<div class="stat"><div class="num">{$stats.vip_active}</div><div class="label">当前 SVIP</div></div>
+<div class="stat"><div class="num">{$stats.experience_active}</div><div class="label">当前 VIP</div></div>
 <div class="stat"><div class="num">{$stats.ad_impressions}</div><div class="label">广告展示次数</div></div>
 <div class="stat"><div class="num">{$stats.ad_clicks}</div><div class="label">广告点击次数</div></div>
 </div></div>
@@ -48,8 +48,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 <div class="stat"><div class="num">{$stats.play_users}</div><div class="label">播放用户数</div></div>
 </div><p class="muted">新增注册统计基于插件注册记录；历史 AppleCMS 账号不会被反向推算为注册事件。</p></div>
 <div class="panel"><h3>会员统计</h3><table><tbody>
-<tr><td>正式 VIP（有效）</td><td>{$stats.vip_active}</td></tr><tr><td>体验会员（有效）</td><td>{$stats.experience_active}</td></tr>
-<tr><td>正式 VIP（已过期）</td><td>{$stats.vip_expired}</td></tr><tr><td>体验会员（已过期）</td><td>{$stats.experience_expired}</td></tr>
+<tr><td>SVIP（有效）</td><td>{$stats.vip_active}</td></tr><tr><td>VIP（有效）</td><td>{$stats.experience_active}</td></tr>
+<tr><td>SVIP（已过期）</td><td>{$stats.vip_expired}</td></tr><tr><td>VIP（已过期）</td><td>{$stats.experience_expired}</td></tr>
 </tbody></table></div>
 <div class="panel"><h3>影片播放统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
 <div class="stat"><div class="num">{$stats.play_count}</div><div class="label">播放次数</div></div><div class="stat"><div class="num">{$stats.play_users}</div><div class="label">播放用户数</div></div><div class="stat"><div class="num">{$stats.play_errors}</div><div class="label">播放失败次数</div></div></div>
@@ -66,7 +66,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 <div class="panel"><h3>卡密统计</h3><div class="stat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
 <div class="stat"><div class="num">{$stats.cards_total}</div><div class="label">卡密总发行量（现存）</div></div><div class="stat"><div class="num">{$stats.cards_used}</div><div class="label">已使用卡密</div></div>
 <div class="stat"><div class="num">{$stats.cards_unused}</div><div class="label">未使用且启用</div></div><div class="stat"><div class="num">{$stats.cards_expired}</div><div class="label">已过期卡密</div></div>
-</div><table><tbody><tr><td>所选时间正式 VIP 兑换</td><td>{$stats.redeem_vip}</td></tr><tr><td>所选时间体验会员兑换</td><td>{$stats.redeem_experience}</td></tr></tbody></table></div>
+</div><table><tbody><tr><td>所选时间 SVIP 兑换</td><td>{$stats.redeem_vip}</td></tr><tr><td>所选时间 VIP 兑换</td><td>{$stats.redeem_experience}</td></tr></tbody></table></div>
 </div>
 <div class="panel"><h3>播放线路统计</h3><table><thead><tr><th>线路标识</th><th>播放次数</th></tr></thead><tbody>
 {volist name="source_rows" id="item"}<tr><td>{$item.source|htmlspecialchars}</td><td>{$item.total}</td></tr>{/volist}
