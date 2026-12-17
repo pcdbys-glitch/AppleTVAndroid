@@ -19,12 +19,14 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 9px;border-bottom:1
 .pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#edf4ff;color:#286dcc;font-size:12px}
 @media(max-width:1000px){body{padding:22px 22px 35px 260px}.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){body{padding:12px}.apptv-admin-nav{position:relative;width:100%;height:auto;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;padding:9px;margin-bottom:17px;border-radius:13px;white-space:nowrap}.admin-brand,.admin-nav-group,.admin-nav-foot{display:none}.apptv-admin-nav a{flex:0 0 auto;min-height:38px;padding:0 11px;font-size:12px}.stat-grid{gap:9px}.stat{padding:12px}.stat .num{font-size:21px}.panel{padding:14px}.grid2{grid-template-columns:1fr}h2{font-size:21px}}
+
+.apptv-admin-nav a[href*="/admin/mail"]:before{content:"✉"}
 </style></head><body><div class="wrap">
 <nav class="apptv-admin-nav">
 <div class="admin-brand">影视猫<small>ADMIN CONSOLE</small></div>
 <div class="admin-nav-group">工作台</div><a href="/addons/apptvhome/admin/index">首页配置</a>
 <div class="admin-nav-group">用户与运营</div><a href="/addons/apptvhome/admin/members">会员管理</a><a href="/addons/apptvhome/admin/cards">卡密管理</a><a href="/addons/apptvhome/admin/announcements">公告管理</a><a href="/addons/apptvhome/admin/devices">设备管理</a><a href="/addons/apptvhome/admin/ads">广告管理</a><a class="active" href="/addons/apptvhome/admin/stats">数据统计</a>
-<div class="admin-nav-group">系统管理</div><a href="/addons/apptvhome/admin/settings">注册设置</a><a href="/addons/apptvhome/admin/updates">版本更新</a>
+<div class="admin-nav-group">系统管理</div><a href="/addons/apptvhome/admin/settings">注册设置</a><a href="/addons/apptvhome/admin/mail">邮件管理</a><a href="/addons/apptvhome/admin/updates">版本更新</a>
 <div class="admin-nav-foot">影视猫 · APP 管理中心</div></nav>
 <div class="head"><div><h2>数据统计</h2><div class="muted">用户、会员、播放、广告与卡密核心数据；事件日志保留90天。</div></div><div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap"><a href="?range={$range}&export=csv" style="padding:7px 12px;border:1px solid #dfe6ef;border-radius:9px;background:#fff;color:#3478df;text-decoration:none">导出 CSV</a><div class="filters">
 <a href="?range=7" class="{if condition="$range eq '7'"}active{/if}">近7天</a><a href="?range=30" class="{if condition="$range eq '30'"}active{/if}">近30天</a><a href="?range=90" class="{if condition="$range eq '90'"}active{/if}">近90天</a><a href="?range=all" class="{if condition="$range eq 'all'"}active{/if}">全部</a>
