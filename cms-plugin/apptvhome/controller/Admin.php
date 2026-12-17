@@ -1201,6 +1201,53 @@ class Admin extends Controller
     }
 
 
+    public function mailTest()
+    {
+        if (!$this->request->isPost()) return json(array('code'=>0,'msg'=>'请求方式不正确。'));
+        $lastTestAt = intval(session('apptvhome_mail_test_at'));
+        $remaining = 30 - (time() - $lastTestAt);
+        if ($lastTestAt > 0 && $remaining > 0) return json(array('code'=>0,'msg'=>'测试邮件发送过于频繁，请 '.$remaining.' 秒后再试。'));
+        $to = trim((string)$this->request->post('test_email',''));
+        if (!filter_var($to,FILTER_VALIDATE_EMAIL)) return json(array('code'=>0,'msg'=>'请输入有效的收件邮箱地址。'));
+        $purpose = trim((string)$this->request->post('purpose','registration'));
+        $map = array(
+            'registration'=>array('title'=>'邮箱注册验证','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。'),
+            'bind'=>array('title'=>'绑定 / 更换邮箱','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。'),
+            'password_change'=>array('title'=>'修改密码验证','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。'),
+            'password_reset'=>array('title'=>'找回密码验证','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。')
+        );
+        if (!isset($map[$purpose])) $purpose = 'registration';
+        $cfg = get_addon_config('apptvhome'); if (!is_array($cfg)) $cfg = array();
+        $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
+        $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : '影视猫';
+        $brand = isset($cfg['mail_brand_name']) && trim((string)$cfg['mail_brand_name']) !== '' ? trim((string)$cfg['mail_brand_name']) : $siteName;
+        $accent = isset($cfg['mail_accent_color']) && preg_match('/^#[0-9a-fA-F]{6}$/',(string)$cfg['mail_accent_color']) ? (string)$cfg['mail_accent_color'] : '#3478df';
+        $subjectKey = 'mail_template_'.$purpose.'_subject'; $bodyKey = 'mail_template_'.$purpose.'_body';
+        $subject = isset($cfg[$subjectKey]) && trim((string)$cfg[$subjectKey]) !== '' ? (string)$cfg[$subjectKey] : $brand.' - '.$map[$purpose]['title'].'（测试）';
+        $body = isset($cfg[$bodyKey]) && trim((string)$cfg[$bodyKey]) !== '' ? (string)$cfg[$bodyKey] :
+            '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,sans-serif;color:#26364d;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #e7edf5;border-radius:14px;" cellspacing="0" cellpadding="0"><tr><td style="padding:25px 30px;border-bottom:1px solid #edf1f6;"><strong style="font-size:21px;color:{$accent_color};">{$brand_name}</strong></td></tr><tr><td style="padding:26px 30px;font-size:15px;line-height:1.8;">您好，{$username}：<br>{$intro}<p style="padding:18px;text-align:center;background:#f3f6fb;border-radius:10px;font-size:26px;font-weight:700;color:{$accent_color};">TEST-482916</p><p style="font-size:12px;color:#718096;">这是一封测试邮件，不是账号验证码邮件。</p></td></tr></table></td></tr></table></body></html>';
+        if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email']) || empty($GLOBALS['config']['email']['type'])) return json(array('code'=>0,'msg'=>'AppleCMS 原生邮件服务尚未配置，请先到系统邮件发送配置中完成设置。'));
+        try {
+            $vars = array('username'=>'邮件测试用户','email'=>$to,'code'=>'TEST-482916','time'=>isset($GLOBALS['config']['email']['time']) ? intval($GLOBALS['config']['email']['time']) : 5,'site_name'=>$siteName,'brand_name'=>$brand,'accent_color'=>$accent,'intro'=>$map[$purpose]['intro']);
+            \think\View::instance()->assign($vars);
+            $subject = \think\View::instance()->display($subject);
+            $body = \think\View::instance()->display($body);
+            if (!function_exists('mac_send_mail')) throw new \RuntimeException('AppleCMS 原生邮件发送函数 mac_send_mail 不存在。');
+            $result = mac_send_mail($to,$subject,$body);
+            if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
+                session('apptvhome_mail_test_at',time());
+                \think\Log::record('apptvhome admin mail test sent; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)),'notice');
+                return json(array('code'=>1,'msg'=>'测试邮件已提交发送，请检查收件箱及垃圾邮件。'));
+            }
+            $error = is_array($result) && isset($result['msg']) ? (string)$result['msg'] : '邮件服务未返回成功状态。';
+            \think\Log::record('apptvhome admin mail test failed; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)).'; error='.$error,'error');
+            return json(array('code'=>0,'msg'=>'发送失败：'.$error));
+        } catch (\Throwable $e) {
+            \think\Log::record('apptvhome admin mail test exception: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'发送测试邮件时发生异常，请查看 AppleCMS 后台日志。'));
+        }
+    }
+
     public function mail()
     {
         $cfg = get_addon_config('apptvhome');
