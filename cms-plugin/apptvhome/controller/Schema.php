@@ -16,11 +16,23 @@ class Schema
         return false;
     }
 
+    /** Expand the AppleCMS message body column without touching existing data. */
+    private static function ensureTextColumn($table, $column)
+    {
+        $table = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$table);
+        $column = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$column);
+        $rows = Db::query("SHOW COLUMNS FROM `".$table."` WHERE Field = '".$column."'");
+        if (empty($rows)) return false;
+        $type = strtolower(isset($rows[0]['Type']) ? (string)$rows[0]['Type'] : '');
+        if (in_array($type, array('text','mediumtext','longtext'), true)) return false;
+        Db::execute("ALTER TABLE `".$table."` MODIFY `".$column."` TEXT NOT NULL");
+        return true;
+    }
     public static function ensure()
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v14')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v15')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -174,6 +186,9 @@ class Schema
             updated_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (stat_day,event_type,dimension),
             KEY idx_type_day (event_type,stat_day)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // AppleCMS stores sent mail bodies in msg.msg_content. HTML templates exceed
+        // the stock VARCHAR(255); widen it once while preserving existing records.
+        self::ensureTextColumn($p.'msg','msg_content');
         // Idempotent upgrades: verify each column before altering. A failed
         // migration must abort instead of caching a partially upgraded schema.
         self::ensureColumn($p.'apptvhome_notice','card_code',"varchar(120) NOT NULL DEFAULT '' AFTER content");
@@ -207,7 +222,7 @@ class Schema
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
         Db::name('apptvhome_stat_event')->where('created_at','<',time()-90*86400)->delete();
-        Cache::set('apptvhome_schema_ready_v13', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v15', 1, 86400);
         $ready = true;
     }
 }
