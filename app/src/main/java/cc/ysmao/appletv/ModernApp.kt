@@ -1414,6 +1414,9 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     fun refreshHomeNotices(force: Boolean = false) {
         homeScope.launch { applyHomeNotices(StartupDataCache.loadAnnouncements(homeContext, force)) }
     }
+    LaunchedEffect(state.categories) {
+        if (state.categories.isNotEmpty()) vm.scheduleHomeCategoryRefresh()
+    }
     LaunchedEffect(Unit) {
         applyHomeNotices(StartupDataCache.cachedAnnouncements(homeContext))
         if (!StartupDataCache.isAnnouncementsFresh(homeContext)) refreshHomeNotices()
