@@ -51,7 +51,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <main class="wrap"><h1>广告管理</h1><div class="muted">统一管理开屏、播放前、暂停、弹窗、首页横幅、首页信息流和详情页横幅广告。原有开屏图片字段继续沿用，不会创建第二套开屏配置。</div>
 {if condition="$message neq ''"}<div class="notice" style="margin-top:15px">{$message|htmlspecialchars}</div>{/if}
 <div class="ad-summary">
-<div><b>7 类</b><span>现有广告场景</span></div><div><b>独立开关</b><span>各广告位互不影响</span></div><div><b>支持 VIP 规则</b><span>按广告位单独设置</span></div><div><b>统一保存</b><span>配置集中管理</span></div>
+<div><b>7 类</b><span>现有广告场景</span></div><div><b>独立开关</b><span>各广告位互不影响</span></div><div><b>支持 VIP / SVIP / SVIP 免广告规则</b><span>按广告位单独设置</span></div><div><b>统一保存</b><span>配置集中管理</span></div>
 </div>
 <form method="post"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <div class="ad-workspace">
@@ -72,7 +72,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <div class="field"><label>跳过倒计时（秒）</label><input type="number" min="0" max="30" name="splash_skip_after" value="{$cfg.splash_skip_after|intval}"></div>
 <div class="field"><label>点击跳转链接</label><input name="splash_click_url" value="{$cfg.splash_click_url|htmlspecialchars}" placeholder="https://..."></div>
 <div class="field"><label>开屏广告到期时间</label><input type="datetime-local" name="splash_ad_expires_at" value="{$cfg.splash_ad_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
-<div class="field"><label>VIP 免开屏广告</label><select name="splash_vip_free"><option value="1" {if condition="$cfg.splash_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.splash_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>VIP / SVIP 免开屏广告</label><select name="splash_vip_free"><option value="1" {if condition="$cfg.splash_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.splash_vip_free eq 0"}selected{/if}>否</option></select></div>
 </div><small>开屏配置仍复用首页配置中的 splash_image / splash_duration；视频地址和跳过/免广告规则由此页统一维护。</small></section>
 <section class="panel"><h2>弹窗图片广告</h2><div class="grid">
 <div class="field"><label>启用弹窗广告</label><select name="popup_ad_enabled"><option value="1" {if condition="$cfg.popup_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.popup_ad_enabled eq 0"}selected{/if}>关闭</option></select><small>默认关闭；开启后按下方规则展示。</small></div>
@@ -83,7 +83,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <div class="field"><label>每日最多展示次数</label><input type="number" min="0" max="100" name="popup_ad_daily_limit" value="{$cfg.popup_ad_daily_limit|intval}"><small>0表示不限制。</small></div>
 <div class="field"><label>两次展示最小间隔（小时）</label><input type="number" min="0" max="168" name="popup_ad_cooldown_hours" value="{$cfg.popup_ad_cooldown_hours|intval}"><small>0表示不限制间隔。</small></div>
 <div class="field"><label>弹窗广告到期时间</label><input type="datetime-local" name="popup_ad_expires_at" value="{$cfg.popup_ad_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
-<div class="field"><label>VIP免弹窗广告</label><select name="popup_ad_vip_free"><option value="1" {if condition="$cfg.popup_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.popup_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>VIP / SVIP 免弹窗广告</label><select name="popup_ad_vip_free"><option value="1" {if condition="$cfg.popup_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.popup_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
 </div></section>
 </div><div class="ad-pane" data-ad-pane="playback"><section class="panel"><h2>播放前广告</h2><div class="grid">
 <div class="field"><label>启用播放前广告</label><select name="preroll_enabled"><option value="1" {if condition="$cfg.preroll_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.preroll_enabled eq 0"}selected{/if}>关闭</option></select></div>
@@ -93,7 +93,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <div class="field"><label>点击跳转链接</label><input name="preroll_click_url" value="{$cfg.preroll_click_url|htmlspecialchars}" placeholder="https://..."></div>
 <div class="field"><label>允许跳过</label><select name="preroll_skip_enabled"><option value="1" {if condition="$cfg.preroll_skip_enabled eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.preroll_skip_enabled eq 0"}selected{/if}>不允许</option></select></div>
 <div class="field"><label>跳过等待（秒）</label><input type="number" min="0" max="120" name="preroll_skip_after" value="{$cfg.preroll_skip_after|intval}"></div>
-<div class="field"><label>VIP 免播放前广告</label><select name="preroll_vip_free"><option value="1" {if condition="$cfg.preroll_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.preroll_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>VIP / SVIP 免播放前广告</label><select name="preroll_vip_free"><option value="1" {if condition="$cfg.preroll_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.preroll_vip_free eq 0"}selected{/if}>否</option></select></div>
 <div class="field"><label>播放前广告到期时间</label><input type="datetime-local" name="preroll_expires_at" value="{$cfg.preroll_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
 <div class="field"><label>切换每一集都播放</label><select name="preroll_each_episode"><option value="1" {if condition="$cfg.preroll_each_episode eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.preroll_each_episode eq 0"}selected{/if}>否，仅首次进入播放器</option></select></div>
 </div></section>
@@ -103,28 +103,28 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <div class="field"><label>素材地址</label><input name="pause_ad_media_url" value="{$cfg.pause_ad_media_url|htmlspecialchars}" placeholder="https://..."><small>推荐 1280×720（16:9）；图片或视频均按播放器画面区域设计。视频建议 MP4（H.264/AAC）。</small></div>
 <div class="field"><label>暂停后延迟（秒）</label><input type="number" min="0" max="600" name="pause_ad_delay" value="{$cfg.pause_ad_delay|intval}"></div>
 <div class="field"><label>点击跳转链接</label><input name="pause_ad_link" value="{$cfg.pause_ad_link|htmlspecialchars}" placeholder="https://..."></div>
-<div class="field"><label>VIP 免暂停广告</label><select name="pause_ad_vip_free"><option value="1" {if condition="$cfg.pause_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.pause_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>VIP / SVIP 免暂停广告</label><select name="pause_ad_vip_free"><option value="1" {if condition="$cfg.pause_ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.pause_ad_vip_free eq 0"}selected{/if}>否</option></select></div>
 <div class="field"><label>暂停广告到期时间</label><input type="datetime-local" name="pause_ad_expires_at" value="{$cfg.pause_ad_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
 <div class="field"><label>单次播放最多展示次数</label><input type="number" min="0" max="60" name="pause_ad_frequency" value="{$cfg.pause_ad_frequency|intval}"><small>0 表示不限；关闭后本次暂停不再重复展示。</small></div>
 </div></section>
 </div><div class="ad-pane" data-ad-pane="pages">
 <section class="panel"><h2>首页横幅广告</h2><div class="grid">
 <div class="field"><label>启用首页横幅</label><select name="home_banner_enabled"><option value="1" {if condition="$cfg.home_banner_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.home_banner_enabled eq 0"}selected{/if}>关闭</option></select></div>
-<div class="field"><label>VIP 免广告</label><select name="home_banner_vip_free"><option value="1" {if condition="$cfg.home_banner_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_banner_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>VIP / SVIP 免广告</label><select name="home_banner_vip_free"><option value="1" {if condition="$cfg.home_banner_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_banner_vip_free eq 0"}selected{/if}>否</option></select></div>
 <div class="field"><label>横幅图片地址</label><input name="home_banner_image" value="{$cfg.home_banner_image|htmlspecialchars}" placeholder="https://.../banner.jpg"><small>推荐 1200×369（约 3.25:1）；横向铺满并裁切，文字和 Logo 请避开上下边缘。</small></div>
 <div class="field"><label>首页横幅广告到期时间</label><input type="datetime-local" name="home_banner_expires_at" value="{$cfg.home_banner_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
 <div class="field"><label>点击跳转链接</label><input name="home_banner_link" value="{$cfg.home_banner_link|htmlspecialchars}" placeholder="https://..."></div>
 </div></section>
 <section class="panel"><h2>首页信息流广告</h2><div class="grid">
 <div class="field"><label>启用信息流广告</label><select name="home_feed_enabled"><option value="1" {if condition="$cfg.home_feed_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.home_feed_enabled eq 0"}selected{/if}>关闭</option></select></div>
-<div class="field"><label>VIP 免广告</label><select name="home_feed_vip_free"><option value="1" {if condition="$cfg.home_feed_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_feed_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>VIP / SVIP 免广告</label><select name="home_feed_vip_free"><option value="1" {if condition="$cfg.home_feed_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.home_feed_vip_free eq 0"}selected{/if}>否</option></select></div>
 <div class="field"><label>信息流广告图片地址</label><input name="home_feed_image" value="{$cfg.home_feed_image|htmlspecialchars}" placeholder="https://.../feed.jpg"><small>推荐 1200×369（约 3.25:1）；横向铺满并裁切，尽量使用与首页横幅相同的比例。</small></div>
 <div class="field"><label>首页信息流广告到期时间</label><input type="datetime-local" name="home_feed_expires_at" value="{$cfg.home_feed_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
 <div class="field"><label>点击跳转链接</label><input name="home_feed_link" value="{$cfg.home_feed_link|htmlspecialchars}" placeholder="https://..."></div>
 </div><small>信息流广告插入首页热播内容之后，不会替换或遮挡影片卡片。</small></section>
 <section class="panel"><h2>详情页横幅广告</h2><div class="grid">
 <div class="field"><label>启用详情页横幅</label><select name="detail_banner_enabled"><option value="1" {if condition="$cfg.detail_banner_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.detail_banner_enabled eq 0"}selected{/if}>关闭</option></select></div>
-<div class="field"><label>VIP 免广告</label><select name="detail_banner_vip_free"><option value="1" {if condition="$cfg.detail_banner_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.detail_banner_vip_free eq 0"}selected{/if}>否</option></select></div>
+<div class="field"><label>VIP / SVIP 免广告</label><select name="detail_banner_vip_free"><option value="1" {if condition="$cfg.detail_banner_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.detail_banner_vip_free eq 0"}selected{/if}>否</option></select></div>
 <div class="field"><label>横幅图片地址</label><input name="detail_banner_image" value="{$cfg.detail_banner_image|htmlspecialchars}" placeholder="https://.../detail.jpg"><small>推荐 1200×369（约 3.25:1）；横向铺满并裁切，重要内容请放在图片中央。</small></div>
 <div class="field"><label>详情页横幅广告到期时间</label><input type="datetime-local" name="detail_banner_expires_at" value="{$cfg.detail_banner_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
 <div class="field"><label>点击跳转链接</label><input name="detail_banner_link" value="{$cfg.detail_banner_link|htmlspecialchars}" placeholder="https://..."></div>
