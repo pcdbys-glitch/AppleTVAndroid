@@ -1227,7 +1227,7 @@ class Admin extends Controller
         $subject = isset($cfg[$subjectKey]) && trim((string)$cfg[$subjectKey]) !== '' ? (string)$cfg[$subjectKey] : $brand.' - '.$map[$purpose]['title'].'（测试）';
         $body = isset($cfg[$bodyKey]) && trim((string)$cfg[$bodyKey]) !== '' ? (string)$cfg[$bodyKey] :
             '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,sans-serif;color:#26364d;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #e7edf5;border-radius:14px;" cellspacing="0" cellpadding="0"><tr><td style="padding:25px 30px;border-bottom:1px solid #edf1f6;"><strong style="font-size:21px;color:{$accent_color};">{$brand_name}</strong></td></tr><tr><td style="padding:26px 30px;font-size:15px;line-height:1.8;">您好，{$username}：<br>{$intro}<p style="padding:18px;text-align:center;background:#f3f6fb;border-radius:10px;font-size:26px;font-weight:700;color:{$accent_color};">TEST-482916</p><p style="font-size:12px;color:#718096;">这是一封测试邮件，不是账号验证码邮件。</p></td></tr></table></td></tr></table></body></html>';
-        $body = \\addons\\apptvhome\\controller\\MailTemplate::normalize($body);
+        $body = \addons\apptvhome\controller\MailTemplate::normalize($body);
         if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email']) || empty($GLOBALS['config']['email']['type'])) return json(array('code'=>0,'msg'=>'AppleCMS 原生邮件服务尚未配置，请先到系统邮件发送配置中完成设置。'));
         try {
             $vars = array('username'=>'邮件测试用户','email'=>$to,'code'=>'TEST-482916','time'=>isset($GLOBALS['config']['email']['time']) ? intval($GLOBALS['config']['email']['time']) : 5,'site_name'=>$siteName,'brand_name'=>$brand,'accent_color'=>$accent,'intro'=>$map[$purpose]['intro']);
@@ -1328,7 +1328,7 @@ class Admin extends Controller
         $cfg = array_merge($defaults,$cfg);
         foreach (array('bind','password_change','password_reset','registration') as $purpose) {
             $key = 'mail_template_'.$purpose.'_body';
-            if (isset($cfg[$key])) $cfg[$key] = \\addons\\apptvhome\\controller\\MailTemplate::normalize($cfg[$key]);
+            if (isset($cfg[$key])) $cfg[$key] = \addons\apptvhome\controller\MailTemplate::normalize($cfg[$key]);
         }
         return $this->fetch('admin/mail',array(
             'cfg'=>$cfg,
