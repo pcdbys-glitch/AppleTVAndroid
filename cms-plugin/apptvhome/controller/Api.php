@@ -12,6 +12,39 @@ require_once __DIR__ . '/MsgModelCompat.php';
 
 class Api extends Controller
 {
+
+    /**
+     * Load the unified APP email templates immediately before native AppleCMS
+     * email-code methods run. Native code generation, throttling and delivery
+     * remain unchanged.
+     */
+    private function applyAppEmailTemplates()
+    {
+        if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email'])) return;
+        if (!isset($GLOBALS['config']['email']['tpl']) || !is_array($GLOBALS['config']['email']['tpl'])) {
+            $GLOBALS['config']['email']['tpl'] = array();
+        }
+        $shell = '<!doctype html><html><body style="margin:0;padding:0;background:#f3f5f8;font-family:Arial,Helvetica,sans-serif;color:#202633;">'
+            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f5f8;padding:32px 12px;"><tr><td align="center">'
+            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #e8ebf0;border-radius:12px;overflow:hidden;">'
+            . '<tr><td style="padding:28px 32px 18px;border-bottom:1px solid #edf0f4;"><div style="font-size:20px;font-weight:700;color:#202633;">YSMao</div><div style="margin-top:6px;font-size:12px;color:#8992a1;letter-spacing:1px;">ACCOUNT SECURITY</div></td></tr>'
+            . '<tr><td style="padding:28px 32px 8px;font-size:16px;line-height:1.7;color:#303846;">{$intro}</td></tr>'
+            . '<tr><td style="padding:12px 32px 8px;"><div style="padding:18px 12px;background:#f6f8fb;border:1px solid #edf0f4;border-radius:8px;text-align:center;font-size:32px;line-height:1.3;font-weight:700;letter-spacing:8px;color:#202633;">{$code}</div></td></tr>'
+            . '<tr><td style="padding:10px 32px 4px;font-size:13px;line-height:1.8;color:#697386;">验证码有效期为 <strong style="color:#303846;">{$time} 分钟</strong>，请及时完成验证。</td></tr>'
+            . '<tr><td style="padding:14px 32px 28px;font-size:12px;line-height:1.8;color:#929baa;">如果这不是您本人的操作，请忽略此邮件。请勿向任何人透露验证码。</td></tr>'
+            . '<tr><td style="padding:16px 32px;background:#fafbfc;border-top:1px solid #edf0f4;font-size:11px;line-height:1.7;color:#a0a8b5;">此邮件由系统自动发送，请勿直接回复。<br>© YSMao</td></tr>'
+            . '</table></td></tr></table></body></html>';
+        $templates = array(
+            'bind'=>array('安全验证','您正在进行账号安全验证，请使用以下验证码完成操作。'),
+            'findpass'=>array('密码重置验证','您正在申请重置账号密码，请使用以下验证码继续操作。'),
+            'reg'=>array('邮箱注册验证','欢迎使用 YSMao，请使用以下验证码完成邮箱注册。')
+        );
+        foreach ($templates as $key=>$item) {
+            $GLOBALS['config']['email']['tpl']['user_'.$key.'_title'] = 'YSMao - '.$item[0];
+            $GLOBALS['config']['email']['tpl']['user_'.$key.'_body'] = str_replace('{$intro}',$item[1],$shell);
+        }
+    }
+
     private function userModel()
     {
         return new \app\common\model\User();
@@ -504,6 +537,7 @@ class Api extends Controller
         if (!$cooldownAllowed || !$ipAllowed || !$userAllowed) {
             return json(array('code'=>0,'msg'=>'验证码请求过于频繁，请稍后再试。'));
         }
+        $this->applyAppEmailTemplates();
         return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
     }
 
@@ -547,6 +581,7 @@ class Api extends Controller
             // Keep the same response for existing and non-existing accounts.
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
+        $this->applyAppEmailTemplates();
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
         // Keep the response generic to avoid account enumeration.
         return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
@@ -1110,6 +1145,7 @@ class Api extends Controller
         $oldVerify = isset($userCfg['reg_verify']) ? intval($userCfg['reg_verify']) : 0;
         try {
             config('maccms.user.reg_verify', 0);
+            $this->applyAppEmailTemplates();
             $result = $this->userModel()->register($param);
         } catch (\Throwable $e) {
             \think\Log::record('apptvhome username registration failed: '.$e->getMessage(),'error');
