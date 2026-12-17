@@ -4965,6 +4965,19 @@ private fun ModernFavoritesPage(listState: androidx.compose.foundation.lazy.Lazy
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
             Text("我的收藏", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(12.dp)).background(Color.White).padding(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(Icons.Default.Info, contentDescription = null, tint = ModernAccent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "每个账号最多收藏 200 部影片。超过 200 部时，系统将自动删除收藏时间最早的一部，为新收藏腾出位置。",
+                color = ModernMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
         if (saved.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("还没有收藏", color = ModernMuted) }
         } else {
