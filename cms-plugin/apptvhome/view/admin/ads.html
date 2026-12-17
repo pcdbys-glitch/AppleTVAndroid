@@ -39,6 +39,8 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 .savebar span{font-size:12px}.savebar button{min-height:43px!important;padding:10px 24px!important;border:0!important;border-radius:10px!important;background:var(--adm-blue)!important;color:#fff!important;font-size:13px!important;font-weight:750!important;cursor:pointer}
 @media(max-width:1000px){body{padding-right:22px!important}.ad-workspace{grid-template-columns:175px minmax(0,1fr);gap:12px}.panel{padding:17px!important}.grid{gap:13px!important}}
 @media(max-width:760px){body{padding:12px 12px 92px!important}.apptv-admin-nav{position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;padding:8px!important;margin:0 0 18px!important;border-radius:12px!important;box-shadow:none!important}.admin-brand,.admin-nav-group,.admin-nav-foot{display:none!important}.apptv-admin-nav a{width:auto!important;white-space:nowrap!important;padding:9px 11px!important}.ad-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:17px 0}.ad-summary div{padding:12px}.ad-summary b{font-size:17px}.ad-workspace{display:block}.ad-tabs{position:static;flex-direction:row;overflow-x:auto;margin:0 0 12px;padding:6px;border-radius:12px}.ad-tabs button{flex:0 0 auto!important;width:auto!important;min-height:39px!important;padding:7px 10px!important;white-space:nowrap}.ad-tabs button:before{display:none}.panel{padding:15px!important;border-radius:13px!important}.grid{grid-template-columns:1fr;gap:13px!important}.savebar{left:0!important;padding:10px 12px!important}.savebar span{max-width:55%;font-size:11px;line-height:1.4}.savebar button{padding:9px 17px!important}}
+
+.apptv-admin-nav a[href*="/admin/mail"]:before{content:"✉"}
 </style></head><body><nav class="apptv-admin-nav">
 <div class="admin-brand">影视猫<small>ADMIN CONSOLE</small></div><div class="admin-nav-group">工作台</div>
 <a href="/addons/apptvhome/admin/index">首页配置</a><div class="admin-nav-group">用户与运营</div>
@@ -46,7 +48,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <a href="/addons/apptvhome/admin/announcements">公告管理</a><a href="/addons/apptvhome/admin/devices">设备管理</a>
 <a class="active" href="/addons/apptvhome/admin/ads">广告管理</a>
 <a class="" href="/addons/apptvhome/admin/stats">数据统计</a><div class="admin-nav-group">系统管理</div>
-<a href="/addons/apptvhome/admin/settings">注册设置</a><a href="/addons/apptvhome/admin/updates">版本更新</a>
+<a href="/addons/apptvhome/admin/settings">注册设置</a><a href="/addons/apptvhome/admin/mail">邮件管理</a><a href="/addons/apptvhome/admin/updates">版本更新</a>
 <div class="admin-nav-foot">影视猫 · APP 管理中心</div></nav>
 <main class="wrap"><h1>广告管理</h1><div class="muted">统一管理开屏、播放前、暂停、弹窗、首页横幅、首页信息流和详情页横幅广告。原有开屏图片字段继续沿用，不会创建第二套开屏配置。</div>
 {if condition="$message neq ''"}<div class="notice" style="margin-top:15px">{$message|htmlspecialchars}</div>{/if}
