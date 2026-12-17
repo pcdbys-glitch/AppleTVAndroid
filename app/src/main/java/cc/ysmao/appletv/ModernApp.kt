@@ -3000,6 +3000,13 @@ private fun ModernPlayer(
                 }
             }
         }
+        LaunchedEffect(pauseAdVisible, adConfig?.pauseAdMediaUrl, adConfig?.pauseAdMediaType) {
+            if (pauseAdVisible && adConfig?.pauseAdMediaType != "video" &&
+                context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                    .getString("username", "").orEmpty().isNotBlank()) {
+                runCatching { CmsClient.api.trackEvent("ad_impression", slot = "pause") }
+            }
+        }
         if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true &&
             adConfig.pauseAdMediaType == "video") {
             ModernAdPlayback(
@@ -3025,6 +3032,7 @@ private fun ModernPlayer(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                         .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
                         .clickable(enabled = adConfig.pauseAdLink.isNotBlank()) {
+                            scope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "pause") } }
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adConfig.pauseAdLink))
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
