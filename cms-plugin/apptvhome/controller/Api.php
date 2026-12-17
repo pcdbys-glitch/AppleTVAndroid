@@ -39,7 +39,17 @@ class Api extends Controller
             $entry['message'] = substr($message, 0, 240);
         }
         try {
-            \think\Log::record('apptvhome native email diagnostic: ' . json_encode($entry, JSON_UNESCAPED_UNICODE), 'info');
+            Schema::ensure();
+            Db::name('apptvhome_email_diagnostic')->insert(array(
+                'event_type' => substr((string)$type, 0, 32),
+                'result_code' => isset($entry['code']) ? intval($entry['code']) : null,
+                'message' => isset($entry['message']) ? substr((string)$entry['message'], 0, 240) : '',
+                'duration_ms' => intval($entry['duration_ms']),
+                'exception' => isset($entry['exception']) ? substr((string)$entry['exception'], 0, 120) : '',
+                'location' => isset($entry['location']) ? substr((string)$entry['location'], 0, 160) : '',
+                'created_at' => time()
+            ));
+            Db::name('apptvhome_email_diagnostic')->where('created_at','<',time()-30*86400)->delete();
         } catch (\Throwable $ignored) {
             // Diagnostics must never interfere with the native email flow.
         }
