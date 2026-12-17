@@ -60,7 +60,7 @@ class MovieViewModel : ViewModel() {
     val state = _state.asStateFlow()
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
-    private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(3)
+    private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
     private var homeRefreshJob: Job? = null
     private var homeCategoryRefreshJob: Job? = null
     private suspend fun <T> requestWithRetry(block: suspend () -> T): T {
