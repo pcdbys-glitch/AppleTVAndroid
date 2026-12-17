@@ -9,6 +9,7 @@ require_once __DIR__ . '/Schema.php';
 require_once __DIR__ . '/UpdateSecurity.php';
 require_once __DIR__ . '/UserValidateCompat.php';
 require_once __DIR__ . '/MsgModelCompat.php';
+require_once __DIR__ . '/MsgValidateCompat.php';
 
 class Api extends Controller
 {
