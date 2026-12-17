@@ -5783,6 +5783,7 @@ private fun ModernDetail(
         expanded = false
         if (matchedIndex >= 0) {
             awaitingManualEpisodeSelection = false
+            showSourceMismatch = false
             selectedEpisodeIndex = matchedIndex
         } else {
             // A different remark format must never block source switching or guess an episode.
