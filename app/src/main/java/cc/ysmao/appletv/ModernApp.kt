@@ -2237,6 +2237,7 @@ private fun ModernPlayer(
             playEventSent = true
             val sourceName = sourceOptions.getOrNull(selectedSourceIndex)?.name.orEmpty()
             scope.launch {
+                runCatching { CmsClient.api.trackEvent("active") }
                 runCatching { CmsClient.api.trackEvent("play_start", vodId, sourceName) }
             }
         }
@@ -2655,6 +2656,12 @@ private fun ModernPlayer(
             }
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error.message ?: "视频加载失败，请重试或返回详情页更换线路。"
+                if (!offlineOnly && vodId > 0) {
+                    val sourceName = sourceOptions.getOrNull(selectedSourceIndex)?.name.orEmpty()
+                    scope.launch {
+                        runCatching { CmsClient.api.trackEvent("play_error", vodId, sourceName) }
+                    }
+                }
                 android.util.Log.e("YSMaoPlayer", "playbackError=${error.errorCodeName} message=${error.message} cause=${error.cause?.javaClass?.name}:${error.cause?.message}", error)
             }
         }
