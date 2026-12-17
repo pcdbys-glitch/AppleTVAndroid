@@ -80,8 +80,9 @@ class Api extends Controller
             );
             if (!isset($map[$purpose])) throw new \InvalidArgumentException('邮件模板类型无效。');
             $nativeFlag = $map[$purpose]['native'];
-            $subjectKey = 'mail_template_'.$purpose.'_subject';
-            $bodyKey = 'mail_template_'.$purpose.'_body';
+            $configPurpose = $purpose === 'email_bind' ? 'bind' : $purpose;
+            $subjectKey = 'mail_template_'.$configPurpose.'_subject';
+            $bodyKey = 'mail_template_'.$configPurpose.'_body';
             $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
             $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : '影视猫';
             $brand = isset($cfg['mail_brand_name']) && trim((string)$cfg['mail_brand_name']) !== '' ? trim((string)$cfg['mail_brand_name']) : $siteName;
