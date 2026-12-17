@@ -91,7 +91,7 @@ fun VipCrownAvatar(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Modifier) {
+private fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "member-app-icon-avatar")
     val sweep by transition.animateFloat(
         initialValue = 0f,
@@ -172,17 +172,14 @@ fun PremiumIdentityPanel(isSvip:Boolean,title:String,subtitle:String,modifier:Mo
                 androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Offset(x+size.width*.24f,size.height)))
         }.padding(horizontal=14.dp,vertical=12.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
-        MemberAppIconAvatar(isVip = true, isSvip = isSvip, modifier = Modifier.size(68.dp))
+        Box(Modifier.size(76.dp),contentAlignment=Alignment.Center) { if(isSvip) SvipCrownAvatar(Modifier.fillMaxSize()) else VipCrownAvatar(Modifier.fillMaxSize()) }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(title,color=if(isSvip) Color(0xFFE9D8FF) else Color(0xFFFFE3A0),fontWeight=FontWeight.Black,style=MaterialTheme.typography.titleLarge)
             Text(subtitle,color=if(isSvip) Color(0xFFC9A9F4) else Color(0xFFE9C77F),style=MaterialTheme.typography.bodySmall)
+            Text(if(isSvip) "AMETHYST  ·  ELITE PRIVILEGE" else "ROYAL GOLD  ·  PREMIUM PRIVILEGE",color=accent.copy(alpha=.9f),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
         }
     }
 }
-
-private fun formatSettingsEpochDate(epochSeconds: Long): String =
-    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-        .format(java.util.Date(epochSeconds * 1000L))
 
 private val SettingsBg = Color(0xFFF6F7F9)
 private val SettingsAccent = Color(0xFF2878D0)
@@ -214,9 +211,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var vipAppearance by remember { mutableStateOf(false) }
     var svipAppearance by remember { mutableStateOf(false) }
     var vipAvatarStyleEnabled by remember { mutableStateOf(true) }
-    var memberStatusExpires by remember { mutableLongStateOf(0L) }
-    var memberStatusType by remember { mutableStateOf("") }
-    var memberInfoLoading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
@@ -234,10 +228,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         if (username.isBlank()) {
             nickname = ""
             prefs.edit().remove("nickname").apply()
-            memberInfoLoading = false
             return@LaunchedEffect
         }
-        memberInfoLoading = true
         val memberData = StartupDataCache.loadMemberInfo(context, username)
         if (memberData != null) {
             currentEmail = memberData.userEmail
@@ -250,13 +242,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         if (config != null) {
             passwordVerifyMode = config.passwordChangeVerifyMode
         }
-        memberStatusType = memberData?.memberType.orEmpty()
-        memberStatusExpires = when (memberData?.memberType) {
-            "experience" -> memberData?.experienceExpiresAt ?: 0L
-            "vip" -> memberData?.vipExpiresAt ?: 0L
-            else -> memberData?.expiresAt ?: 0L
-        }
-        memberInfoLoading = false
         val isExperienceMember = memberData?.isExperience == true || memberData?.memberType == "experience"
         val isPaidSvipMember = memberData?.isVip == true && memberData?.memberType == "vip"
         // The API's is_vip means paid VIP (shown as SVIP); experience VIP is reported separately.
@@ -305,13 +290,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         }
     }
 
-    val identityTransition = rememberInfiniteTransition(label = "account-identity-card")
-    val identitySweep by identityTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(5600, easing = LinearEasing)),
-        label = "account-identity-sweep"
-    )
     Column(
         Modifier.fillMaxSize().background(SettingsBg).verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -341,18 +319,17 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                 center = glowCenter, radius = size.width * 0.62f),
                             radius = size.width * 0.62f, center = glowCenter)
                         drawContent()
-                        val sweepX = -size.width * 0.55f + size.width * 1.9f * identitySweep
-                        drawRect(
-                            brush = Brush.linearGradient(
-                                listOf(Color.Transparent, Color.White.copy(alpha = if (svipAppearance) 0.16f else 0.22f), Color.Transparent),
-                                start = androidx.compose.ui.geometry.Offset(sweepX, 0f),
-                                end = androidx.compose.ui.geometry.Offset(sweepX + size.width * 0.28f, size.height)
-                            )
-                        )
                     } else Modifier)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (vipAppearance) {
+                PremiumIdentityPanel(
+                    isSvip = svipAppearance,
+                    title = if (svipAppearance) "SVIP会员" else "VIP会员",
+                    subtitle = if (svipAppearance) "紫晶典藏" else "鎏金尊享"
+                )
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -393,18 +370,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     Text("邮箱 $maskedEmail", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Text(
-                when {
-                    memberInfoLoading -> "正在同步会员状态"
-                    svipAppearance -> "SVIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatSettingsEpochDate(memberStatusExpires) else " · 会员权益已生效"
-                    vipAppearance -> "VIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatSettingsEpochDate(memberStatusExpires) else " · 会员权益已生效"
-                    memberStatusType == "expired" -> "会员已过期"
-                    else -> "普通账号"
-                },
-                color = if (svipAppearance) Color(0xFF8060BE) else if (vipAppearance) Color(0xFFAD761E) else SettingsMuted,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(start = 75.dp)
-            )
 
             if (editingNickname) {
                 HorizontalDivider(color = Color(0xFFF0F2F5))
