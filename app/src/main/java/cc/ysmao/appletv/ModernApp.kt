@@ -2205,6 +2205,7 @@ private fun ModernPlayer(
     var skipInitialEpisodeCallback by remember(episodes, selectedIndex) { mutableStateOf(true) }
     var playerPanel by remember { mutableStateOf("") }
     var sourceDialog by remember { mutableStateOf(false) }
+    var episodeDescending by remember { mutableStateOf(false) }
     val episodeRows = remember(episodes, episodeDescending) {
         (if (episodeDescending) episodes.asReversed() else episodes).chunked(4)
     }
@@ -2219,7 +2220,6 @@ private fun ModernPlayer(
     }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
-    var episodeDescending by remember { mutableStateOf(false) }
     var playbackState by remember { mutableIntStateOf(Player.STATE_IDLE) }
     var playbackError by remember { mutableStateOf("") }
     var lastMediaDataAtMs by remember(episodes, index) { mutableLongStateOf(0L) }
@@ -2414,7 +2414,7 @@ private fun ModernPlayer(
         history.edit().putString("items", (listOf(record) + previous).take(30).joinToString("\n"))
             .putString("name", current.name).putString("url", current.url).apply()
     }
-    LaunchedEffect(current.url, player, permissionGranted, activeDlnaDevice, manualSelectionRequired) {
+    LaunchedEffect(current.url, player, permissionGranted, activeDlnaDevice, manualSelectionRequired, embedded) {
         if (manualSelectionRequired) {
             userPauseRequested = false
             controlsLocked = false
