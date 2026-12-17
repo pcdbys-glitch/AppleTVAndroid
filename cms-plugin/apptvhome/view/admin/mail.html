@@ -41,7 +41,7 @@ button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;backgrou
 <div class="head"><h2>邮件管理</h2><div class="muted">统一管理 APP 邮件模板、验证码策略与预览。邮件实际发送仍由 AppleCMS 原生邮件服务完成。</div></div>
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
 <div class="warn">SMTP 服务器、发件邮箱和授权密码继续使用 AppleCMS 后台的原生邮件配置。本页面只管理邮件内容和 APP 验证码策略，不会另建或覆盖 SMTP 账号。</div>
-<div class="panel"><h3>邮件发送测试</h3><p class="muted">向指定邮箱发送真实测试邮件，使用 AppleCMS 原生邮件服务及所选模板。测试邮件不会生成验证码记录，也不会占用 APP 验证码发送额度。</p><div class="grid"><div class="field"><label for="mailTestRecipient">测试收件邮箱</label><input type="email" id="mailTestRecipient" placeholder="请输入你可以接收邮件的邮箱" autocomplete="email"></div><div class="field"><label for="mailTestPurpose">测试邮件模板</label><select id="mailTestPurpose"><option value="registration">邮箱注册验证</option><option value="bind">绑定 / 更换邮箱</option><option value="password_change">修改密码</option><option value="password_reset">找回密码</option></select></div></div><div class="actions"><button type="button" id="sendMailTest">发送测试邮件</button><span class="muted" id="mailTestStatus" role="status">测试发送有 30 秒间隔，避免误触连续发送。</span></div></div><form method="post" id="mailForm"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
+<div class="panel"><h3>邮件发送测试</h3><p class="muted">向指定邮箱发送真实测试邮件，使用 AppleCMS 原生邮件服务及所选模板。测试邮件不会生成验证码记录，也不会占用 APP 验证码发送额度。</p><div class="grid"><div class="field"><label for="mailTestRecipient">测试收件邮箱</label><input type="email" id="mailTestRecipient" placeholder="请输入你可以接收邮件的邮箱" autocomplete="email"></div><div class="field"><label for="mailTestPurpose">测试邮件模板</label><select id="mailTestPurpose"><option value="registration">邮箱注册验证</option><option value="bind">绑定 / 更换邮箱</option><option value="password_change">修改密码</option><option value="password_reset">找回密码</option></select></div></div><div class="actions"><button type="button" id="sendMailTest">发送测试邮件</button><span class="muted" id="mailTestStatus" role="status">测试发送有 30 秒间隔，避免误触连续发送。</span></div></div><form method="post" id="mailForm"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}"><input type="hidden" name="mail_action" id="mailAction" value="save"><input type="hidden" name="restore_purpose" id="restorePurpose" value="">
 <div class="panel"><h3>邮件品牌与样式</h3><div class="grid">
 <div class="field"><label>邮件品牌名称</label><input name="mail_brand_name" value="{$cfg.mail_brand_name|htmlspecialchars}" placeholder="留空自动使用网站名称"><small>显示在邮件顶部和页脚，也支持在邮件主题中使用。</small></div>
 <div class="field"><label>主题色</label><input name="mail_accent_color" id="accentColor" value="{$cfg.mail_accent_color|htmlspecialchars}" placeholder="#3478df"><small>使用六位 HEX 颜色值。</small></div>
@@ -59,18 +59,24 @@ button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;backgrou
 <div class="panel"><h3>邮件模板编辑与实时预览</h3>
 <p class="muted">四类邮件分别配置主题和 HTML 正文。模板变量会在真正发送时由服务器替换；预览使用模拟内容，不会发送邮件。</p>
 <div class="token-list"><span class="token">&#123;$username&#125;</span><span class="token">&#123;$email&#125;</span><span class="token">&#123;$code&#125;</span><span class="token">&#123;$time&#125;</span><span class="token">&#123;$site_name&#125;</span><span class="token">&#123;$brand_name&#125;</span><span class="token">&#123;$accent_color&#125;</span><span class="token">&#123;$intro&#125;</span></div>
-<div class="template-grid"><div>
-<div class="template-card"><h4>邮箱注册验证</h4><label>邮件主题</label><input name="mail_template_registration_subject" value="{$cfg.mail_template_registration_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_registration_body" oninput="updatePreview()">{$cfg.mail_template_registration_body|htmlspecialchars}</textarea></div>
-<div class="template-card"><h4>绑定 / 更换邮箱</h4><label>邮件主题</label><input name="mail_template_bind_subject" value="{$cfg.mail_template_bind_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_bind_body" oninput="updatePreview()">{$cfg.mail_template_bind_body|htmlspecialchars}</textarea></div>
-<div class="template-card"><h4>修改密码</h4><label>邮件主题</label><input name="mail_template_password_change_subject" value="{$cfg.mail_template_password_change_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_password_change_body" oninput="updatePreview()">{$cfg.mail_template_password_change_body|htmlspecialchars}</textarea></div>
-<div class="template-card"><h4>找回密码</h4><label>邮件主题</label><input name="mail_template_password_reset_subject" value="{$cfg.mail_template_password_reset_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_password_reset_body" oninput="updatePreview()">{$cfg.mail_template_password_reset_body|htmlspecialchars}</textarea></div>
-</div><div><div class="template-card" style="position:sticky;top:12px"><h4>邮件预览</h4><label>预览模板</label><select id="previewPurpose" onchange="updatePreview()"><option value="registration">邮箱注册验证</option><option value="bind">绑定 / 更换邮箱</option><option value="password_change">修改密码</option><option value="password_reset">找回密码</option></select><div class="muted" id="previewSubject" style="margin:10px 0 12px;overflow-wrap:anywhere"></div><iframe class="preview" id="previewFrame" sandbox="" title="邮件模板预览"></iframe><small>预览数据：用户名「示例用户」、验证码「482916」、有效期「5分钟」。保存后正式邮件才会使用新模板。</small></div></div></div>
+<div class="template-grid"><div><div class="template-card editor-toolbar"><h4>选择要编辑的邮件</h4><select id="editorPurpose"><option value="registration">邮箱注册验证</option><option value="bind">绑定 / 更换邮箱</option><option value="password_change">修改密码</option><option value="password_reset">找回密码</option></select><div class="actions" style="margin-top:12px"><button type="button" id="restoreTemplate" style="background:#eef3fa;color:#3f5877">恢复当前模板默认样式</button><span class="muted">只恢复当前选中的一套，不影响其他模板及发送策略。</span></div></div>
+<div class="template-card" data-template="registration"><h4>邮箱注册验证</h4><label>邮件主题</label><input name="mail_template_registration_subject" value="{$cfg.mail_template_registration_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_registration_body" oninput="updatePreview()">{$cfg.mail_template_registration_body|htmlspecialchars}</textarea></div>
+<div class="template-card" data-template="bind"><h4>绑定 / 更换邮箱</h4><label>邮件主题</label><input name="mail_template_bind_subject" value="{$cfg.mail_template_bind_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_bind_body" oninput="updatePreview()">{$cfg.mail_template_bind_body|htmlspecialchars}</textarea></div>
+<div class="template-card" data-template="password_change"><h4>修改密码</h4><label>邮件主题</label><input name="mail_template_password_change_subject" value="{$cfg.mail_template_password_change_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_password_change_body" oninput="updatePreview()">{$cfg.mail_template_password_change_body|htmlspecialchars}</textarea></div>
+<div class="template-card" data-template="password_reset"><h4>找回密码</h4><label>邮件主题</label><input name="mail_template_password_reset_subject" value="{$cfg.mail_template_password_reset_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_password_reset_body" oninput="updatePreview()">{$cfg.mail_template_password_reset_body|htmlspecialchars}</textarea></div>
+</div><div><div class="template-card" style="position:sticky;top:12px"><h4>邮件预览</h4><label>预览模板</label><select id="previewPurpose"><option value="registration">邮箱注册验证</option><option value="bind">绑定 / 更换邮箱</option><option value="password_change">修改密码</option><option value="password_reset">找回密码</option></select><div class="muted" id="previewSubject" style="margin:10px 0 12px;overflow-wrap:anywhere"></div><iframe class="preview" id="previewFrame" sandbox="" title="邮件模板预览"></iframe><small>预览数据：用户名「示例用户」、验证码「482916」、有效期「5分钟」。保存后正式邮件才会使用新模板。</small></div></div></div>
 <div class="actions"><button type="submit">保存邮件设置</button><a class="btn" style="background:#eef3fa;color:#3f5877" href="/addons/apptvhome/admin/settings">返回注册设置</a></div>
 </div></form></div>
 <script>
 (function(){
 function val(name){var el=document.querySelector('[name="'+name+'"]');return el?el.value:''}
 function escapeHtml(v){return String(v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function syncTemplate(){
+ var p=document.getElementById('editorPurpose').value;
+ document.querySelectorAll('[data-template]').forEach(function(card){card.style.display=card.getAttribute('data-template')===p?'block':'none';});
+ document.getElementById('previewPurpose').value=p;
+ window.updatePreview();
+}
 window.updatePreview=function(){
  var p=document.getElementById('previewPurpose').value;
  var subject=val('mail_template_'+p+'_subject');
@@ -82,7 +88,17 @@ window.updatePreview=function(){
  document.getElementById('previewSubject').textContent='主题：'+subject;
  document.getElementById('previewFrame').srcdoc=html;
 };
+document.getElementById('editorPurpose').addEventListener('change',syncTemplate);
+document.getElementById('previewPurpose').addEventListener('change',function(){document.getElementById('editorPurpose').value=this.value;syncTemplate();});
 document.getElementById('mailForm').addEventListener('input',function(){window.updatePreview()});
-window.updatePreview();
+document.getElementById('restoreTemplate').addEventListener('click',function(){
+ var p=document.getElementById('editorPurpose').value;
+ var labels={registration:'邮箱注册验证',bind:'绑定 / 更换邮箱',password_change:'修改密码',password_reset:'找回密码'};
+ if(!window.confirm('确定恢复「'+labels[p]+'」的系统默认主题和 HTML 样式？其他模板及发送策略不会改变。'))return;
+ document.getElementById('mailAction').value='restore_template';
+ document.getElementById('restorePurpose').value=p;
+ document.getElementById('mailForm').submit();
+});
+syncTemplate();
 })();
 </script><script>(function(){var btn=document.getElementById('sendMailTest');if(!btn)return;btn.addEventListener('click',function(){var email=document.getElementById('mailTestRecipient').value.trim(),purpose=document.getElementById('mailTestPurpose').value,status=document.getElementById('mailTestStatus'),csrf=document.querySelector('#mailForm input[name="_csrf"]');if(!email){status.textContent='请先填写测试收件邮箱。';return;}btn.disabled=true;btn.textContent='正在发送…';status.textContent='正在通过 AppleCMS 原生邮件服务发送，请稍候。';var data=new URLSearchParams({_csrf:csrf?csrf.value:'',test_email:email,purpose:purpose});fetch('/addons/apptvhome/admin/mailTest',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:data.toString(),credentials:'same-origin'}).then(function(r){return r.json();}).then(function(r){status.textContent=r.msg||'服务器未返回发送结果。';status.style.color=r.code===1?'#187653':'#b45309';}).catch(function(){status.textContent='请求失败，请检查后台登录状态和网站网络后重试。';status.style.color='#b45309';}).finally(function(){btn.disabled=false;btn.textContent='发送测试邮件';});});})();</script></body></html>
