@@ -652,7 +652,7 @@ class Api extends Controller
         // Every quota is controlled by plugin settings. A value of zero disables
         // that particular limit; no hidden hard-coded daily caps remain.
         if ($interval > 0 && !$this->consumeRateLimit('pwdchange:cooldown:user:'.$userId,1,$interval)) {
-            $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
             if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
             return json(array('code'=>0,'msg'=>'验证码发送间隔尚未结束，请稍后再试。'));
         }
@@ -660,7 +660,7 @@ class Api extends Controller
         $userLimit = isset($cfg['password_change_account_daily_limit']) ? max(0,intval($cfg['password_change_account_daily_limit'])) : 5;
         if (($ipLimit > 0 && !$this->consumeRateLimit('pwdchange:ip:'.$ip,$ipLimit,86400))
             || ($userLimit > 0 && !$this->consumeRateLimit('pwdchange:user:'.$userId,$userLimit,86400))) {
-            $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
             if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
             return json(array('code'=>0,'msg'=>'验证码每日申请次数已达到上限，请稍后再试。'));
         }
@@ -673,7 +673,7 @@ class Api extends Controller
         // AppleCMS code 9002 means a valid code already exists in its own
         // message window. Confirm that row before acknowledging success.
         if (isset($result['code']) && intval($result['code']) === 9002) {
-            $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
             if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
         }
         return json($result);
