@@ -263,4 +263,9 @@ return array (
   78 => array('name'=>'home_feed_expires_at','title'=>'首页信息流广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
   79 => array('name'=>'detail_banner_expires_at','title'=>'详情页横幅广告到期时间','type'=>'number','value'=>0,'tip'=>'Unix时间戳；0表示长期有效。'),
 
+  80 => array('name'=>'password_change_account_daily_limit','title'=>'修改密码验证码账号每日上限','type'=>'number','value'=>5,'tip'=>'同一账号每天最多申请次数；0表示不限制。'),
+  81 => array('name'=>'password_change_ip_daily_limit','title'=>'修改密码验证码IP每日上限','type'=>'number','value'=>10,'tip'=>'同一IP每天最多申请次数；0表示不限制。'),
+  82 => array('name'=>'password_reset_account_daily_limit','title'=>'找回密码验证码账号每日上限','type'=>'number','value'=>5,'tip'=>'同一账号每天最多申请次数；0表示不限制。'),
+  83 => array('name'=>'password_reset_ip_daily_limit','title'=>'找回密码验证码IP每日上限','type'=>'number','value'=>10,'tip'=>'同一IP每天最多申请次数；0表示不限制。'),
+
 );
