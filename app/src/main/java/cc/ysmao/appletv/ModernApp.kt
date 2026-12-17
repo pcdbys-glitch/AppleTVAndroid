@@ -4763,7 +4763,7 @@ private fun ModernProfile(
                                         .onSuccess { response ->
                                             message = response.body()?.msg ?: "若账号已绑定邮箱，请查收验证码"
                                             if (response.isSuccessful && response.body()?.code == 1)
-                                                resetCodeCooldown = (appConfig?.passwordResetSendInterval ?: 60).coerceIn(0, 3600)
+                                                resetCodeCooldown = runCatching { CmsClient.api.appConfig().data?.passwordResetSendInterval ?: 60 }.getOrDefault(60).coerceIn(0, 3600)
                                         }.onFailure { message = it.message ?: "验证码发送失败" }
                                     sendingResetCode = false
                                 }
@@ -4898,7 +4898,7 @@ private fun ModernProfile(
                                                     val body = response.body()
                                                     message = body?.msg ?: "验证码发送请求失败"
                                                     if (response.isSuccessful && body?.code == 1) {
-                                                        codeCooldown = (appConfig?.emailSendInterval ?: 60).coerceIn(0, 3600)
+                                                        codeCooldown = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60).coerceIn(0, 3600)
                                                     }
                                                 }
                                                 .onFailure { message = it.message ?: "验证码发送失败" }
