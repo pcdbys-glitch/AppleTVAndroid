@@ -1542,4 +1542,28 @@ class Admin extends Controller
         return $this->fetch('admin/devices',array('devices'=>$rows ?: array(),'message'=>$message));
     }
 
+
+    public function emailDiagnostics()
+    {
+        Schema::ensure();
+        $message = '';
+        if ($this->request->isPost() && (string)$this->request->post('action','') === 'clear') {
+            Db::name('apptvhome_email_diagnostic')->where('id','>',0)->delete();
+            $message = '邮件诊断记录已清空。';
+        }
+        $rows = Db::name('apptvhome_email_diagnostic')->order('id desc')->limit(100)->select();
+        if (is_object($rows) && method_exists($rows,'toArray')) $rows = $rows->toArray();
+        if (!is_array($rows)) $rows = array();
+        $labels = array('registration'=>'邮箱注册','email_bind'=>'绑定邮箱','password_change'=>'修改密码','password_reset'=>'找回密码');
+        foreach ($rows as &$row) {
+            $type = isset($row['event_type']) ? (string)$row['event_type'] : '';
+            $row['event_label'] = isset($labels[$type]) ? $labels[$type] : $type;
+            $row['created_text'] = !empty($row['created_at']) ? date('Y-m-d H:i:s',intval($row['created_at'])) : '未知时间';
+            $code = isset($row['result_code']) ? $row['result_code'] : null;
+            $row['status_text'] = $row['exception'] !== '' ? '发生异常' : ($code === null ? '无返回码' : (intval($code) === 1 ? '原生返回成功' : '原生返回失败'));
+        }
+        unset($row);
+        return $this->fetch('admin/email_diagnostics',array('rows'=>$rows,'message'=>$message));
+    }
+
 }
