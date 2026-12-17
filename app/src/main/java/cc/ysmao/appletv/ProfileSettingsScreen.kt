@@ -252,7 +252,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         messageOk = ok
     }
 
-    LaunchedEffect(message) {
+    LaunchedEffect(message, messageOk) {
         if (message.isNotBlank()) {
             delay(if (messageOk) 2800L else 4200L)
             message = ""
