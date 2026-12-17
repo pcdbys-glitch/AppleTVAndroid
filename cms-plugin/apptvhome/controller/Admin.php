@@ -1287,7 +1287,9 @@ class Admin extends Controller
             $stats['redeem_experience'] = intval(Db::name('apptvhome_redeem')->where('card_type','experience')->where('created_at','between',array($queryStartAt,$endAt))->count());
             $playUserRows = Db::query("SELECT COUNT(DISTINCT user_id) AS total FROM ".$prefix."apptvhome_stat_event WHERE event_type='play_start' AND created_at>=".$eventStartAt." AND created_at<=".$endAt);
             $stats['play_users'] = intval(isset($playUserRows[0]['total']) ? $playUserRows[0]['total'] : 0);
-            $dailyRows = Db::name('apptvhome_stat_daily')->where('stat_day','between',array($startDay,$today))
+            $trendDays = 14;
+            $trendStartDay = date('Y-m-d',$now-($trendDays-1)*86400);
+            $dailyRows = Db::name('apptvhome_stat_daily')->where('stat_day','between',array($trendStartDay,$today))
                 ->where('event_type','in',array('active','play_start','play_error','ad_impression','ad_click'))->select();
             if (is_object($dailyRows) && method_exists($dailyRows,'toArray')) $dailyRows = $dailyRows->toArray();
             if (!is_array($dailyRows)) $dailyRows = array();
@@ -1308,8 +1310,13 @@ class Admin extends Controller
                 $adItem['ctr'] = $adItem['impressions'] > 0 ? round($adItem['clicks'] * 100 / $adItem['impressions'],2) : 0;
             }
             unset($adItem);
+            $slotLabels = array('splash'=>'启动页广告','popup'=>'弹窗广告','preroll'=>'前贴片广告','pause'=>'暂停广告','home_banner'=>'首页横幅广告','home_feed'=>'首页信息流广告','detail_banner'=>'详情页横幅广告');
+            foreach ($adSummary as &$adItem) {
+                $adItem['slot_label'] = isset($slotLabels[$adItem['slot']]) ? $slotLabels[$adItem['slot']] : $adItem['slot'];
+            }
+            unset($adItem);
             $adRows = array_values($adSummary);
-            $trendStartAt = $startAt;
+            $trendStartAt = strtotime($trendStartDay.' 00:00:00');
             $registrationRows = Db::query("SELECT DATE_FORMAT(FROM_UNIXTIME(created_at),'%Y-%m-%d') AS stat_day,COUNT(*) AS total FROM ".$prefix."apptvhome_registration WHERE created_at>=".$trendStartAt." AND created_at<=".$endAt." GROUP BY stat_day");
             $registrationMap = array();
             foreach ($registrationRows ?: array() as $registrationRow) {
@@ -1320,7 +1327,7 @@ class Admin extends Controller
                 $key = $row['stat_day'].'|'.$row['event_type'];
                 $trendMap[$key] = (isset($trendMap[$key]) ? $trendMap[$key] : 0) + intval($row['event_count']);
             }
-            for ($i=0;$i<$days && $i<366;$i++) {
+            for ($i=0;$i<$trendDays;$i++) {
                 $day = date('Y-m-d',$startAt+$i*86400);
                 $trend[] = array(
                     'day'=>substr($day,5),
