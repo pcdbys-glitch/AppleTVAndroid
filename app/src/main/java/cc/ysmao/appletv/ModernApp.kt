@@ -2216,7 +2216,7 @@ private fun ModernPlayer(
             val orderedIndex = if (episodeDescending) episodes.lastIndex - index else index
             val targetRow = orderedIndex.coerceIn(0, episodes.lastIndex) / 4
             // Reserve top/bottom breathing room so even the first/last episode can sit near center.
-            episodeListState.animateScrollToItem(targetRow, scrollOffset = -episodeCenterOffsetPx)
+            episodeListState.animateScrollToItem(targetRow + 1, scrollOffset = -episodeCenterOffsetPx)
         }
     }
     var downloadDialog by remember { mutableStateOf(false) }
@@ -3488,11 +3488,10 @@ private fun ModernPlayer(
                                         LazyColumn(
                                             state = episodeListState,
                                             modifier = Modifier.heightIn(max = 300.dp),
-                                            contentPadding = PaddingValues(
-                                                start = 8.dp, end = 8.dp, top = 132.dp, bottom = 132.dp
-                                            ),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
+                                            item { Spacer(Modifier.height(130.dp)) }
                                             items(episodeRows.size) { rowIndex ->
                                                 val row = episodeRows[rowIndex]
                                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -3524,6 +3523,7 @@ private fun ModernPlayer(
                                                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                                                 }
                                             }
+                                            item { Spacer(Modifier.height(130.dp)) }
                                         }
                                     }
                                 }
