@@ -1330,8 +1330,8 @@ class Admin extends Controller
                     'impressions'=>isset($trendMap[$day.'|ad_impression'])?$trendMap[$day.'|ad_impression']:0
                 );
             }
-        } catch (\\Throwable $e) {
-            \\think\\Log::record('apptvhome statistics: '.$e->getMessage(),'error');
+        } catch (\Throwable $e) {
+            \think\Log::record('apptvhome statistics: '.$e->getMessage(),'error');
             $message = '部分统计数据暂时无法读取，请检查插件数据表。';
         }
         if ((string)$this->request->get('export','') === 'csv') {
