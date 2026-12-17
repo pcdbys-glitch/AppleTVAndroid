@@ -2210,12 +2210,13 @@ private fun ModernPlayer(
         (if (episodeDescending) episodes.asReversed() else episodes).chunked(4)
     }
     val episodeListState = rememberLazyListState()
+    val episodeCenterOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 130.dp.roundToPx() }
     LaunchedEffect(playerPanel, index, episodeDescending, episodes) {
         if (playerPanel == "episodes" && !embedded && episodeRows.isNotEmpty()) {
             val orderedIndex = if (episodeDescending) episodes.lastIndex - index else index
-            val targetRow = (orderedIndex.coerceIn(0, episodes.lastIndex) / 4)
-            // The dropdown shows roughly six rows; place the active row around its vertical center.
-            episodeListState.animateScrollToItem((targetRow - 3).coerceAtLeast(0))
+            val targetRow = orderedIndex.coerceIn(0, episodes.lastIndex) / 4
+            // Reserve top/bottom breathing room so even the first/last episode can sit near center.
+            episodeListState.animateScrollToItem(targetRow, scrollOffset = -episodeCenterOffsetPx)
         }
     }
     var downloadDialog by remember { mutableStateOf(false) }
@@ -3487,7 +3488,9 @@ private fun ModernPlayer(
                                         LazyColumn(
                                             state = episodeListState,
                                             modifier = Modifier.heightIn(max = 300.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            contentPadding = PaddingValues(
+                                                start = 8.dp, end = 8.dp, top = 132.dp, bottom = 132.dp
+                                            ),
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             items(episodeRows.size) { rowIndex ->
