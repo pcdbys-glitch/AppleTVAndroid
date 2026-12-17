@@ -1110,6 +1110,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     skipEnabled = splashConfig.splashSkipEnabled == 1,
                     skipAfterSeconds = splashConfig.splashSkipAfter,
                     clickUrl = splashClickUrl,
+                    statSlot = "splash",
                     onFinished = { splashVideoFinished = true }
                 )
             } else if (!splash.isNullOrBlank() && !(splashConfig != null && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
@@ -1318,8 +1319,24 @@ private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)?
 @Composable
 private fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, modifier: Modifier = Modifier, aspectRatio: Float = 3.25f, heightDp: Float? = null) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val statSlot = when (label) {
+        "首页横幅广告" -> "home_banner"
+        "首页信息流广告" -> "home_feed"
+        "详情页横幅广告" -> "detail_banner"
+        else -> ""
+    }
+    LaunchedEffect(imageUrl, statSlot) {
+        if (statSlot.isNotBlank() && context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                .getString("username", "").orEmpty().isNotBlank()) {
+            runCatching { CmsClient.api.trackEvent("ad_impression", slot = statSlot) }
+        }
+    }
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
         .then(if (clickUrl.isNotBlank()) Modifier.clickable {
+            if (statSlot.isNotBlank()) scope.launch {
+                runCatching { CmsClient.api.trackEvent("ad_click", slot = statSlot) }
+            }
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } else Modifier)) {
         AsyncImage(
@@ -2012,13 +2029,26 @@ private fun ModernAdPlayback(
     skipAfterSeconds: Int,
     clickUrl: String = "",
     muted: Boolean = false,
+    statSlot: String = "preroll",
     onFinished: () -> Unit
 ) {
     val context = LocalContext.current
+    val statScope = rememberCoroutineScope()
+    LaunchedEffect(mediaUrl, statSlot) {
+        if (context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                .getString("username", "").orEmpty().isNotBlank()) {
+            runCatching { CmsClient.api.trackEvent("ad_impression", slot = statSlot) }
+        }
+    }
     fun openAdLink() {
-        if (clickUrl.isNotBlank()) runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (clickUrl.isNotBlank()) {
+            statScope.launch {
+                runCatching { CmsClient.api.trackEvent("ad_click", slot = statSlot) }
+            }
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
     }
     val adPlayer = remember(mediaType, mediaUrl) {
@@ -2965,6 +2995,7 @@ private fun ModernPlayer(
                 skipAfterSeconds = 0,
                 clickUrl = adConfig.pauseAdLink,
                 muted = true,
+                statSlot = "pause",
                 onFinished = {
                     pauseAdVisible = false
                     pauseAdDismissed = true
@@ -5798,6 +5829,7 @@ private fun ModernDetail(
                         skipEnabled = adConfig.prerollSkipEnabled == 1,
                         skipAfterSeconds = adConfig.prerollSkipAfter,
                         clickUrl = adConfig.prerollClickUrl,
+                        statSlot = "preroll",
                         onFinished = { preRollStarted = false; preRollReleasePending = true }
                     )
                 } else if (player != null) {
