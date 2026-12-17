@@ -2211,6 +2211,7 @@ private fun ModernPlayer(
     }
     val episodeListState = rememberLazyListState()
     val episodeCenterOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 130.dp.roundToPx() }
+    val episodeListHeight = (episodeRows.size * 46 + 4).coerceAtMost(280).dp
     LaunchedEffect(embedded) {
         if (embedded) {
             playerPanel = ""
@@ -2221,8 +2222,8 @@ private fun ModernPlayer(
         if (playerPanel == "episodes" && !embedded && episodeRows.isNotEmpty()) {
             val orderedIndex = if (episodeDescending) episodes.lastIndex - index else index
             val targetRow = orderedIndex.coerceIn(0, episodes.lastIndex) / 4
-            // Reserve top/bottom breathing room so even the first/last episode can sit near center.
-            episodeListState.animateScrollToItem(targetRow + 1, scrollOffset = -episodeCenterOffsetPx)
+            // Keep the selected row around the upper-middle of the visible list without spacer items.
+            episodeListState.animateScrollToItem(targetRow, scrollOffset = -episodeCenterOffsetPx)
         }
     }
     var downloadDialog by remember { mutableStateOf(false) }
@@ -3523,11 +3524,10 @@ private fun ModernPlayer(
                                                 }
                                                 LazyColumn(
                                                     state = episodeListState,
-                                                    modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                                    modifier = Modifier.fillMaxWidth().height(episodeListHeight),
                                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                                 ) {
-                                                    item { Spacer(Modifier.height(130.dp)) }
                                                     items(episodeRows.size) { rowIndex ->
                                                         val row = episodeRows[rowIndex]
                                                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -3564,7 +3564,6 @@ private fun ModernPlayer(
                                                             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                                                         }
                                                     }
-                                                    item { Spacer(Modifier.height(130.dp)) }
                                                 }
                                             }
                                         }
@@ -6434,8 +6433,9 @@ private fun ModernDetail(
                 Button(
                     onClick = {
                         showSourceMismatch = false
-                        // The player also opens its episode picker automatically when this
-                        // state is active; keep the action explicit for detail-page switches.
+                        // In the embedded detail player, episode selection happens in the
+                        // detail-page grid; expand it so every episode is immediately available.
+                        expanded = true
                         awaitingManualEpisodeSelection = true
                     },
                     modifier = Modifier.fillMaxWidth().height(42.dp),
