@@ -40,7 +40,6 @@ import kotlinx.coroutines.launch
 fun SvipCrownAvatar(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "svip-avatar")
     val rotation by transition.animateFloat(0f, 360f, animationSpec = infiniteRepeatable(tween(6800, easing = LinearEasing)), label = "svip-avatar-rotation")
-    val pulse by transition.animateFloat(.82f, 1f, animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "svip-avatar-pulse")
     Canvas(modifier = modifier) {
         val w=size.width; val h=size.height; val c=androidx.compose.ui.geometry.Offset(w*.5f,h*.5f)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFB99AFF),Color(0xFF552B9A),Color(0xFF160D2B)),c,w*.5f),w*.48f)
@@ -56,7 +55,7 @@ fun SvipCrownAvatar(modifier: Modifier = Modifier) {
         drawPath(left,Color(0xFFDBCBFF).copy(alpha=.72f));drawPath(right,Color(0xFF3E176F).copy(alpha=.62f))
         drawLine(Color.White.copy(alpha=.9f),androidx.compose.ui.geometry.Offset(w*.5f,h*.12f),androidx.compose.ui.geometry.Offset(w*.5f,h*.44f),w*.018f)
         drawPath(gem,Color(0xFFE8D8FF),style=androidx.compose.ui.graphics.drawscope.Stroke(w*.018f))
-        drawCircle(Color.White.copy(alpha=pulse),w*.035f,androidx.compose.ui.geometry.Offset(w*.5f,h*.44f))
+        drawCircle(Color.White.copy(alpha=.92f),w*.035f,androidx.compose.ui.geometry.Offset(w*.5f,h*.44f))
         listOf(androidx.compose.ui.geometry.Offset(w*.18f,h*.32f),androidx.compose.ui.geometry.Offset(w*.82f,h*.32f),androidx.compose.ui.geometry.Offset(w*.5f,h*.12f)).forEach { drawCircle(Color.White.copy(alpha=.9f),w*.035f,it) }
         drawCircle(Color.White.copy(alpha=.75f),w*.018f,androidx.compose.ui.geometry.Offset(w*.12f,h*.66f))
         drawCircle(Color(0xFFD8C2FF).copy(alpha=.85f),w*.022f,androidx.compose.ui.geometry.Offset(w*.88f,h*.62f))
@@ -67,7 +66,6 @@ fun SvipCrownAvatar(modifier: Modifier = Modifier) {
 fun VipCrownAvatar(modifier: Modifier = Modifier) {
     val transition=rememberInfiniteTransition(label="vip-avatar")
     val rotation by transition.animateFloat(0f,360f,animationSpec=infiniteRepeatable(tween(7600,easing=LinearEasing)),label="vip-avatar-rotation")
-    val pulse by transition.animateFloat(.82f,1f,animationSpec=infiniteRepeatable(tween(2200,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="vip-avatar-pulse")
     Canvas(modifier=modifier) {
         val w=size.width;val h=size.height;val c=androidx.compose.ui.geometry.Offset(w*.5f,h*.5f)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE9A5),Color(0xFFB87920),Color(0xFF271506)),c,w*.5f),w*.48f)
@@ -85,7 +83,7 @@ fun VipCrownAvatar(modifier: Modifier = Modifier) {
         drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFF0B8),Color(0xFFC17A16),Color(0xFF61330A))),androidx.compose.ui.geometry.Offset(w*.22f,h*.68f),androidx.compose.ui.geometry.Size(w*.56f,h*.14f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(w*.04f))
         listOf(androidx.compose.ui.geometry.Offset(w*.13f,h*.29f),androidx.compose.ui.geometry.Offset(w*.5f,h*.15f),androidx.compose.ui.geometry.Offset(w*.87f,h*.29f)).forEach { drawCircle(Color(0xFFFFF8DC),w*.06f,it);drawCircle(Color(0xFFFFB72E),w*.026f,it) }
         drawLine(Color.White.copy(alpha=.85f),androidx.compose.ui.geometry.Offset(w*.31f,h*.53f),androidx.compose.ui.geometry.Offset(w*.69f,h*.53f),w*.02f)
-        drawCircle(Color.White.copy(alpha=pulse),w*.026f,androidx.compose.ui.geometry.Offset(w*.5f,h*.53f))
+        drawCircle(Color.White.copy(alpha=.92f),w*.026f,androidx.compose.ui.geometry.Offset(w*.5f,h*.53f))
     }
 }
 
@@ -144,12 +142,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var vipAppearance by remember { mutableStateOf(false) }
     var svipAppearance by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val securityCardTransition = rememberInfiniteTransition(label = "security-member-card")
-    val securityCardSweep by securityCardTransition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing)),
-        label = "security-member-card-sweep"
-    )
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
         focusedLabelColor = SettingsAccent, unfocusedLabelColor = SettingsMuted,
@@ -179,9 +171,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         val config = StartupDataCache.loadAppConfig(context)
         if (config != null) {
             passwordVerifyMode = config.passwordChangeVerifyMode
-            vipAppearance = config.vipAvatarEnabled == 1 && memberData?.isVip == true
-            svipAppearance = vipAppearance && memberData?.memberType != "experience"
         }
+        vipAppearance = memberData?.isVip == true && (config?.vipAvatarEnabled ?: 1) == 1
+        svipAppearance = vipAppearance && memberData?.memberType != "experience"
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
     LaunchedEffect(passwordCodeCooldown) { if (passwordCodeCooldown > 0) { delay(1000); passwordCodeCooldown-- } }
@@ -244,14 +236,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
                     ), RoundedCornerShape(20.dp))
                     .drawWithContent {
-                        val glowCenter = androidx.compose.ui.geometry.Offset(
-                            size.width * (0.78f + 0.16f * securityCardSweep), size.height * 0.12f)
+                        val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.12f)
                         drawCircle(
                             brush = Brush.radialGradient(
-                                if (svipAppearance) listOf(Color(0x337D5BD0), Color.Transparent)
-                                else listOf(Color(0x33D39A31), Color.Transparent),
-                                center = glowCenter, radius = size.width * 0.72f),
-                            radius = size.width * 0.72f, center = glowCenter)
+                                if (svipAppearance) listOf(Color(0x227D5BD0), Color.Transparent)
+                                else listOf(Color(0x22D39A31), Color.Transparent),
+                                center = glowCenter, radius = size.width * 0.62f),
+                            radius = size.width * 0.62f, center = glowCenter)
                         drawContent()
                     } else Modifier)
                 .padding(16.dp),
@@ -260,74 +251,36 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             if (vipAppearance) {
                 PremiumIdentityPanel(
                     isSvip = svipAppearance,
-                    title = if (svipAppearance) "SVIP 至尊会员" else "VIP 尊享会员",
-                    subtitle = if (svipAppearance) "紫晶帝王 · 专属安全身份" else "鎏金王冠 · 专属安全身份"
+                    title = if (svipAppearance) "SVIP会员" else "VIP会员",
+                    subtitle = if (svipAppearance) "紫晶质感 · 专属安全身份" else "鎏金王冠 · 专属安全身份"
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(58.dp).clip(RoundedCornerShape(50))
-                        .background(if (svipAppearance) Color(0xFFEDE8FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA))
-                        .then(if (vipAppearance) Modifier.padding(2.dp).background(
-                            if (svipAppearance) Color(0xFFEDE8FF) else Color(0xFFFFE8B8), RoundedCornerShape(50)
-                        ) else Modifier),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (vipAppearance) {
-                        if (svipAppearance) SvipCrownAvatar(Modifier.size(40.dp))
-                        else VipCrownAvatar(Modifier.size(40.dp))
-                    } else {
-                        Text(
-                            displayName.take(1).ifBlank { "用" },
-                            color = SettingsAccent,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            displayName,
-                            color = if (svipAppearance) Color(0xFF6550A4) else if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (vipAppearance) {
-                            Spacer(Modifier.width(6.dp))
-                            Surface(
-                                color = if (svipAppearance) Color(0xFFEDE8FF) else Color(0xFFFFF1D2),
-                                shape = RoundedCornerShape(20.dp)
-                            ) {
-                                Text(
-                                    if (svipAppearance) "SVIP" else "VIP",
-                                    color = if (svipAppearance) Color(0xFF7054B5) else Color(0xFF9B6415),
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        displayName,
+                        color = if (svipAppearance) Color(0xFF6550A4) else if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "修改昵称",
+                        tint = SettingsAccent,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable {
+                                editingNickname = !editingNickname
+                                if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
                             }
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Icon(
-                            Icons.Default.Edit,
-                            contentDescription = "修改昵称",
-                            tint = SettingsAccent,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable {
-                                    editingNickname = !editingNickname
-                                    if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
-                                }
-                        )
-                    }
-                    Text("账号 $username", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
-                    Text("邮箱 $maskedEmail", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
+                    )
                 }
+                Text("账号 $username", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
+                Text("邮箱 $maskedEmail", color = SettingsMuted, style = MaterialTheme.typography.bodySmall)
             }
 
             if (editingNickname) {
