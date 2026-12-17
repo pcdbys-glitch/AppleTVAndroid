@@ -323,6 +323,15 @@ object OfflineDownloads {
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(30000)
 
+    /** Clears only online playback cache; offline downloads are stored in a separate SimpleCache. */
+    fun clearPlaybackCache(): Boolean {
+        val cache = streamCache ?: return false
+        return runCatching {
+            cache.keys.toList().forEach { key -> cache.removeResource(key) }
+            true
+        }.getOrDefault(false)
+    }
+
     fun mediaSourceFactory(context: Context, offlineOnly: Boolean = false): DefaultMediaSourceFactory {
         initialize(context)
         val selectedCache = if (offlineOnly) checkNotNull(offlineCache) else checkNotNull(streamCache)
