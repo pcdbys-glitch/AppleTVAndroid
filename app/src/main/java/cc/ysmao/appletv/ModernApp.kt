@@ -4473,18 +4473,13 @@ private fun ModernProfile(
     var showConfirmPassword by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var sendingCode by remember { mutableStateOf(false) }
-    val registrationCooldownPrefs = remember { context.getSharedPreferences("registration_cooldown", Context.MODE_PRIVATE) }
-    fun remainingRegistrationCooldown(): Int {
-        val deadline = registrationCooldownPrefs.getLong("email_deadline", 0L)
-        return (((deadline - System.currentTimeMillis()).coerceAtLeast(0L) + 999L) / 1000L).toInt()
-    }
-    var codeCooldown by remember { mutableIntStateOf(remainingRegistrationCooldown()) }
+    var codeCooldown by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(codeCooldown) {
         if (codeCooldown > 0) {
             delay(1000)
-            codeCooldown = remainingRegistrationCooldown()
+            codeCooldown = (codeCooldown - 1).coerceAtLeast(0)
         }
     }
     LaunchedEffect(resetCodeCooldown) {
@@ -4768,7 +4763,7 @@ private fun ModernProfile(
                                         .onSuccess { response ->
                                             message = response.body()?.msg ?: "若账号已绑定邮箱，请查收验证码"
                                             if (response.isSuccessful && response.body()?.code == 1)
-                                                resetCodeCooldown = (appConfig?.passwordResetSendInterval ?: 60).coerceIn(30, 600)
+                                                resetCodeCooldown = (appConfig?.passwordResetSendInterval ?: 60).coerceIn(0, 3600)
                                         }.onFailure { message = it.message ?: "验证码发送失败" }
                                     sendingResetCode = false
                                 }
@@ -4903,13 +4898,7 @@ private fun ModernProfile(
                                                     val body = response.body()
                                                     message = body?.msg ?: "验证码发送请求失败"
                                                     if (response.isSuccessful && body?.code == 1) {
-                                                        val interval = (appConfig?.emailSendInterval ?: 60).coerceIn(30, 600)
-                                                        registrationCooldownPrefs.edit().putLong("email_deadline", System.currentTimeMillis() + interval * 1000L).apply()
-                                                        codeCooldown = interval
-                                                    } else if ((body?.msg ?: "").contains("频繁") || (body?.msg ?: "").contains("过快")) {
-                                                        val interval = (appConfig?.emailSendInterval ?: 60).coerceIn(30, 600)
-                                                        registrationCooldownPrefs.edit().putLong("email_deadline", System.currentTimeMillis() + interval * 1000L).apply()
-                                                        codeCooldown = interval
+                                                        codeCooldown = (appConfig?.emailSendInterval ?: 60).coerceIn(0, 3600)
                                                     }
                                                 }
                                                 .onFailure { message = it.message ?: "验证码发送失败" }
