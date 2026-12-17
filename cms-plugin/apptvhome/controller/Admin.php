@@ -1260,6 +1260,30 @@ class Admin extends Controller
         }
 
         if ($this->request->isPost()) {
+            $action = (string)$this->request->post('mail_action','save');
+            if ($action === 'restore_template') {
+                $purpose = (string)$this->request->post('restore_purpose','');
+                if (!in_array($purpose,array('bind','password_change','password_reset','registration'),true)) {
+                    $message = '恢复失败：模板类型无效。';
+                } else {
+                    $subjectKey = 'mail_template_'.$purpose.'_subject';
+                    $bodyKey = 'mail_template_'.$purpose.'_body';
+                    $values = array($subjectKey=>$defaults[$subjectKey],$bodyKey=>$defaults[$bodyKey]);
+                    foreach ($schema as &$item) {
+                        if (!isset($item['name'])) continue;
+                        $name = $item['name'];
+                        if (array_key_exists($name,$values)) $item['value'] = $values[$name];
+                        elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
+                    }
+                    unset($item);
+                    if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
+                        $cfg = array_merge($cfg,$values);
+                        $message = '已恢复所选邮件模板的系统默认主题和样式，其他设置未更改。';
+                    } else {
+                        $message = '恢复失败，请检查插件配置写入权限。';
+                    }
+                }
+            } else {
             $color = trim((string)$this->request->post('mail_accent_color','#3478df'));
             if (!preg_match('/^#[0-9a-fA-F]{6}$/',$color)) $color = '#3478df';
             $values = array(
@@ -1301,6 +1325,7 @@ class Admin extends Controller
                 } else {
                     $message = '保存失败，请检查插件配置写入权限。';
                 }
+            }
             }
         }
 
