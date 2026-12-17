@@ -5860,6 +5860,10 @@ private fun ModernDetail(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium)
+                            if (awaitingManualEpisodeSelection) {
+                                Text("当前线路的集数备注与上一条线路不同，请从下方手动选择一集播放。",
+                                    color = Color(0xFF2878D0), style = MaterialTheme.typography.labelSmall)
+                            }
                             Spacer(Modifier.weight(1f))
                             data.vodRemarks?.trim()?.takeIf { it.isNotBlank() }?.let { latestRemark ->
                                 Text(latestRemark, color = Color(0xFF536477),
