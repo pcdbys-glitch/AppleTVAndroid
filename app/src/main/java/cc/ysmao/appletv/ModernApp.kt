@@ -5547,6 +5547,8 @@ private fun ModernDetail(
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
     val context = LocalContext.current
     val detailListState = rememberLazyListState()
+    val episodeGridState = rememberLazyGridState()
+    LaunchedEffect(sourceIndex, descending) { episodeGridState.scrollToItem(0) }
     val prefs = remember(context) { context.getSharedPreferences("favorites", Context.MODE_PRIVATE) }
     var favorite by remember(data.vodId) { mutableStateOf(prefs.getBoolean(data.vodId.toString(), false)) }
     var sourceIndex by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableIntStateOf(0) }
@@ -5814,31 +5816,51 @@ private fun ModernDetail(
                                 Icon(Icons.Default.Download, null, modifier = Modifier.size(17.dp)); Text("下载")
                             }
                         }
-                        shown.chunked(4).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { ep ->
-                                    val episodePosition = eps.indexOf(ep)
-                                    val isCurrentEpisode = episodePosition == selectedEpisodeIndex
-                                    Surface(
-                                        modifier = Modifier.weight(1f).height(40.dp).clickable {
-                                            selectedEpisodeIndex = episodePosition
-                                        },
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (isCurrentEpisode) Color(0xFF1D1D1F) else Color(0xFFF1F1EF)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(ep.name, color = if (isCurrentEpisode) Color.White else Color(0xFF414141),
-                                                fontWeight = if (isCurrentEpisode) FontWeight.SemiBold else FontWeight.Normal,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                style = MaterialTheme.typography.labelMedium)
-                                        }
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(5),
+                            state = episodeGridState,
+                            modifier = Modifier.fillMaxWidth()
+                                .height(if (expanded) 252.dp else (((shown.size + 4) / 5).coerceAtMost(3) * 46 + 4).dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                            contentPadding = PaddingValues(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            gridItems(shown, key = { it.url }) { ep ->
+                                val episodePosition = eps.indexOf(ep)
+                                val isCurrentEpisode = episodePosition == selectedEpisodeIndex
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                                        .clickable { selectedEpisodeIndex = episodePosition },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isCurrentEpisode) Color(0xFFE8F2FF) else Color(0xFFF3F5F8),
+                                    border = if (isCurrentEpisode)
+                                        androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2878D0))
+                                    else null
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(ep.name,
+                                            color = if (isCurrentEpisode) Color(0xFF1768B5) else Color(0xFF465264),
+                                            fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
-                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                        if (eps.size > 15) TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (expanded) "收起集数" else "查看全部 " + eps.size + " 集", color = Color(0xFF1D1D1F))
+                        if (eps.size > 15) {
+                            Row(modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { expanded = !expanded },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+                                    Text(if (expanded) "收起剧集" else "展开全部 ${eps.size} 集",
+                                        color = Color(0xFF2878D0), fontWeight = FontWeight.SemiBold)
+                                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = null, tint = Color(0xFF2878D0),
+                                        modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                     }
                 }
