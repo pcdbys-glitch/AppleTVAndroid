@@ -228,8 +228,10 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(58.dp).clip(RoundedCornerShape(50))
-                        .background(if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA))
-                        .then(if (vipAppearance) Modifier.padding(2.dp).background(Color(0xFFFFE8B8), RoundedCornerShape(50)) else Modifier),
+                        .background(if (svipAppearance) Color(0xFFEDE8FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA))
+                        .then(if (vipAppearance) Modifier.padding(2.dp).background(
+                            if (svipAppearance) Color(0xFFEDE8FF) else Color(0xFFFFE8B8), RoundedCornerShape(50)
+                        ) else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
                     if (vipAppearance) {
@@ -249,7 +251,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             displayName,
-                            color = if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
+                            color = if (svipAppearance) Color(0xFF6550A4) else if (vipAppearance) Color(0xFFB77B1C) else Color(0xFF1D2735),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
