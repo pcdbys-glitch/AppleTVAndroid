@@ -114,6 +114,12 @@ a:hover{color:#1f5fb5}
 <div class="field"><label>赠送会员类型</label><select name="registration_gift_type"><option value="experience" {if condition="$cfg.registration_gift_type eq 'experience'"}selected{/if}>VIP</option><option value="vip" {if condition="$cfg.registration_gift_type eq 'vip'"}selected{/if}>SVIP</option></select></div>
 <div class="field"><label>赠送天数</label><input type="number" name="registration_gift_days" min="1" max="365" value="{$cfg.registration_gift_days|intval}"><small>仅APP注册流程触发；每个账号仅领取一次，期限从当前会员到期时间后叠加。</small></div>
 </div></div>
+<div class="panel"><h3>验证码发送限制</h3><div class="grid">
+<div class="field"><label>修改密码验证码：账号每日上限</label><input type="number" name="password_change_account_daily_limit" min="0" max="1000" value="{$cfg.password_change_account_daily_limit|default=5|intval}"><small>同一账号每天最多申请次数；0表示不限制。</small></div>
+<div class="field"><label>修改密码验证码：IP每日上限</label><input type="number" name="password_change_ip_daily_limit" min="0" max="1000" value="{$cfg.password_change_ip_daily_limit|default=10|intval}"><small>同一IP每天最多申请次数；0表示不限制。</small></div>
+<div class="field"><label>找回密码验证码：账号每日上限</label><input type="number" name="password_reset_account_daily_limit" min="0" max="1000" value="{$cfg.password_reset_account_daily_limit|default=5|intval}"><small>同一账号每天最多申请次数；0表示不限制。</small></div>
+<div class="field"><label>找回密码验证码：IP每日上限</label><input type="number" name="password_reset_ip_daily_limit" min="0" max="1000" value="{$cfg.password_reset_ip_daily_limit|default=10|intval}"><small>同一IP每天最多申请次数；0表示不限制。</small></div>
+</div><p class="muted">发送间隔仍分别由上方的“邮箱验证码发送间隔”和“找回密码验证码间隔”控制。每日次数与发送间隔独立生效。</p></div>
 <div class="panel"><h3>搜索设置</h3><div class="grid">
 <div class="field"><label>APP搜索间隔限制（秒）</label><input type="number" name="search_interval_seconds" min="0" max="3600" step="1" value="{$cfg.search_interval_seconds|intval}"><small>限制同一设备连续发起APP关键词搜索的最短间隔。默认5秒；设置为0关闭限制，最大3600秒。服务端执行限制，无法通过重复点击或直接请求绕过。</small></div>
 </div></div>
