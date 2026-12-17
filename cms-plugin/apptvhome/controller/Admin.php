@@ -1341,7 +1341,7 @@ class Admin extends Controller
                 header('Cache-Control: no-store');
             }
             $output = fopen('php://output','w');
-            fwrite($output,"\\xEF\\xBB\\xBF");
+            fwrite($output,chr(239).chr(187).chr(191));
             fputcsv($output,array('日期','新增用户','活跃用户','播放次数','广告展示'));
             foreach ($trend as $row) fputcsv($output,array($row['day'],$row['new_users'],$row['active'],$row['plays'],$row['impressions']));
             fclose($output);
