@@ -1254,7 +1254,7 @@ class Admin extends Controller
         $stats = array(
             'users_total'=>0,'users_new'=>0,'active_users'=>0,
             'vip_active'=>0,'experience_active'=>0,'vip_expired'=>0,'experience_expired'=>0,
-            'play_count'=>0,'play_users'=>0,'ad_impressions'=>0,'ad_clicks'=>0,
+            'play_count'=>0,'play_errors'=>0,'play_users'=>0,'ad_impressions'=>0,'ad_clicks'=>0,
             'cards_total'=>0,'cards_used'=>0,'cards_unused'=>0,'cards_expired'=>0,
             'redeem_vip'=>0,'redeem_experience'=>0
         );
@@ -1272,6 +1272,7 @@ class Admin extends Controller
             $activeUserRows = Db::query("SELECT COUNT(DISTINCT user_id) AS total FROM ".$prefix."apptvhome_stat_event WHERE event_type='active' AND created_at>=".$eventStartAt." AND created_at<=".$endAt);
             $stats['active_users'] = intval(isset($activeUserRows[0]['total']) ? $activeUserRows[0]['total'] : 0);
             $stats['play_count'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','play_start')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
+            $stats['play_errors'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','play_error')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
             $stats['ad_impressions'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_impression')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
             $stats['ad_clicks'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_click')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
             $stats['vip_active'] = intval(Db::name('user')->where('user_end_time','>',$now)->where('group_id','>',2)->count());
@@ -1287,7 +1288,7 @@ class Admin extends Controller
             $playUserRows = Db::query("SELECT COUNT(DISTINCT user_id) AS total FROM ".$prefix."apptvhome_stat_event WHERE event_type='play_start' AND created_at>=".$eventStartAt." AND created_at<=".$endAt);
             $stats['play_users'] = intval(isset($playUserRows[0]['total']) ? $playUserRows[0]['total'] : 0);
             $dailyRows = Db::name('apptvhome_stat_daily')->where('stat_day','between',array($startDay,$today))
-                ->where('event_type','in',array('active','play_start','ad_impression','ad_click'))->select();
+                ->where('event_type','in',array('active','play_start','play_error','ad_impression','ad_click'))->select();
             if (is_object($dailyRows) && method_exists($dailyRows,'toArray')) $dailyRows = $dailyRows->toArray();
             if (!is_array($dailyRows)) $dailyRows = array();
             $topMovies = Db::query("SELECT e.vod_id,COUNT(*) AS total,MAX(v.vod_name) AS vod_name FROM ".$prefix."apptvhome_stat_event e LEFT JOIN ".$prefix."vod v ON v.vod_id=e.vod_id WHERE e.event_type='play_start' AND e.created_at>=".$eventStartAt." AND e.created_at<=".$endAt." GROUP BY e.vod_id ORDER BY total DESC LIMIT 20");
