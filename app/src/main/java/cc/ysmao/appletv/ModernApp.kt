@@ -4508,7 +4508,17 @@ private fun ModernProfile(
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val vipAppearance = memberVip && (appConfig?.vipAvatarEnabled ?: 1) == 1
                 val svipAppearance = vipAppearance && memberType != "experience"
-                MemberAppIconAvatar(isVip = vipAppearance, isSvip = svipAppearance, modifier = Modifier.size(62.dp))
+                Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(
+                    if (svipAppearance) Color(0xFFEDE8FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
+                ), contentAlignment = Alignment.Center) {
+                    if (vipAppearance) {
+                        if (svipAppearance) SvipCrownAvatar(Modifier.size(38.dp))
+                        else VipCrownAvatar(Modifier.size(38.dp))
+                    } else {
+                        Text(prefs.getString("nickname", "").orEmpty().ifBlank { user }.take(1),
+                            color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -4553,54 +4563,40 @@ private fun ModernProfile(
                 Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
             }
             HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 16.dp))
-            if (memberVip) {
-                PremiumIdentityPanel(
-                    isSvip = memberType != "experience",
-                    title = if (memberType == "experience") "VIP 会员" else "SVIP 会员",
-                    subtitle = when {
-                        memberLoading -> "正在同步会员信息"
-                        memberType == "experience" -> if (memberExperienceExpires > 0L) "有效期至 ${formatEpochDate(memberExperienceExpires)}" else "体验会员权益已生效"
-                        memberVipExpires > 0L -> "有效期至 ${formatEpochDate(memberVipExpires)}"
-                        else -> "会员权益已生效"
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).clickable(onClick = onMember)
-                )
-            } else {
-                Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (memberType == "experience" && memberVip) Color(0xFFFFF8EC) else if (memberVip) Color(0xFFF5F1FF) else Color(0xFFF3F6FA))
-                    .clickable(onClick = onMember).padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
-                        .background(if (memberVip && memberType == "experience") Color(0xFFFFF1D2) else if (memberVip) Color(0xFFEDE8FF) else Color.White),
-                        contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Star,
-                            null,
-                            tint = if (memberType == "experience") Color(0xFFB8860B)
-                                else if (memberVip) Color(0xFF7054B5) else ModernAccent
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(when {
-                            memberLoading -> "同步中"
-                            memberType == "experience" -> "VIP 会员"
-                            memberVip -> "SVIP 会员"
-                            memberType == "expired" -> "会员已过期"
-                            else -> "普通用户"
-                        }, color = if (memberType == "experience" && memberVip) Color(0xFFB8860B) else if (memberVip) Color(0xFF7054B5) else ModernAccent, fontWeight = FontWeight.Bold)
-                        Text(when {
-                            memberLoading -> "正在获取最新会员信息"
-                            memberType == "experience" -> if (memberExperienceExpires > 0L) "VIP 有效期至 " + formatEpochDate(memberExperienceExpires) else "VIP 权益已生效"
-                            memberVip -> "SVIP" + if (memberVipExpires > 0L) " · 至 " + formatEpochDate(memberVipExpires) else ""
-                            memberType == "expired" -> "会员已过期，可兑换卡密续期"
-                            else -> "兑换卡密即可开通会员"
-                        }, color = ModernMuted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(if (memberVip) "续期 / 兑换" else "兑换会员",
-                        color = if (memberType == "experience" && memberVip) Color(0xFFB8860B) else if (memberVip) Color(0xFF7054B5) else ModernAccent, fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.labelMedium)
+            Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp))
+                .background(if (memberType == "experience" && memberVip) Color(0xFFFFF8EC) else if (memberVip) Color(0xFFF5F1FF) else Color(0xFFF3F6FA))
+                .clickable(onClick = onMember).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
+                    .background(if (memberVip && memberType == "experience") Color(0xFFFFF1D2) else if (memberVip) Color(0xFFEDE8FF) else Color.White),
+                    contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Star,
+                        null,
+                        tint = if (memberType == "experience") Color(0xFFB8860B)
+                            else if (memberVip) Color(0xFF7054B5) else ModernAccent
+                    )
                 }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(when {
+                        memberLoading -> "同步中"
+                        memberType == "experience" -> "VIP 会员"
+                        memberVip -> "SVIP 会员"
+                        memberType == "expired" -> "会员已过期"
+                        else -> "普通用户"
+                    }, color = if (memberType == "experience" && memberVip) Color(0xFFB8860B) else if (memberVip) Color(0xFF7054B5) else ModernAccent, fontWeight = FontWeight.Bold)
+                    Text(when {
+                        memberLoading -> "正在获取最新会员信息"
+                        memberType == "experience" -> if (memberExperienceExpires > 0L) "VIP 有效期至 " + formatEpochDate(memberExperienceExpires) else "VIP 权益已生效"
+                        memberVip -> "SVIP" + if (memberVipExpires > 0L) " · 至 " + formatEpochDate(memberVipExpires) else ""
+                        memberType == "expired" -> "会员已过期，可兑换卡密续期"
+                        else -> "兑换卡密即可开通会员"
+                    }, color = ModernMuted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Text(if (memberVip) "续期 / 兑换" else "兑换会员",
+                    color = if (memberType == "experience" && memberVip) Color(0xFFB8860B) else if (memberVip) Color(0xFF7054B5) else ModernAccent, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
