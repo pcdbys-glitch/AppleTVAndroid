@@ -641,12 +641,15 @@ class Api extends Controller
         $userId = intval($check['info']['user_id']);
         $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
         $ip = UpdateSecurity::clientIp();
+        $requestTrace = substr(hash('sha256', uniqid('pwdchange_', true).mt_rand()), 0, 16);
+        \think\Log::record('apptvhome password-code request entered; trace='.$requestTrace.'; user_id='.$userId, 'notice');
 
         // A previous request may already have delivered the code while a near-
         // simultaneous duplicate request is rejected by the APP limiter. Treat
         // the confirmed native delivery as success; do not send a second email.
         $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
         if ($recentCode) {
+            \think\Log::record('apptvhome password-code duplicate acknowledged; trace='.$requestTrace.'; user_id='.$userId, 'notice');
             return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
         }
 
@@ -665,10 +668,24 @@ class Api extends Controller
             if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
             return json(array('code'=>0,'msg'=>'验证码每日申请次数已达到上限，请稍后再试。'));
         }
+        // With interval=0 the normal cooldown bucket is intentionally disabled.
+        // Keep a separate short atomic guard so simultaneous requests cannot both
+        // pass the "recent code" check before AppleCMS persists the first message.
+        if ($interval <= 0 && !$this->consumeRateLimit('pwdchange:dedupe:user:'.$userId, 1, 30)) {
+            $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
+            if ($recentCode) {
+                \think\Log::record('apptvhome password-code concurrent duplicate acknowledged; trace='.$requestTrace.'; user_id='.$userId, 'notice');
+                return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+            }
+            \think\Log::record('apptvhome password-code concurrent request suppressed; trace='.$requestTrace.'; user_id='.$userId, 'notice');
+            return json(array('code'=>0,'msg'=>'验证码请求正在处理中，请稍后再试。'));
+        }
+
         $this->applyAppEmailTemplates('password_change', (string)$check['info']['user_name'], $email);
+        \think\Log::record('apptvhome password-code native send starting; trace='.$requestTrace.'; user_id='.$userId, 'notice');
         $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
         if (!is_array($result)) {
-            \think\Log::record('apptvhome password code returned an unexpected native result','error');
+            \think\Log::record('apptvhome password-code native result invalid; trace='.$requestTrace.'; user_id='.$userId, 'error');
             return json(array('code'=>0,'msg'=>'邮件服务返回异常，请稍后重试。'));
         }
 
@@ -677,6 +694,13 @@ class Api extends Controller
         // code, but still return a throttling/duplicate warning. Only report
         // success when the matching, unexpired record actually exists.
         $recentCode = $this->recentNativeCodeRecord($userId, $email, 2);
+        \think\Log::record(
+            'apptvhome password-code native send finished; trace='.$requestTrace
+            .'; user_id='.$userId
+            .'; native_code='.(isset($result['code']) ? intval($result['code']) : 'missing')
+            .'; persisted_record='.($recentCode ? 'yes' : 'no'),
+            $recentCode ? 'notice' : 'error'
+        );
         if ($recentCode) {
             if (!isset($result['code']) || intval($result['code']) !== 1) {
                 \think\Log::record(
