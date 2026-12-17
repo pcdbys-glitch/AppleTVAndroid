@@ -3511,7 +3511,7 @@ private fun ModernPlayer(
                                     onClick = {
                                         pendingSourceIndex = -1
                                         sourceDialog = true
-                                        playerPanel = ""
+                                        playerPanel = "source"
                                         controlsVisible = true
                                     },
                                     contentPadding = PaddingValues(horizontal = 4.dp)
@@ -3520,7 +3520,7 @@ private fun ModernPlayer(
                                 }
                             }
                             if (sourceDialog) Dialog(
-                                onDismissRequest = { sourceDialog = false; pendingSourceIndex = -1 }
+                                onDismissRequest = { sourceDialog = false; pendingSourceIndex = -1; playerPanel = "" }
                             ) {
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 360.dp),
@@ -3549,7 +3549,7 @@ private fun ModernPlayer(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             IconButton(
-                                                onClick = { sourceDialog = false; pendingSourceIndex = -1 },
+                                                onClick = { sourceDialog = false; pendingSourceIndex = -1; playerPanel = "" },
                                                 modifier = Modifier.size(30.dp)
                                             ) {
                                                 Icon(Icons.Default.Close, null,
