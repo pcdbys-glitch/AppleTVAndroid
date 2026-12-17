@@ -2211,7 +2211,13 @@ private fun ModernPlayer(
     }
     val episodeListState = rememberLazyListState()
     val episodeCenterOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 130.dp.roundToPx() }
-    LaunchedEffect(playerPanel, index, episodeDescending, episodes) {
+    LaunchedEffect(embedded) {
+        if (embedded) {
+            playerPanel = ""
+            sourceDialog = false
+        }
+    }
+    LaunchedEffect(playerPanel, index, episodeDescending, episodes, embedded) {
         if (playerPanel == "episodes" && !embedded && episodeRows.isNotEmpty()) {
             val orderedIndex = if (episodeDescending) episodes.lastIndex - index else index
             val targetRow = orderedIndex.coerceIn(0, episodes.lastIndex) / 4
