@@ -413,6 +413,36 @@ object CmsClient {
     private const val CATEGORY_UPDATED_PREFIX = "category_updated_"
     private const val HOME_REFRESH_INTERVAL_MS = 30L * 60L * 1000L
     private const val CATEGORY_REFRESH_INTERVAL_MS = 20L * 60L * 1000L
+    private const val HOME_CATEGORY_REFRESH_STARTED_KEY = "home_category_refresh_started"
+    private const val CATEGORY_ATTEMPT_PREFIX = "category_attempt_"
+    private const val HOME_CATEGORY_REFRESH_COOLDOWN_MS = 20L * 60L * 1000L
+    private const val CATEGORY_RETRY_COOLDOWN_MS = 5L * 60L * 1000L
+
+    fun canStartHomeCategoryRefresh(now: Long = System.currentTimeMillis()): Boolean {
+        val startedAt = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.getLong(HOME_CATEGORY_REFRESH_STARTED_KEY, 0L) ?: 0L
+        return startedAt <= 0L || now - startedAt >= HOME_CATEGORY_REFRESH_COOLDOWN_MS
+    }
+
+    @Synchronized
+    fun tryMarkHomeCategoryRefreshStarted(now: Long = System.currentTimeMillis()): Boolean {
+        val prefs = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE) ?: return false
+        val startedAt = prefs.getLong(HOME_CATEGORY_REFRESH_STARTED_KEY, 0L)
+        if (startedAt > 0L && now - startedAt < HOME_CATEGORY_REFRESH_COOLDOWN_MS) return false
+        prefs.edit().putLong(HOME_CATEGORY_REFRESH_STARTED_KEY, now).apply()
+        return true
+    }
+
+    fun canRetryCategoryRefresh(typeId: Int, now: Long = System.currentTimeMillis()): Boolean {
+        val attemptedAt = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.getLong(CATEGORY_ATTEMPT_PREFIX + typeId, 0L) ?: 0L
+        return attemptedAt <= 0L || now - attemptedAt >= CATEGORY_RETRY_COOLDOWN_MS
+    }
+
+    fun markCategoryRefreshAttempt(typeId: Int, now: Long = System.currentTimeMillis()) {
+        appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putLong(CATEGORY_ATTEMPT_PREFIX + typeId, now)?.apply()
+    }
 
     fun isHomeCacheFresh(now: Long = System.currentTimeMillis()): Boolean {
         val updatedAt = appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
