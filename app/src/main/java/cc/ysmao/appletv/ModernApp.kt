@@ -2204,6 +2204,7 @@ private fun ModernPlayer(
     var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
     var skipInitialEpisodeCallback by remember(episodes, selectedIndex) { mutableStateOf(true) }
     var playerPanel by remember { mutableStateOf("") }
+    var sourceDialog by remember { mutableStateOf(false) }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
@@ -3493,20 +3494,78 @@ private fun ModernPlayer(
                                     }
                                 }
                             }
-                            if (sourceOptions.size > 1) Box {
-                                TextButton(onClick = { playerPanel = if (playerPanel == "source") "" else "source" },
-                                    contentPadding = PaddingValues(horizontal = 4.dp)) {
+                            if (sourceOptions.size > 1) {
+                                TextButton(
+                                    onClick = { sourceDialog = true; controlsVisible = true },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)
+                                ) {
                                     Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
                                 }
-                                DropdownMenu(expanded = playerPanel == "source",
-                                    onDismissRequest = { playerPanel = "" },
-                                    modifier = Modifier.background(Color(0xFF18212C))) {
-                                    sourceOptions.forEachIndexed { sourceIndex, source ->
-                                        DropdownMenuItem(
-                                            text = { Text(source.name, color = if (sourceIndex == selectedSourceIndex) ModernAccent else Color.White) },
-                                            trailingIcon = { if (sourceIndex == selectedSourceIndex) Icon(Icons.Default.Check, null, tint = ModernAccent) },
-                                            onClick = { onSourceSelected(sourceIndex); playerPanel = ""; controlsVisible = true }
-                                        )
+                            }
+                            if (sourceDialog) Dialog(onDismissRequest = { sourceDialog = false }) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 340.dp),
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = Color(0xFF20242B),
+                                    shadowElevation = 20.dp
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("切换播放线路", color = Color.White,
+                                                fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f))
+                                            IconButton(onClick = { sourceDialog = false },
+                                                modifier = Modifier.size(30.dp)) {
+                                                Icon(Icons.Default.Close, null,
+                                                    tint = Color(0xFFADB5C0), modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                        Column(
+                                            Modifier.fillMaxWidth().heightIn(max = 280.dp)
+                                                .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            sourceOptions.forEachIndexed { sourceIndex, source ->
+                                                val selected = sourceIndex == selectedSourceIndex
+                                                Surface(
+                                                    modifier = Modifier.fillMaxWidth().clickable {
+                                                        if (!selected) onSourceSelected(sourceIndex)
+                                                        sourceDialog = false
+                                                        controlsVisible = true
+                                                    },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38),
+                                                    border = if (selected) androidx.compose.foundation.BorderStroke(
+                                                        1.dp, Color(0xFF43B987)
+                                                    ) else null
+                                                ) {
+                                                    Row(
+                                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                            Text(source.name, color = Color.White,
+                                                                fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                            Text("${source.episodes.size} 集", color = Color(0xFF9EA8B5),
+                                                                fontSize = 11.sp)
+                                                        }
+                                                        if (selected) {
+                                                            Icon(Icons.Default.CheckCircle, null,
+                                                                tint = Color(0xFF43C98B), modifier = Modifier.size(19.dp))
+                                                        } else {
+                                                            Icon(Icons.Default.ChevronRight, null,
+                                                                tint = Color(0xFF8993A0), modifier = Modifier.size(18.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Text("切换后会自动检查当前集数是否能对应。",
+                                            color = Color(0xFF9EA8B5), fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -5678,6 +5737,8 @@ private fun ModernDetail(
             // Stop playback until the user explicitly chooses an episode from this source.
             awaitingManualEpisodeSelection = true
             selectedEpisodeIndex = -1
+            sourceMismatchMessage = "新线路「${sources[newIndex].name}」共有 ${targetEpisodes.size} 集，与上一条线路的集数备注不同。请选择要播放的集数。"
+            showSourceMismatch = true
         }
     }
     val adConfig = homeState.adConfig
@@ -6249,13 +6310,55 @@ private fun ModernDetail(
             }
         }
     }
-    if (showSourceMismatch) AlertDialog(
-        onDismissRequest = { showSourceMismatch = false },
-        title = { Text("该播放源缺少当前集数", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-        text = { Text(sourceMismatchMessage, color = Color(0xFF59616B)) },
-        confirmButton = { TextButton(onClick = { showSourceMismatch = false }) { Text("知道了") } },
-        containerColor = Color.White
-    )
+    if (showSourceMismatch) Dialog(onDismissRequest = { showSourceMismatch = false }) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 330.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF20242B),
+            shadowElevation = 20.dp
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF493923),
+                        modifier = Modifier.size(34.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.List, null, tint = Color(0xFFE9B45F),
+                                modifier = Modifier.size(19.dp))
+                        }
+                    }
+                    Text("无法自动匹配集数", color = Color.White,
+                        fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(sourceMismatchMessage, color = Color(0xFFB9C1CC),
+                    fontSize = 13.sp, lineHeight = 19.sp)
+                Surface(shape = RoundedCornerShape(11.dp), color = Color(0xFF2B3039)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Info, null, tint = Color(0xFFE9B45F),
+                            modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("不会自动播放其他集数，请手动选择。",
+                            color = Color(0xFFD5DAE2), fontSize = 11.sp)
+                    }
+                }
+                Button(
+                    onClick = { showSourceMismatch = false },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE0A344),
+                        contentColor = Color(0xFF20242B)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                ) {
+                    Text("知道了，去选择集数", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
     if (loginPrompt) AlertDialog(
         onDismissRequest = { loginPrompt = false }, title = { Text("需要登录") },
         text = { Text("登录网站会员账号后即可收藏影片。") },
