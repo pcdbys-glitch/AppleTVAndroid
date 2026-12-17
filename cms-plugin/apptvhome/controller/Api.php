@@ -7,6 +7,7 @@ use think\Cache;
 
 require_once __DIR__ . '/Schema.php';
 require_once __DIR__ . '/UpdateSecurity.php';
+require_once __DIR__ . '/MailTemplate.php';
 require_once __DIR__ . '/UserValidateCompat.php';
 require_once __DIR__ . '/MsgModelCompat.php';
 require_once __DIR__ . '/MsgValidateCompat.php';
@@ -90,6 +91,7 @@ class Api extends Controller
             $email = trim((string)$recipient);
             $subject = isset($cfg[$subjectKey]) ? trim((string)$cfg[$subjectKey]) : '';
             $body = isset($cfg[$bodyKey]) ? (string)$cfg[$bodyKey] : '';
+            $body = MailTemplate::normalize($body);
             if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email'])) $GLOBALS['config']['email'] = array();
             if (!isset($GLOBALS['config']['email']['tpl']) || !is_array($GLOBALS['config']['email']['tpl'])) $GLOBALS['config']['email']['tpl'] = array();
             if ($subject !== '') $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_title'] = $subject;
