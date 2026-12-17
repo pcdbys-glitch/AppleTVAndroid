@@ -544,13 +544,17 @@ class Api extends Controller
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
         $userId = intval($check['info']['user_id']);
-        $interval = isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60;
+        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
         $ip = UpdateSecurity::clientIp();
-        // Consume atomic database buckets before contacting the mail provider.
-        $cooldownAllowed = $this->consumeRateLimit('pwdchange:cooldown:user:'.$userId,1,$interval);
-        $ipAllowed = $this->consumeRateLimit('pwdchange:ip:'.$ip,10,86400);
-        $userAllowed = $this->consumeRateLimit('pwdchange:user:'.$userId,5,86400);
-        if (!$cooldownAllowed || !$ipAllowed || !$userAllowed) {
+        // Every quota is controlled by plugin settings. A value of zero disables
+        // that particular limit; no hidden hard-coded daily caps remain.
+        if ($interval > 0 && !$this->consumeRateLimit('pwdchange:cooldown:user:'.$userId,1,$interval)) {
+            return json(array('code'=>0,'msg'=>'验证码请求过于频繁，请稍后再试。'));
+        }
+        $ipLimit = isset($cfg['password_change_ip_daily_limit']) ? max(0,intval($cfg['password_change_ip_daily_limit'])) : 10;
+        $userLimit = isset($cfg['password_change_account_daily_limit']) ? max(0,intval($cfg['password_change_account_daily_limit'])) : 5;
+        if (($ipLimit > 0 && !$this->consumeRateLimit('pwdchange:ip:'.$ip,$ipLimit,86400))
+            || ($userLimit > 0 && !$this->consumeRateLimit('pwdchange:user:'.$userId,$userLimit,86400))) {
             return json(array('code'=>0,'msg'=>'验证码请求过于频繁，请稍后再试。'));
         }
         $this->applyAppEmailTemplates();
@@ -573,7 +577,8 @@ class Api extends Controller
         $account = trim((string)$this->request->post('account',''));
         if ($account === '' || strlen($account) > 120) return json(array('code'=>0,'msg'=>'请输入用户名或邮箱。'));
         $ip = UpdateSecurity::clientIp();
-        if (!$this->consumeRateLimit('pwdreset:ip:'.$ip,10,86400)) {
+        $ipLimit = isset($cfg['password_reset_ip_daily_limit']) ? max(0,intval($cfg['password_reset_ip_daily_limit'])) : 10;
+        if ($ipLimit > 0 && !$this->consumeRateLimit('pwdreset:ip:'.$ip,$ipLimit,86400)) {
             // Keep the response indistinguishable from an ordinary reset-code request.
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
@@ -589,12 +594,13 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
-        $interval = isset($cfg['password_reset_send_interval']) ? max(30,min(600,intval($cfg['password_reset_send_interval']))) : 60;
-        // Atomically consume per-account quotas before contacting the mail provider.
-        $cooldownAllowed = $this->consumeRateLimit('pwdreset:cooldown:'.strtolower($account),1,$interval);
-        $accountAllowed = $this->consumeRateLimit('pwdreset:account:'.strtolower($account),5,86400);
-        if (!$cooldownAllowed || !$accountAllowed) {
-            // Keep the same response for existing and non-existing accounts.
+        $interval = isset($cfg['password_reset_send_interval']) ? max(0,min(3600,intval($cfg['password_reset_send_interval']))) : 60;
+        $accountLimit = isset($cfg['password_reset_account_daily_limit']) ? max(0,intval($cfg['password_reset_account_daily_limit'])) : 5;
+        // The reset flow remains non-enumerating; zero disables an individual limit.
+        if ($interval > 0 && !$this->consumeRateLimit('pwdreset:cooldown:'.strtolower($account),1,$interval)) {
+            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+        }
+        if ($accountLimit > 0 && !$this->consumeRateLimit('pwdreset:account:'.strtolower($account),$accountLimit,86400)) {
             return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
         }
         $this->applyAppEmailTemplates();
