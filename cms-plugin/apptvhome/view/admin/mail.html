@@ -65,24 +65,6 @@ button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;backgrou
 (function(){
 function val(name){var el=document.querySelector('[name="'+name+'"]');return el?el.value:''}
 function escapeHtml(v){return String(v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function decodeEscapedDocument(html){
- html=String(html||'').trim();
- // Some ThinkPHP/theme combinations double-escape textarea content.
- // Decode one layer only when the document root itself is escaped.
- if(/^&lt;(?:!doctype|html|table|div|p|body)\b/i.test(html)){
-  var decoder=document.createElement('textarea');
-  decoder.innerHTML=html;
-  html=decoder.value;
- }
- return html;
-}
-function buildPreviewDocument(html){
- html=decodeEscapedDocument(html);
- if(!/^\s*(?:<!doctype|<html|<head|<body)/i.test(html)){
-  return '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;min-height:100%;}body{overflow-wrap:anywhere;}</style></head><body>'+html+'</body></html>';
- }
- return html;
-}
 function syncTemplate(){
  var p=document.getElementById('editorPurpose').value;
  document.querySelectorAll('[data-template]').forEach(function(card){card.style.display=card.getAttribute('data-template')===p?'block':'none';});
@@ -96,38 +78,9 @@ window.updatePreview=function(){
  var brand=val('mail_brand_name')||'影视猫';
  var accent=val('mail_accent_color')||'#3478df';
  var sample={username:'示例用户',email:'demo@example.com',code:'482916',time:'5',site_name:'影视猫',brand_name:brand,accent_color:accent,intro:'您正在进行账号验证，请使用以下验证码完成操作。'};
- Object.keys(sample).forEach(function(k){html=html.split('{
-document.getElementById('editorPurpose').addEventListener('change',syncTemplate);
-document.getElementById('previewPurpose').addEventListener('change',function(){document.getElementById('editorPurpose').value=this.value;syncTemplate();});
-document.getElementById('mailForm').addEventListener('input',function(){window.updatePreview()});
-document.getElementById('restoreTemplate').addEventListener('click',function(){
- var p=document.getElementById('editorPurpose').value;
- var labels={registration:'邮箱注册验证',bind:'绑定 / 更换邮箱',password_change:'修改密码',password_reset:'找回密码'};
- if(!window.confirm('确定恢复「'+labels[p]+'」的系统默认主题和 HTML 样式？其他模板及发送策略不会改变。'))return;
- document.getElementById('mailAction').value='restore_template';
- document.getElementById('restorePurpose').value=p;
- document.getElementById('mailForm').submit();
-});
-syncTemplate();
-})();
-</script><script>(function(){var btn=document.getElementById('sendMailTest');if(!btn)return;btn.addEventListener('click',function(){var email=document.getElementById('mailTestRecipient').value.trim(),purpose=document.getElementById('mailTestPurpose').value,status=document.getElementById('mailTestStatus'),csrf=document.querySelector('#mailForm input[name="_csrf"]');if(!email){status.textContent='请先填写测试收件邮箱。';return;}btn.disabled=true;btn.textContent='正在发送…';status.textContent='正在通过 AppleCMS 原生邮件服务发送，请稍候。';var data=new URLSearchParams({_csrf:csrf?csrf.value:'',test_email:email,purpose:purpose});fetch('/addons/apptvhome/admin/mailTest',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:data.toString(),credentials:'same-origin'}).then(function(r){return r.json();}).then(function(r){status.textContent=r.msg||'服务器未返回发送结果。';status.style.color=r.code===1?'#187653':'#b45309';}).catch(function(){status.textContent='请求失败，请检查后台登录状态和网站网络后重试。';status.style.color='#b45309';}).finally(function(){btn.disabled=false;btn.textContent='发送测试邮件';});});})();</script></body></html>+k+'}').join(escapeHtml(sample[k]));subject=subject.split('{
-document.getElementById('editorPurpose').addEventListener('change',syncTemplate);
-document.getElementById('previewPurpose').addEventListener('change',function(){document.getElementById('editorPurpose').value=this.value;syncTemplate();});
-document.getElementById('mailForm').addEventListener('input',function(){window.updatePreview()});
-document.getElementById('restoreTemplate').addEventListener('click',function(){
- var p=document.getElementById('editorPurpose').value;
- var labels={registration:'邮箱注册验证',bind:'绑定 / 更换邮箱',password_change:'修改密码',password_reset:'找回密码'};
- if(!window.confirm('确定恢复「'+labels[p]+'」的系统默认主题和 HTML 样式？其他模板及发送策略不会改变。'))return;
- document.getElementById('mailAction').value='restore_template';
- document.getElementById('restorePurpose').value=p;
- document.getElementById('mailForm').submit();
-});
-syncTemplate();
-})();
-</script><script>(function(){var btn=document.getElementById('sendMailTest');if(!btn)return;btn.addEventListener('click',function(){var email=document.getElementById('mailTestRecipient').value.trim(),purpose=document.getElementById('mailTestPurpose').value,status=document.getElementById('mailTestStatus'),csrf=document.querySelector('#mailForm input[name="_csrf"]');if(!email){status.textContent='请先填写测试收件邮箱。';return;}btn.disabled=true;btn.textContent='正在发送…';status.textContent='正在通过 AppleCMS 原生邮件服务发送，请稍候。';var data=new URLSearchParams({_csrf:csrf?csrf.value:'',test_email:email,purpose:purpose});fetch('/addons/apptvhome/admin/mailTest',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:data.toString(),credentials:'same-origin'}).then(function(r){return r.json();}).then(function(r){status.textContent=r.msg||'服务器未返回发送结果。';status.style.color=r.code===1?'#187653':'#b45309';}).catch(function(){status.textContent='请求失败，请检查后台登录状态和网站网络后重试。';status.style.color='#b45309';}).finally(function(){btn.disabled=false;btn.textContent='发送测试邮件';});});})();</script></body></html>+k+'}').join(sample[k])});
+ Object.keys(sample).forEach(function(k){html=html.split('{$'+k+'}').join(escapeHtml(sample[k]));subject=subject.split('{$'+k+'}').join(sample[k])});
  document.getElementById('previewSubject').textContent='主题：'+subject;
- var frame=document.getElementById('previewFrame');
- frame.srcdoc=buildPreviewDocument(html);
+ document.getElementById('previewFrame').srcdoc=html;
 };
 document.getElementById('editorPurpose').addEventListener('change',syncTemplate);
 document.getElementById('previewPurpose').addEventListener('change',function(){document.getElementById('editorPurpose').value=this.value;syncTemplate();});
