@@ -2184,6 +2184,7 @@ private fun ModernPlayer(
     permissionGranted: Boolean? = null,
     selectedIndex: Int = initialIndex,
     onEpisodeSelected: (Int) -> Unit = {},
+    manualSelectionRequired: Boolean = false,
     embedded: Boolean = false,
     onToggleFullscreen: (Boolean) -> Unit = {},
     onToggleOrientation: () -> Unit = {},
@@ -2201,6 +2202,7 @@ private fun ModernPlayer(
     val originalScreenBrightness = remember(activity) { activity?.window?.attributes?.screenBrightness ?: -1f }
     val scope = rememberCoroutineScope()
     var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
+    var skipInitialEpisodeCallback by remember(episodes, selectedIndex) { mutableStateOf(true) }
     var playerPanel by remember { mutableStateOf("") }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
@@ -2396,7 +2398,19 @@ private fun ModernPlayer(
         history.edit().putString("items", (listOf(record) + previous).take(30).joinToString("\n"))
             .putString("name", current.name).putString("url", current.url).apply()
     }
-    LaunchedEffect(current.url, player, permissionGranted, activeDlnaDevice) {
+    LaunchedEffect(current.url, player, permissionGranted, activeDlnaDevice, manualSelectionRequired) {
+        if (manualSelectionRequired) {
+            userPauseRequested = false
+            player.pause()
+            player.playWhenReady = false
+            player.stop()
+            player.clearMediaItems()
+            showResumeDialog = false
+            firstFrameRendered = false
+            controlsVisible = false
+            playbackState = Player.STATE_IDLE
+            return@LaunchedEffect
+        }
         if (activeDlnaDevice != null) {
             userPauseRequested = false
             player.pause()
@@ -2504,7 +2518,12 @@ private fun ModernPlayer(
     LaunchedEffect(index) {
         autoNextCancelled = false
         autoNextCountdown = 0
-        onEpisodeSelected(index)
+        if (manualSelectionRequired && skipInitialEpisodeCallback) {
+            skipInitialEpisodeCallback = false
+        } else {
+            skipInitialEpisodeCallback = false
+            onEpisodeSelected(index)
+        }
     }
     LaunchedEffect(playbackState, index, autoNextEnabled, autoNextCancelled, activeDlnaDevice) {
         if (activeDlnaDevice == null && playbackState == Player.STATE_ENDED && index < episodes.lastIndex && autoNextEnabled && !autoNextCancelled) {
@@ -5608,6 +5627,7 @@ private fun ModernDetail(
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
     var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
+    var awaitingManualEpisodeSelection by remember(data.vodId) { mutableStateOf(false) }
     LaunchedEffect(sourceIndex, descending, selectedEpisodeIndex, eps.size) {
         if (eps.isNotEmpty()) {
             val orderedIndex = if (descending) eps.lastIndex - selectedEpisodeIndex else selectedEpisodeIndex
@@ -5629,15 +5649,18 @@ private fun ModernDetail(
             return
         }
         val matchedIndex = matchEpisodeIndex(currentEpisode, targetEpisodes)
-        if (matchedIndex < 0) {
-            sourceMismatchMessage = "${sources[newIndex].name} 暂无「${currentEpisode.name}」。为避免串集，已保留当前播放源和集数。"
-            showSourceMismatch = true
-            return
-        }
         sourceIndex = newIndex
-        selectedEpisodeIndex = matchedIndex
         descending = false
         expanded = false
+        if (matchedIndex >= 0) {
+            awaitingManualEpisodeSelection = false
+            selectedEpisodeIndex = matchedIndex
+        } else {
+            // A different remark format must never block source switching or guess an episode.
+            // Stop playback until the user explicitly chooses an episode from this source.
+            awaitingManualEpisodeSelection = true
+            selectedEpisodeIndex = -1
+        }
     }
     val adConfig = homeState.adConfig
     val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
@@ -5900,7 +5923,10 @@ private fun ModernDetail(
                                 val isCurrentEpisode = episodePosition == selectedEpisodeIndex
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().height(42.dp)
-                                        .clickable { selectedEpisodeIndex = episodePosition },
+                                        .clickable {
+                                            selectedEpisodeIndex = episodePosition
+                                            awaitingManualEpisodeSelection = false
+                                        },
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (isCurrentEpisode) Color(0xFFE8F2FF) else Color(0xFFF3F5F8),
                                     border = if (isCurrentEpisode)
@@ -5971,7 +5997,11 @@ private fun ModernDetail(
                     episodes = eps, vodId = data.vodId, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, permissionGranted = if (offlineEpisode != null) true else permissionGranted,
                     adConfig = adConfig, isVip = memberIsVip,
-                    onEpisodeSelected = { selectedEpisodeIndex = it },
+                    onEpisodeSelected = {
+                        selectedEpisodeIndex = it
+                        awaitingManualEpisodeSelection = false
+                    },
+                    manualSelectionRequired = awaitingManualEpisodeSelection,
                     offlineOnly = offlineEpisode != null,
                     onBack = {
                         if (offlineEpisode != null) onBack()
