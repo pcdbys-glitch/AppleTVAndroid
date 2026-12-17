@@ -216,6 +216,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var vipAvatarStyleEnabled by remember { mutableStateOf(true) }
     var memberStatusExpires by remember { mutableLongStateOf(0L) }
     var memberStatusType by remember { mutableStateOf("") }
+    var memberInfoLoading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
@@ -233,8 +234,10 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         if (username.isBlank()) {
             nickname = ""
             prefs.edit().remove("nickname").apply()
+            memberInfoLoading = false
             return@LaunchedEffect
         }
+        memberInfoLoading = true
         val memberData = StartupDataCache.loadMemberInfo(context, username)
         if (memberData != null) {
             currentEmail = memberData.userEmail
@@ -249,10 +252,11 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         }
         memberStatusType = memberData?.memberType.orEmpty()
         memberStatusExpires = when (memberData?.memberType) {
-            "experience" -> memberData.experienceExpiresAt
-            "vip" -> memberData.vipExpiresAt
+            "experience" -> memberData?.experienceExpiresAt ?: 0L
+            "vip" -> memberData?.vipExpiresAt ?: 0L
             else -> memberData?.expiresAt ?: 0L
         }
+        memberInfoLoading = false
         val isExperienceMember = memberData?.isExperience == true || memberData?.memberType == "experience"
         val isPaidSvipMember = memberData?.isVip == true && memberData?.memberType == "vip"
         // The API's is_vip means paid VIP (shown as SVIP); experience VIP is reported separately.
@@ -391,7 +395,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             }
             Text(
                 when {
-                    memberLoading -> "正在同步会员状态"
+                    memberInfoLoading -> "正在同步会员状态"
                     svipAppearance -> "SVIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatSettingsEpochDate(memberStatusExpires) else " · 会员权益已生效"
                     vipAppearance -> "VIP 会员" + if (memberStatusExpires > 0L) " · 有效期至 " + formatSettingsEpochDate(memberStatusExpires) else " · 会员权益已生效"
                     memberStatusType == "expired" -> "会员已过期"
