@@ -2117,6 +2117,7 @@ private fun ModernAdPlayback(
 private fun ModernPlayer(
     modifier: Modifier = Modifier,
     episodes: List<PlayEpisode>,
+    vodId: Int = 0,
     initialIndex: Int,
     player: ExoPlayer,
     onBack: () -> Unit,
@@ -2185,6 +2186,16 @@ private fun ModernPlayer(
     var bufferingSeconds by remember { mutableIntStateOf(0) }
     var controlsVisible by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(false) }
+    var playEventSent by remember(episodes, index) { mutableStateOf(false) }
+    LaunchedEffect(isPlaying, index, offlineOnly, playEventSent) {
+        if (isPlaying && !offlineOnly && !playEventSent && vodId > 0) {
+            playEventSent = true
+            val sourceName = sourceOptions.getOrNull(selectedSourceIndex)?.name.orEmpty()
+            scope.launch {
+                runCatching { CmsClient.api.trackEvent("play_start", vodId, sourceName) }
+            }
+        }
+    }
     var gestureSeeking by remember { mutableStateOf(false) }
     var seekFeedbackVisible by remember { mutableStateOf(false) }
     var gestureOffsetMs by remember { mutableLongStateOf(0L) }
@@ -4600,6 +4611,7 @@ private fun ModernProfile(
                                                 message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
                                             } else {
                                                 SecureSessionStore.put(context, "session_token", sessionToken)
+                                            runCatching { CmsClient.api.trackEvent("active") }
                                                 StartupDataCache.clearMemberInfo(context)
                                                 val registeredProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                                 prefs.edit()
@@ -4623,6 +4635,7 @@ private fun ModernProfile(
                                             message = sessionResult?.body()?.msg ?: "登录会话创建失败，请重试"
                                         } else {
                                             SecureSessionStore.put(context, "session_token", sessionToken)
+                                            runCatching { CmsClient.api.trackEvent("active") }
                                                 StartupDataCache.clearMemberInfo(context)
                                             val loginProfile = runCatching { CmsClient.api.memberInfo(System.currentTimeMillis()).data }.getOrNull()
                                             val canonicalUsername = loginProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
@@ -5790,7 +5803,7 @@ private fun ModernDetail(
                 } else if (player != null) {
                 ModernPlayer(
                     modifier = playbackSurfaceModifier,
-                    episodes = eps, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
+                    episodes = eps, vodId = data.vodId, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, permissionGranted = if (offlineEpisode != null) true else permissionGranted,
                     adConfig = adConfig, isVip = memberIsVip,
                     onEpisodeSelected = { selectedEpisodeIndex = it },
