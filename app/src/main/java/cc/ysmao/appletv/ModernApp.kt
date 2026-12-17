@@ -4813,39 +4813,50 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
             Text("会员中心", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-        val svipGlow = rememberInfiniteTransition(label = "svip-member-card")
+        val memberCardSweep = rememberInfiniteTransition(label = "premium-member-card")
             .animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 3200, easing = LinearEasing),
+                    animation = tween(durationMillis = if (memberType == "experience") 4600 else 3600, easing = LinearEasing),
                     repeatMode = RepeatMode.Restart
                 ),
-                label = "svip-member-glow"
+                label = "premium-member-card-sweep"
             ).value
+        val memberCardColors = when {
+            memberVip && memberType == "experience" -> listOf(Color(0xFF49300F), Color(0xFF9D6C20), Color(0xFF5A3B13))
+            memberVip -> listOf(Color(0xFF24183F), Color(0xFF59418E), Color(0xFF30204F))
+            else -> listOf(Color(0xFF17304A), Color(0xFF2C5278))
+        }
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(
-                    if (memberType == "experience") listOf(Color(0xFF17304A), Color(0xFF2C5278))
-                    else listOf(Color(0xFF30234F), Color(0xFF6652A0))
-                ))
-                .then(
-                    if (memberVip && memberType != "experience") Modifier.background(
-                        Brush.linearGradient(
-                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.20f), Color.Transparent),
-                            start = androidx.compose.ui.geometry.Offset(-520f + 1120f * svipGlow, 0f),
-                            end = androidx.compose.ui.geometry.Offset(-160f + 1120f * svipGlow, 460f)
-                        )
-                    ) else Modifier
-                )
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(memberCardColors))
+                .then(if (memberVip) Modifier.background(
+                    Brush.linearGradient(
+                        colors = if (memberType == "experience") listOf(
+                            Color.Transparent, Color(0x55FFF0B8), Color.Transparent
+                        ) else listOf(
+                            Color.Transparent, Color(0x66E8D9FF), Color.Transparent
+                        ),
+                        start = androidx.compose.ui.geometry.Offset(-620f + 1320f * memberCardSweep, 0f),
+                        end = androidx.compose.ui.geometry.Offset(-180f + 1320f * memberCardSweep, 520f)
+                    )
+                ) else Modifier)
+                .then(if (memberVip) Modifier.border(
+                    1.5.dp,
+                    Brush.linearGradient(
+                        if (memberType == "experience") listOf(Color(0xFFFFE7A6), Color(0xFFB77B1C), Color(0xFFFFE7A6))
+                        else listOf(Color(0xFFE9DCFF), Color(0xFF8D70D2), Color(0xFFE9DCFF))
+                    ),
+                    RoundedCornerShape(22.dp)
+                ) else Modifier)
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (memberVip) {
-                    Icon(Icons.Default.Star, contentDescription = null,
-                        tint = if (memberType == "experience") Color(0xFFFFD979) else Color(0xFFE4D8FF),
-                        modifier = Modifier.size(20.dp))
+                    if (memberType == "experience") VipCrownAvatar(Modifier.size(30.dp))
+                    else SvipCrownAvatar(Modifier.size(30.dp))
                 }
                 Text(when {
                     memberLoading -> "正在同步"
