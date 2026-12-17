@@ -250,6 +250,14 @@ private suspend fun checkFeaturePermission(feature: String): Boolean? {
 @Composable
 fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        val signedIn = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            .getString("username", "").orEmpty().isNotBlank()
+        val sessionToken = SecureSessionStore.get(context, "session_token")
+        if (signedIn && !sessionToken.isNullOrBlank()) {
+            runCatching { CmsClient.api.trackEvent("active") }
+        }
+    }
     var tab by remember { mutableStateOf(0) }
     var movie by remember { mutableStateOf<Movie?>(null) }
     var category by remember { mutableStateOf<MovieCategory?>(null) }
