@@ -2219,6 +2219,8 @@ private fun ModernPlayer(
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
     var playerScreenResumed by remember { mutableStateOf(true) }
     var userPauseRequested by remember { mutableStateOf(false) }
+    // Preserve playback intent across lifecycle pauses; a lifecycle pause is not a user pause.
+    var resumeAfterLifecycle by remember { mutableStateOf(false) }
     var pauseAdVisible by remember { mutableStateOf(false) }
     var pauseAdDismissed by remember { mutableStateOf(false) }
     var pauseAdShownCount by remember { mutableIntStateOf(0) }
@@ -2616,11 +2618,27 @@ private fun ModernPlayer(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 playerScreenResumed = true
-                userPauseRequested = false
+                // Resume only when playback was active before the app left the foreground.
+                // Explicit user pauses and the resume-position confirmation remain respected.
+                if (resumeAfterLifecycle) {
+                    resumeAfterLifecycle = false
+                    if (!userPauseRequested && !showResumeDialog &&
+                        activeDlnaDevice == null && !manualSelectionRequired &&
+                        (offlineOnly || permissionGranted == true) &&
+                        player.currentMediaItem != null
+                    ) {
+                        player.playWhenReady = true
+                        player.play()
+                    }
+                }
             } else if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
                 playerScreenResumed = false
-                userPauseRequested = false
-                // Do not resume automatically when the app returns to foreground.
+                // ON_PAUSE and ON_STOP may both arrive; retain the original play intent.
+                if (!resumeAfterLifecycle && player.playWhenReady &&
+                    !userPauseRequested && !showResumeDialog && activeDlnaDevice == null
+                ) {
+                    resumeAfterLifecycle = true
+                }
                 if (player.isPlaying || player.playWhenReady) player.pause()
             }
         }
