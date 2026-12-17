@@ -22,6 +22,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -34,76 +37,109 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SvipCrownAvatar(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "svip-avatar")
+    val rotation by transition.animateFloat(0f, 360f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing)),
+        label = "svip-avatar-rotation")
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val violet = Color(0xFF7054B5)
-        val bright = Color(0xFFC7B4FF)
-        drawCircle(
-            color = Color(0xFF9B83E0),
-            radius = w * 0.47f,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.055f)
-        )
-        val diamond = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.50f, h * 0.12f)
-            lineTo(w * 0.82f, h * 0.43f)
-            lineTo(w * 0.50f, h * 0.84f)
-            lineTo(w * 0.18f, h * 0.43f)
+        val center = androidx.compose.ui.geometry.Offset(w * .5f, h * .5f)
+        drawCircle(brush = Brush.radialGradient(
+            listOf(Color(0xFFFAF7FF), Color(0xFFB9A0F5), Color(0xFF59408E)),
+            center = center, radius = w * .49f), radius = w * .46f)
+        drawCircle(Color(0xFFE8DCFF), radius = w * .455f,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .025f))
+        drawArc(Color.White.copy(alpha = .9f), rotation, 92f, false,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .045f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            topLeft = androidx.compose.ui.geometry.Offset(w * .055f, h * .055f),
+            size = androidx.compose.ui.geometry.Size(w * .89f, h * .89f))
+        val gem = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .50f, h * .13f)
+            lineTo(w * .78f, h * .36f)
+            lineTo(w * .72f, h * .65f)
+            lineTo(w * .50f, h * .84f)
+            lineTo(w * .28f, h * .65f)
+            lineTo(w * .22f, h * .36f)
             close()
         }
-        drawPath(diamond, color = bright)
-        drawLine(
-            color = violet,
-            start = androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.43f),
-            end = androidx.compose.ui.geometry.Offset(w * 0.82f, h * 0.43f),
-            strokeWidth = w * 0.045f
-        )
-        drawLine(
-            color = violet.copy(alpha = 0.75f),
-            start = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.12f),
-            end = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.84f),
-            strokeWidth = w * 0.035f
-        )
-        drawCircle(color = Color.White, radius = w * 0.045f, center = androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.43f))
+        drawPath(gem, brush = Brush.linearGradient(
+            listOf(Color.White, Color(0xFFCAB7FF), Color(0xFF8061CE)),
+            start = androidx.compose.ui.geometry.Offset(w * .2f, h * .1f),
+            end = androidx.compose.ui.geometry.Offset(w * .8f, h * .9f)))
+        val left = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .22f, h * .36f); lineTo(w * .50f, h * .48f)
+            lineTo(w * .50f, h * .84f); lineTo(w * .28f, h * .65f); close()
+        }
+        val right = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .78f, h * .36f); lineTo(w * .50f, h * .48f)
+            lineTo(w * .50f, h * .84f); lineTo(w * .72f, h * .65f); close()
+        }
+        drawPath(left, Color(0xFF9B7AE8).copy(alpha = .48f))
+        drawPath(right, Color(0xFF6547B0).copy(alpha = .32f))
+        drawLine(Color(0xFF7656C0), androidx.compose.ui.geometry.Offset(w * .22f, h * .36f),
+            androidx.compose.ui.geometry.Offset(w * .78f, h * .36f), w * .025f)
+        drawLine(Color.White.copy(alpha = .9f), androidx.compose.ui.geometry.Offset(w * .50f, h * .13f),
+            androidx.compose.ui.geometry.Offset(w * .50f, h * .48f), w * .022f)
+        drawCircle(Color.White, w * .035f, androidx.compose.ui.geometry.Offset(w * .50f, h * .48f))
+        drawCircle(Color.White.copy(alpha = .8f), w * .025f, androidx.compose.ui.geometry.Offset(w * .29f, h * .37f))
+        drawCircle(Color.White.copy(alpha = .8f), w * .025f, androidx.compose.ui.geometry.Offset(w * .71f, h * .37f))
     }
 }
 
 @Composable
 fun VipCrownAvatar(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "vip-avatar")
+    val rotation by transition.animateFloat(0f, 360f,
+        animationSpec = infiniteRepeatable(tween(6200, easing = LinearEasing)),
+        label = "vip-avatar-rotation")
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val gold = Color(0xFFB77B1C)
-        val brightGold = Color(0xFFE0B04F)
-        drawCircle(
-            color = Color(0xFFD69B35),
-            radius = w * 0.47f,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.055f)
-        )
+        val center = androidx.compose.ui.geometry.Offset(w * .5f, h * .5f)
+        drawCircle(brush = Brush.radialGradient(
+            listOf(Color(0xFFFFF9E9), Color(0xFFEAC46D), Color(0xFF9A641A)),
+            center = center, radius = w * .49f), radius = w * .46f)
+        drawCircle(Color(0xFFFFE8A8), radius = w * .455f,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .025f))
+        drawArc(Color.White.copy(alpha = .9f), rotation, 86f, false,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .045f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            topLeft = androidx.compose.ui.geometry.Offset(w * .055f, h * .055f),
+            size = androidx.compose.ui.geometry.Size(w * .89f, h * .89f))
         val crown = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * 0.17f, h * 0.32f)
-            lineTo(w * 0.36f, h * 0.49f)
-            lineTo(w * 0.50f, h * 0.19f)
-            lineTo(w * 0.65f, h * 0.49f)
-            lineTo(w * 0.83f, h * 0.32f)
-            lineTo(w * 0.75f, h * 0.72f)
-            lineTo(w * 0.25f, h * 0.72f)
+            moveTo(w * .15f, h * .31f)
+            lineTo(w * .34f, h * .46f)
+            lineTo(w * .50f, h * .18f)
+            lineTo(w * .66f, h * .46f)
+            lineTo(w * .85f, h * .31f)
+            lineTo(w * .76f, h * .72f)
+            lineTo(w * .24f, h * .72f)
             close()
         }
-        drawPath(crown, color = brightGold)
-        drawRoundRect(
-            color = gold,
-            topLeft = androidx.compose.ui.geometry.Offset(w * 0.25f, h * 0.68f),
-            size = androidx.compose.ui.geometry.Size(w * 0.50f, h * 0.13f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f)
-        )
+        drawPath(crown, brush = Brush.linearGradient(
+            listOf(Color(0xFFFFF4C8), Color(0xFFFFD56F), Color(0xFFB8791C)),
+            start = androidx.compose.ui.geometry.Offset(w * .2f, h * .15f),
+            end = androidx.compose.ui.geometry.Offset(w * .8f, h * .8f)))
+        drawPath(crown, color = Color(0xFFFFF1C2),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .018f))
+        drawRoundRect(brush = Brush.verticalGradient(
+            listOf(Color(0xFFFFE9A2), Color(0xFFB77A1E))),
+            topLeft = androidx.compose.ui.geometry.Offset(w * .23f, h * .67f),
+            size = androidx.compose.ui.geometry.Size(w * .54f, h * .14f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * .045f))
         listOf(
-            androidx.compose.ui.geometry.Offset(w * 0.17f, h * 0.30f),
-            androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.17f),
-            androidx.compose.ui.geometry.Offset(w * 0.83f, h * 0.30f)
+            androidx.compose.ui.geometry.Offset(w * .15f, h * .30f),
+            androidx.compose.ui.geometry.Offset(w * .50f, h * .17f),
+            androidx.compose.ui.geometry.Offset(w * .85f, h * .30f)
         ).forEach {
-            drawCircle(color = Color(0xFFFFD979), radius = w * 0.065f, center = it)
+            drawCircle(Color(0xFFFFF5D2), w * .055f, it)
+            drawCircle(Color(0xFFFFB82E), w * .023f, it)
         }
+        drawLine(Color.White.copy(alpha = .65f),
+            androidx.compose.ui.geometry.Offset(w * .30f, h * .53f),
+            androidx.compose.ui.geometry.Offset(w * .70f, h * .53f), w * .018f)
     }
 }
 
@@ -137,6 +173,12 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var vipAppearance by remember { mutableStateOf(false) }
     var svipAppearance by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val securityCardTransition = rememberInfiniteTransition(label = "security-member-card")
+    val securityCardSweep by securityCardTransition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing)),
+        label = "security-member-card-sweep"
+    )
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
         focusedLabelColor = SettingsAccent, unfocusedLabelColor = SettingsMuted,
@@ -222,7 +264,26 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
 
         // 名称卡片：回到简洁白卡，铅笔改昵称
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .then(if (vipAppearance) Modifier
+                    .border(1.5.dp, Brush.linearGradient(
+                        if (svipAppearance) listOf(Color(0xFF7657C6), Color(0xFFE5D9FF), Color(0xFF8A6AD6))
+                        else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
+                    ), RoundedCornerShape(20.dp))
+                    .drawWithContent {
+                        val glowCenter = androidx.compose.ui.geometry.Offset(
+                            size.width * (0.78f + 0.16f * securityCardSweep), size.height * 0.12f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                if (svipAppearance) listOf(Color(0x337D5BD0), Color.Transparent)
+                                else listOf(Color(0x33D39A31), Color.Transparent),
+                                center = glowCenter, radius = size.width * 0.72f),
+                            radius = size.width * 0.72f, center = glowCenter)
+                        drawContent()
+                    } else Modifier)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
