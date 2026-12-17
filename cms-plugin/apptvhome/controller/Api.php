@@ -952,6 +952,54 @@ class Api extends Controller
         )));
     }
 
+    /** Record a small, authenticated app analytics event without affecting playback flows. */
+    public function trackEvent()
+    {
+        if (!$this->request->isPost()) return json(array('code'=>0,'msg'=>'请求方式不正确。'));
+        $check = $this->currentUser();
+        if (!is_array($check) || intval($check['code']) !== 1) {
+            return $this->authFailure($check,'请先登录。');
+        }
+        $info = $check['info'];
+        $userId = intval($info['user_id']);
+        $event = trim((string)$this->request->post('event',''));
+        $allowed = array('active','play_start','ad_impression','ad_click');
+        if (!in_array($event,$allowed,true)) return json(array('code'=>0,'msg'=>'统计事件无效。'));
+        $vodId = max(0,intval($this->request->post('vod_id',0)));
+        $source = substr(preg_replace('/[^a-zA-Z0-9_\\-]/','',(string)$this->request->post('source','')),0,64);
+        $slot = substr(preg_replace('/[^a-zA-Z0-9_\\-]/','',(string)$this->request->post('slot','')),0,32);
+        if (($event === 'play_start' && $vodId < 1) ||
+            (($event === 'ad_impression' || $event === 'ad_click') &&
+             !in_array($slot,array('splash','popup','preroll','pause','home_banner','home_feed','detail_banner'),true))) {
+            return json(array('code'=>0,'msg'=>'统计参数不完整。'));
+        }
+        $now = time();
+        $day = date('Y-m-d',$now);
+        $eventKey = $event === 'active'
+            ? hash('sha256','active:'.$userId.':'.$day)
+            : hash('sha256',$event.':'.$userId.':'.$now.':'.bin2hex(random_bytes(8)));
+        try {
+            Db::name('apptvhome_stat_event')->insert(array(
+                'event_type'=>$event,'event_key'=>$eventKey,'user_id'=>$userId,
+                'vod_id'=>$vodId,'source'=>$source,'ad_slot'=>$slot,'created_at'=>$now
+            ));
+            $dimension = $event === 'active' ? 'users' :
+                ($event === 'play_start' ? 'vod:'.$vodId :
+                (($event === 'ad_impression' || $event === 'ad_click') ? $slot : ''));
+            $daily = array('stat_day'=>$day,'event_type'=>$event,'dimension'=>$dimension);
+            try {
+                Db::name('apptvhome_stat_daily')->insert(array_merge($daily,array('event_count'=>1,'updated_at'=>$now)));
+            } catch (\\Exception $duplicate) {
+                Db::name('apptvhome_stat_daily')->where($daily)->setInc('event_count');
+                Db::name('apptvhome_stat_daily')->where($daily)->update(array('updated_at'=>$now));
+            }
+        } catch (\\Exception $e) {
+            // Duplicate active-day events are expected and intentionally ignored.
+            if ($event !== 'active') \\think\\Log::record('apptvhome stat event: '.$e->getMessage(),'error');
+        }
+        return json(array('code'=>1,'msg'=>'ok'));
+    }
+
     /** Return the CMS detail payload including stream URLs after server-side play authorization. */
     public function playDetail()
     {
