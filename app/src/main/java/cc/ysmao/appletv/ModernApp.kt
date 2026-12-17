@@ -4875,7 +4875,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                     letterSpacing = 0.8.sp
                 ),
                 label = {
-                    Text("会员卡密 / 体验卡密", color = Color(0xFF52647B), fontWeight = FontWeight.Medium)
+                    Text("会员卡密 / VIP 体验卡密", color = Color(0xFF52647B), fontWeight = FontWeight.Medium)
                 },
                 placeholder = { Text("请输入卡密", color = Color(0xFF9AA6B5)) },
                 leadingIcon = {
@@ -4938,7 +4938,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             if (records.isEmpty()) Text(if (memberLoading) "正在读取" else "暂无兑换记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
             records.take(8).forEach { record ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text((if (record.cardType == "experience") "体验卡" else "VIP 卡") + " · " + record.days + " 天", color = Color(0xFF34465C), style = MaterialTheme.typography.bodySmall)
+                    Text((if (record.cardType == "experience") "VIP 体验卡" else "SVIP 卡") + " · " + record.days + " 天", color = Color(0xFF34465C), style = MaterialTheme.typography.bodySmall)
                     Text(formatEpochDate(record.createdAt), color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
