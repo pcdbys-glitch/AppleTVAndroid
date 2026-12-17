@@ -28,7 +28,8 @@ data class CacheUsage(
     val imageBytes: Long = 0L,
     val streamBytes: Long = 0L,
     val dataBytes: Long = 0L,
-    val otherBytes: Long = 0L
+    val otherBytes: Long = 0L,
+    val downloadBytes: Long = 0L
 ) {
     val totalBytes: Long get() = imageBytes + streamBytes + dataBytes + otherBytes
 }
@@ -48,7 +49,8 @@ object CacheMaintenance {
         val dataFile = File(context.applicationInfo.dataDir, "shared_prefs/home_cache.xml")
         val other = cache.listFiles()?.filter { it.name != IMAGE_CACHE_DIR && it.name != STREAM_CACHE_DIR }
             ?.sumOf { it.byteSize() } ?: 0L
-        return CacheUsage(imageBytes = image, streamBytes = stream, dataBytes = dataFile.length(), otherBytes = other)
+        val downloads = File(context.filesDir, "offline_media").byteSize()
+        return CacheUsage(imageBytes = image, streamBytes = stream, dataBytes = dataFile.length(), otherBytes = other, downloadBytes = downloads)
     }
 
     /** Seven-day age cleanup. The bounded playback cache is managed by Media3's LRU evictor. */
@@ -91,6 +93,8 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
     var usage by remember { mutableStateOf(CacheMaintenance.usage(context)) }
     var cleaning by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
+    var showStreamConfirm by remember { mutableStateOf(false) }
+    var clearingStream by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
 
     fun refresh() { usage = CacheMaintenance.usage(context) }
@@ -114,7 +118,7 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
             Text("当前缓存占用", color = Color(0xFF687383), style = MaterialTheme.typography.bodySmall)
             Text(CacheMaintenance.format(usage.totalBytes), color = Color(0xFF202B39),
                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium)
-            Text("仅统计应用临时缓存，不包含已下载视频和账号资料。",
+            Text("临时缓存合计；已下载视频单独统计，不计入此合计。",
                 color = Color(0xFF8993A2), style = MaterialTheme.typography.bodySmall)
         }
         Column(
@@ -139,6 +143,24 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
                     Text("自动按最近使用情况管理，容量上限 256 MB", color = Color(0xFF8993A2), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(CacheMaintenance.format(usage.streamBytes), color = Color(0xFF59616B))
+            }
+            TextButton(
+                onClick = { showStreamConfirm = true },
+                enabled = !cleaning && !clearingStream,
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                if (clearingStream) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text("清理播放缓存")
+            }
+            HorizontalDivider(color = Color(0xFFF0F2F5))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Storage, null, tint = Color(0xFF2878D0))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("已下载视频", color = Color(0xFF202B39), fontWeight = FontWeight.SemiBold)
+                    Text("不会被普通缓存清理删除，请在下载管理中删除", color = Color(0xFF8993A2), style = MaterialTheme.typography.bodySmall)
+                }
+                Text(CacheMaintenance.format(usage.downloadBytes), color = Color(0xFF59616B))
             }
             HorizontalDivider(color = Color(0xFFF0F2F5))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,9 +198,32 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
             }
         }
         if (notice.isNotBlank()) Text(notice, color = Color(0xFF2878D0), style = MaterialTheme.typography.bodySmall)
-        Text("清理不会删除下载的视频、登录状态、会员资料、收藏或观看记录。",
+        Text("普通清理不会删除播放缓存、已下载视频、登录状态、会员资料、收藏或观看记录。下载视频请到下载管理中删除。",
             color = Color(0xFF8993A2), style = MaterialTheme.typography.bodySmall)
     }
+
+    if (showStreamConfirm) AlertDialog(
+        onDismissRequest = { if (!clearingStream) showStreamConfirm = false },
+        title = { Text("清理播放缓存？", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
+        text = { Text("只清理在线播放产生的缓冲数据，不会删除下载管理中的影片。正在播放的内容可能需要重新缓冲。", color = Color(0xFF59616B)) },
+        confirmButton = {
+            TextButton(
+                enabled = !clearingStream,
+                onClick = {
+                    showStreamConfirm = false
+                    clearingStream = true
+                    scope.launch {
+                        val success = withContext(Dispatchers.IO) { OfflineDownloads.clearPlaybackCache() }
+                        refresh()
+                        notice = if (success) "播放缓存已清理" else "播放缓存清理失败，请稍后重试"
+                        clearingStream = false
+                    }
+                }
+            ) { Text("确认清理", color = Color(0xFF2878D0)) }
+        },
+        dismissButton = { TextButton(onClick = { showStreamConfirm = false }) { Text("取消") } },
+        containerColor = Color.White
+    )
 
     if (showConfirm) AlertDialog(
         onDismissRequest = { showConfirm = false },
