@@ -216,30 +216,11 @@ class Api extends Controller
 
     private function currentUser($allowNoSession = false)
     {
-        $userId = intval(cookie('user_id'));
-        $userName = htmlspecialchars(urldecode(trim((string)cookie('user_name'))));
-        $userCheck = htmlspecialchars(urldecode(trim((string)cookie('user_check'))));
-        if ($userId < 1 || $userName === '' || $userCheck === '') {
-            $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
-            return array('code'=>1001,'msg'=>'请先登录。');
-        }
-
-        $info = Db::name('user')->where(array(
-            'user_id'=>$userId, 'user_name'=>$userName, 'user_status'=>1
-        ))->find();
-        if (!$info) {
-            $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
-            return array('code'=>1002,'msg'=>'登录状态已失效，请重新登录。');
-        }
-        if (is_object($info) && method_exists($info, 'toArray')) $info = $info->toArray();
-        $expected = md5((string)$info['user_random'].'-'.(string)$info['user_name'].'-'.intval($info['user_id']).'-');
-        if (!hash_equals($expected, $userCheck)) {
-            $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
-            return array('code'=>1003,'msg'=>'登录状态校验失败，请重新登录。');
-        }
-
         Schema::ensure();
 
+        // APP API requests authenticate with the server-issued X-App-Session token.
+        // Do not additionally require browser CMS cookies: the APP cookie jar may
+        // not contain the native login cookies even when its APP session is valid.
         if (!$allowNoSession) {
             $sessionToken = trim((string)request()->header('X-App-Session'));
             if ($sessionToken === '') {
@@ -247,12 +228,13 @@ class Api extends Controller
                 return array('code'=>1409,'msg'=>'登录会话已失效，请重新登录。');
             }
             $session = Db::name('apptvhome_session')->where(array(
-                'user_id'=>$userId,'token_hash'=>hash('sha256',$sessionToken),'status'=>1
+                'token_hash'=>hash('sha256',$sessionToken),'status'=>1
             ))->find();
             if (!$session) {
                 $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
                 return array('code'=>1409,'msg'=>'账号已在其他设备登录，当前登录状态已失效。');
             }
+
             // Expire abandoned credentials: 30 days idle or 90 days absolute lifetime.
             $sessionCreated = intval($session['created_at']);
             $sessionLastSeen = intval($session['last_seen']);
@@ -264,8 +246,42 @@ class Api extends Controller
             if ($sessionLastSeen < time()-60) {
                 Db::name('apptvhome_session')->where('id',intval($session['id']))->update(array('last_seen'=>time()));
             }
+
+            $userId = intval($session['user_id']);
+            $info = Db::name('user')->where(array(
+                'user_id'=>$userId,'user_status'=>1
+            ))->find();
+            if (!$info) {
+                Db::name('apptvhome_session')->where('id',intval($session['id']))->update(array('status'=>0));
+                $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+                return array('code'=>1002,'msg'=>'登录状态已失效，请重新登录。');
+            }
+        } else {
+            // Only sessionStart() may use this path. It bridges a native CMS
+            // cookie login into a new server-controlled APP session.
+            $userId = intval(cookie('user_id'));
+            $userName = htmlspecialchars(urldecode(trim((string)cookie('user_name'))));
+            $userCheck = htmlspecialchars(urldecode(trim((string)cookie('user_check'))));
+            if ($userId < 1 || $userName === '' || $userCheck === '') {
+                $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+                return array('code'=>1001,'msg'=>'请先登录。');
+            }
+            $info = Db::name('user')->where(array(
+                'user_id'=>$userId,'user_name'=>$userName,'user_status'=>1
+            ))->find();
+            if (!$info) {
+                $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+                return array('code'=>1002,'msg'=>'登录状态已失效，请重新登录。');
+            }
+            if (is_object($info) && method_exists($info, 'toArray')) $info = $info->toArray();
+            $expected = md5((string)$info['user_random'].'-'.(string)$info['user_name'].'-'.intval($info['user_id']).'-');
+            if (!hash_equals($expected, $userCheck)) {
+                $GLOBALS['user'] = array('user_id'=>0,'user_name'=>'游客');
+                return array('code'=>1003,'msg'=>'登录状态校验失败，请重新登录。');
+            }
         }
 
+        if (is_object($info) && method_exists($info, 'toArray')) $info = $info->toArray();
         $groupIds = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)$info['group_id'])))));
         $groups = $groupIds ? Db::name('group')->where('group_id','in',$groupIds)->select() : array();
         $groupMap = array();
