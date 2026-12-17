@@ -1286,14 +1286,19 @@ class Admin extends Controller
                 'max_concurrent_sessions' => max(0,min(100,intval($this->request->post('max_concurrent_sessions',2))))
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
-            foreach ($schema as &$item) if (isset($values[$item['name']])) $item['value'] = $values[$item['name']];
+            foreach ($schema as &$item) {
+                if (!isset($item['name'])) continue;
+                $name = $item['name'];
+                if (array_key_exists($name,$values)) $item['value'] = $values[$name];
+                elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
+            }
             unset($item);
             if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
                 $cfg = array_merge($cfg,$values); $message = '注册与功能权限设置已保存。';
             } else $message = '保存失败，请检查插件配置写入权限。';
         }
         $defaults = array(
-            'app_registration_enabled'=>1,'registration_email_enabled'=>1,'registration_username_enabled'=>0,'email_send_interval'=>60,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
+            'app_registration_enabled'=>1,'registration_email_enabled'=>1,'registration_username_enabled'=>0,'registration_gift_enabled'=>0,'registration_gift_days'=>3,
             'registration_gift_type'=>'experience','max_accounts_per_device'=>1,'registration_ip_daily_limit'=>20,'search_interval_seconds'=>5,
             'allow_nonmember_play'=>1,'allow_nonmember_download'=>0,'allow_nonmember_cast'=>1,
             'allow_experience_play'=>1,'allow_experience_download'=>0,'allow_experience_cast'=>isset($cfg['allow_experience_cast']) ? intval($cfg['allow_experience_cast']) : (isset($cfg['allow_nonmember_cast']) ? intval($cfg['allow_nonmember_cast']) : 1),'max_concurrent_sessions'=>2
