@@ -60,8 +60,9 @@ class MovieViewModel : ViewModel() {
     val state = _state.asStateFlow()
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
-    private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
+    private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(3)
     private var homeRefreshJob: Job? = null
+    private var homeCategoryRefreshJob: Job? = null
     private suspend fun <T> requestWithRetry(block: suspend () -> T): T {
         var lastError: Exception? = null
         repeat(2) { attempt ->
@@ -177,11 +178,71 @@ class MovieViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Silently fills homepage category sections after the first screen is visible.
+     * Persisted cooldowns prevent repeated home visits or app restarts causing request bursts.
+     */
+    fun scheduleHomeCategoryRefresh() {
+        if (homeCategoryRefreshJob?.isActive == true) return
+        if (_state.value.categories.isEmpty() || !CmsClient.canStartHomeCategoryRefresh()) return
+        homeCategoryRefreshJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(4_000L)
+            val roots = _state.value.categories
+                .filter { it.typePid == 0 }
+                .ifEmpty { _state.value.categories }
+                .distinctBy { it.typeId }
+                .take(8)
+            if (roots.isEmpty() || !CmsClient.tryMarkHomeCategoryRefreshStarted()) return@launch
+
+            for (category in roots) {
+                val typeId = category.typeId
+                if (CmsClient.isCategoryCacheFresh(typeId)) continue
+                if (!CmsClient.canRetryCategoryRefresh(typeId)) continue
+                if (typeId in _state.value.loadingCategoryIds) continue
+                CmsClient.markCategoryRefreshAttempt(typeId)
+                refreshHomeCategorySilently(typeId)
+                kotlinx.coroutines.delay(250L)
+            }
+        }
+    }
+
+    private suspend fun refreshHomeCategorySilently(typeId: Int) {
+        val categories = _state.value.categories
+        _state.value = _state.value.copy(
+            loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
+            categoryErrors = _state.value.categoryErrors - typeId
+        )
+        try {
+            val (pageMovies, hasMore) = fetchCategoryTree(typeId, categories, 1)
+            val result = pageMovies.distinctBy { it.vodId }
+                .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
+                    .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
+            if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
+                throw IllegalStateException("分类返回了空数据，已保留上次缓存")
+            }
+            val updated = _state.value.copy(
+                loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                categoryMovies = _state.value.categoryMovies + (typeId to result),
+                categoryPages = _state.value.categoryPages + (typeId to 1),
+                categoryHasMore = _state.value.categoryHasMore + (typeId to hasMore)
+            )
+            _state.value = updated
+            CmsClient.saveHomeCache(updated)
+            CmsClient.markCategoryCacheFresh(typeId)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            _state.value = _state.value.copy(
+                loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "分类刷新失败"))
+            )
+        }
+    }
+
     fun loadCategory(typeId: Int, forceRefresh: Boolean = false) {
         viewModelScope.launch {
             if (typeId in _state.value.loadingCategoryIds) return@launch
-            if (!forceRefresh && !_state.value.categoryMovies[typeId].isNullOrEmpty() &&
-                typeId in _state.value.categoryPages && CmsClient.isCategoryCacheFresh(typeId)) return@launch
+            if (!forceRefresh && typeId in _state.value.categoryPages &&
+                CmsClient.isCategoryCacheFresh(typeId)) return@launch
             val categories = _state.value.categories
             _state.value = _state.value.copy(
                 loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
