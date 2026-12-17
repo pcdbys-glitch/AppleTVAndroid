@@ -694,7 +694,18 @@ object CmsClient {
                     if (shouldProbePrimary) {
                         networkPrefs.edit().putLong("last_primary_probe_at", now).apply()
                     }
-                    val preferred = if (shouldProbePrimary) {
+                    val oneShotMailPost = original.method.equals("POST", ignoreCase = true) &&
+                        original.url.encodedPath.substringAfterLast('/').lowercase() in setOf(
+                            "sendpasswordcode",
+                            "sendpasswordresetcode",
+                            "sendbindemailcode",
+                            "sendregistrationcode"
+                        )
+                    // Mail-code POSTs can deliver successfully even when their HTTP
+                    // response is lost. Never replay them against another host.
+                    val preferred = if (oneShotMailPost) {
+                        listOf(activeHost)
+                    } else if (shouldProbePrimary) {
                         listOf(PRIMARY_HOST, activeHost) + ALL_CMS_HOSTS
                     } else {
                         listOf(activeHost) + ALL_CMS_HOSTS
@@ -732,7 +743,7 @@ object CmsClient {
                 }
                 .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
                 .writeTimeout(12, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS)
-                .retryOnConnectionFailure(true)
+                .retryOnConnectionFailure(false)
                 .build()
             apiInstance = Retrofit.Builder().baseUrl(BASE_URL).client(client)
                 .addConverterFactory(GsonConverterFactory.create()).build().create(CmsApi::class.java)
