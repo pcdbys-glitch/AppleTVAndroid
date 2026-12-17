@@ -62,17 +62,50 @@ class Api extends Controller
         }
     }
 
-    /** Execute one native email-code operation and log its actual outcome. */
-    private function callNativeEmail($type, $callback)
+    /** Apply one APP template around the native AppleCMS email operation. */
+    private function callNativeEmail($type, $purpose, $callback)
     {
         $startedAt = microtime(true);
+        $emailConfigExists = isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email']);
+        $oldEmailConfig = $emailConfigExists ? $GLOBALS['config']['email'] : array();
         try {
+            $cfg = get_addon_config('apptvhome');
+            if (!is_array($cfg)) $cfg = array();
+            $map = array(
+                'registration'=>array('native'=>'reg','label'=>'邮箱注册验证'),
+                'email_bind'=>array('native'=>'bind','label'=>'绑定 / 更换邮箱'),
+                'password_change'=>array('native'=>'findpass','label'=>'修改密码验证'),
+                'password_reset'=>array('native'=>'findpass','label'=>'找回密码')
+            );
+            if (!isset($map[$purpose])) throw new \InvalidArgumentException('邮件模板类型无效。');
+            $nativeFlag = $map[$purpose]['native'];
+            $subjectKey = 'mail_template_'.$purpose.'_subject';
+            $bodyKey = 'mail_template_'.$purpose.'_body';
+            $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
+            $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : '影视猫';
+            $brand = isset($cfg['mail_brand_name']) && trim((string)$cfg['mail_brand_name']) !== '' ? trim((string)$cfg['mail_brand_name']) : $siteName;
+            $accent = isset($cfg['mail_accent_color']) && preg_match('/^#[0-9a-fA-F]{6}$/',(string)$cfg['mail_accent_color']) ? (string)$cfg['mail_accent_color'] : '#3478df';
+            $user = isset($GLOBALS['user']) && is_array($GLOBALS['user']) ? $GLOBALS['user'] : array();
+            $username = isset($user['user_name']) && trim((string)$user['user_name']) !== '' ? (string)$user['user_name'] : '用户';
+            $email = isset($user['user_email']) ? (string)$user['user_email'] : '';
+            $subject = isset($cfg[$subjectKey]) ? trim((string)$cfg[$subjectKey]) : '';
+            $body = isset($cfg[$bodyKey]) ? (string)$cfg[$bodyKey] : '';
+            if ($subject !== '') $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_title'] = $subject;
+            if (trim($body) !== '') $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_body'] = $body;
+            \think\View::instance()->assign(array(
+                'username'=>$username,'email'=>$email,'site_name'=>$siteName,
+                'brand_name'=>$brand,'accent_color'=>$accent,
+                'intro'=>'您正在进行'.$map[$purpose]['label'].'，请使用邮件中的验证码完成操作。'
+            ));
             $result = $callback();
             $this->logNativeEmailResult($type, $result, $startedAt);
             return $result;
         } catch (\Throwable $e) {
             $this->logNativeEmailResult($type, null, $startedAt, $e);
             throw $e;
+        } finally {
+            if ($emailConfigExists) $GLOBALS['config']['email'] = $oldEmailConfig;
+            else unset($GLOBALS['config']['email']);
         }
     }
 
@@ -571,7 +604,7 @@ class Api extends Controller
         }
         // Keep the APP registration context; AppleCMS owns the complete mail flow.
         $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
-        return json($this->callNativeEmail('registration', function () use ($email) {
+        return json($this->callNativeEmail('registration', 'registration', function () use ($email) {
             return $this->userModel()->reg_msg(array('ac'=>'email','to'=>$email));
         }));
     }
@@ -589,7 +622,7 @@ class Api extends Controller
         }
         // The native model owns code generation, throttling, storage and delivery.
         $GLOBALS['user'] = $check['info'];
-        return json($this->callNativeEmail('email_bind', function () use ($email) {
+        return json($this->callNativeEmail('email_bind', 'email_bind', function () use ($email) {
             return $this->userModel()->bindmsg(array('ac'=>'email','to'=>$email));
         }));
     }
@@ -611,7 +644,7 @@ class Api extends Controller
         }
         // No APP template injection or APP-side mail quota; use native AppleCMS behavior.
         $GLOBALS['user'] = $check['info'];
-        return json($this->callNativeEmail('password_change', function () use ($email) {
+        return json($this->callNativeEmail('password_change', 'password_change', function () use ($email) {
             return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
         }));
     }
@@ -647,7 +680,7 @@ class Api extends Controller
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $GLOBALS['user'] = $user;
-            $this->callNativeEmail('password_reset', function () use ($email) {
+            $this->callNativeEmail('password_reset', 'password_reset', function () use ($email) {
                 return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
             });
         }
