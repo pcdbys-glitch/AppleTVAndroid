@@ -2401,14 +2401,14 @@ private fun ModernPlayer(
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
-    var firstFrameRendered by remember { mutableStateOf(false) }
+    var firstFrameRendered by remember(current.url) { mutableStateOf(false) }
     var firstFrameWaitSinceMs by remember(current.url) { mutableLongStateOf(0L) }
     var firstFrameWaitSeconds by remember(current.url) { mutableIntStateOf(0) }
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(episodes, index) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
-    LaunchedEffect(current.url, manualSelectionRequired) {
-        if (manualSelectionRequired) return@LaunchedEffect
+    LaunchedEffect(current.url, manualSelectionRequired, playbackError) {
+        if (manualSelectionRequired || playbackError.isNotBlank()) return@LaunchedEffect
         while (!firstFrameRendered && playbackError.isBlank() && !manualSelectionRequired) {
             if (firstFrameWaitSinceMs > 0L) {
                 firstFrameWaitSeconds = ((System.currentTimeMillis() - firstFrameWaitSinceMs) / 1000L)
