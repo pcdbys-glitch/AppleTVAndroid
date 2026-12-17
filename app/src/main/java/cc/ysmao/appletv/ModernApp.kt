@@ -4854,18 +4854,24 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                 if (memberVip) {
-                    if (memberType == "experience") VipCrownAvatar(Modifier.size(30.dp))
-                    else SvipCrownAvatar(Modifier.size(30.dp))
+                    Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+                        if (memberType == "experience") VipCrownAvatar(Modifier.fillMaxSize()) else SvipCrownAvatar(Modifier.fillMaxSize())
+                    }
                 }
-                Text(when {
-                    memberLoading -> "正在同步"
-                    memberType == "experience" -> "VIP 会员"
-                    memberVip -> "SVIP 会员"
-                    memberType == "expired" -> "会员已过期"
-                    else -> "普通用户"
-                }, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(when {
+                        memberLoading -> "正在同步"
+                        memberType == "experience" -> "VIP 尊享会员"
+                        memberVip -> "SVIP 至尊会员"
+                        memberType == "expired" -> "会员已过期"
+                        else -> "普通用户"
+                    }, color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                    if (memberVip) Text(if (memberType == "experience") "ROYAL GOLD  ·  PREMIUM" else "AMETHYST  ·  ELITE",
+                        color = if (memberType == "experience") Color(0xFFFFD77D) else Color(0xFFD5B8FF),
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
             }
             Text(when {
                 memberLoading -> "正在获取会员信息"
