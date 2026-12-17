@@ -50,6 +50,29 @@ class Api extends Controller
         return new \app\common\model\User();
     }
 
+    /**
+     * Return the latest still-valid native AppleCMS password-code record.
+     * AppleCMS stores a row only after its mail transport reports success.
+     * This lets duplicate APP requests acknowledge the already-sent code
+     * instead of turning a successful delivery into a misleading rate-limit error.
+     */
+    private function recentPasswordCodeRecord($userId, $email)
+    {
+        $emailConfig = isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email'])
+            ? $GLOBALS['config']['email'] : array();
+        $validMinutes = isset($emailConfig['time']) ? intval($emailConfig['time']) : 5;
+        if ($validMinutes <= 0) $validMinutes = 5;
+        $row = Db::name('msg')
+            ->where('user_id', intval($userId))
+            ->where('msg_type', 2)
+            ->where('msg_to', trim((string)$email))
+            ->where('msg_time', '>', time() - $validMinutes * 60)
+            ->order('msg_time desc')
+            ->find();
+        if (is_object($row) && method_exists($row, 'toArray')) $row = $row->toArray();
+        return is_array($row) && !empty($row['msg_id']) ? $row : null;
+    }
+
     /** Normalize ThinkPHP query results across array and Collection versions. */
     private function rowsToArray($rows)
     {
@@ -546,19 +569,43 @@ class Api extends Controller
         $userId = intval($check['info']['user_id']);
         $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
         $ip = UpdateSecurity::clientIp();
+
+        // A previous request may already have delivered the code while a near-
+        // simultaneous duplicate request is rejected by the APP limiter. Treat
+        // the confirmed native delivery as success; do not send a second email.
+        $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+        if ($recentCode) {
+            return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+        }
+
         // Every quota is controlled by plugin settings. A value of zero disables
         // that particular limit; no hidden hard-coded daily caps remain.
         if ($interval > 0 && !$this->consumeRateLimit('pwdchange:cooldown:user:'.$userId,1,$interval)) {
-            return json(array('code'=>0,'msg'=>'验证码请求过于频繁，请稍后再试。'));
+            $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+            if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+            return json(array('code'=>0,'msg'=>'验证码发送间隔尚未结束，请稍后再试。'));
         }
         $ipLimit = isset($cfg['password_change_ip_daily_limit']) ? max(0,intval($cfg['password_change_ip_daily_limit'])) : 10;
         $userLimit = isset($cfg['password_change_account_daily_limit']) ? max(0,intval($cfg['password_change_account_daily_limit'])) : 5;
         if (($ipLimit > 0 && !$this->consumeRateLimit('pwdchange:ip:'.$ip,$ipLimit,86400))
             || ($userLimit > 0 && !$this->consumeRateLimit('pwdchange:user:'.$userId,$userLimit,86400))) {
-            return json(array('code'=>0,'msg'=>'验证码请求过于频繁，请稍后再试。'));
+            $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+            if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+            return json(array('code'=>0,'msg'=>'验证码每日申请次数已达到上限，请稍后再试。'));
         }
         $this->applyAppEmailTemplates();
-        return json($this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email)));
+        $result = $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+        if (!is_array($result)) {
+            \think\Log::record('apptvhome password code returned an unexpected native result','error');
+            return json(array('code'=>0,'msg'=>'邮件服务返回异常，请稍后重试。'));
+        }
+        // AppleCMS code 9002 means a valid code already exists in its own
+        // message window. Confirm that row before acknowledging success.
+        if (isset($result['code']) && intval($result['code']) === 9002) {
+            $recentCode = $this->recentPasswordCodeRecord($userId, $email);
+            if ($recentCode) return json(array('code'=>1,'msg'=>'验证码已发送，请查收邮件。','data'=>array('already_sent'=>true)));
+        }
+        return json($result);
     }
 
     /** Update only the authenticated user's nickname; never accepts a client-supplied user id. */
@@ -912,10 +959,10 @@ class Api extends Controller
             'registration_enabled'=>isset($cfg['app_registration_enabled']) ? intval($cfg['app_registration_enabled']) : 1,
             'registration_email_enabled'=>isset($cfg['registration_email_enabled']) ? intval($cfg['registration_email_enabled']) : 1,
             'registration_username_enabled'=>isset($cfg['registration_username_enabled']) ? intval($cfg['registration_username_enabled']) : 0,
-            'email_send_interval'=>isset($cfg['email_send_interval']) ? max(30,min(600,intval($cfg['email_send_interval']))) : 60,
+            'email_send_interval'=>isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60,
             'password_change_verify_mode'=>isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old',
             'password_reset_enabled'=>isset($cfg['password_reset_enabled']) ? intval($cfg['password_reset_enabled']) : 1,
-            'password_reset_send_interval'=>isset($cfg['password_reset_send_interval']) ? max(30,min(600,intval($cfg['password_reset_send_interval']))) : 60,
+            'password_reset_send_interval'=>isset($cfg['password_reset_send_interval']) ? max(0,min(3600,intval($cfg['password_reset_send_interval']))) : 60,
             'registration_gift_enabled'=>isset($cfg['registration_gift_enabled']) ? intval($cfg['registration_gift_enabled']) : 0,
             'registration_gift_days'=>isset($cfg['registration_gift_days']) ? intval($cfg['registration_gift_days']) : 3,
             'registration_gift_type'=>isset($cfg['registration_gift_type']) ? (string)$cfg['registration_gift_type'] : 'experience',
