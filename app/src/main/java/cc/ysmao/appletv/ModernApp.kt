@@ -3232,8 +3232,7 @@ private fun ModernPlayer(
             }
         }
         if (!playerOverlayBlocking && playbackState != Player.STATE_ENDED &&
-            (permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked &&
-            firstFrameRendered && videoAspectRatio != null) {
+            (permissionGranted == true || offlineOnly) && controlsVisible && !controlsLocked) {
             // Keep the overlay on the exact video bounds. Fullscreen edge controls avoid the cutout;
             // the center transport controls must remain centered on the actual video surface.
             Box(Modifier.fillMaxSize().background(
@@ -3449,8 +3448,9 @@ private fun ModernPlayer(
                                         tint = if (index < episodes.lastIndex) Color.White else Color(0xFF777777))
                                 }
                             }
-                            if (episodes.size > 1) {
-                            Box {
+                            if (episodes.size > 1 || sourceOptions.size > 1) {
+                                if (episodes.size > 1) {
+                                    Box {
                                 TextButton(onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
                                     contentPadding = PaddingValues(horizontal = 4.dp)) {
                                     Icon(Icons.Default.VideoLibrary, null, tint = Color.White,
@@ -3495,8 +3495,9 @@ private fun ModernPlayer(
                                         }
                                     }
                                 }
-                            }
-                            if (sourceOptions.size > 1) {
+                                    }
+                                }
+                                if (sourceOptions.size > 1) {
                                 TextButton(
                                     onClick = { sourceDialog = true; controlsVisible = true },
                                     contentPadding = PaddingValues(horizontal = 4.dp)
