@@ -184,7 +184,12 @@ class Admin extends Controller
                 'detail_banner_vip_free'=>intval($this->request->post('detail_banner_vip_free',0))===1?1:0,
             );
             $schema=include ADDON_PATH.'apptvhome'.DS.'config.php';
-            foreach($schema as &$item) if(isset($values[$item['name']])) $item['value']=$values[$item['name']];
+            foreach($schema as &$item) {
+                if (!isset($item['name'])) continue;
+                $name = $item['name'];
+                if (array_key_exists($name,$values)) $item['value'] = $values[$name];
+                elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
+            }
             unset($item);
             if(function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
                 $cfg=array_merge($cfg,$values); $message='广告配置已保存；APP 下次拉取配置时生效。';
