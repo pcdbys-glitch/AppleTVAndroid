@@ -2190,7 +2190,7 @@ private fun ModernPlayer(
     onToggleOrientation: () -> Unit = {},
     sourceOptions: List<PlaySource> = emptyList(),
     selectedSourceIndex: Int = 0,
-    onSourceSelected: (Int) -> Unit = {},
+    onSourceEpisodeSelected: (Int, Int) -> Unit = { _, episodeIndex -> onEpisodeSelected(episodeIndex) },
     permissionCheckFailed: Boolean = false,
     onRetryPermission: () -> Unit = {},
     adConfig: HomePluginConfig? = null,
@@ -2205,6 +2205,7 @@ private fun ModernPlayer(
     var skipInitialEpisodeCallback by remember(episodes, selectedIndex) { mutableStateOf(true) }
     var playerPanel by remember { mutableStateOf("") }
     var sourceDialog by remember { mutableStateOf(false) }
+    var pendingSourceIndex by remember { mutableIntStateOf(-1) }
     var downloadDialog by remember { mutableStateOf(false) }
     var selectedDownloadUrls by remember(episodes) { mutableStateOf(setOf(episodes.getOrNull(initialIndex.coerceIn(0, episodes.lastIndex))?.url.orEmpty())) }
     var episodeDescending by remember { mutableStateOf(false) }
@@ -2383,7 +2384,8 @@ private fun ModernPlayer(
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(episodes, index) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
-    LaunchedEffect(current.url) {
+    LaunchedEffect(current.url, manualSelectionRequired) {
+        if (manualSelectionRequired) return@LaunchedEffect
         val history = context.getSharedPreferences("play_history", Context.MODE_PRIVATE)
         val safeTitle = current.movieName.ifBlank { current.name }.replace("\t", " ")
         val safePoster = current.poster.orEmpty().replace("\t", " ")
@@ -2404,6 +2406,7 @@ private fun ModernPlayer(
     LaunchedEffect(current.url, player, permissionGranted, activeDlnaDevice, manualSelectionRequired) {
         if (manualSelectionRequired) {
             userPauseRequested = false
+            controlsLocked = false
             player.pause()
             player.playWhenReady = false
             player.stop()
@@ -3448,66 +3451,79 @@ private fun ModernPlayer(
                                         tint = if (index < episodes.lastIndex) Color.White else Color(0xFF777777))
                                 }
                             }
-                            if (episodes.size > 1 || sourceOptions.size > 1) {
-                                if (episodes.size > 1) {
-                                    Box {
-                                TextButton(onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
-                                    contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                    Icon(Icons.Default.VideoLibrary, null, tint = Color.White,
-                                        modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
-                                    Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                                }
-                                DropdownMenu(expanded = playerPanel == "episodes",
-                                    onDismissRequest = { playerPanel = "" },
-                                    modifier = Modifier.background(Color(0xFF18212C)).heightIn(max = 300.dp)) {
-                                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Text("选择集数", color = Color.White, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { episodeDescending = !episodeDescending }) {
-                                            Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
-                                        }
+                            if (episodes.isNotEmpty()) {
+                                Box {
+                                    TextButton(
+                                        onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
+                                        contentPadding = PaddingValues(horizontal = 4.dp)
+                                    ) {
+                                        Icon(Icons.Default.VideoLibrary, null, tint = Color.White,
+                                            modifier = Modifier.size(if (embedded) 17.dp else 20.dp))
+                                        Text("选集", color = Color.White, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    (if (episodeDescending) episodes.reversed() else episodes).chunked(4).forEach { row ->
-                                        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            row.forEach { ep ->
-                                                val epIndex = episodes.indexOf(ep)
-                                                val selected = epIndex == index
-                                                Surface(Modifier.weight(1f).padding(vertical = 3.dp).height(38.dp).clickable {
-                                                    index = epIndex
-                                                    onEpisodeSelected(epIndex)
-                                                    playerPanel = ""
-                                                    controlsVisible = true
-                                                }, shape = RoundedCornerShape(9.dp),
-                                                    color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Text(ep.name,
-                                                            modifier = Modifier.fillMaxWidth().basicMarquee(
-                                                                iterations = Int.MAX_VALUE, initialDelayMillis = 900,
-                                                                repeatDelayMillis = 900
-                                                            ),
-                                                            color = if (selected) ModernAccent else Color.White,
-                                                            style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                                                            softWrap = false, textAlign = TextAlign.Center)
+                                    DropdownMenu(
+                                        expanded = playerPanel == "episodes",
+                                        onDismissRequest = { playerPanel = "" },
+                                        modifier = Modifier.background(Color(0xFF18212C)).heightIn(max = 300.dp)
+                                    ) {
+                                        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Text("选择集数", color = Color.White, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                                                Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
+                                            }
+                                        }
+                                        (if (episodeDescending) episodes.reversed() else episodes).chunked(4).forEach { row ->
+                                            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                row.forEach { ep ->
+                                                    val epIndex = episodes.indexOf(ep)
+                                                    val selected = epIndex == selectedIndex
+                                                    Surface(
+                                                        Modifier.weight(1f).padding(vertical = 3.dp).height(38.dp).clickable {
+                                                            index = epIndex
+                                                            onEpisodeSelected(epIndex)
+                                                            playerPanel = ""
+                                                            controlsVisible = true
+                                                        },
+                                                        shape = RoundedCornerShape(9.dp),
+                                                        color = if (selected) Color(0xFF183B59) else Color(0xFF252D38)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Text(ep.name,
+                                                                modifier = Modifier.fillMaxWidth().basicMarquee(
+                                                                    iterations = Int.MAX_VALUE, initialDelayMillis = 900,
+                                                                    repeatDelayMillis = 900
+                                                                ),
+                                                                color = if (selected) ModernAccent else Color.White,
+                                                                style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                                                                softWrap = false, textAlign = TextAlign.Center)
+                                                        }
                                                     }
                                                 }
+                                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                                             }
-                                            repeat(4-row.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
                                 }
-                                    }
-                                }
-                                if (sourceOptions.size > 1) {
+                            }
+                            if (sourceOptions.size > 1) {
                                 TextButton(
-                                    onClick = { sourceDialog = true; controlsVisible = true },
+                                    onClick = {
+                                        pendingSourceIndex = -1
+                                        sourceDialog = true
+                                        playerPanel = ""
+                                        controlsVisible = true
+                                    },
                                     contentPadding = PaddingValues(horizontal = 4.dp)
                                 ) {
                                     Text("线路", color = Color.White, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
-                            if (sourceDialog) Dialog(onDismissRequest = { sourceDialog = false }) {
+                            if (sourceDialog) Dialog(
+                                onDismissRequest = { sourceDialog = false; pendingSourceIndex = -1 }
+                            ) {
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 340.dp),
+                                    modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 360.dp),
                                     shape = RoundedCornerShape(20.dp),
                                     color = Color(0xFF20242B),
                                     shadowElevation = 20.dp
@@ -3517,59 +3533,112 @@ private fun ModernPlayer(
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("切换播放线路", color = Color.White,
-                                                fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.weight(1f))
-                                            IconButton(onClick = { sourceDialog = false },
-                                                modifier = Modifier.size(30.dp)) {
+                                            if (pendingSourceIndex >= 0) {
+                                                IconButton(
+                                                    onClick = { pendingSourceIndex = -1 },
+                                                    modifier = Modifier.size(30.dp)
+                                                ) {
+                                                    Icon(Icons.Default.ArrowBack, null,
+                                                        tint = Color(0xFFADB5C0), modifier = Modifier.size(18.dp))
+                                                }
+                                            }
+                                            Text(
+                                                if (pendingSourceIndex >= 0) "选择播放集数" else "选择播放线路",
+                                                color = Color.White, fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IconButton(
+                                                onClick = { sourceDialog = false; pendingSourceIndex = -1 },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
                                                 Icon(Icons.Default.Close, null,
                                                     tint = Color(0xFFADB5C0), modifier = Modifier.size(18.dp))
                                             }
                                         }
-                                        Column(
-                                            Modifier.fillMaxWidth().heightIn(max = 280.dp)
-                                                .verticalScroll(rememberScrollState()),
-                                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                                        ) {
-                                            sourceOptions.forEachIndexed { sourceIndex, source ->
-                                                val selected = sourceIndex == selectedSourceIndex
-                                                Surface(
-                                                    modifier = Modifier.fillMaxWidth().clickable {
-                                                        if (!selected) onSourceSelected(sourceIndex)
-                                                        sourceDialog = false
-                                                        controlsVisible = true
-                                                    },
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38),
-                                                    border = if (selected) androidx.compose.foundation.BorderStroke(
-                                                        1.dp, Color(0xFF43B987)
-                                                    ) else null
-                                                ) {
-                                                    Row(
-                                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
+                                        val pendingSource = sourceOptions.getOrNull(pendingSourceIndex)
+                                        if (pendingSource == null) {
+                                            Column(
+                                                Modifier.fillMaxWidth().heightIn(max = 320.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                            ) {
+                                                sourceOptions.forEachIndexed { sourceIndex, source ->
+                                                    val selected = sourceIndex == selectedSourceIndex
+                                                    Surface(
+                                                        modifier = Modifier.fillMaxWidth().clickable {
+                                                            pendingSourceIndex = sourceIndex
+                                                        },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38),
+                                                        border = if (selected) androidx.compose.foundation.BorderStroke(
+                                                            1.dp, Color(0xFF43B987)
+                                                        ) else null
                                                     ) {
-                                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                            Text(source.name, color = Color.White,
-                                                                fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                            Text("${source.episodes.size} 集", color = Color(0xFF9EA8B5),
-                                                                fontSize = 11.sp)
-                                                        }
-                                                        if (selected) {
-                                                            Icon(Icons.Default.CheckCircle, null,
-                                                                tint = Color(0xFF43C98B), modifier = Modifier.size(19.dp))
-                                                        } else {
+                                                        Row(
+                                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                                Text(source.name, color = Color.White,
+                                                                    fontSize = 14.sp,
+                                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                                Text("${source.episodes.size} 集", color = Color(0xFF9EA8B5),
+                                                                    fontSize = 11.sp)
+                                                            }
                                                             Icon(Icons.Default.ChevronRight, null,
                                                                 tint = Color(0xFF8993A0), modifier = Modifier.size(18.dp))
                                                         }
                                                     }
                                                 }
                                             }
+                                        } else {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(pendingSource.name, color = Color(0xFFE4E9F0),
+                                                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.weight(1f))
+                                                TextButton(onClick = { episodeDescending = !episodeDescending }) {
+                                                    Text(if (episodeDescending) "倒序" else "正序", color = ModernAccent)
+                                                }
+                                            }
+                                            Column(
+                                                Modifier.fillMaxWidth().heightIn(max = 340.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                (if (episodeDescending) pendingSource.episodes.reversed()
+                                                    else pendingSource.episodes).forEach { episode ->
+                                                    val episodeIndex = pendingSource.episodes.indexOf(episode)
+                                                    val selected = pendingSourceIndex == selectedSourceIndex &&
+                                                        episodeIndex == selectedIndex
+                                                    Surface(
+                                                        modifier = Modifier.fillMaxWidth().clickable {
+                                                            onSourceEpisodeSelected(pendingSourceIndex, episodeIndex)
+                                                            sourceDialog = false
+                                                            pendingSourceIndex = -1
+                                                            playerPanel = ""
+                                                            controlsVisible = true
+                                                        },
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = if (selected) Color(0xFF293D38) else Color(0xFF2A2F38)
+                                                    ) {
+                                                        Row(
+                                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Text(episode.name, color = Color.White,
+                                                                fontSize = 13.sp, modifier = Modifier.weight(1f),
+                                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                            if (selected) Icon(Icons.Default.Check, null,
+                                                                tint = Color(0xFF43C98B), modifier = Modifier.size(18.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
-                                     }
+                                    }
                                 }
-                            }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5723,9 +5792,12 @@ private fun ModernDetail(
         val targetEpisodes = sources[newIndex].episodes
         if (currentEpisode == null) {
             sourceIndex = newIndex
-            selectedEpisodeIndex = 0
+            selectedEpisodeIndex = -1
+            awaitingManualEpisodeSelection = true
             descending = false
             expanded = false
+            sourceMismatchMessage = "已切换到「${sources[newIndex].name}」，请选择要播放的集数。"
+            showSourceMismatch = true
             return
         }
         val matchedIndex = matchEpisodeIndex(currentEpisode, targetEpisodes)
@@ -5752,7 +5824,18 @@ private fun ModernDetail(
         detailIsVip = if (detailUsername.isBlank()) false
             else StartupDataCache.loadMemberInfo(context, detailUsername)?.isVip == true
     }
-    val adEpisodeKey = if (adConfig?.prerollEachEpisode == 1) selectedEpisodeIndex else 0
+    var lastConfirmedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
+    LaunchedEffect(selectedEpisodeIndex, awaitingManualEpisodeSelection) {
+        if (!awaitingManualEpisodeSelection && selectedEpisodeIndex >= 0) {
+            lastConfirmedEpisodeIndex = selectedEpisodeIndex
+        }
+    }
+    // A pending manual selection is not an episode change. Keep the last confirmed
+    // ad/player key stable until the user actually chooses an episode.
+    val adEpisodeKey = if (adConfig?.prerollEachEpisode == 1) {
+        if (awaitingManualEpisodeSelection || selectedEpisodeIndex < 0) lastConfirmedEpisodeIndex
+        else selectedEpisodeIndex
+    } else 0
     var preRollComplete by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) {
         mutableStateOf(offlineEpisode != null)
     }
@@ -6092,7 +6175,17 @@ private fun ModernDetail(
                     onDownload = onDownload,
                     embedded = !fullScreen,
                     sourceOptions = sources, selectedSourceIndex = sourceIndex,
-                    onSourceSelected = { newIndex -> switchPlaybackSource(newIndex) },
+                    onSourceEpisodeSelected = { newSourceIndex, newEpisodeIndex ->
+                        if (newSourceIndex in sources.indices &&
+                            newEpisodeIndex in sources[newSourceIndex].episodes.indices) {
+                            sourceIndex = newSourceIndex
+                            selectedEpisodeIndex = newEpisodeIndex
+                            awaitingManualEpisodeSelection = false
+                            showSourceMismatch = false
+                            descending = false
+                            expanded = newEpisodeIndex >= 15
+                        }
+                    },
                     onToggleFullscreen = { videoLandscape ->
                         if (offlineEpisode == null) {
                             if (fullScreen) fullScreen = false else {
