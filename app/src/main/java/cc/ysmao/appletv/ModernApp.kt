@@ -4304,7 +4304,9 @@ private fun ModernProfile(
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val vipAppearance = memberVip && (appConfig?.vipAvatarEnabled ?: 1) == 1
                 val svipAppearance = vipAppearance && memberType != "experience"
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(
+                    if (svipAppearance) Color(0xFFEDE8FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
+                ), contentAlignment = Alignment.Center) {
                     if (vipAppearance) {
                         if (svipAppearance) SvipCrownAvatar(Modifier.size(38.dp))
                         else VipCrownAvatar(Modifier.size(38.dp))
@@ -4358,11 +4360,11 @@ private fun ModernProfile(
             }
             HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp))
-                .background(if (memberVip) Color(0xFFFFF8EC) else Color(0xFFF3F6FA))
+                .background(if (memberType == "experience" && memberVip) Color(0xFFFFF8EC) else if (memberVip) Color(0xFFF5F1FF) else Color(0xFFF3F6FA))
                 .clickable(onClick = onMember).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
-                    .background(if (memberVip && memberType == "experience") Color(0xFFFFF1D2) else Color.White),
+                    .background(if (memberVip && memberType == "experience") Color(0xFFFFF1D2) else if (memberVip) Color(0xFFEDE8FF) else Color.White),
                     contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Default.Star,
@@ -4379,7 +4381,7 @@ private fun ModernProfile(
                         memberVip -> "SVIP 会员"
                         memberType == "expired" -> "会员已过期"
                         else -> "普通用户"
-                    }, color = if (memberVip) Color(0xFFB8860B) else ModernAccent, fontWeight = FontWeight.Bold)
+                    }, color = if (memberType == "experience" && memberVip) Color(0xFFB8860B) else if (memberVip) Color(0xFF7054B5) else ModernAccent, fontWeight = FontWeight.Bold)
                     Text(when {
                         memberLoading -> "正在获取最新会员信息"
                         memberType == "experience" -> if (memberExperienceExpires > 0L) "VIP 有效期至 " + formatEpochDate(memberExperienceExpires) else "VIP 权益已生效"
@@ -4389,7 +4391,7 @@ private fun ModernProfile(
                     }, color = ModernMuted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Text(if (memberVip) "续期 / 兑换" else "兑换会员",
-                    color = if (memberVip) Color(0xFFB8860B) else ModernAccent, fontWeight = FontWeight.SemiBold,
+                    color = if (memberType == "experience" && memberVip) Color(0xFFB8860B) else if (memberVip) Color(0xFF7054B5) else ModernAccent, fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.labelMedium)
             }
         }
