@@ -1,5 +1,5 @@
 <?php
-namespace addons\\apptvhome\\controller;
+namespace addons\apptvhome\controller;
 
 /**
  * Keep legacy plain-text custom templates readable while sending HTML mail.
@@ -11,11 +11,11 @@ class MailTemplate
     {
         $body = trim((string)$body);
         if ($body === '') return $body;
-        if (preg_match('/<(?:!doctype|html|body|table|div|p|br|h[1-6]|section|span)\\b/i', $body)) return $body;
+        if (preg_match('/<(?:!doctype|html|body|table|div|p|br|h[1-6]|section|span)\b/i', $body)) return $body;
 
         // Escape literal text while preserving ThinkPHP variables such as {$code}.
         $safe = htmlspecialchars($body, ENT_QUOTES, 'UTF-8');
-        $safe = preg_replace('/\\{\\$code\\}/', '<span style="display:inline-block;margin:8px 0;padding:12px 24px;background:#eef3fb;border-radius:9px;color:#245fb5;font-size:26px;font-weight:700;letter-spacing:5px;">{$code}</span>', $safe);
+        $safe = preg_replace('/\{\$code\}/', '<span style="display:inline-block;margin:8px 0;padding:12px 24px;background:#eef3fb;border-radius:9px;color:#245fb5;font-size:26px;font-weight:700;letter-spacing:5px;">{$code}</span>', $safe);
         $safe = nl2br($safe, false);
 
         return '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,Helvetica,sans-serif;color:#26364d;">'
