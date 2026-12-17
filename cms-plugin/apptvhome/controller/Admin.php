@@ -1236,6 +1236,87 @@ class Admin extends Controller
     }
 
 
+    public function stats()
+    {
+        Schema::ensure();
+        $range = (string)$this->request->get('range','7');
+        if (!in_array($range,array('7','30','90','all'),true)) $range = '7';
+        $now = time();
+        $today = date('Y-m-d',$now);
+        $days = $range === 'all' ? 3650 : intval($range);
+        $startDay = date('Y-m-d',$now-($days-1)*86400);
+        $startAt = strtotime($startDay.' 00:00:00');
+        $endAt = $now;
+        $message = '';
+        $stats = array(
+            'users_total'=>0,'users_new'=>0,'active_users'=>0,
+            'vip_active'=>0,'experience_active'=>0,'vip_expired'=>0,'experience_expired'=>0,
+            'play_count'=>0,'play_users'=>0,'ad_impressions'=>0,'ad_clicks'=>0,
+            'cards_total'=>0,'cards_used'=>0,'cards_unused'=>0,'cards_expired'=>0,
+            'redeem_vip'=>0,'redeem_experience'=>0
+        );
+        $dailyRows = array();
+        $topMovies = array();
+        $sourceRows = array();
+        $adRows = array();
+        $trend = array();
+        try {
+            $stats['users_total'] = intval(Db::name('user')->count());
+            $stats['users_new'] = intval(Db::name('apptvhome_registration')->where('created_at','between',array($startAt,$endAt))->count());
+            $stats['active_users'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','active')->where('stat_day','between',array($startDay,$today))->sum('event_count'));
+            $stats['play_count'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','play_start')->where('stat_day','between',array($startDay,$today))->sum('event_count'));
+            $stats['ad_impressions'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_impression')->where('stat_day','between',array($startDay,$today))->sum('event_count'));
+            $stats['ad_clicks'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_click')->where('stat_day','between',array($startDay,$today))->sum('event_count'));
+            $stats['vip_active'] = intval(Db::name('user')->where('user_end_time','>',$now)->where('group_id','>',2)->count());
+            $stats['experience_active'] = intval(Db::name('apptvhome_member')->where('experience_expires_at','>',$now)->count());
+            $stats['vip_expired'] = intval(Db::name('apptvhome_member')->where('vip_expires_at','>',0)->where('vip_expires_at','<=',$now)->count());
+            $stats['experience_expired'] = intval(Db::name('apptvhome_member')->where('experience_expires_at','>',0)->where('experience_expires_at','<=',$now)->count());
+            $stats['cards_total'] = intval(Db::name('apptvhome_card')->count());
+            $stats['cards_used'] = intval(Db::name('apptvhome_card')->where('used_count','>',0)->count());
+            $stats['cards_unused'] = intval(Db::name('apptvhome_card')->where('used_count',0)->where('status',1)->count());
+            $stats['cards_expired'] = intval(Db::name('apptvhome_card')->where('valid_until','>',0)->where('valid_until','<=',$now)->count());
+            $stats['redeem_vip'] = intval(Db::name('apptvhome_redeem')->where('card_type','vip')->where('created_at','between',array($startAt,$endAt))->count());
+            $stats['redeem_experience'] = intval(Db::name('apptvhome_redeem')->where('card_type','experience')->where('created_at','between',array($startAt,$endAt))->count());
+            $stats['play_users'] = intval(Db::name('apptvhome_stat_event')->where('event_type','play_start')->where('created_at','between',array($startAt,$endAt))->group('user_id')->count());
+            $dailyRows = Db::name('apptvhome_stat_daily')->where('stat_day','between',array($startDay,$today))
+                ->where('event_type','in',array('active','play_start','ad_impression','ad_click'))->select();
+            if (is_object($dailyRows) && method_exists($dailyRows,'toArray')) $dailyRows = $dailyRows->toArray();
+            if (!is_array($dailyRows)) $dailyRows = array();
+            $prefix = config('database.prefix');
+            if (!is_string($prefix)) $prefix = 'mac_';
+            $prefix = preg_replace('/[^a-zA-Z0-9_]/','',$prefix);
+            $topMovies = Db::query("SELECT e.vod_id,COUNT(*) AS total,MAX(v.vod_name) AS vod_name FROM ".$prefix."apptvhome_stat_event e LEFT JOIN ".$prefix."vod v ON v.vod_id=e.vod_id WHERE e.event_type='play_start' AND e.created_at>=".$startAt." AND e.created_at<=".$endAt." GROUP BY e.vod_id ORDER BY total DESC LIMIT 20");
+            $sourceRows = Db::query("SELECT source,COUNT(*) AS total FROM ".$prefix."apptvhome_stat_event WHERE event_type='play_start' AND source<>'' AND created_at>=".$startAt." AND created_at<=".$endAt." GROUP BY source ORDER BY total DESC LIMIT 20");
+            $adRows = Db::name('apptvhome_stat_daily')->where('event_type','in',array('ad_impression','ad_click'))
+                ->where('stat_day','between',array($startDay,$today))->group('event_type,dimension')->field('event_type,dimension,SUM(event_count) AS total')->select();
+            if (is_object($adRows) && method_exists($adRows,'toArray')) $adRows = $adRows->toArray();
+            if (!is_array($adRows)) $adRows = array();
+            $trendMap = array();
+            foreach ($dailyRows as $row) {
+                $key = $row['stat_day'].'|'.$row['event_type'];
+                $trendMap[$key] = (isset($trendMap[$key]) ? $trendMap[$key] : 0) + intval($row['event_count']);
+            }
+            for ($i=0;$i<$days && $i<366;$i++) {
+                $day = date('Y-m-d',$startAt+$i*86400);
+                $trend[] = array(
+                    'day'=>substr($day,5),
+                    'active'=>isset($trendMap[$day.'|active'])?$trendMap[$day.'|active']:0,
+                    'plays'=>isset($trendMap[$day.'|play_start'])?$trendMap[$day.'|play_start']:0,
+                    'impressions'=>isset($trendMap[$day.'|ad_impression'])?$trendMap[$day.'|ad_impression']:0
+                );
+            }
+        } catch (\\Throwable $e) {
+            \\think\\Log::record('apptvhome statistics: '.$e->getMessage(),'error');
+            $message = '部分统计数据暂时无法读取，请检查插件数据表。';
+        }
+        return $this->fetch('admin/stats',array(
+            'stats'=>$stats,'range'=>$range,'message'=>$message,'trend'=>$trend,
+            'top_movies'=>is_array($topMovies)?$topMovies:array(),
+            'source_rows'=>is_array($sourceRows)?$sourceRows:array(),
+            'ad_rows'=>$adRows
+        ));
+    }
+
     public function devices()
     {
         Schema::ensure();
