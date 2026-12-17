@@ -18,7 +18,7 @@ input:not([type=checkbox]),select,textarea{width:100%;max-width:100%;min-height:
 textarea{min-height:190px;resize:vertical;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
 input:focus,select:focus,textarea:focus{border-color:#8db5ee;box-shadow:0 0 0 3px rgba(52,120,223,.10)}
 .field small{display:block;margin-top:6px;font-size:12px;line-height:1.55}
-button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;background:var(--blue);color:#fff;font:600 13px/1.4 inherit;cursor:pointer}
+button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;background:var(--blue);color:#fff;font-family:inherit;font-size:13px;font-weight:600;line-height:1.4;cursor:pointer}
 .notice{margin:0 0 16px;padding:12px 15px;border:1px solid #dcefe6;border-radius:11px;background:#f0faf5;color:#187653}
 .warn{padding:12px 15px;border-radius:11px;background:#fff8e9;color:#95631a}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
@@ -56,7 +56,7 @@ button,.btn{min-height:39px;padding:9px 17px;border:0;border-radius:9px;backgrou
 </div><p class="muted">每日额度与发送间隔分别生效。发送成功后才会在 AppleCMS 原生消息表中留下验证码记录；重复请求将识别已成功发送的验证码，不再误报为失败。</p></div>
 <div class="panel"><h3>邮件模板编辑与实时预览</h3>
 <p class="muted">四类邮件分别配置主题和 HTML 正文。模板变量会在真正发送时由服务器替换；预览使用模拟内容，不会发送邮件。</p>
-<div class="token-list"><span class="token">{$username}</span><span class="token">{$email}</span><span class="token">{$code}</span><span class="token">{$time}</span><span class="token">{$site_name}</span><span class="token">{$brand_name}</span><span class="token">{$accent_color}</span><span class="token">{$intro}</span></div>
+<div class="token-list"><span class="token">&#123;$username&#125;</span><span class="token">&#123;$email&#125;</span><span class="token">&#123;$code&#125;</span><span class="token">&#123;$time&#125;</span><span class="token">&#123;$site_name&#125;</span><span class="token">&#123;$brand_name&#125;</span><span class="token">&#123;$accent_color&#125;</span><span class="token">&#123;$intro&#125;</span></div>
 <div class="template-grid"><div>
 <div class="template-card"><h4>邮箱注册验证</h4><label>邮件主题</label><input name="mail_template_registration_subject" value="{$cfg.mail_template_registration_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_registration_body" oninput="updatePreview()">{$cfg.mail_template_registration_body|htmlspecialchars}</textarea></div>
 <div class="template-card"><h4>绑定 / 更换邮箱</h4><label>邮件主题</label><input name="mail_template_bind_subject" value="{$cfg.mail_template_bind_subject|htmlspecialchars}" oninput="updatePreview()"><label style="margin-top:10px">HTML 正文</label><textarea name="mail_template_bind_body" oninput="updatePreview()">{$cfg.mail_template_bind_body|htmlspecialchars}</textarea></div>
