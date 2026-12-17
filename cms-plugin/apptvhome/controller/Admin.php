@@ -1269,7 +1269,8 @@ class Admin extends Controller
         try {
             $stats['users_total'] = intval(Db::name('user')->count());
             $stats['users_new'] = intval(Db::name('apptvhome_registration')->where('created_at','between',array($queryStartAt,$endAt))->count());
-            $stats['active_users'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','active')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
+            $activeUserRows = Db::query("SELECT COUNT(DISTINCT user_id) AS total FROM ".$prefix."apptvhome_stat_event WHERE event_type='active' AND created_at>=".$eventStartAt." AND created_at<=".$endAt);
+            $stats['active_users'] = intval(isset($activeUserRows[0]['total']) ? $activeUserRows[0]['total'] : 0);
             $stats['play_count'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','play_start')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
             $stats['ad_impressions'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_impression')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
             $stats['ad_clicks'] = intval(Db::name('apptvhome_stat_daily')->where('event_type','ad_click')->where('stat_day','between',array($queryStartDay,$today))->sum('event_count'));
@@ -1313,8 +1314,21 @@ class Admin extends Controller
             \\think\\Log::record('apptvhome statistics: '.$e->getMessage(),'error');
             $message = '部分统计数据暂时无法读取，请检查插件数据表。';
         }
+        if ((string)$this->request->get('export','') === 'csv') {
+            if (!headers_sent()) {
+                header('Content-Type: text/csv; charset=utf-8');
+                header('Content-Disposition: attachment; filename="apptvhome-statistics.csv"');
+                header('Cache-Control: no-store');
+            }
+            $output = fopen('php://output','w');
+            fwrite($output,"\\xEF\\xBB\\xBF");
+            fputcsv($output,array('日期','活跃用户','播放次数','广告展示'));
+            foreach ($trend as $row) fputcsv($output,array($row['day'],$row['active'],$row['plays'],$row['impressions']));
+            fclose($output);
+            exit;
+        }
         return $this->fetch('admin/stats',array(
-            'stats'=>$stats,'range'=>$range,'message'=>$message,'trend'=>$trend,
+            'stats'=>$stats,'range'=>$range,'message'=>$message,'trend'=>$trend,'active_label'=>$range === 'all' ? '近90天活跃用户（去重）' : '所选时间活跃用户（去重）',
             'top_movies'=>is_array($topMovies)?$topMovies:array(),
             'source_rows'=>is_array($sourceRows)?$sourceRows:array(),
             'ad_rows'=>$adRows
