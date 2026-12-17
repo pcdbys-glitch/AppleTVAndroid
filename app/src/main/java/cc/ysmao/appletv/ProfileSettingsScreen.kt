@@ -167,7 +167,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         if (config != null) {
             passwordVerifyMode = config.passwordChangeVerifyMode
             vipAppearance = config.vipAvatarEnabled == 1 && memberData?.isVip == true
-            svipAppearance = vipAppearance && memberData.memberType != "experience"
+            svipAppearance = vipAppearance && memberData?.memberType != "experience"
         }
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
