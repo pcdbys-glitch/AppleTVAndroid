@@ -39,108 +39,78 @@ import kotlinx.coroutines.launch
 @Composable
 fun SvipCrownAvatar(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "svip-avatar")
-    val rotation by transition.animateFloat(0f, 360f,
-        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing)),
-        label = "svip-avatar-rotation")
+    val rotation by transition.animateFloat(0f, 360f, animationSpec = infiniteRepeatable(tween(6800, easing = LinearEasing)), label = "svip-avatar-rotation")
+    val pulse by transition.animateFloat(.82f, 1f, animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "svip-avatar-pulse")
     Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val center = androidx.compose.ui.geometry.Offset(w * .5f, h * .5f)
-        drawCircle(brush = Brush.radialGradient(
-            listOf(Color(0xFFFAF7FF), Color(0xFFB9A0F5), Color(0xFF59408E)),
-            center = center, radius = w * .49f), radius = w * .46f)
-        drawCircle(Color(0xFFE8DCFF), radius = w * .455f,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .025f))
-        drawArc(Color.White.copy(alpha = .9f), rotation, 92f, false,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .045f,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            topLeft = androidx.compose.ui.geometry.Offset(w * .055f, h * .055f),
-            size = androidx.compose.ui.geometry.Size(w * .89f, h * .89f))
-        val gem = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .50f, h * .13f)
-            lineTo(w * .78f, h * .36f)
-            lineTo(w * .72f, h * .65f)
-            lineTo(w * .50f, h * .84f)
-            lineTo(w * .28f, h * .65f)
-            lineTo(w * .22f, h * .36f)
-            close()
-        }
-        drawPath(gem, brush = Brush.linearGradient(
-            listOf(Color.White, Color(0xFFCAB7FF), Color(0xFF8061CE)),
-            start = androidx.compose.ui.geometry.Offset(w * .2f, h * .1f),
-            end = androidx.compose.ui.geometry.Offset(w * .8f, h * .9f)))
-        val left = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .22f, h * .36f); lineTo(w * .50f, h * .48f)
-            lineTo(w * .50f, h * .84f); lineTo(w * .28f, h * .65f); close()
-        }
-        val right = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .78f, h * .36f); lineTo(w * .50f, h * .48f)
-            lineTo(w * .50f, h * .84f); lineTo(w * .72f, h * .65f); close()
-        }
-        drawPath(left, Color(0xFF9B7AE8).copy(alpha = .48f))
-        drawPath(right, Color(0xFF6547B0).copy(alpha = .32f))
-        drawLine(Color(0xFF7656C0), androidx.compose.ui.geometry.Offset(w * .22f, h * .36f),
-            androidx.compose.ui.geometry.Offset(w * .78f, h * .36f), w * .025f)
-        drawLine(Color.White.copy(alpha = .9f), androidx.compose.ui.geometry.Offset(w * .50f, h * .13f),
-            androidx.compose.ui.geometry.Offset(w * .50f, h * .48f), w * .022f)
-        drawCircle(Color.White, w * .035f, androidx.compose.ui.geometry.Offset(w * .50f, h * .48f))
-        drawCircle(Color.White.copy(alpha = .8f), w * .025f, androidx.compose.ui.geometry.Offset(w * .29f, h * .37f))
-        drawCircle(Color.White.copy(alpha = .8f), w * .025f, androidx.compose.ui.geometry.Offset(w * .71f, h * .37f))
+        val w=size.width; val h=size.height; val c=androidx.compose.ui.geometry.Offset(w*.5f,h*.5f)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFB99AFF),Color(0xFF552B9A),Color(0xFF160D2B)),c,w*.5f),w*.48f)
+        drawCircle(Color(0xFFE8D8FF),w*.455f,style=androidx.compose.ui.graphics.drawscope.Stroke(w*.025f))
+        drawCircle(Color(0xFF9C70E8).copy(alpha=.5f),w*.40f,style=androidx.compose.ui.graphics.drawscope.Stroke(w*.018f))
+        drawArc(Brush.sweepGradient(listOf(Color.Transparent,Color.White,Color(0xFFB88AFF),Color.Transparent)),rotation,105f,false,
+            style=androidx.compose.ui.graphics.drawscope.Stroke(w*.055f,cap=androidx.compose.ui.graphics.StrokeCap.Round),
+            topLeft=androidx.compose.ui.geometry.Offset(w*.045f,h*.045f),size=androidx.compose.ui.geometry.Size(w*.91f,h*.91f))
+        val gem=androidx.compose.ui.graphics.Path().apply { moveTo(w*.5f,h*.12f);lineTo(w*.82f,h*.34f);lineTo(w*.73f,h*.72f);lineTo(w*.5f,h*.88f);lineTo(w*.27f,h*.72f);lineTo(w*.18f,h*.34f);close() }
+        drawPath(gem,Brush.linearGradient(listOf(Color.White,Color(0xFFBFA0FF),Color(0xFF7442C8),Color(0xFF32105F)),androidx.compose.ui.geometry.Offset(w*.18f,h*.12f),androidx.compose.ui.geometry.Offset(w*.82f,h*.88f)))
+        val left=androidx.compose.ui.graphics.Path().apply { moveTo(w*.18f,h*.34f);lineTo(w*.5f,h*.44f);lineTo(w*.27f,h*.72f);close() }
+        val right=androidx.compose.ui.graphics.Path().apply { moveTo(w*.82f,h*.34f);lineTo(w*.5f,h*.44f);lineTo(w*.73f,h*.72f);close() }
+        drawPath(left,Color(0xFFDBCBFF).copy(alpha=.72f));drawPath(right,Color(0xFF3E176F).copy(alpha=.62f))
+        drawLine(Color.White.copy(alpha=.9f),androidx.compose.ui.geometry.Offset(w*.5f,h*.12f),androidx.compose.ui.geometry.Offset(w*.5f,h*.44f),w*.018f)
+        drawPath(gem,Color(0xFFE8D8FF),style=androidx.compose.ui.graphics.drawscope.Stroke(w*.018f))
+        drawCircle(Color.White.copy(alpha=pulse),w*.035f,androidx.compose.ui.geometry.Offset(w*.5f,h*.44f))
+        listOf(androidx.compose.ui.geometry.Offset(w*.18f,h*.32f),androidx.compose.ui.geometry.Offset(w*.82f,h*.32f),androidx.compose.ui.geometry.Offset(w*.5f,h*.12f)).forEach { drawCircle(Color.White.copy(alpha=.9f),w*.035f,it) }
+        drawCircle(Color.White.copy(alpha=.75f),w*.018f,androidx.compose.ui.geometry.Offset(w*.12f,h*.66f))
+        drawCircle(Color(0xFFD8C2FF).copy(alpha=.85f),w*.022f,androidx.compose.ui.geometry.Offset(w*.88f,h*.62f))
     }
 }
 
 @Composable
 fun VipCrownAvatar(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "vip-avatar")
-    val rotation by transition.animateFloat(0f, 360f,
-        animationSpec = infiniteRepeatable(tween(6200, easing = LinearEasing)),
-        label = "vip-avatar-rotation")
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val center = androidx.compose.ui.geometry.Offset(w * .5f, h * .5f)
-        drawCircle(brush = Brush.radialGradient(
-            listOf(Color(0xFFFFF9E9), Color(0xFFEAC46D), Color(0xFF9A641A)),
-            center = center, radius = w * .49f), radius = w * .46f)
-        drawCircle(Color(0xFFFFE8A8), radius = w * .455f,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .025f))
-        drawArc(Color.White.copy(alpha = .9f), rotation, 86f, false,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .045f,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            topLeft = androidx.compose.ui.geometry.Offset(w * .055f, h * .055f),
-            size = androidx.compose.ui.geometry.Size(w * .89f, h * .89f))
-        val crown = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w * .15f, h * .31f)
-            lineTo(w * .34f, h * .46f)
-            lineTo(w * .50f, h * .18f)
-            lineTo(w * .66f, h * .46f)
-            lineTo(w * .85f, h * .31f)
-            lineTo(w * .76f, h * .72f)
-            lineTo(w * .24f, h * .72f)
-            close()
+    val transition=rememberInfiniteTransition(label="vip-avatar")
+    val rotation by transition.animateFloat(0f,360f,animationSpec=infiniteRepeatable(tween(7600,easing=LinearEasing)),label="vip-avatar-rotation")
+    val pulse by transition.animateFloat(.82f,1f,animationSpec=infiniteRepeatable(tween(2200,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="vip-avatar-pulse")
+    Canvas(modifier=modifier) {
+        val w=size.width;val h=size.height;val c=androidx.compose.ui.geometry.Offset(w*.5f,h*.5f)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE9A5),Color(0xFFB87920),Color(0xFF271506)),c,w*.5f),w*.48f)
+        drawCircle(Color(0xFFFFE7A1),w*.455f,style=androidx.compose.ui.graphics.drawscope.Stroke(w*.026f))
+        drawCircle(Color(0xFFFFC94F).copy(alpha=.55f),w*.40f,style=androidx.compose.ui.graphics.drawscope.Stroke(w*.018f))
+        drawArc(Brush.sweepGradient(listOf(Color.Transparent,Color.White,Color(0xFFFFC64D),Color.Transparent)),rotation,100f,false,
+            style=androidx.compose.ui.graphics.drawscope.Stroke(w*.055f,cap=androidx.compose.ui.graphics.StrokeCap.Round),
+            topLeft=androidx.compose.ui.geometry.Offset(w*.045f,h*.045f),size=androidx.compose.ui.geometry.Size(w*.91f,h*.91f))
+        val crown=androidx.compose.ui.graphics.Path().apply { moveTo(w*.13f,h*.30f);lineTo(w*.33f,h*.45f);lineTo(w*.5f,h*.16f);lineTo(w*.67f,h*.45f);lineTo(w*.87f,h*.30f);lineTo(w*.77f,h*.75f);lineTo(w*.23f,h*.75f);close() }
+        drawPath(crown,Brush.linearGradient(listOf(Color.White,Color(0xFFFFE69A),Color(0xFFE5A52E),Color(0xFF75400C)),androidx.compose.ui.geometry.Offset(w*.18f,h*.15f),androidx.compose.ui.geometry.Offset(w*.82f,h*.8f)))
+        val left=androidx.compose.ui.graphics.Path().apply { moveTo(w*.13f,h*.30f);lineTo(w*.5f,h*.48f);lineTo(w*.23f,h*.75f);close() }
+        val right=androidx.compose.ui.graphics.Path().apply { moveTo(w*.87f,h*.30f);lineTo(w*.5f,h*.48f);lineTo(w*.77f,h*.75f);close() }
+        drawPath(left,Color(0xFFFFF1C8).copy(alpha=.58f));drawPath(right,Color(0xFF8A4B0B).copy(alpha=.55f))
+        drawPath(crown,Color(0xFFFFF0BD),style=androidx.compose.ui.graphics.drawscope.Stroke(w*.018f))
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFF0B8),Color(0xFFC17A16),Color(0xFF61330A))),androidx.compose.ui.geometry.Offset(w*.22f,h*.68f),androidx.compose.ui.geometry.Size(w*.56f,h*.14f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(w*.04f))
+        listOf(androidx.compose.ui.geometry.Offset(w*.13f,h*.29f),androidx.compose.ui.geometry.Offset(w*.5f,h*.15f),androidx.compose.ui.geometry.Offset(w*.87f,h*.29f)).forEach { drawCircle(Color(0xFFFFF8DC),w*.06f,it);drawCircle(Color(0xFFFFB72E),w*.026f,it) }
+        drawLine(Color.White.copy(alpha=.85f),androidx.compose.ui.geometry.Offset(w*.31f,h*.53f),androidx.compose.ui.geometry.Offset(w*.69f,h*.53f),w*.02f)
+        drawCircle(Color.White.copy(alpha=pulse),w*.026f,androidx.compose.ui.geometry.Offset(w*.5f,h*.53f))
+    }
+}
+
+@Composable
+fun PremiumIdentityPanel(isSvip:Boolean,title:String,subtitle:String,modifier:Modifier=Modifier) {
+    val transition=rememberInfiniteTransition(label="premium-identity-panel")
+    val sweep by transition.animateFloat(0f,1f,animationSpec=infiniteRepeatable(tween(5200,easing=LinearEasing)),label="premium-panel-sweep")
+    val accent=if(isSvip) Color(0xFFB98BFF) else Color(0xFFFFD36E)
+    val borderColors=if(isSvip) listOf(Color(0xFFE9D9FF),Color(0xFF8953D0),Color(0xFFC6A0FF)) else listOf(Color(0xFFFFE9A7),Color(0xFFB97819),Color(0xFFFFD76B))
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(Brush.linearGradient(if(isSvip) listOf(Color(0xFF120B20),Color(0xFF382052),Color(0xFF170F28)) else listOf(Color(0xFF1B1207),Color(0xFF51320D),Color(0xFF211505))))
+        .border(1.4.dp,Brush.linearGradient(borderColors),RoundedCornerShape(18.dp))
+        .drawWithContent {
+            drawContent()
+            val x=-size.width*.45f+size.width*1.9f*sweep
+            drawRect(Brush.linearGradient(listOf(Color.Transparent,accent.copy(alpha=.16f),Color.White.copy(alpha=.24f),Color.Transparent),
+                androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Offset(x+size.width*.24f,size.height)))
+        }.padding(horizontal=14.dp,vertical=12.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
+        Box(Modifier.size(76.dp),contentAlignment=Alignment.Center) { if(isSvip) SvipCrownAvatar(Modifier.fillMaxSize()) else VipCrownAvatar(Modifier.fillMaxSize()) }
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(title,color=if(isSvip) Color(0xFFE9D8FF) else Color(0xFFFFE3A0),fontWeight=FontWeight.Black,style=MaterialTheme.typography.titleLarge)
+            Text(subtitle,color=if(isSvip) Color(0xFFC9A9F4) else Color(0xFFE9C77F),style=MaterialTheme.typography.bodySmall)
+            Text(if(isSvip) "AMETHYST  ·  ELITE PRIVILEGE" else "ROYAL GOLD  ·  PREMIUM PRIVILEGE",color=accent.copy(alpha=.9f),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
         }
-        drawPath(crown, brush = Brush.linearGradient(
-            listOf(Color(0xFFFFF4C8), Color(0xFFFFD56F), Color(0xFFB8791C)),
-            start = androidx.compose.ui.geometry.Offset(w * .2f, h * .15f),
-            end = androidx.compose.ui.geometry.Offset(w * .8f, h * .8f)))
-        drawPath(crown, color = Color(0xFFFFF1C2),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(w * .018f))
-        drawRoundRect(brush = Brush.verticalGradient(
-            listOf(Color(0xFFFFE9A2), Color(0xFFB77A1E))),
-            topLeft = androidx.compose.ui.geometry.Offset(w * .23f, h * .67f),
-            size = androidx.compose.ui.geometry.Size(w * .54f, h * .14f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * .045f))
-        listOf(
-            androidx.compose.ui.geometry.Offset(w * .15f, h * .30f),
-            androidx.compose.ui.geometry.Offset(w * .50f, h * .17f),
-            androidx.compose.ui.geometry.Offset(w * .85f, h * .30f)
-        ).forEach {
-            drawCircle(Color(0xFFFFF5D2), w * .055f, it)
-            drawCircle(Color(0xFFFFB82E), w * .023f, it)
-        }
-        drawLine(Color.White.copy(alpha = .65f),
-            androidx.compose.ui.geometry.Offset(w * .30f, h * .53f),
-            androidx.compose.ui.geometry.Offset(w * .70f, h * .53f), w * .018f)
     }
 }
 
@@ -287,6 +257,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (vipAppearance) {
+                PremiumIdentityPanel(
+                    isSvip = svipAppearance,
+                    title = if (svipAppearance) "SVIP 至尊会员" else "VIP 尊享会员",
+                    subtitle = if (svipAppearance) "紫晶帝王 · 专属安全身份" else "鎏金王冠 · 专属安全身份"
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(58.dp).clip(RoundedCornerShape(50))
