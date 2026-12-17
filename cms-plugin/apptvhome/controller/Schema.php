@@ -20,7 +20,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v12')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v13')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -152,6 +152,21 @@ class Schema
             token_ttl int(11) NOT NULL DEFAULT 300, updated_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_stat_event (
+            id bigint(20) NOT NULL AUTO_INCREMENT, event_type varchar(24) NOT NULL,
+            event_key char(64) NOT NULL, user_id int(11) NOT NULL DEFAULT 0,
+            vod_id int(11) NOT NULL DEFAULT 0, source varchar(64) NOT NULL DEFAULT '',
+            ad_slot varchar(32) NOT NULL DEFAULT '', created_at int(11) NOT NULL DEFAULT 0,
+            PRIMARY KEY (id), UNIQUE KEY uk_event_key (event_key),
+            KEY idx_type_time (event_type,created_at), KEY idx_vod_time (vod_id,created_at),
+            KEY idx_slot_time (ad_slot,created_at), KEY idx_user_time (user_id,created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_stat_daily (
+            stat_day char(10) NOT NULL, event_type varchar(24) NOT NULL,
+            dimension varchar(80) NOT NULL DEFAULT '', event_count bigint(20) NOT NULL DEFAULT 0,
+            updated_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (stat_day,event_type,dimension),
+            KEY idx_type_day (event_type,stat_day)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         // Idempotent upgrades: verify each column before altering. A failed
         // migration must abort instead of caching a partially upgraded schema.
         self::ensureColumn($p.'apptvhome_notice','card_code',"varchar(120) NOT NULL DEFAULT '' AFTER content");
@@ -184,7 +199,8 @@ class Schema
         Db::name('apptvhome_update_log')->where('created_at','<',time()-30*86400)->delete();
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
-        Cache::set('apptvhome_schema_ready_v11', 1, 86400);
+        Db::name('apptvhome_stat_event')->where('created_at','<',time()-90*86400)->delete();
+        Cache::set('apptvhome_schema_ready_v13', 1, 86400);
         $ready = true;
     }
 }
