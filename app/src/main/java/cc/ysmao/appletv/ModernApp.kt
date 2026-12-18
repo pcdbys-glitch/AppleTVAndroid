@@ -4776,12 +4776,16 @@ private fun ModernProfile(
                             else {
                                 sendingResetCode = true
                                 scope.launch {
+                                    val config = StartupDataCache.loadAppConfig(context, force = true)
+                                        ?: StartupDataCache.cachedAppConfig(context)
+                                    val wait = (config?.passwordResetSendInterval ?: 60).coerceIn(0, 3600)
                                     runCatching { CmsClient.api.sendPasswordResetCode(resetAccount.trim()) }
                                         .onSuccess { response ->
-                                            message = response.body()?.msg ?: "若账号已绑定邮箱，请查收验证码"
-                                            val wait = runCatching { CmsClient.api.appConfig().data?.passwordResetSendInterval ?: 60 }.getOrDefault(60)
-                                            resetCodeCooldown = if (response.isSuccessful && response.body()?.code == 1) wait.coerceIn(0, 3600)
-                                                else serverSendRateLimitCooldown(response.body()?.msg, wait)
+                                            val body = response.body()
+                                            val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
+                                            message = body?.msg ?: "若账号已绑定邮箱，请查收验证码"
+                                            resetCodeCooldown = if (response.isSuccessful && body?.code == 1) wait
+                                                else serverSendRateLimitCooldown(errorText, wait)
                                         }.onFailure { message = it.message ?: "验证码发送失败" }
                                     sendingResetCode = false
                                 }
@@ -4911,13 +4915,16 @@ private fun ModernProfile(
                                     else {
                                         sendingCode = true
                                         scope.launch {
+                                            val config = StartupDataCache.loadAppConfig(context, force = true)
+                                                ?: StartupDataCache.cachedAppConfig(context)
+                                            val wait = (config?.emailSendInterval ?: 60).coerceIn(0, 3600)
                                             runCatching { CmsClient.api.sendRegistrationCode("email", email.trim(), name.trim()) }
                                                 .onSuccess { response ->
                                                     val body = response.body()
+                                                    val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                                     message = body?.msg ?: "验证码发送请求失败"
-                                                    val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
-                                                    codeCooldown = if (response.isSuccessful && body?.code == 1) wait.coerceIn(0, 3600)
-                                                        else serverSendRateLimitCooldown(body?.msg, wait)
+                                                    codeCooldown = if (response.isSuccessful && body?.code == 1) wait
+                                                        else serverSendRateLimitCooldown(errorText, wait)
                                                 }
                                                 .onFailure { message = it.message ?: "验证码发送失败" }
                                             sendingCode = false
