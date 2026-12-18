@@ -4785,8 +4785,8 @@ private fun ModernProfile(
                                             val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                             message = body?.msg ?: "若账号已绑定邮箱，请查收验证码"
                                             resetCodeCooldown = when {
-                                                (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                                 response.isSuccessful && body?.code == 1 -> wait
+                                                (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                                 else -> serverSendRateLimitCooldown(errorText, wait)
                                             }
                                         }.onFailure { message = it.message ?: "验证码发送失败" }
@@ -4927,8 +4927,8 @@ private fun ModernProfile(
                                                     val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                                     message = body?.msg ?: "验证码发送请求失败"
                                                     codeCooldown = when {
-                                                        (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                                         response.isSuccessful && body?.code == 1 -> wait
+                                                        (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                                         else -> serverSendRateLimitCooldown(errorText, wait)
                                                     }
                                                 }
