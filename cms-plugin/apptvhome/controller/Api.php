@@ -103,10 +103,11 @@ class Api extends Controller
         }
     }
 
-    /** Enforce an exact shared cooldown per normalized email address. */
-    private function emailSendAllowed($email, $cfg)
+    /** Enforce one shared cooldown per normalized email and expose its exact remaining time. */
+    private function emailSendAllowed($email, $cfg, &$retryAfter = 0)
     {
         $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
+        $retryAfter = 0;
         if ($interval <= 0) return true;
         Schema::ensure();
         $prefix = config('database.prefix');
@@ -124,9 +125,13 @@ class Api extends Controller
             array($bucket,$now,$now,$interval,$interval,$interval)
         );
         $row = Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->find();
-        if (is_object($row) && method_exists($row,'toArray')) $row = $row->toArray();
+        if (is_object($row) && method_exists($row, 'toArray')) $row = $row->toArray();
         if (mt_rand(1,200) === 1) Db::name('apptvhome_rate_limit')->where('updated_at','<',$now-7*86400)->delete();
-        return is_array($row) && intval(isset($row['hits']) ? $row['hits'] : 0) === 1;
+        if (!is_array($row)) return false;
+        if (intval(isset($row['hits']) ? $row['hits'] : 0) === 1) return true;
+        $lastAllowedAt = intval(isset($row['updated_at']) ? $row['updated_at'] : $now);
+        $retryAfter = max(1, $interval - max(0, $now - $lastAllowedAt));
+        return false;
     }
 
     /** Normalize ThinkPHP query results across array and Collection versions. */
@@ -622,7 +627,8 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'请输入有效的邮箱地址。'));
         }
-        if (!$this->emailSendAllowed($email, $cfg)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
+        $retryAfter = 0;
+        if (!$this->emailSendAllowed($email, $cfg, $retryAfter)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请 '.$retryAfter.' 秒后再试。','retry_after'=>$retryAfter));
         // Keep the APP registration context; AppleCMS owns the complete mail flow.
         $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
         return json($this->callNativeEmail('registration', 'registration', $email, function () use ($email) {
@@ -641,7 +647,8 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'请输入有效的新邮箱地址。'));
         }
-        if (!$this->emailSendAllowed($email, get_addon_config('apptvhome') ?: array())) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
+        $retryAfter = 0;
+        if (!$this->emailSendAllowed($email, get_addon_config('apptvhome') ?: array(), $retryAfter)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请 '.$retryAfter.' 秒后再试。','retry_after'=>$retryAfter));
         // The native model owns code generation, throttling, storage and delivery.
         $GLOBALS['user'] = $check['info'];
         return json($this->callNativeEmail('email_bind', 'email_bind', $email, function () use ($email) {
@@ -664,7 +671,8 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
-        if (!$this->emailSendAllowed($email, $cfg)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
+        $retryAfter = 0;
+        if (!$this->emailSendAllowed($email, $cfg, $retryAfter)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请 '.$retryAfter.' 秒后再试。','retry_after'=>$retryAfter));
         // No APP template injection or APP-side mail quota; use native AppleCMS behavior.
         $GLOBALS['user'] = $check['info'];
         return json($this->callNativeEmail('password_change', 'password_change', $email, function () use ($email) {
@@ -701,13 +709,18 @@ class Api extends Controller
         }
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
-        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && $this->emailSendAllowed($email, $cfg)) {
-            $GLOBALS['user'] = $user;
-            $this->callNativeEmail('password_reset', 'password_reset', $email, function () use ($email) {
-                return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
-            });
+        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $retryAfter = 0;
+            if ($this->emailSendAllowed($email, $cfg, $retryAfter)) {
+                $GLOBALS['user'] = $user;
+                $this->callNativeEmail('password_reset', 'password_reset', $email, function () use ($email) {
+                    return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
+                });
+            }
         }
-        return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+        // Identical message and cooldown metadata prevent account enumeration.
+        return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。','retry_after'=>$interval));
     }
 
 
@@ -1018,10 +1031,10 @@ class Api extends Controller
             'registration_enabled'=>isset($cfg['app_registration_enabled']) ? intval($cfg['app_registration_enabled']) : 1,
             'registration_email_enabled'=>isset($cfg['registration_email_enabled']) ? intval($cfg['registration_email_enabled']) : 1,
             'registration_username_enabled'=>isset($cfg['registration_username_enabled']) ? intval($cfg['registration_username_enabled']) : 0,
-            'email_send_interval'=>0, // APP-side cooldown disabled; native AppleCMS controls sending.
+            'email_send_interval'=>isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60,
             'password_change_verify_mode'=>isset($cfg['password_change_verify_mode']) && $cfg['password_change_verify_mode'] === 'email' ? 'email' : 'old',
             'password_reset_enabled'=>isset($cfg['password_reset_enabled']) ? intval($cfg['password_reset_enabled']) : 1,
-            'password_reset_send_interval'=>0, // APP-side cooldown disabled; native AppleCMS controls sending.
+            'password_reset_send_interval'=>isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60, // Backward-compatible alias of the shared interval.
             'registration_gift_enabled'=>isset($cfg['registration_gift_enabled']) ? intval($cfg['registration_gift_enabled']) : 0,
             'registration_gift_days'=>isset($cfg['registration_gift_days']) ? intval($cfg['registration_gift_days']) : 3,
             'registration_gift_type'=>isset($cfg['registration_gift_type']) ? (string)$cfg['registration_gift_type'] : 'experience',
