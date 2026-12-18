@@ -493,7 +493,11 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                     val ok = response.isSuccessful && body?.code == 1
                                     val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                     flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
-                                    emailCooldown = if (ok) wait else serverSendRateLimitCooldown(errorText, wait)
+                                    emailCooldown = when {
+                                        body?.retryAfterSeconds ?: 0 > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
+                                        ok -> wait
+                                        else -> serverSendRateLimitCooldown(errorText, wait)
+                                    }
                                 }.onFailure { flash(it.message ?: "验证码发送失败", false) }
                                 sendingEmailCode = false
                                 }
@@ -582,7 +586,11 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                         val ok = response.isSuccessful && body?.code == 1
                                         val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                         flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
-                                        passwordCodeCooldown = if (ok) wait else serverSendRateLimitCooldown(errorText, wait)
+                                        passwordCodeCooldown = when {
+                                            body?.retryAfterSeconds ?: 0 > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
+                                            ok -> wait
+                                            else -> serverSendRateLimitCooldown(errorText, wait)
+                                        }
                                     }.onFailure { flash(it.message ?: "验证码发送失败", false) }
                                     sendingPasswordCode = false
                                     }
