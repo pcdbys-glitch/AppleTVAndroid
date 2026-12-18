@@ -63,7 +63,7 @@ fun MemberTierSurface(
     val transition = rememberInfiniteTransition(label = "member-tier-surface")
     val phase by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
+        targetValue = if (tier == MemberTier.SVIP) 1f else 0f,
         animationSpec = infiniteRepeatable(
             tween(
                 when (variant) {
@@ -78,7 +78,7 @@ fun MemberTierSurface(
     )
     val vipSweep by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
+        targetValue = if (tier == MemberTier.VIP) 1f else 0f,
         animationSpec = infiniteRepeatable(tween(6200, easing = LinearEasing)),
         label = "vip-gold-sweep"
     )
