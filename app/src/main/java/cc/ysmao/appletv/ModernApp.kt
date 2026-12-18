@@ -4555,7 +4555,7 @@ private fun ModernProfile(
                 cornerRadius = 16.dp,
                 contentPadding = PaddingValues(12.dp),
                 variant = MemberSurfaceVariant.IDENTITY
-            ) {{
+            ) {
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val vipAppearance = memberTier != MemberTier.NONE
                 val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
@@ -5216,26 +5216,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
             Text("会员中心", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-        val memberCardSweep = rememberInfiniteTransition(label = "premium-member-card")
-            .animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 5200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "premium-member-card-sweep"
-            ).value
         val isExperienceMember = memberType == "experience"
         val hasPremiumMembership = memberVip || isExperienceMember
-        val memberCardColors = when {
-            isExperienceMember -> listOf(Color(0xFF49300F), Color(0xFF9D6C20), Color(0xFF5A3B13))
-            memberVip -> listOf(
-                Color(0xFF101C3C), Color(0xFF233D79), Color(0xFF426BC0),
-                Color(0xFF83A9E9), Color(0xFF142B49)
-            )
-            else -> listOf(Color(0xFF17304A), Color(0xFF2C5278))
-        }
         MemberTierSurface(
             tier = resolveMemberTier(memberType, memberVip),
             modifier = Modifier.fillMaxWidth(),
