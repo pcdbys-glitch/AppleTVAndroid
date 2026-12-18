@@ -96,7 +96,7 @@ fun MemberTierSurface(
     val backgroundColors = when (tier) {
         MemberTier.SVIP -> svipColors
         MemberTier.VIP -> listOf(Color(0xFF1B1207), Color(0xFF51320D), Color(0xFF211505))
-        MemberTier.NONE -> listOf(Color(0xFFF3F6FA), Color(0xFFF3F6FA))
+        MemberTier.NONE -> if (variant == MemberSurfaceVariant.IDENTITY) listOf(Color.White, Color.White) else listOf(Color(0xFFF3F6FA), Color(0xFFF3F6FA))
     }
     val borderColors = when (tier) {
         MemberTier.SVIP -> listOf(
@@ -166,7 +166,7 @@ fun MemberTierSurface(
                 }
             }
             .border(
-                if (tier == MemberTier.NONE) 1.dp else if (tier == MemberTier.SVIP && variant == MemberSurfaceVariant.CENTER) 1.8.dp else 1.4.dp,
+                if (tier == MemberTier.NONE && variant == MemberSurfaceVariant.IDENTITY) 0.dp else if (tier == MemberTier.NONE) 1.dp else if (tier == MemberTier.SVIP && variant == MemberSurfaceVariant.CENTER) 1.8.dp else 1.4.dp,
                 Brush.linearGradient(borderColors),
                 shape
             )
