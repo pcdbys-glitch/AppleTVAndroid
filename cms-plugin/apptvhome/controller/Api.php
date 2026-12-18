@@ -1422,7 +1422,7 @@ class Api extends Controller
             $diagnosticText = '['.date('Y-m-d H:i:s').'] apptvhome email registration ['.$diagnosticId.']'
                 .' type='.get_class($e)
                 .' file='.basename($e->getFile()).':'.$e->getLine().PHP_EOL.PHP_EOL;
-            $diagnosticDir = rtrim(sys_get_temp_dir(), '/\').DIRECTORY_SEPARATOR.'apptvhome-'.substr(hash('sha256', defined('ROOT_PATH') ? ROOT_PATH : __DIR__), 0, 16);
+            $diagnosticDir = rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'apptvhome-'.substr(hash('sha256', defined('ROOT_PATH') ? ROOT_PATH : __DIR__), 0, 16);
             $diagnosticSaved = false;
             try {
                 if (!is_dir($diagnosticDir)) @mkdir($diagnosticDir, 0755, true);
