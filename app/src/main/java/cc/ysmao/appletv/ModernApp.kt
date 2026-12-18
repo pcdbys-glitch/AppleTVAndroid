@@ -5246,7 +5246,10 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
         val hasPremiumMembership = memberVip || isExperienceMember
         val memberCardColors = when {
             isExperienceMember -> listOf(Color(0xFF49300F), Color(0xFF9D6C20), Color(0xFF5A3B13))
-            memberVip -> listOf(Color(0xFF24183F), Color(0xFF59418E), Color(0xFF30204F))
+            memberVip -> listOf(
+                Color(0xFF102D29), Color(0xFF17665B), Color(0xFF388A83),
+                Color(0xFF6C9E9A), Color(0xFF23483F)
+            )
             else -> listOf(Color(0xFF17304A), Color(0xFF2C5278))
         }
         Column(
@@ -5257,7 +5260,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                         colors = if (memberType == "experience") listOf(
                             Color.Transparent, Color(0x55FFF0B8), Color.Transparent
                         ) else listOf(
-                            Color.Transparent, Color(0x66D7E8F3), Color.Transparent
+                            Color.Transparent, Color(0x558CCFC0), Color(0x338CCFC0), Color.Transparent
                         ),
                         start = androidx.compose.ui.geometry.Offset(-620f + 1320f * memberCardSweep, 0f),
                         end = androidx.compose.ui.geometry.Offset(-180f + 1320f * memberCardSweep, 520f)
@@ -5267,7 +5270,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                     1.5.dp,
                     Brush.linearGradient(
                         if (memberType == "experience") listOf(Color(0xFFFFE7A6), Color(0xFFB77B1C), Color(0xFFFFE7A6))
-                        else listOf(Color(0xFFBCE8D8), Color(0xFF4F9D89), Color(0xFFBCE8D8))
+                        else listOf(Color(0xFFBCE8D8), Color(0xFF4F9D89), Color(0xFF8CCFC0), Color(0xFF397A67), Color(0xFFBCE8D8))
                     ),
                     RoundedCornerShape(22.dp)
                 ) else Modifier)
@@ -5292,8 +5295,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                         memberType == "expired" -> "会员已过期"
                         else -> "普通用户"
                     }, color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
-                    if (hasPremiumMembership) Text(if (isExperienceMember) "ROYAL GOLD  ·  PREMIUM" else "PLATINUM  ·  ELITE",
-                        color = if (isExperienceMember) Color(0xFFFFD77D) else Color(0xFFC5D9E8),
+                    if (hasPremiumMembership) Text(if (isExperienceMember) "ROYAL GOLD  ·  PREMIUM" else "AURORA  ·  ELITE",
+                        color = if (isExperienceMember) Color(0xFFFFD77D) else Color(0xFFC5E8D9),
                         style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
@@ -5303,8 +5306,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                 memberVip -> "SVIP 高级会员权益已生效"
                 memberType == "expired" -> "会员已过期"
                 else -> "普通用户 · 兑换卡密后可开通会员"
-            }, color = Color(0xFFD5E0EA), style = MaterialTheme.typography.bodySmall)
-            if (memberType == "vip" && memberVipExpires > 0L) Text("SVIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFD6E5F0), style = MaterialTheme.typography.bodySmall)
+            }, color = Color(0xFFD5F0E6), style = MaterialTheme.typography.bodySmall)
+            if (memberType == "vip" && memberVipExpires > 0L) Text("SVIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFC5E8D9), style = MaterialTheme.typography.bodySmall)
             if (memberType == "experience" && memberExperienceExpires > 0L) Text("VIP 有效期至 " + formatEpochDate(memberExperienceExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
