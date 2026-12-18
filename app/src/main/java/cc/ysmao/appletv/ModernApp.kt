@@ -4554,7 +4554,7 @@ private fun ModernProfile(
                     .then(if (memberTier != MemberTier.NONE) Modifier
                         .border(1.5.dp, Brush.linearGradient(
                             if (memberTier == MemberTier.SVIP)
-                                listOf(Color(0xFF17665B), Color(0xFFBCE8D8), Color(0xFF8CCFC0))
+                                listOf(Color(0xFF233D79), Color(0xFFD4E2F8), Color(0xFFA3C9EB))
                             else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
                         ), RoundedCornerShape(20.dp))
                         .drawWithContent {
@@ -4577,7 +4577,7 @@ private fun ModernProfile(
                 val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
                 val svipAppearance = memberTier == MemberTier.SVIP
                 Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(
-                    if (svipAppearance) Color(0xFFE0F2EC) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
+                    if (svipAppearance) Color(0xFFDCE7FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
                 ), contentAlignment = Alignment.Center) {
                     if (vipAppearance) {
                         MemberAppIconAvatar(
@@ -4594,7 +4594,7 @@ private fun ModernProfile(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
-                            color = if (!vipAppearance) Color(0xFF1D2735) else if (svipAppearance) Color(0xFF286B5B) else Color(0xFFB77B1C),
+                            color = if (!vipAppearance) Color(0xFF1D2735) else if (svipAppearance) Color(0xFF426BC0) else Color(0xFFB77B1C),
                             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val memberBadgeText = when {
@@ -4608,7 +4608,7 @@ private fun ModernProfile(
                             modifier = Modifier.clip(RoundedCornerShape(20.dp))
                                 .background(when {
                                     memberTier == MemberTier.VIP -> Color(0xFFFFE8B8)
-                                    memberTier == MemberTier.SVIP -> Color(0xFFE0F2EC)
+                                    memberTier == MemberTier.SVIP -> Color(0xFFDCE7FF)
                                     else -> Color(0xFFEFF2F6)
                                 }).padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -4616,13 +4616,13 @@ private fun ModernProfile(
                         ) {
                             if (memberTier != MemberTier.NONE) {
                                 Icon(Icons.Default.Star, contentDescription = null,
-                                    tint = if (memberTier == MemberTier.VIP) Color(0xFF9A6818) else Color(0xFF397A67),
+                                    tint = if (memberTier == MemberTier.VIP) Color(0xFF9A6818) else Color(0xFF245B9A),
                                     modifier = Modifier.size(12.dp))
                             }
                             Text(memberBadgeText,
                                 color = when {
                                     memberTier == MemberTier.VIP -> Color(0xFF9A6818)
-                                    memberTier == MemberTier.SVIP -> Color(0xFF397A67)
+                                    memberTier == MemberTier.SVIP -> Color(0xFF245B9A)
                                     memberType == "expired" -> Color(0xFF9A6A35)
                                     else -> Color(0xFF687587)
                                 },
@@ -4659,7 +4659,7 @@ private fun ModernProfile(
                             Icons.Default.Star,
                             null,
                             tint = when (memberTier) {
-                                MemberTier.SVIP -> Color(0xFFD5F0E6)
+                                MemberTier.SVIP -> Color(0xFFEAF1FF)
                                 MemberTier.VIP -> Color(0xFFFFD36E)
                                 MemberTier.NONE -> ModernAccent
                             }
@@ -4676,7 +4676,7 @@ private fun ModernProfile(
                                 else -> "普通用户"
                             },
                             color = when (memberTier) {
-                                MemberTier.SVIP -> Color(0xFFD5F0E6)
+                                MemberTier.SVIP -> Color(0xFFEAF1FF)
                                 MemberTier.VIP -> Color(0xFFFFE3A0)
                                 MemberTier.NONE -> ModernAccent
                             },
@@ -4699,7 +4699,7 @@ private fun ModernProfile(
                     Text(
                         if (memberTier != MemberTier.NONE) "续期 / 兑换" else "兑换会员",
                         color = when (memberTier) {
-                            MemberTier.SVIP -> Color(0xFFC5E8D9)
+                            MemberTier.SVIP -> Color(0xFFB9C9F5)
                             MemberTier.VIP -> Color(0xFFFFD98C)
                             MemberTier.NONE -> ModernAccent
                         },
@@ -5247,8 +5247,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
         val memberCardColors = when {
             isExperienceMember -> listOf(Color(0xFF49300F), Color(0xFF9D6C20), Color(0xFF5A3B13))
             memberVip -> listOf(
-                Color(0xFF102D29), Color(0xFF17665B), Color(0xFF388A83),
-                Color(0xFF6C9E9A), Color(0xFF23483F)
+                Color(0xFF101C3C), Color(0xFF233D79), Color(0xFF426BC0),
+                Color(0xFF83A9E9), Color(0xFF142B49)
             )
             else -> listOf(Color(0xFF17304A), Color(0xFF2C5278))
         }
@@ -5270,7 +5270,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                     1.5.dp,
                     Brush.linearGradient(
                         if (memberType == "experience") listOf(Color(0xFFFFE7A6), Color(0xFFB77B1C), Color(0xFFFFE7A6))
-                        else listOf(Color(0xFFBCE8D8), Color(0xFF4F9D89), Color(0xFF8CCFC0), Color(0xFF397A67), Color(0xFFBCE8D8))
+                        else listOf(Color(0xFFD4E2F8), Color(0xFF548FCB), Color(0xFFA3C9EB), Color(0xFF245B9A), Color(0xFFD4E2F8))
                     ),
                     RoundedCornerShape(22.dp)
                 ) else Modifier)
@@ -5295,8 +5295,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                         memberType == "expired" -> "会员已过期"
                         else -> "普通用户"
                     }, color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
-                    if (hasPremiumMembership) Text(if (isExperienceMember) "ROYAL GOLD  ·  PREMIUM" else "AURORA  ·  ELITE",
-                        color = if (isExperienceMember) Color(0xFFFFD77D) else Color(0xFFC5E8D9),
+                    if (hasPremiumMembership) Text(if (isExperienceMember) "ROYAL GOLD  ·  PREMIUM" else "COSMIC  ·  ELITE",
+                        color = if (isExperienceMember) Color(0xFFFFD77D) else Color(0xFFB9C9F5),
                         style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
@@ -5306,8 +5306,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                 memberVip -> "SVIP 高级会员权益已生效"
                 memberType == "expired" -> "会员已过期"
                 else -> "普通用户 · 兑换卡密后可开通会员"
-            }, color = Color(0xFFD5F0E6), style = MaterialTheme.typography.bodySmall)
-            if (memberType == "vip" && memberVipExpires > 0L) Text("SVIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFC5E8D9), style = MaterialTheme.typography.bodySmall)
+            }, color = Color(0xFFEAF1FF), style = MaterialTheme.typography.bodySmall)
+            if (memberType == "vip" && memberVipExpires > 0L) Text("SVIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFB9C9F5), style = MaterialTheme.typography.bodySmall)
             if (memberType == "experience" && memberExperienceExpires > 0L) Text("VIP 有效期至 " + formatEpochDate(memberExperienceExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
