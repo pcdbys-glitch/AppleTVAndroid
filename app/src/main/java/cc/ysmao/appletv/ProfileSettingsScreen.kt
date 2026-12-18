@@ -586,7 +586,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                         val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                         flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
                                         passwordCodeCooldown = when {
-                                            ok -> wait
+                                            ok -> (body?.retryAfterSeconds ?: 0).coerceIn(0, 3600)
                                             (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                             else -> serverSendRateLimitCooldown(errorText, wait)
                                         }
