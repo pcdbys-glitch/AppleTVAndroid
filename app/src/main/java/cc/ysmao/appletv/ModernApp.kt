@@ -4782,8 +4782,14 @@ private fun ModernProfile(
                                     runCatching { CmsClient.api.sendPasswordResetCode(resetAccount.trim()) }
                                         .onSuccess { response ->
                                             val body = response.body()
-                                            val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
-                                            message = body?.msg ?: "若账号已绑定邮箱，请查收验证码"
+                                            val errorBodyText = runCatching { response.errorBody()?.string() }.getOrNull()
+                                            val errorText = body?.msg ?: errorBodyText
+                                            message = if (response.isSuccessful && body?.code == 1) {
+                                                body.msg ?: "请求已受理；如果账号已绑定邮箱，请留意邮箱。"
+                                            } else {
+                                                body?.msg ?: safeRegistrationErrorMessage(errorBodyText)
+                                                    ?: "验证码发送失败，请稍后重试。"
+                                            }
                                             resetCodeCooldown = when {
                                                 response.isSuccessful && body?.code == 1 -> (body?.retryAfterSeconds ?: 0).coerceIn(0, 3600)
                                                 (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
