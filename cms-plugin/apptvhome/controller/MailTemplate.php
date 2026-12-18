@@ -11,7 +11,17 @@ class MailTemplate
     {
         $body = trim((string)$body);
         if ($body === '') return $body;
-        if (preg_match('/<(?:!doctype|html|body|table|div|p|br|h[1-6]|section|span)\b/i', $body)) return $body;
+
+        // Older saves may contain a complete HTML document escaped as entities.
+        // Decode exactly one layer only when the document root itself is escaped.
+        if (preg_match('/^&lt;(?:!doctype|html|head|body|table|div|p)\b/i', $body)) {
+            $decoded = html_entity_decode($body, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (preg_match('/<(?:!doctype|html|head|body|table|div|p)\b/i', $decoded)) {
+                $body = $decoded;
+            }
+        }
+
+        if (preg_match('/<(?:!doctype|html|head|body|table|div|p|br|h[1-6]|section|span)\b/i', $body)) return $body;
 
         // Escape literal text while preserving ThinkPHP variables such as {$code}.
         $safe = htmlspecialchars($body, ENT_QUOTES, 'UTF-8');
