@@ -4967,7 +4967,11 @@ private fun ModernProfile(
                                 if (register) {
                                     val gate = CmsClient.api.checkRegistration(deviceKey, if (emailRegister) "email" else "username")
                                     if (!gate.isSuccessful || gate.body()?.code != 1) {
-                                        throw IllegalStateException(gate.body()?.msg ?: "当前设备暂不能注册")
+                                        val gateErrorBody = runCatching { gate.errorBody()?.string() }.getOrNull()
+                                        val gateMessage = gate.body()?.msg
+                                            ?: safeRegistrationErrorMessage(gateErrorBody)
+                                            ?: "当前设备暂不能注册"
+                                        throw IllegalStateException(gateMessage)
                                     }
                                 }
                                 if (register && emailRegister) CmsClient.api.registerByEmail(name.trim(), password, confirm, email.trim(), emailCode.trim(), deviceKey)
@@ -5041,10 +5045,17 @@ private fun ModernProfile(
                                     message = body?.msg ?: "服务器暂时无法响应，请稍后再试。"
                                 }
                             }.onFailure { error ->
-                                message = when (error) {
-                                    is java.net.SocketTimeoutException,
-                                    is java.net.UnknownHostException,
-                                    is java.io.IOException -> "网络连接较慢，请稍后重试。"
+                                val detail = error.message?.trim()
+                                message = when {
+                                    error is java.net.SocketTimeoutException ||
+                                        error is java.net.UnknownHostException ||
+                                        error is java.io.IOException -> "网络连接较慢，请稍后重试。"
+                                    register && !detail.isNullOrBlank() -> {
+                                        val safeDetail = safeRegistrationErrorMessage(
+                                            runCatching { org.json.JSONObject().put("msg", detail).toString() }.getOrNull()
+                                        )
+                                        safeDetail ?: "服务器暂时无法响应，请稍后再试。"
+                                    }
                                     else -> "服务器暂时无法响应，请稍后再试。"
                                 }
                             }
