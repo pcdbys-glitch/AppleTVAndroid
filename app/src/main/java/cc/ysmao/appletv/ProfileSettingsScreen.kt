@@ -489,10 +489,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                     val body = response.body()
                                     val ok = response.isSuccessful && body?.code == 1
                                     flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
-                                    if (ok) {
-                                        val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60).coerceIn(0, 3600)
-                                        emailCooldown = wait
-                                    }
+                                    val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
+                                    emailCooldown = if (ok) wait.coerceIn(0, 3600)
+                                        else serverSendRateLimitCooldown(body?.msg, wait)
                                 }.onFailure { flash(it.message ?: "验证码发送失败", false) }
                                 sendingEmailCode = false
                             }
@@ -576,10 +575,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                         val body = response.body()
                                         val ok = response.isSuccessful && body?.code == 1
                                         flash(body?.msg ?: if (ok) "验证码已发送" else "验证码发送失败", ok)
-                                        if (ok) {
-                                            val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
-                                            passwordCodeCooldown = wait.coerceIn(0, 3600)
-                                        }
+                                        val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
+                                        passwordCodeCooldown = if (ok) wait.coerceIn(0, 3600)
+                                            else serverSendRateLimitCooldown(body?.msg, wait)
                                     }.onFailure { flash(it.message ?: "验证码发送失败", false) }
                                     sendingPasswordCode = false
                                 }
