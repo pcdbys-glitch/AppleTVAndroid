@@ -108,7 +108,7 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
         ),
         label = "member-avatar-frame-sweep"
     )
-    val accent = if (isSvip) Color(0xFFBCE8D8) else Color(0xFFFFC64D)
+    val accent = if (isSvip) Color(0xFFD4E2F8) else Color(0xFFFFC64D)
     Box(modifier.size(62.dp), contentAlignment = Alignment.Center) {
         if (isVip) {
             Canvas(Modifier.fillMaxSize()) {
@@ -119,7 +119,7 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
                 val stroke = size.minDimension * 0.055f
                 drawRoundRect(
                     brush = Brush.linearGradient(
-                        if (isSvip) listOf(Color(0xFFE0F2EC), Color(0xFF4F9D89), Color(0xFF8CCFC0), Color(0xFF286B5B))
+                        if (isSvip) listOf(Color(0xFFDCE7FF), Color(0xFF548FCB), Color(0xFFA3C9EB), Color(0xFF426BC0))
                         else listOf(Color(0xFFFFF2C5), Color(0xFFB97819), Color(0xFFFFD76B), Color(0xFF8C510D))
                     ),
                     topLeft = topLeft,
@@ -152,7 +152,7 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
                     if (isVip) Modifier.border(
                         1.4.dp,
                         if (isSvip) Brush.linearGradient(
-                            listOf(Color(0xFFBCE8D8), Color(0xFF4F9D89), Color(0xFF8CCFC0))
+                            listOf(Color(0xFFD4E2F8), Color(0xFF548FCB), Color(0xFFA3C9EB))
                         ) else Brush.linearGradient(
                             listOf(Color(0xFFFFF0B8), Color(0xFFB97819), Color(0xFFFFD76B))
                         ),
@@ -311,7 +311,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 .background(Color.White)
                 .then(if (vipAppearance) Modifier
                     .border(1.5.dp, Brush.linearGradient(
-                        if (svipAppearance) listOf(Color(0xFF17665B), Color(0xFFBCE8D8), Color(0xFF8CCFC0))
+                        if (svipAppearance) listOf(Color(0xFF233D79), Color(0xFFD4E2F8), Color(0xFFA3C9EB))
                         else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
                     ), RoundedCornerShape(20.dp))
                     .drawWithContent {
@@ -343,7 +343,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     displayName,
-                                    color = if (svipAppearance) Color(0xFFD5F0E6) else Color(0xFFFFE3A0),
+                                    color = if (svipAppearance) Color(0xFFEAF1FF) else Color(0xFFFFE3A0),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
@@ -353,7 +353,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                 Icon(
                                     Icons.Default.Edit,
                                     contentDescription = "修改昵称",
-                                    tint = if (svipAppearance) Color(0xFFBCE8D8) else Color(0xFFE9C77F),
+                                    tint = if (svipAppearance) Color(0xFFD4E2F8) else Color(0xFFE9C77F),
                                     modifier = Modifier.size(18.dp).clickable {
                                         editingNickname = !editingNickname
                                         if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
@@ -367,7 +367,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
                     Text(
                         memberIdentityFooter,
-                        color = if (svipAppearance) Color(0xFFC5E8D9) else Color(0xFFFFD98C),
+                        color = if (svipAppearance) Color(0xFFB9C9F5) else Color(0xFFFFD98C),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
