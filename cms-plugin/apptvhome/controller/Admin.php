@@ -1249,7 +1249,10 @@ class Admin extends Controller
         if ($this->request->isPost()) {
             $values = array(
                 'password_change_verify_mode'=>$this->request->post('password_change_verify_mode','old') === 'email' ? 'email' : 'old',
-                'password_reset_enabled'=>intval($this->request->post('password_reset_enabled',1)) ? 1 : 0
+                'password_reset_enabled'=>intval($this->request->post('password_reset_enabled',1)) ? 1 : 0,
+                'mail_brand_name'=>substr(trim((string)$this->request->post('mail_brand_name','YSMao')),0,120),
+                'mail_header_title'=>substr(trim((string)$this->request->post('mail_header_title','ACCOUNT SECURITY')),0,180),
+                'email_send_interval'=>max(0,min(3600,intval($this->request->post('email_send_interval',60))))
             );
             $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
             foreach ($schema as &$item) {
@@ -1266,7 +1269,7 @@ class Admin extends Controller
                 $message = '保存失败，请检查插件配置写入权限。';
             }
         }
-        $cfg = array_merge(array('password_change_verify_mode'=>'old','password_reset_enabled'=>1),$cfg);
+        $cfg = array_merge(array('password_change_verify_mode'=>'old','password_reset_enabled'=>1,'mail_brand_name'=>'YSMao','mail_header_title'=>'ACCOUNT SECURITY','email_send_interval'=>60),$cfg);
         return $this->fetch('admin/mail',array('cfg'=>$cfg,'message'=>$message));
     }
 
