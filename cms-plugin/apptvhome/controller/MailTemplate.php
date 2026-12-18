@@ -1,5 +1,5 @@
 <?php
-namespace addons\\apptvhome\\controller;
+namespace addons\apptvhome\controller;
 class MailTemplate
 {
     public static function subject($purpose)
@@ -29,4 +29,20 @@ class MailTemplate
             . '<tr><td style="padding:16px 32px;background:#fafbfc;border-top:1px solid #edf0f4;font-size:11px;line-height:1.7;color:#a0a8b5;">此邮件由系统自动发送，请勿直接回复。<br>© YSMao</td></tr>'
             . '</table></td></tr></table></body></html>';
     }
+    /** Legacy helper retained for compatibility with older plugin call sites. */
+    public static function normalize($body)
+    {
+        $body = trim((string)$body);
+        if ($body === '') return $body;
+        if (preg_match('/<(?:!doctype|html|body|table|div|p|br|h[1-6]|section|span)\\b/i', $body)) return $body;
+        $safe = htmlspecialchars($body, ENT_QUOTES, 'UTF-8');
+        $safe = preg_replace('/\\{\\$code\\}/', '<span style="display:inline-block;margin:8px 0;padding:12px 24px;background:#eef3fb;border-radius:9px;color:#245fb5;font-size:26px;font-weight:700;letter-spacing:5px;">{$code}</span>', $safe);
+        $safe = nl2br($safe, false);
+        return '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,Helvetica,sans-serif;color:#26364d;">'
+            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;"><tr><td align="center">'
+            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #e7edf5;border-radius:14px;border-collapse:separate;overflow:hidden;">'
+            . '<tr><td style="padding:26px 30px;font-size:15px;line-height:1.9;">' . $safe . '</td></tr>'
+            . '</table></td></tr></table></body></html>';
+    }
+
 }
