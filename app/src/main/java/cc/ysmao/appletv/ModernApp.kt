@@ -4778,14 +4778,17 @@ private fun ModernProfile(
                                 scope.launch {
                                     val config = StartupDataCache.loadAppConfig(context, force = true)
                                         ?: StartupDataCache.cachedAppConfig(context)
-                                    val wait = (config?.passwordResetSendInterval ?: 60).coerceIn(0, 3600)
+                                    val wait = (config?.emailSendInterval ?: 60).coerceIn(0, 3600)
                                     runCatching { CmsClient.api.sendPasswordResetCode(resetAccount.trim()) }
                                         .onSuccess { response ->
                                             val body = response.body()
                                             val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                             message = body?.msg ?: "若账号已绑定邮箱，请查收验证码"
-                                            resetCodeCooldown = if (response.isSuccessful && body?.code == 1) wait
-                                                else serverSendRateLimitCooldown(errorText, wait)
+                                            resetCodeCooldown = when {
+                                                body?.retryAfterSeconds ?: 0 > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
+                                                response.isSuccessful && body?.code == 1 -> wait
+                                                else -> serverSendRateLimitCooldown(errorText, wait)
+                                            }
                                         }.onFailure { message = it.message ?: "验证码发送失败" }
                                     sendingResetCode = false
                                 }
@@ -4923,8 +4926,11 @@ private fun ModernProfile(
                                                     val body = response.body()
                                                     val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                                     message = body?.msg ?: "验证码发送请求失败"
-                                                    codeCooldown = if (response.isSuccessful && body?.code == 1) wait
-                                                        else serverSendRateLimitCooldown(errorText, wait)
+                                                    codeCooldown = when {
+                                                        body?.retryAfterSeconds ?: 0 > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
+                                                        response.isSuccessful && body?.code == 1 -> wait
+                                                        else -> serverSendRateLimitCooldown(errorText, wait)
+                                                    }
                                                 }
                                                 .onFailure { message = it.message ?: "验证码发送失败" }
                                             sendingCode = false
