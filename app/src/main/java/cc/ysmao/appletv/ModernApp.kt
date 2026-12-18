@@ -4549,29 +4549,13 @@ private fun ModernProfile(
     ) {
         Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .then(if (memberTier != MemberTier.NONE) Modifier
-                        .border(1.5.dp, Brush.linearGradient(
-                            if (memberTier == MemberTier.SVIP)
-                                listOf(Color(0xFF233D79), Color(0xFFD4E2F8), Color(0xFFA3C9EB))
-                            else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
-                        ), RoundedCornerShape(20.dp))
-                        .drawWithContent {
-                            val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.12f)
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    if (memberTier == MemberTier.SVIP)
-                                        listOf(Color(0x22388A83), Color.Transparent)
-                                    else listOf(Color(0x22D39A31), Color.Transparent),
-                                    center = glowCenter, radius = size.width * 0.62f
-                                ),
-                                radius = size.width * 0.62f, center = glowCenter
-                            )
-                            drawContent()
-                        } else Modifier)
-                    .padding(12.dp)
-            ) {
+            MemberTierSurface(
+                tier = memberTier,
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(12.dp),
+                variant = MemberSurfaceVariant.IDENTITY
+            ) {{
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val vipAppearance = memberTier != MemberTier.NONE
                 val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
@@ -4594,7 +4578,7 @@ private fun ModernProfile(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
-                            color = if (!vipAppearance) Color(0xFF1D2735) else if (svipAppearance) Color(0xFF426BC0) else Color(0xFFB77B1C),
+                            color = if (!vipAppearance) Color(0xFF1D2735) else if (svipAppearance) Color(0xFFEAF2FF) else Color(0xFFFFE3A0),
                             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val memberBadgeText = when {
@@ -4608,7 +4592,7 @@ private fun ModernProfile(
                             modifier = Modifier.clip(RoundedCornerShape(20.dp))
                                 .background(when {
                                     memberTier == MemberTier.VIP -> Color(0xFFFFE8B8)
-                                    memberTier == MemberTier.SVIP -> Color(0xFFDCE7FF)
+                                    memberTier == MemberTier.SVIP -> Color(0x664C78BD)
                                     else -> Color(0xFFEFF2F6)
                                 }).padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -4616,7 +4600,7 @@ private fun ModernProfile(
                         ) {
                             if (memberTier != MemberTier.NONE) {
                                 Icon(Icons.Default.Star, contentDescription = null,
-                                    tint = if (memberTier == MemberTier.VIP) Color(0xFF9A6818) else Color(0xFF245B9A),
+                                    tint = if (memberTier == MemberTier.VIP) Color(0xFF9A6818) else Color(0xFFDCEBFF),
                                     modifier = Modifier.size(12.dp))
                             }
                             Text(memberBadgeText,
@@ -4629,7 +4613,7 @@ private fun ModernProfile(
                                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    Text("账号 $user · 点击管理账号", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("账号 $user · 点击管理账号", color = if (vipAppearance) Color(0xFFC7D9F2) else ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
             }
@@ -4648,7 +4632,7 @@ private fun ModernProfile(
                         Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
                             .background(
                                 when (memberTier) {
-                                    MemberTier.SVIP -> Color(0xFF1D5147)
+                                    MemberTier.SVIP -> Color(0xFF24477F)
                                     MemberTier.VIP -> Color(0xFF65451C)
                                     MemberTier.NONE -> Color.White
                                 }
