@@ -772,20 +772,30 @@ class Api extends Controller
         if (!$user && filter_var($account, FILTER_VALIDATE_EMAIL)) {
             $user = Db::name('user')->where('user_email',$account)->find();
         }
-        // Preserve the non-enumerating response without plugin-side mail throttles.
+        // Keep unknown-account responses non-enumerating. Do not claim that a
+        // message was sent and do not start a cooldown when no delivery was attempted.
         if (!$user || intval(isset($user['user_status']) ? $user['user_status'] : 0) !== 1) {
-            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。','retry_after'=>$interval));
+            return json(array('code'=>1,'msg'=>'如果账号存在且已绑定有效邮箱，系统会发送验证码，请留意邮箱。','retry_after'=>0));
         }
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
-        $retryAfter = 0;
-        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $GLOBALS['user'] = $user;
-            $result = $this->deliverEmailCode('password_reset','password_reset',$email,2,$cfg);
-            $retryAfter = isset($result['retry_after']) ? intval($result['retry_after']) : 0;
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return json(array('code'=>0,'msg'=>'该账号未绑定可用邮箱，暂时无法发送验证码。','retry_after'=>0));
         }
-        // Keep the response non-enumerating; return only the real wait duration.
-        return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。','retry_after'=>$retryAfter));
+        $GLOBALS['user'] = $user;
+        $result = $this->deliverEmailCode('password_reset','password_reset',$email,2,$cfg);
+        $sendCode = is_array($result) && isset($result['code']) ? intval($result['code']) : 0;
+        $retryAfter = is_array($result) && isset($result['retry_after']) ? max(0,intval($result['retry_after'])) : 0;
+        if ($sendCode !== 1) {
+            // Return a user-safe failure instead of converting SMTP/rate-limit
+            // errors into code=1. Preserve the actual retry duration for cooldown UI.
+            $failure = is_array($result) ? trim((string)(isset($result['msg']) ? $result['msg'] : '')) : '';
+            if ($failure === '' || preg_match('/(?i)(exception|sqlstate|fatal error|warning:|\\.php|\\/var\\/|\\/www\\/)/', $failure)) {
+                $failure = '验证码发送失败，请检查邮箱服务配置后重试。';
+            }
+            return json(array('code'=>0,'msg'=>$failure,'retry_after'=>$retryAfter));
+        }
+        return json(array('code'=>1,'msg'=>'验证码发送请求已完成；如果账号已绑定该邮箱，请查收验证码。','retry_after'=>$retryAfter));
     }
 
 
