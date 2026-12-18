@@ -4490,6 +4490,12 @@ private fun ModernProfile(
             resetCodeCooldown = (resetCodeCooldown - 1).coerceAtLeast(0)
         }
     }
+    LaunchedEffect(message) {
+        if (message.isNotBlank()) {
+            delay(3200)
+            message = ""
+        }
+    }
     if (user.isNotBlank()) {
     val memberTier = resolveMemberTier(memberType, memberVip)
     val watchHistory = readWatchHistory(context)
@@ -4993,9 +4999,44 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     else Text(if (register) "注册" else "登录")
                 }
-                // Registration state is shown only after a successful configuration response.
-                // A delayed or failed config request must never look like registration is closed.
-                if (message.isNotBlank()) Text(message, color = ModernAccent)
+                // All account-flow feedback uses one floating bottom toast instead of inline text.
+                if (message.isNotBlank()) {
+                    val isSuccess = listOf("成功", "已发送", "请查收").any { message.contains(it) }
+                    val isWarning = listOf("频繁", "请先", "请填写", "不正确", "至少", "不一致").any { message.contains(it) }
+                    Popup(alignment = Alignment.BottomCenter, properties = androidx.compose.ui.window.PopupProperties(focusable = false)) {
+                        AnimatedVisibility(
+                            visible = message.isNotBlank(),
+                            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+                            exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 }
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 22.dp, vertical = 28.dp)
+                                    .shadow(14.dp, RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Color.White)
+                                    .border(1.dp, Color(0xFFE9EDF3), RoundedCornerShape(18.dp))
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    Modifier.size(28.dp).clip(RoundedCornerShape(50))
+                                        .background(if (isSuccess) Color(0xFFE8F7EF) else if (isWarning) Color(0xFFFFF4E5) else Color(0xFFFFECEC)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        if (isSuccess) Icons.Default.Check else if (isWarning) Icons.Default.Info else Icons.Default.ErrorOutline,
+                                        null,
+                                        tint = if (isSuccess) Color(0xFF239B62) else if (isWarning) Color(0xFFCE8A28) else Color(0xFFD65353),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                                Text(message, color = Color(0xFF263445), style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(max = 290.dp))
+                            }
+                        }
+                    }
+                }
                 }
             }
         }
