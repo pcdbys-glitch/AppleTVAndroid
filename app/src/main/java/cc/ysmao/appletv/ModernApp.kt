@@ -4573,15 +4573,16 @@ private fun ModernProfile(
                     .padding(12.dp)
             ) {
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val vipAppearance = memberTier != MemberTier.NONE && (appConfig?.vipAvatarEnabled ?: 1) == 1
-                val svipAppearance = memberTier == MemberTier.SVIP && vipAppearance
+                val vipAppearance = memberTier != MemberTier.NONE
+                val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
+                val svipAppearance = memberTier == MemberTier.SVIP
                 Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(
                     if (svipAppearance) Color(0xFFEDE8FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
                 ), contentAlignment = Alignment.Center) {
                     if (vipAppearance) {
                         MemberAppIconAvatar(
-                            isVip = vipAppearance,
-                            isSvip = svipAppearance,
+                            isVip = vipAppearance && vipAvatarStyleEnabled,
+                            isSvip = svipAppearance && vipAvatarStyleEnabled,
                             modifier = Modifier.size(54.dp)
                         )
                     } else {
