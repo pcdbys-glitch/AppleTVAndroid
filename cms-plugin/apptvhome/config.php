@@ -268,5 +268,7 @@ return array (
   82 => array('name'=>'password_reset_account_daily_limit','title'=>'找回密码验证码账号每日上限','type'=>'number','value'=>5,'tip'=>'同一账号每天最多申请次数；0表示不限制。'),
   83 => array('name'=>'password_reset_ip_daily_limit','title'=>'找回密码验证码IP每日上限','type'=>'number','value'=>10,'tip'=>'同一IP每天最多申请次数；0表示不限制。'),
 
+  84 => array('name'=>'mail_brand_name','title'=>'邮件顶部品牌名称','type'=>'text','value'=>'YSMao','tip'=>'显示在邮件最上方，例如 YSMao。'),
+  85 => array('name'=>'mail_header_title','title'=>'邮件安全标题','type'=>'text','value'=>'ACCOUNT SECURITY','tip'=>'显示在品牌名称下方，例如 ACCOUNT SECURITY。'),
 
 );
