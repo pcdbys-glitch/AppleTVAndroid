@@ -108,7 +108,7 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
         ),
         label = "member-avatar-frame-sweep"
     )
-    val accent = if (isSvip) Color(0xFFB98BFF) else Color(0xFFFFC64D)
+    val accent = if (isSvip) Color(0xFFAFC9DD) else Color(0xFFFFC64D)
     Box(modifier.size(62.dp), contentAlignment = Alignment.Center) {
         if (isVip) {
             Canvas(Modifier.fillMaxSize()) {
@@ -119,7 +119,7 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
                 val stroke = size.minDimension * 0.055f
                 drawRoundRect(
                     brush = Brush.linearGradient(
-                        if (isSvip) listOf(Color(0xFFEADFFF), Color(0xFF8953D0), Color(0xFFC6A0FF), Color(0xFF5B319B))
+                        if (isSvip) listOf(Color(0xFFF0F6FA), Color(0xFF789BB7), Color(0xFFBBD2E3), Color(0xFF456783))
                         else listOf(Color(0xFFFFF2C5), Color(0xFFB97819), Color(0xFFFFD76B), Color(0xFF8C510D))
                     ),
                     topLeft = topLeft,
@@ -152,7 +152,7 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
                     if (isVip) Modifier.border(
                         1.4.dp,
                         if (isSvip) Brush.linearGradient(
-                            listOf(Color(0xFFEADFFF), Color(0xFF8953D0), Color(0xFFC6A0FF))
+                            listOf(Color(0xFFE5F0F7), Color(0xFF789BB7), Color(0xFFBBD2E3))
                         ) else Brush.linearGradient(
                             listOf(Color(0xFFFFF0B8), Color(0xFFB97819), Color(0xFFFFD76B))
                         ),
@@ -311,14 +311,14 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 .background(Color.White)
                 .then(if (vipAppearance) Modifier
                     .border(1.5.dp, Brush.linearGradient(
-                        if (svipAppearance) listOf(Color(0xFF7657C6), Color(0xFFE5D9FF), Color(0xFF8A6AD6))
+                        if (svipAppearance) listOf(Color(0xFF6F91AE), Color(0xFFE5F0F7), Color(0xFF8AAAC4))
                         else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
                     ), RoundedCornerShape(20.dp))
                     .drawWithContent {
                         val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.12f)
                         drawCircle(
                             brush = Brush.radialGradient(
-                                if (svipAppearance) listOf(Color(0x227D5BD0), Color.Transparent)
+                                if (svipAppearance) listOf(Color(0x223D6B8C), Color.Transparent)
                                 else listOf(Color(0x22D39A31), Color.Transparent),
                                 center = glowCenter, radius = size.width * 0.62f),
                             radius = size.width * 0.62f, center = glowCenter)
@@ -343,7 +343,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     displayName,
-                                    color = if (svipAppearance) Color(0xFFE9D8FF) else Color(0xFFFFE3A0),
+                                    color = if (svipAppearance) Color(0xFFDCEAF3) else Color(0xFFFFE3A0),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
@@ -353,21 +353,21 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                 Icon(
                                     Icons.Default.Edit,
                                     contentDescription = "修改昵称",
-                                    tint = if (svipAppearance) Color(0xFFC9A9F4) else Color(0xFFE9C77F),
+                                    tint = if (svipAppearance) Color(0xFFB9D0E1) else Color(0xFFE9C77F),
                                     modifier = Modifier.size(18.dp).clickable {
                                         editingNickname = !editingNickname
                                         if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
                                     }
                                 )
                             }
-                            Text("账号 $username", color = Color(0xFFB9B0C8), style = MaterialTheme.typography.bodySmall)
-                            Text("邮箱 $maskedEmail", color = Color(0xFFB9B0C8), style = MaterialTheme.typography.bodySmall)
+                            Text("账号 $username", color = Color(0xFFB9CDDC), style = MaterialTheme.typography.bodySmall)
+                            Text("邮箱 $maskedEmail", color = Color(0xFFB9CDDC), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
                     Text(
                         memberIdentityFooter,
-                        color = if (svipAppearance) Color(0xFFD8C3F4) else Color(0xFFFFD98C),
+                        color = if (svipAppearance) Color(0xFFC9DCEB) else Color(0xFFFFD98C),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
