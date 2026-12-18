@@ -103,6 +103,32 @@ class Api extends Controller
         }
     }
 
+    /** Enforce an exact shared cooldown per normalized email address. */
+    private function emailSendAllowed($email, $cfg)
+    {
+        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
+        if ($interval <= 0) return true;
+        Schema::ensure();
+        $prefix = config('database.prefix');
+        if (!is_string($prefix)) $prefix = 'mac_';
+        $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
+        $table = chr(96) . $prefix . 'apptvhome_rate_limit' . chr(96);
+        $now = time();
+        $bucket = hash('sha256', 'email_send:' . strtolower(trim((string)$email)));
+        Db::execute(
+            "INSERT INTO ".$table." (bucket_key,window_start,hits,updated_at) VALUES (?,?,1,?)"
+            ." ON DUPLICATE KEY UPDATE "
+            ."hits=IF(updated_at<=VALUES(updated_at)-?,1,hits+1),"
+            ."window_start=IF(updated_at<=VALUES(updated_at)-?,VALUES(window_start),window_start),"
+            ."updated_at=IF(updated_at<=VALUES(updated_at)-?,VALUES(updated_at),updated_at)",
+            array($bucket,$now,$now,$interval,$interval,$interval)
+        );
+        $row = Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->find();
+        if (is_object($row) && method_exists($row,'toArray')) $row = $row->toArray();
+        if (mt_rand(1,200) === 1) Db::name('apptvhome_rate_limit')->where('updated_at','<',$now-7*86400)->delete();
+        return is_array($row) && intval(isset($row['hits']) ? $row['hits'] : 0) === 1;
+    }
+
     /** Normalize ThinkPHP query results across array and Collection versions. */
     private function rowsToArray($rows)
     {
@@ -596,6 +622,7 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'请输入有效的邮箱地址。'));
         }
+        if (!$this->emailSendAllowed($email, $cfg)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
         // Keep the APP registration context; AppleCMS owns the complete mail flow.
         $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
         return json($this->callNativeEmail('registration', 'registration', $email, function () use ($email) {
@@ -614,6 +641,7 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'请输入有效的新邮箱地址。'));
         }
+        if (!$this->emailSendAllowed($email, get_addon_config('apptvhome') ?: array())) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
         // The native model owns code generation, throttling, storage and delivery.
         $GLOBALS['user'] = $check['info'];
         return json($this->callNativeEmail('email_bind', 'email_bind', $email, function () use ($email) {
@@ -636,6 +664,7 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
+        if (!$this->emailSendAllowed($email, $cfg)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请稍后再试。'));
         // No APP template injection or APP-side mail quota; use native AppleCMS behavior.
         $GLOBALS['user'] = $check['info'];
         return json($this->callNativeEmail('password_change', 'password_change', $email, function () use ($email) {
@@ -672,7 +701,7 @@ class Api extends Controller
         }
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
-        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && $this->emailSendAllowed($email, $cfg)) {
             $GLOBALS['user'] = $user;
             $this->callNativeEmail('password_reset', 'password_reset', $email, function () use ($email) {
                 return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
