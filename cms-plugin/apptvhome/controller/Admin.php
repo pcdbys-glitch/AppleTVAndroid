@@ -1218,25 +1218,25 @@ class Admin extends Controller
             return json(array('code'=>0,'msg'=>'AppleCMS 原生邮件服务尚未配置，请先到系统邮件发送配置中完成设置。'));
         }
         try {
-            \\think\\View::instance()->assign(array(
+            \think\View::instance()->assign(array(
                 'username'=>'邮件测试用户','email'=>$to,'code'=>'TEST-482916',
                 'time'=>isset($GLOBALS['config']['email']['time']) ? intval($GLOBALS['config']['email']['time']) : 5,
                 'site_name'=>$siteName
             ));
-            $subject = \\addons\\apptvhome\\controller\\MailTemplate::subject($purpose) . '（测试）';
-            $body = \\think\\View::instance()->display(\\addons\\apptvhome\\controller\\MailTemplate::body($purpose));
-            if (!function_exists('mac_send_mail')) throw new \\RuntimeException('AppleCMS 原生邮件发送函数 mac_send_mail 不存在。');
+            $subject = \addons\apptvhome\controller\MailTemplate::subject($purpose) . '（测试）';
+            $body = \think\View::instance()->display(\addons\apptvhome\controller\MailTemplate::body($purpose));
+            if (!function_exists('mac_send_mail')) throw new \RuntimeException('AppleCMS 原生邮件发送函数 mac_send_mail 不存在。');
             $result = mac_send_mail($to,$subject,$body);
             if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
                 session('apptvhome_mail_test_at',time());
-                \\think\\Log::record('apptvhome fixed-style mail test sent; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)),'notice');
+                \think\Log::record('apptvhome fixed-style mail test sent; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)),'notice');
                 return json(array('code'=>1,'msg'=>'测试邮件已提交发送，请检查收件箱及垃圾邮件。'));
             }
             $error = is_array($result) && isset($result['msg']) ? (string)$result['msg'] : '邮件服务未返回成功状态。';
-            \\think\\Log::record('apptvhome fixed-style mail test failed; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)).'; error='.$error,'error');
+            \think\Log::record('apptvhome fixed-style mail test failed; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)).'; error='.$error,'error');
             return json(array('code'=>0,'msg'=>'发送失败：'.$error));
-        } catch (\\Throwable $e) {
-            \\think\\Log::record('apptvhome fixed-style mail test exception: '.$e->getMessage(),'error');
+        } catch (\Throwable $e) {
+            \think\Log::record('apptvhome fixed-style mail test exception: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'发送测试邮件时发生异常，请查看 AppleCMS 后台日志。'));
         }
     }
