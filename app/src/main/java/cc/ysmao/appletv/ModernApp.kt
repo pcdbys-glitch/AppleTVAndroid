@@ -4846,6 +4846,45 @@ private fun ModernProfile(
                     TextButton(onClick = { forgotPassword = false; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text("想起密码了？返回登录", color = Color(0xFF666666))
                     }
+                    // Forgot-password feedback must be rendered in this branch too;
+                    // the login/register toast below is outside this branch.
+                    if (message.isNotBlank()) {
+                        val isSuccess = listOf("成功", "已发送", "请查收").any { message.contains(it) }
+                        val isWarning = listOf("频繁", "请先", "请填写", "不正确", "至少", "不一致").any { message.contains(it) }
+                        Popup(alignment = Alignment.BottomCenter, properties = androidx.compose.ui.window.PopupProperties(focusable = false)) {
+                            AnimatedVisibility(
+                                visible = message.isNotBlank(),
+                                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+                                exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 }
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 22.dp, vertical = 28.dp)
+                                        .shadow(14.dp, RoundedCornerShape(18.dp))
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color.White)
+                                        .border(1.dp, Color(0xFFE9EDF3), RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        Modifier.size(28.dp).clip(RoundedCornerShape(50))
+                                            .background(if (isSuccess) Color(0xFFE8F7EF) else if (isWarning) Color(0xFFFFF4E5) else Color(0xFFFFECEC)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            if (isSuccess) Icons.Default.Check else if (isWarning) Icons.Default.Info else Icons.Default.ErrorOutline,
+                                            null,
+                                            tint = if (isSuccess) Color(0xFF239B62) else if (isWarning) Color(0xFFCE8A28) else Color(0xFFD65353),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                    Text(message, color = Color(0xFF263445), style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(max = 290.dp))
+                                }
+                            }
+                        }
+                    }
                 } else {
                 if (registrationAvailable) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFF1F4F8)).padding(4.dp)) {
