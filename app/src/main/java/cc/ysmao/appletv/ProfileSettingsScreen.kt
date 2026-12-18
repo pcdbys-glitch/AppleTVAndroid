@@ -98,7 +98,7 @@ fun VipCrownAvatar(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Modifier) {
+fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "member-app-icon-avatar")
     val sweep by transition.animateFloat(
         initialValue = 0f,
