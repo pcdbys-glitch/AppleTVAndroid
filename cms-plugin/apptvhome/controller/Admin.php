@@ -1298,7 +1298,7 @@ class Admin extends Controller
                 $subjectKey = 'mail_template_'.$purpose.'_subject';
                 $bodyKey = 'mail_template_'.$purpose.'_body';
                 $subject = trim(strip_tags((string)$this->request->post($subjectKey,'')));
-                $body = (string)$this->request->post($bodyKey,'');
+                $body = (string)$this->request->post($bodyKey, '', null);
                 if (strlen($subject) > 240) $subject = substr($subject,0,240);
                 if (strlen($body) > 50000) {
                     $message = '模板正文过长，单个模板不能超过 50KB，本次未保存。';
