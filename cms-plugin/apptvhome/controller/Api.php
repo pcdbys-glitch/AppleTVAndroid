@@ -103,35 +103,114 @@ class Api extends Controller
         }
     }
 
-    /** Enforce one shared cooldown per normalized email and expose its exact remaining time. */
-    private function emailSendAllowed($email, $cfg, &$retryAfter = 0)
+
+    /**
+     * Atomically reserve the shared per-email cooldown. The cooldown timestamp is
+     * committed only after SMTP reports success; failed sends release the lock.
+     */
+    private function reserveEmailSend($email, $cfg)
     {
         $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
-        $retryAfter = 0;
-        if ($interval <= 0) return true;
         Schema::ensure();
-        $prefix = config('database.prefix');
-        if (!is_string($prefix)) $prefix = 'mac_';
-        $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
-        $table = chr(96) . $prefix . 'apptvhome_rate_limit' . chr(96);
+        $key = hash('sha256', 'email_send:' . strtolower(trim((string)$email)));
+        $token = hash('sha256', uniqid('', true) . mt_rand() . microtime(true));
         $now = time();
-        $bucket = hash('sha256', 'email_send:' . strtolower(trim((string)$email)));
-        Db::execute(
-            "INSERT INTO ".$table." (bucket_key,window_start,hits,updated_at) VALUES (?,?,1,?)"
-            ." ON DUPLICATE KEY UPDATE "
-            ."hits=IF(updated_at<=VALUES(updated_at)-?,1,hits+1),"
-            ."window_start=IF(updated_at<=VALUES(updated_at)-?,VALUES(window_start),window_start),"
-            ."updated_at=IF(updated_at<=VALUES(updated_at)-?,VALUES(updated_at),updated_at)",
-            array($bucket,$now,$now,$interval,$interval,$interval)
+        Db::execute("INSERT IGNORE INTO ".(function(){ $p=config('database.prefix'); if(!is_string($p)) $p='mac_'; return preg_replace('/[^a-zA-Z0-9_]/','',$p); })()."apptvhome_email_rate (email_hash,last_sent,reserved_until,reservation_token,updated_at) VALUES (?,0,0,'',?)", array($key,$now));
+        Db::startTrans();
+        try {
+            $row = Db::name('apptvhome_email_rate')->where('email_hash',$key)->lock(true)->find();
+            if (!$row) throw new \\RuntimeException('email rate row unavailable');
+            $lastSent = intval($row['last_sent']);
+            $reservedUntil = intval($row['reserved_until']);
+            if ($interval > 0 && $lastSent > 0 && $now < $lastSent + $interval) {
+                $wait = max(1, $lastSent + $interval - $now);
+                Db::commit();
+                return array('ok'=>false,'retry_after'=>$wait);
+            }
+            if ($reservedUntil > $now && !empty($row['reservation_token'])) {
+                Db::commit();
+                return array('ok'=>false,'retry_after'=>max(1,$reservedUntil-$now));
+            }
+            Db::name('apptvhome_email_rate')->where('email_hash',$key)->update(array(
+                'reservation_token'=>$token,'reserved_until'=>$now+120,'updated_at'=>$now
+            ));
+            Db::commit();
+            return array('ok'=>true,'token'=>$token,'key'=>$key,'interval'=>$interval);
+        } catch (\\Throwable $e) {
+            Db::rollback();
+            \\think\\Log::record('apptvhome email reservation failed: '.$e->getMessage(),'error');
+            return array('ok'=>false,'retry_after'=>5,'error'=>true);
+        }
+    }
+
+    private function finishEmailSend($reservation, $success)
+    {
+        if (empty($reservation['key']) || empty($reservation['token'])) return;
+        $update = array('reservation_token'=>'','reserved_until'=>0,'updated_at'=>time());
+        if ($success) $update['last_sent'] = time();
+        Db::name('apptvhome_email_rate')->where('email_hash',$reservation['key'])
+            ->where('reservation_token',$reservation['token'])->update($update);
+    }
+
+    /**
+     * AppleCMS-compatible email delivery without its second, hard-coded five-minute
+     * send throttle. Code generation, template rendering, msg persistence and
+     * check_msg compatibility remain identical to the native model.
+     */
+    private function sendPluginEmail($email, $msgType)
+    {
+        $email = htmlspecialchars(urldecode(trim((string)$email)));
+        $msgType = intval($msgType);
+        if (!in_array($msgType,array(1,2,3),true) || $email === '') {
+            return array('code'=>9001,'msg'=>lang('param_err'));
+        }
+        $flags = array(1=>array('des'=>lang('bind'),'flag'=>'bind'),2=>array('des'=>lang('findpass'),'flag'=>'findpass'),3=>array('des'=>lang('register'),'flag'=>'reg'));
+        $flag = $flags[$msgType]['flag'];
+        $code = mac_get_rndstr(6,'num');
+        $emailConfig = isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email']) ? $GLOBALS['config']['email'] : array();
+        $tpl = isset($emailConfig['tpl']) && is_array($emailConfig['tpl']) ? $emailConfig['tpl'] : array();
+        $title = isset($tpl['user_'.$flag.'_title']) ? $tpl['user_'.$flag.'_title'] : '';
+        $body = isset($tpl['user_'.$flag.'_body']) ? $tpl['user_'.$flag.'_body'] : '';
+        \\think\\View::instance()->assign(array('code'=>$code,'time'=>isset($emailConfig['time']) ? $emailConfig['time'] : 0));
+        $title = \\think\\View::instance()->display($title);
+        $body = \\think\\View::instance()->display($body);
+        $sent = mac_send_mail($email,$title,$body);
+        if (!is_array($sent) || !isset($sent['code']) || intval($sent['code']) !== 1) {
+            return array('code'=>9009,'msg'=>lang('model/user/msg_send_err').'：'.(is_array($sent) && isset($sent['msg']) ? $sent['msg'] : lang('please_try_again')));
+        }
+        $data = array(
+            'user_id'=>intval(isset($GLOBALS['user']['user_id']) ? $GLOBALS['user']['user_id'] : 0),
+            'msg_type'=>$msgType,'msg_status'=>0,'msg_to'=>$email,'msg_code'=>$code,
+            'msg_content'=>$body,'msg_time'=>time()
         );
-        $row = Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->find();
-        if (is_object($row) && method_exists($row, 'toArray')) $row = $row->toArray();
-        if (mt_rand(1,200) === 1) Db::name('apptvhome_rate_limit')->where('updated_at','<',$now-7*86400)->delete();
-        if (!is_array($row)) return false;
-        if (intval(isset($row['hits']) ? $row['hits'] : 0) === 1) return true;
-        $lastAllowedAt = intval(isset($row['updated_at']) ? $row['updated_at'] : $now);
-        $retryAfter = max(1, $interval - max(0, $now - $lastAllowedAt));
-        return false;
+        $saved = model('msg')->saveData($data);
+        if (is_array($saved) && isset($saved['code']) && intval($saved['code']) > 1) {
+            \\think\\Log::record('apptvhome email code sent but message record save failed: '.(isset($saved['msg']) ? $saved['msg'] : ''),'error');
+        }
+        return array('code'=>1,'msg'=>lang('model/user/msg_send_ok'));
+    }
+
+    private function deliverEmailCode($type, $purpose, $email, $msgType, $cfg)
+    {
+        $reservation = $this->reserveEmailSend($email,$cfg);
+        if (empty($reservation['ok'])) {
+            $wait = max(1,intval(isset($reservation['retry_after']) ? $reservation['retry_after'] : 5));
+            return array('code'=>0,'msg'=>'验证码发送过于频繁，请 '.$wait.' 秒后再试。','retry_after'=>$wait);
+        }
+        try {
+            $result = $this->callNativeEmail($type,$purpose,$email,function() use ($email,$msgType) {
+                return $this->sendPluginEmail($email,$msgType);
+            });
+            $success = is_array($result) && isset($result['code']) && intval($result['code']) === 1;
+            $this->finishEmailSend($reservation,$success);
+            if (is_array($result)) {
+                $result['retry_after'] = $success ? intval($reservation['interval']) : 0;
+            }
+            return $result;
+        } catch (\\Throwable $e) {
+            $this->finishEmailSend($reservation,false);
+            throw $e;
+        }
     }
 
     /** Normalize ThinkPHP query results across array and Collection versions. */
@@ -627,13 +706,8 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'请输入有效的邮箱地址。'));
         }
-        $retryAfter = 0;
-        if (!$this->emailSendAllowed($email, $cfg, $retryAfter)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请 '.$retryAfter.' 秒后再试。','retry_after'=>$retryAfter));
-        // Keep the APP registration context; AppleCMS owns the complete mail flow.
         $GLOBALS['user'] = array('user_id'=>0,'user_name'=>$username !== '' ? $username : '新用户');
-        return json($this->callNativeEmail('registration', 'registration', $email, function () use ($email) {
-            return $this->userModel()->reg_msg(array('ac'=>'email','to'=>$email));
-        }));
+        return json($this->deliverEmailCode('registration','registration',$email,3,$cfg));
     }
 
 
@@ -647,13 +721,8 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'请输入有效的新邮箱地址。'));
         }
-        $retryAfter = 0;
-        if (!$this->emailSendAllowed($email, get_addon_config('apptvhome') ?: array(), $retryAfter)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请 '.$retryAfter.' 秒后再试。','retry_after'=>$retryAfter));
-        // The native model owns code generation, throttling, storage and delivery.
         $GLOBALS['user'] = $check['info'];
-        return json($this->callNativeEmail('email_bind', 'email_bind', $email, function () use ($email) {
-            return $this->userModel()->bindmsg(array('ac'=>'email','to'=>$email));
-        }));
+        return json($this->deliverEmailCode('email_bind','email_bind',$email,1,get_addon_config('apptvhome') ?: array()));
     }
 
 
@@ -671,13 +740,8 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
-        $retryAfter = 0;
-        if (!$this->emailSendAllowed($email, $cfg, $retryAfter)) return json(array('code'=>0,'msg'=>'验证码发送过于频繁，请 '.$retryAfter.' 秒后再试。','retry_after'=>$retryAfter));
-        // No APP template injection or APP-side mail quota; use native AppleCMS behavior.
         $GLOBALS['user'] = $check['info'];
-        return json($this->callNativeEmail('password_change', 'password_change', $email, function () use ($email) {
-            return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
-        }));
+        return json($this->deliverEmailCode('password_change','password_change',$email,2,$cfg));
     }
 
 
@@ -710,17 +774,14 @@ class Api extends Controller
         }
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
+        $retryAfter = $interval;
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $retryAfter = 0;
-            if ($this->emailSendAllowed($email, $cfg, $retryAfter)) {
-                $GLOBALS['user'] = $user;
-                $this->callNativeEmail('password_reset', 'password_reset', $email, function () use ($email) {
-                    return $this->userModel()->findpass_msg(array('ac'=>'email','to'=>$email));
-                });
-            }
+            $GLOBALS['user'] = $user;
+            $result = $this->deliverEmailCode('password_reset','password_reset',$email,2,$cfg);
+            $retryAfter = isset($result['retry_after']) ? intval($result['retry_after']) : 0;
         }
-        // Identical message and cooldown metadata prevent account enumeration.
-        return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。','retry_after'=>$interval));
+        // Keep the response non-enumerating; return only the real wait duration.
+        return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。','retry_after'=>$retryAfter));
     }
 
 
