@@ -63,43 +63,32 @@ class Api extends Controller
         }
     }
 
-    /** Apply one APP template around the native AppleCMS email operation. */
+    /** Apply the fixed first-version APP email design around native AppleCMS delivery. */
     private function callNativeEmail($type, $purpose, $recipient, $callback)
     {
         $startedAt = microtime(true);
         $emailConfigExists = isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email']);
         $oldEmailConfig = $emailConfigExists ? $GLOBALS['config']['email'] : array();
         try {
-            $cfg = get_addon_config('apptvhome');
-            if (!is_array($cfg)) $cfg = array();
             $map = array(
                 'registration'=>array('native'=>'reg','label'=>'邮箱注册验证'),
                 'email_bind'=>array('native'=>'bind','label'=>'绑定 / 更换邮箱'),
                 'password_change'=>array('native'=>'findpass','label'=>'修改密码验证'),
                 'password_reset'=>array('native'=>'findpass','label'=>'找回密码')
             );
-            if (!isset($map[$purpose])) throw new \InvalidArgumentException('邮件模板类型无效。');
+            if (!isset($map[$purpose])) throw new \InvalidArgumentException('邮件类型无效。');
             $nativeFlag = $map[$purpose]['native'];
-            $configPurpose = $purpose === 'email_bind' ? 'bind' : $purpose;
-            $subjectKey = 'mail_template_'.$configPurpose.'_subject';
-            $bodyKey = 'mail_template_'.$configPurpose.'_body';
-            $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
-            $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : '影视猫';
-            $brand = isset($cfg['mail_brand_name']) && trim((string)$cfg['mail_brand_name']) !== '' ? trim((string)$cfg['mail_brand_name']) : $siteName;
-            $accent = isset($cfg['mail_accent_color']) && preg_match('/^#[0-9a-fA-F]{6}$/',(string)$cfg['mail_accent_color']) ? (string)$cfg['mail_accent_color'] : '#3478df';
-            $user = isset($GLOBALS['user']) && is_array($GLOBALS['user']) ? $GLOBALS['user'] : array();
-            $username = isset($user['user_name']) && trim((string)$user['user_name']) !== '' ? (string)$user['user_name'] : '用户';
-            $email = trim((string)$recipient);
-            $subject = isset($cfg[$subjectKey]) ? trim((string)$cfg[$subjectKey]) : '';
-            $body = isset($cfg[$bodyKey]) ? (string)$cfg[$bodyKey] : '';
-            $body = MailTemplate::normalize($body);
             if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email'])) $GLOBALS['config']['email'] = array();
             if (!isset($GLOBALS['config']['email']['tpl']) || !is_array($GLOBALS['config']['email']['tpl'])) $GLOBALS['config']['email']['tpl'] = array();
-            if ($subject !== '') $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_title'] = $subject;
-            if (trim($body) !== '') $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_body'] = $body;
+            $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_title'] = \addons\apptvhome\controller\MailTemplate::subject($purpose);
+            $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_body'] = \addons\apptvhome\controller\MailTemplate::body($purpose);
+
+            $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
+            $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : 'YSMao';
+            $user = isset($GLOBALS['user']) && is_array($GLOBALS['user']) ? $GLOBALS['user'] : array();
+            $username = isset($user['user_name']) && trim((string)$user['user_name']) !== '' ? (string)$user['user_name'] : '用户';
             \think\View::instance()->assign(array(
-                'username'=>$username,'email'=>$email,'site_name'=>$siteName,
-                'brand_name'=>$brand,'accent_color'=>$accent,
+                'username'=>$username,'email'=>trim((string)$recipient),'site_name'=>$siteName,
                 'intro'=>'您正在进行'.$map[$purpose]['label'].'，请使用邮件中的验证码完成操作。'
             ));
             $result = $callback();
