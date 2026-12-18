@@ -4579,8 +4579,11 @@ private fun ModernProfile(
                     if (svipAppearance) Color(0xFFEDE8FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
                 ), contentAlignment = Alignment.Center) {
                     if (vipAppearance) {
-                        if (svipAppearance) SvipCrownAvatar(Modifier.size(38.dp))
-                        else VipCrownAvatar(Modifier.size(38.dp))
+                        MemberAppIconAvatar(
+                            isVip = vipAppearance,
+                            isSvip = svipAppearance,
+                            modifier = Modifier.size(54.dp)
+                        )
                     } else {
                         Text(prefs.getString("nickname", "").orEmpty().ifBlank { user }.take(1),
                             color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
@@ -5273,7 +5276,11 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                 if (hasPremiumMembership) {
                     Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
-                        if (isExperienceMember) VipCrownAvatar(Modifier.fillMaxSize()) else SvipCrownAvatar(Modifier.fillMaxSize())
+                        MemberAppIconAvatar(
+                            isVip = true,
+                            isSvip = !isExperienceMember,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
