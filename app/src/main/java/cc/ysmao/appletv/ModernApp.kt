@@ -5236,31 +5236,17 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             )
             else -> listOf(Color(0xFF17304A), Color(0xFF2C5278))
         }
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(memberCardColors))
-                .then(if (hasPremiumMembership) Modifier.background(
-                    Brush.linearGradient(
-                        colors = if (memberType == "experience") listOf(
-                            Color.Transparent, Color(0x55FFF0B8), Color.Transparent
-                        ) else listOf(
-                            Color.Transparent, Color(0x558CCFC0), Color(0x338CCFC0), Color.Transparent
-                        ),
-                        start = androidx.compose.ui.geometry.Offset(-620f + 1320f * memberCardSweep, 0f),
-                        end = androidx.compose.ui.geometry.Offset(-180f + 1320f * memberCardSweep, 520f)
-                    )
-                ) else Modifier)
-                .then(if (hasPremiumMembership) Modifier.border(
-                    1.5.dp,
-                    Brush.linearGradient(
-                        if (memberType == "experience") listOf(Color(0xFFFFE7A6), Color(0xFFB77B1C), Color(0xFFFFE7A6))
-                        else listOf(Color(0xFFD4E2F8), Color(0xFF548FCB), Color(0xFFA3C9EB), Color(0xFF245B9A), Color(0xFFD4E2F8))
-                    ),
-                    RoundedCornerShape(22.dp)
-                ) else Modifier)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+        MemberTierSurface(
+            tier = resolveMemberTier(memberType, memberVip),
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(18.dp),
+            variant = MemberSurfaceVariant.CENTER
         ) {
+            Column(
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                 if (hasPremiumMembership) {
                     Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
@@ -5293,6 +5279,8 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             }, color = Color(0xFFEAF1FF), style = MaterialTheme.typography.bodySmall)
             if (memberType == "vip" && memberVipExpires > 0L) Text("SVIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFB9C9F5), style = MaterialTheme.typography.bodySmall)
             if (memberType == "experience" && memberExperienceExpires > 0L) Text("VIP 有效期至 " + formatEpochDate(memberExperienceExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
+        }
+            }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("卡密兑换", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
