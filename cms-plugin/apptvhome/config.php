@@ -159,7 +159,7 @@ return array (
     'title' => '邮箱验证码发送间隔（秒）',
     'type' => 'number',
     'value' => 60,
-    'tip' => 'APP端发送按钮冷却时间，建议60秒；CMS原生邮件发送安全限制仍然生效。',
+    'tip' => '注册、绑定、修改密码和找回密码共用此间隔；按邮箱统一限制，0表示关闭插件额外限制。AppleCMS原生限制仍然生效。',
   ),
   22 => array (
     'name' => 'password_change_verify_mode',
@@ -174,13 +174,6 @@ return array (
     'type' => 'number',
     'value' => 1,
     'tip' => '1开启，0关闭；仅允许通过账号已绑定邮箱找回。',
-  ),
-  24 => array (
-    'name' => 'password_reset_send_interval',
-    'title' => '找回密码验证码发送间隔（秒）',
-    'type' => 'number',
-    'value' => 60,
-    'tip' => '建议60秒；服务端按账号和IP进行频率限制。',
   ),
   25 => array (
     'name' => 'contact_email',
