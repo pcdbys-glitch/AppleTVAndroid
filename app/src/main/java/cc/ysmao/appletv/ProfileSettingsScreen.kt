@@ -127,18 +127,31 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
                     cornerRadius = corner,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
                 )
-                val x = -size.width * 0.8f + size.width * 2.6f * sweep
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        listOf(Color.Transparent, Color.White.copy(alpha = 0.9f), accent.copy(alpha = 0.8f), Color.Transparent),
-                        start = androidx.compose.ui.geometry.Offset(x, 0f),
-                        end = androidx.compose.ui.geometry.Offset(x + size.width * 0.52f, size.height)
-                    ),
-                    topLeft = topLeft,
-                    size = frameSize,
-                    cornerRadius = corner,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.9f)
-                )
+                if (isSvip) {
+                    // SVIP uses a calm star-metal frame; its motion lives in the card's flowing color field.
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            listOf(Color(0xFFDCEBFF), Color(0xFF548FCB), Color(0xFFEAF3FF), Color(0xFF426BC0))
+                        ),
+                        topLeft = topLeft,
+                        size = frameSize,
+                        cornerRadius = corner,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.72f)
+                    )
+                } else {
+                    val x = -size.width * 0.8f + size.width * 2.6f * sweep
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.9f), accent.copy(alpha = 0.8f), Color.Transparent),
+                            start = androidx.compose.ui.geometry.Offset(x, 0f),
+                            end = androidx.compose.ui.geometry.Offset(x + size.width * 0.52f, size.height)
+                        ),
+                        topLeft = topLeft,
+                        size = frameSize,
+                        cornerRadius = corner,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.9f)
+                    )
+                }
             }
         }
         Image(
@@ -318,7 +331,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.12f)
                         drawCircle(
                             brush = Brush.radialGradient(
-                                if (svipAppearance) listOf(Color(0x22388A83), Color.Transparent)
+                                if (svipAppearance) listOf(Color(0x335D9BE8), Color.Transparent)
                                 else listOf(Color(0x22D39A31), Color.Transparent),
                                 center = glowCenter, radius = size.width * 0.62f),
                             radius = size.width * 0.62f, center = glowCenter)
