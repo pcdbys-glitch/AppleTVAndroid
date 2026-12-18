@@ -4606,7 +4606,7 @@ private fun ModernProfile(
                             Text(memberBadgeText,
                                 color = when {
                                     memberTier == MemberTier.VIP -> Color(0xFF9A6818)
-                                    memberTier == MemberTier.SVIP -> Color(0xFF245B9A)
+                                    memberTier == MemberTier.SVIP -> Color(0xFFDCEBFF)
                                     memberType == "expired" -> Color(0xFF9A6A35)
                                     else -> Color(0xFF687587)
                                 },
