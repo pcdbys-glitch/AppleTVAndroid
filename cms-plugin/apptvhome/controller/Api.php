@@ -76,25 +76,25 @@ class Api extends Controller
                 'password_change'=>array('native'=>'findpass','label'=>'修改密码验证'),
                 'password_reset'=>array('native'=>'findpass','label'=>'找回密码')
             );
-            if (!isset($map[$purpose])) throw new \\InvalidArgumentException('邮件类型无效。');
+            if (!isset($map[$purpose])) throw new \InvalidArgumentException('邮件类型无效。');
             $nativeFlag = $map[$purpose]['native'];
             if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email'])) $GLOBALS['config']['email'] = array();
             if (!isset($GLOBALS['config']['email']['tpl']) || !is_array($GLOBALS['config']['email']['tpl'])) $GLOBALS['config']['email']['tpl'] = array();
-            $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_title'] = \\addons\\apptvhome\\controller\\MailTemplate::subject($purpose);
-            $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_body'] = \\addons\\apptvhome\\controller\\MailTemplate::body($purpose);
+            $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_title'] = \addons\apptvhome\controller\MailTemplate::subject($purpose);
+            $GLOBALS['config']['email']['tpl']['user_'.$nativeFlag.'_body'] = \addons\apptvhome\controller\MailTemplate::body($purpose);
 
             $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
             $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : 'YSMao';
             $user = isset($GLOBALS['user']) && is_array($GLOBALS['user']) ? $GLOBALS['user'] : array();
             $username = isset($user['user_name']) && trim((string)$user['user_name']) !== '' ? (string)$user['user_name'] : '用户';
-            \\think\\View::instance()->assign(array(
+            \think\View::instance()->assign(array(
                 'username'=>$username,'email'=>trim((string)$recipient),'site_name'=>$siteName,
                 'intro'=>'您正在进行'.$map[$purpose]['label'].'，请使用邮件中的验证码完成操作。'
             ));
             $result = $callback();
             $this->logNativeEmailResult($type, $result, $startedAt);
             return $result;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->logNativeEmailResult($type, null, $startedAt, $e);
             throw $e;
         } finally {
