@@ -1211,41 +1211,32 @@ class Admin extends Controller
         $to = trim((string)$this->request->post('test_email',''));
         if (!filter_var($to,FILTER_VALIDATE_EMAIL)) return json(array('code'=>0,'msg'=>'请输入有效的收件邮箱地址。'));
         $purpose = trim((string)$this->request->post('purpose','registration'));
-        $map = array(
-            'registration'=>array('title'=>'邮箱注册验证','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。'),
-            'bind'=>array('title'=>'绑定 / 更换邮箱','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。'),
-            'password_change'=>array('title'=>'修改密码验证','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。'),
-            'password_reset'=>array('title'=>'找回密码验证','intro'=>'这是一封邮件发送测试，用于检查网站邮件服务和模板显示是否正常。')
-        );
-        if (!isset($map[$purpose])) $purpose = 'registration';
-        $cfg = get_addon_config('apptvhome'); if (!is_array($cfg)) $cfg = array();
+        if (!in_array($purpose,array('registration','bind','password_change','password_reset'),true)) $purpose = 'registration';
         $site = isset($GLOBALS['config']['site']) && is_array($GLOBALS['config']['site']) ? $GLOBALS['config']['site'] : array();
-        $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : '影视猫';
-        $brand = isset($cfg['mail_brand_name']) && trim((string)$cfg['mail_brand_name']) !== '' ? trim((string)$cfg['mail_brand_name']) : $siteName;
-        $accent = isset($cfg['mail_accent_color']) && preg_match('/^#[0-9a-fA-F]{6}$/',(string)$cfg['mail_accent_color']) ? (string)$cfg['mail_accent_color'] : '#3478df';
-        $subjectKey = 'mail_template_'.$purpose.'_subject'; $bodyKey = 'mail_template_'.$purpose.'_body';
-        $subject = isset($cfg[$subjectKey]) && trim((string)$cfg[$subjectKey]) !== '' ? (string)$cfg[$subjectKey] : $brand.' - '.$map[$purpose]['title'].'（测试）';
-        $body = isset($cfg[$bodyKey]) && trim((string)$cfg[$bodyKey]) !== '' ? (string)$cfg[$bodyKey] :
-            '<!doctype html><html><body style="margin:0;padding:32px 12px;background:#f4f6fa;font-family:Arial,sans-serif;color:#26364d;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #e7edf5;border-radius:14px;" cellspacing="0" cellpadding="0"><tr><td style="padding:25px 30px;border-bottom:1px solid #edf1f6;"><strong style="font-size:21px;color:{$accent_color};">{$brand_name}</strong></td></tr><tr><td style="padding:26px 30px;font-size:15px;line-height:1.8;">您好，{$username}：<br>{$intro}<p style="padding:18px;text-align:center;background:#f3f6fb;border-radius:10px;font-size:26px;font-weight:700;color:{$accent_color};">TEST-482916</p><p style="font-size:12px;color:#718096;">这是一封测试邮件，不是账号验证码邮件。</p></td></tr></table></td></tr></table></body></html>';
-        $body = \addons\apptvhome\controller\MailTemplate::normalize($body);
-        if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email']) || empty($GLOBALS['config']['email']['type'])) return json(array('code'=>0,'msg'=>'AppleCMS 原生邮件服务尚未配置，请先到系统邮件发送配置中完成设置。'));
+        $siteName = isset($site['site_name']) && trim((string)$site['site_name']) !== '' ? trim((string)$site['site_name']) : 'YSMao';
+        if (!isset($GLOBALS['config']['email']) || !is_array($GLOBALS['config']['email']) || empty($GLOBALS['config']['email']['type'])) {
+            return json(array('code'=>0,'msg'=>'AppleCMS 原生邮件服务尚未配置，请先到系统邮件发送配置中完成设置。'));
+        }
         try {
-            $vars = array('username'=>'邮件测试用户','email'=>$to,'code'=>'TEST-482916','time'=>isset($GLOBALS['config']['email']['time']) ? intval($GLOBALS['config']['email']['time']) : 5,'site_name'=>$siteName,'brand_name'=>$brand,'accent_color'=>$accent,'intro'=>$map[$purpose]['intro']);
-            \think\View::instance()->assign($vars);
-            $subject = \think\View::instance()->display($subject);
-            $body = \think\View::instance()->display($body);
-            if (!function_exists('mac_send_mail')) throw new \RuntimeException('AppleCMS 原生邮件发送函数 mac_send_mail 不存在。');
+            \\think\\View::instance()->assign(array(
+                'username'=>'邮件测试用户','email'=>$to,'code'=>'TEST-482916',
+                'time'=>isset($GLOBALS['config']['email']['time']) ? intval($GLOBALS['config']['email']['time']) : 5,
+                'site_name'=>$siteName
+            ));
+            $subject = \\addons\\apptvhome\\controller\\MailTemplate::subject($purpose) . '（测试）';
+            $body = \\think\\View::instance()->display(\\addons\\apptvhome\\controller\\MailTemplate::body($purpose));
+            if (!function_exists('mac_send_mail')) throw new \\RuntimeException('AppleCMS 原生邮件发送函数 mac_send_mail 不存在。');
             $result = mac_send_mail($to,$subject,$body);
             if (is_array($result) && isset($result['code']) && intval($result['code']) === 1) {
                 session('apptvhome_mail_test_at',time());
-                \think\Log::record('apptvhome admin mail test sent; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)),'notice');
+                \\think\\Log::record('apptvhome fixed-style mail test sent; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)),'notice');
                 return json(array('code'=>1,'msg'=>'测试邮件已提交发送，请检查收件箱及垃圾邮件。'));
             }
             $error = is_array($result) && isset($result['msg']) ? (string)$result['msg'] : '邮件服务未返回成功状态。';
-            \think\Log::record('apptvhome admin mail test failed; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)).'; error='.$error,'error');
+            \\think\\Log::record('apptvhome fixed-style mail test failed; purpose='.$purpose.'; recipient_hash='.hash('sha256',strtolower($to)).'; error='.$error,'error');
             return json(array('code'=>0,'msg'=>'发送失败：'.$error));
-        } catch (\Throwable $e) {
-            \think\Log::record('apptvhome admin mail test exception: '.$e->getMessage(),'error');
+        } catch (\\Throwable $e) {
+            \\think\\Log::record('apptvhome fixed-style mail test exception: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'发送测试邮件时发生异常，请查看 AppleCMS 后台日志。'));
         }
     }
@@ -1255,86 +1246,28 @@ class Admin extends Controller
         $cfg = get_addon_config('apptvhome');
         if (!is_array($cfg)) $cfg = array();
         $message = '';
-        $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
-        $defaults = array();
-        foreach ($schema as $item) {
-            if (isset($item['name']) && array_key_exists('value',$item)) $defaults[$item['name']] = $item['value'];
-        }
-
         if ($this->request->isPost()) {
-            $action = (string)$this->request->post('mail_action','save');
-            if ($action === 'restore_template') {
-                $purpose = (string)$this->request->post('restore_purpose','');
-                if (!in_array($purpose,array('bind','password_change','password_reset','registration'),true)) {
-                    $message = '恢复失败：模板类型无效。';
-                } else {
-                    $subjectKey = 'mail_template_'.$purpose.'_subject';
-                    $bodyKey = 'mail_template_'.$purpose.'_body';
-                    $values = array($subjectKey=>$defaults[$subjectKey],$bodyKey=>$defaults[$bodyKey]);
-                    foreach ($schema as &$item) {
-                        if (!isset($item['name'])) continue;
-                        $name = $item['name'];
-                        if (array_key_exists($name,$values)) $item['value'] = $values[$name];
-                        elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
-                    }
-                    unset($item);
-                    if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
-                        $cfg = array_merge($cfg,$values);
-                        $message = '已恢复所选邮件模板的系统默认主题和样式，其他设置未更改。';
-                    } else {
-                        $message = '恢复失败，请检查插件配置写入权限。';
-                    }
-                }
-            } else {
-            $color = trim((string)$this->request->post('mail_accent_color','#3478df'));
-            if (!preg_match('/^#[0-9a-fA-F]{6}$/',$color)) $color = '#3478df';
             $values = array(
                 'password_change_verify_mode'=>$this->request->post('password_change_verify_mode','old') === 'email' ? 'email' : 'old',
-                'password_reset_enabled'=>intval($this->request->post('password_reset_enabled',1)) ? 1 : 0,
-                'mail_brand_name'=>substr(trim(strip_tags((string)$this->request->post('mail_brand_name',''))),0,80),
-                'mail_accent_color'=>$color,
+                'password_reset_enabled'=>intval($this->request->post('password_reset_enabled',1)) ? 1 : 0
             );
-            foreach (array('bind','password_change','password_reset','registration') as $purpose) {
-                $subjectKey = 'mail_template_'.$purpose.'_subject';
-                $bodyKey = 'mail_template_'.$purpose.'_body';
-                $subject = trim(strip_tags((string)$this->request->post($subjectKey,'')));
-                $body = (string)$this->request->post($bodyKey, '', null);
-                if (strlen($subject) > 240) $subject = substr($subject,0,240);
-                if (strlen($body) > 50000) {
-                    $message = '模板正文过长，单个模板不能超过 50KB，本次未保存。';
-                    break;
-                }
-                $values[$subjectKey] = $subject;
-                $values[$bodyKey] = str_replace(array('<?','<%'), '', $body);
+            $schema = include ADDON_PATH . 'apptvhome' . DS . 'config.php';
+            foreach ($schema as &$item) {
+                if (!isset($item['name'])) continue;
+                $name = $item['name'];
+                if (array_key_exists($name,$values)) $item['value'] = $values[$name];
+                elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
             }
-            if ($message === '') {
-                foreach ($schema as &$item) {
-                    if (!isset($item['name'])) continue;
-                    $name = $item['name'];
-                    if (array_key_exists($name,$values)) $item['value'] = $values[$name];
-                    elseif (array_key_exists($name,$cfg)) $item['value'] = $cfg[$name];
-                }
-                unset($item);
-                if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
-                    $cfg = array_merge($cfg,$values);
-                    $message = '邮件模板与发送策略已保存。';
-                } else {
-                    $message = '保存失败，请检查插件配置写入权限。';
-                }
-            }
+            unset($item);
+            if (function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
+                $cfg = array_merge($cfg,$values);
+                $message = '邮件设置已保存。邮件样式由插件固定管理，不再提供后台编辑。';
+            } else {
+                $message = '保存失败，请检查插件配置写入权限。';
             }
         }
-
-        $cfg = array_merge($defaults,$cfg);
-        foreach (array('bind','password_change','password_reset','registration') as $purpose) {
-            $key = 'mail_template_'.$purpose.'_body';
-            if (isset($cfg[$key])) $cfg[$key] = \addons\apptvhome\controller\MailTemplate::normalize($cfg[$key]);
-        }
-        return $this->fetch('admin/mail',array(
-            'cfg'=>$cfg,
-            'message'=>$message,
-            'email_configured'=>isset($GLOBALS['config']['email']) && is_array($GLOBALS['config']['email'])
-        ));
+        $cfg = array_merge(array('password_change_verify_mode'=>'old','password_reset_enabled'=>1),$cfg);
+        return $this->fetch('admin/mail',array('cfg'=>$cfg,'message'=>$message));
     }
 
 
