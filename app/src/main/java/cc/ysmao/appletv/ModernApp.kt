@@ -4549,7 +4549,30 @@ private fun ModernProfile(
     ) {
         Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .then(if (memberTier != MemberTier.NONE) Modifier
+                        .border(1.5.dp, Brush.linearGradient(
+                            if (memberTier == MemberTier.SVIP)
+                                listOf(Color(0xFF7657C6), Color(0xFFE5D9FF), Color(0xFF8A6AD6))
+                            else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
+                        ), RoundedCornerShape(20.dp))
+                        .drawWithContent {
+                            val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.12f)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    if (memberTier == MemberTier.SVIP)
+                                        listOf(Color(0x227D5BD0), Color.Transparent)
+                                    else listOf(Color(0x22D39A31), Color.Transparent),
+                                    center = glowCenter, radius = size.width * 0.62f
+                                ),
+                                radius = size.width * 0.62f, center = glowCenter
+                            )
+                            drawContent()
+                        } else Modifier)
+                    .padding(12.dp)
+            ) {
+            Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val vipAppearance = memberTier != MemberTier.NONE && (appConfig?.vipAvatarEnabled ?: 1) == 1
                 val svipAppearance = memberTier == MemberTier.SVIP && vipAppearance
                 Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(
@@ -4606,7 +4629,8 @@ private fun ModernProfile(
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
             }
-            HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 16.dp))
+            }
+            HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 4.dp))
             MemberTierSurface(
                 tier = memberTier,
                 modifier = Modifier.fillMaxWidth().padding(12.dp).clickable(onClick = onMember),
