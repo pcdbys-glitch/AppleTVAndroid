@@ -32,7 +32,7 @@ class Schema
     {
         static $ready = false;
         if ($ready) return;
-        if (Cache::get('apptvhome_schema_ready_v15')) { $ready = true; return; }
+        if (Cache::get('apptvhome_schema_ready_v16')) { $ready = true; return; }
         $prefix = config('database.prefix');
         if (!is_string($prefix)) $prefix = 'mac_';
         $p = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
@@ -102,6 +102,12 @@ class Schema
             bucket_key char(64) NOT NULL, window_start int(11) NOT NULL DEFAULT 0,
             hits int(11) NOT NULL DEFAULT 0, updated_at int(11) NOT NULL DEFAULT 0,
             PRIMARY KEY (bucket_key), KEY idx_updated (updated_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_email_rate (
+            email_hash char(64) NOT NULL, last_sent int(11) NOT NULL DEFAULT 0,
+            reserved_until int(11) NOT NULL DEFAULT 0, reservation_token char(64) NOT NULL DEFAULT '',
+            updated_at int(11) NOT NULL DEFAULT 0, PRIMARY KEY (email_hash),
+            KEY idx_updated (updated_at), KEY idx_reserved (reserved_until)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         Db::execute("CREATE TABLE IF NOT EXISTS ".$p."apptvhome_log (
             id bigint(20) NOT NULL AUTO_INCREMENT, admin_id int(11) NOT NULL DEFAULT 0,
@@ -222,7 +228,7 @@ class Schema
         Db::name('apptvhome_update_token')->where('expires_at','<',time()-86400)->delete();
         Db::name('apptvhome_update_usage')->where('usage_day','<',date('Y-m-d',time()-30*86400))->delete();
         Db::name('apptvhome_stat_event')->where('created_at','<',time()-90*86400)->delete();
-        Cache::set('apptvhome_schema_ready_v15', 1, 86400);
+        Cache::set('apptvhome_schema_ready_v16', 1, 86400);
         $ready = true;
     }
 }
