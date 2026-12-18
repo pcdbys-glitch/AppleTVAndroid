@@ -502,7 +502,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                 sendingEmailCode = false
                                 }
                             }
-                        }
                     },
                     enabled = !sendingEmailCode && emailCooldown == 0 && !loading,
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -595,7 +594,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                     sendingPasswordCode = false
                                     }
                                 }
-                            }
                         },
                         enabled = !sendingPasswordCode && passwordCodeCooldown == 0 && !loading,
                         colors = ButtonDefaults.outlinedButtonColors(
