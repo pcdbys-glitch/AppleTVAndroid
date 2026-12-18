@@ -119,7 +119,7 @@ class Api extends Controller
         Db::startTrans();
         try {
             $row = Db::name('apptvhome_email_rate')->where('email_hash',$key)->lock(true)->find();
-            if (!$row) throw new \\RuntimeException('email rate row unavailable');
+            if (!$row) throw new \RuntimeException('email rate row unavailable');
             $lastSent = intval($row['last_sent']);
             $reservedUntil = intval($row['reserved_until']);
             if ($interval > 0 && $lastSent > 0 && $now < $lastSent + $interval) {
@@ -136,9 +136,9 @@ class Api extends Controller
             ));
             Db::commit();
             return array('ok'=>true,'token'=>$token,'key'=>$key,'interval'=>$interval);
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             Db::rollback();
-            \\think\\Log::record('apptvhome email reservation failed: '.$e->getMessage(),'error');
+            \think\Log::record('apptvhome email reservation failed: '.$e->getMessage(),'error');
             return array('ok'=>false,'retry_after'=>5,'error'=>true);
         }
     }
@@ -171,9 +171,9 @@ class Api extends Controller
         $tpl = isset($emailConfig['tpl']) && is_array($emailConfig['tpl']) ? $emailConfig['tpl'] : array();
         $title = isset($tpl['user_'.$flag.'_title']) ? $tpl['user_'.$flag.'_title'] : '';
         $body = isset($tpl['user_'.$flag.'_body']) ? $tpl['user_'.$flag.'_body'] : '';
-        \\think\\View::instance()->assign(array('code'=>$code,'time'=>isset($emailConfig['time']) ? $emailConfig['time'] : 0));
-        $title = \\think\\View::instance()->display($title);
-        $body = \\think\\View::instance()->display($body);
+        \think\View::instance()->assign(array('code'=>$code,'time'=>isset($emailConfig['time']) ? $emailConfig['time'] : 0));
+        $title = \think\View::instance()->display($title);
+        $body = \think\View::instance()->display($body);
         $sent = mac_send_mail($email,$title,$body);
         if (!is_array($sent) || !isset($sent['code']) || intval($sent['code']) !== 1) {
             return array('code'=>9009,'msg'=>lang('model/user/msg_send_err').'：'.(is_array($sent) && isset($sent['msg']) ? $sent['msg'] : lang('please_try_again')));
@@ -185,7 +185,7 @@ class Api extends Controller
         );
         $saved = model('msg')->saveData($data);
         if (is_array($saved) && isset($saved['code']) && intval($saved['code']) > 1) {
-            \\think\\Log::record('apptvhome email code sent but message record save failed: '.(isset($saved['msg']) ? $saved['msg'] : ''),'error');
+            \think\Log::record('apptvhome email code sent but message record save failed: '.(isset($saved['msg']) ? $saved['msg'] : ''),'error');
         }
         return array('code'=>1,'msg'=>lang('model/user/msg_send_ok'));
     }
@@ -207,7 +207,7 @@ class Api extends Controller
                 $result['retry_after'] = $success ? intval($reservation['interval']) : 0;
             }
             return $result;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->finishEmailSend($reservation,false);
             throw $e;
         }
@@ -1418,7 +1418,7 @@ class Api extends Controller
             $diagnosticText = '['.date('Y-m-d H:i:s').'] apptvhome email registration ['.$diagnosticId.']'
                 .' type='.get_class($e)
                 .' file='.basename($e->getFile()).':'.$e->getLine().PHP_EOL.PHP_EOL;
-            $diagnosticDir = rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'apptvhome-'.substr(hash('sha256', defined('ROOT_PATH') ? ROOT_PATH : __DIR__), 0, 16);
+            $diagnosticDir = rtrim(sys_get_temp_dir(), '/\').DIRECTORY_SEPARATOR.'apptvhome-'.substr(hash('sha256', defined('ROOT_PATH') ? ROOT_PATH : __DIR__), 0, 16);
             $diagnosticSaved = false;
             try {
                 if (!is_dir($diagnosticDir)) @mkdir($diagnosticDir, 0755, true);
@@ -1575,7 +1575,7 @@ class Api extends Controller
             $body = @file_get_contents($url,false,stream_context_create(array('http'=>array('timeout'=>10))));
         }
         if (!is_string($body)) return '';
-        $pattern = '/^([a-f0-9]{64})\\s+\\*?' . preg_quote($assetName,'/') . '\\s*$/mi';
+        $pattern = '/^([a-f0-9]{64})\s+\*?' . preg_quote($assetName,'/') . '\s*$/mi';
         return preg_match($pattern,$body,$match) ? strtolower($match[1]) : '';
     }
 
