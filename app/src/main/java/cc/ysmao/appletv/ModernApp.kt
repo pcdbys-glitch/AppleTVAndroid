@@ -4554,7 +4554,7 @@ private fun ModernProfile(
                     .then(if (memberTier != MemberTier.NONE) Modifier
                         .border(1.5.dp, Brush.linearGradient(
                             if (memberTier == MemberTier.SVIP)
-                                listOf(Color(0xFF6F91AE), Color(0xFFE5F0F7), Color(0xFF8AAAC4))
+                                listOf(Color(0xFF17665B), Color(0xFFBCE8D8), Color(0xFF8CCFC0))
                             else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
                         ), RoundedCornerShape(20.dp))
                         .drawWithContent {
@@ -4562,7 +4562,7 @@ private fun ModernProfile(
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     if (memberTier == MemberTier.SVIP)
-                                        listOf(Color(0x223D6B8C), Color.Transparent)
+                                        listOf(Color(0x22388A83), Color.Transparent)
                                     else listOf(Color(0x22D39A31), Color.Transparent),
                                     center = glowCenter, radius = size.width * 0.62f
                                 ),
@@ -4577,7 +4577,7 @@ private fun ModernProfile(
                 val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
                 val svipAppearance = memberTier == MemberTier.SVIP
                 Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(
-                    if (svipAppearance) Color(0xFFE8F0F6) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
+                    if (svipAppearance) Color(0xFFE0F2EC) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
                 ), contentAlignment = Alignment.Center) {
                     if (vipAppearance) {
                         MemberAppIconAvatar(
@@ -4594,7 +4594,7 @@ private fun ModernProfile(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
-                            color = if (!vipAppearance) Color(0xFF1D2735) else if (svipAppearance) Color(0xFF456783) else Color(0xFFB77B1C),
+                            color = if (!vipAppearance) Color(0xFF1D2735) else if (svipAppearance) Color(0xFF286B5B) else Color(0xFFB77B1C),
                             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val memberBadgeText = when {
@@ -4608,7 +4608,7 @@ private fun ModernProfile(
                             modifier = Modifier.clip(RoundedCornerShape(20.dp))
                                 .background(when {
                                     memberTier == MemberTier.VIP -> Color(0xFFFFE8B8)
-                                    memberTier == MemberTier.SVIP -> Color(0xFFE8F0F6)
+                                    memberTier == MemberTier.SVIP -> Color(0xFFE0F2EC)
                                     else -> Color(0xFFEFF2F6)
                                 }).padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -4616,13 +4616,13 @@ private fun ModernProfile(
                         ) {
                             if (memberTier != MemberTier.NONE) {
                                 Icon(Icons.Default.Star, contentDescription = null,
-                                    tint = if (memberTier == MemberTier.VIP) Color(0xFF9A6818) else Color(0xFF527895),
+                                    tint = if (memberTier == MemberTier.VIP) Color(0xFF9A6818) else Color(0xFF397A67),
                                     modifier = Modifier.size(12.dp))
                             }
                             Text(memberBadgeText,
                                 color = when {
                                     memberTier == MemberTier.VIP -> Color(0xFF9A6818)
-                                    memberTier == MemberTier.SVIP -> Color(0xFF527895)
+                                    memberTier == MemberTier.SVIP -> Color(0xFF397A67)
                                     memberType == "expired" -> Color(0xFF9A6A35)
                                     else -> Color(0xFF687587)
                                 },
@@ -4648,7 +4648,7 @@ private fun ModernProfile(
                         Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
                             .background(
                                 when (memberTier) {
-                                    MemberTier.SVIP -> Color(0xFF29445B)
+                                    MemberTier.SVIP -> Color(0xFF1D5147)
                                     MemberTier.VIP -> Color(0xFF65451C)
                                     MemberTier.NONE -> Color.White
                                 }
@@ -4659,7 +4659,7 @@ private fun ModernProfile(
                             Icons.Default.Star,
                             null,
                             tint = when (memberTier) {
-                                MemberTier.SVIP -> Color(0xFFDCEAF3)
+                                MemberTier.SVIP -> Color(0xFFD5F0E6)
                                 MemberTier.VIP -> Color(0xFFFFD36E)
                                 MemberTier.NONE -> ModernAccent
                             }
@@ -4676,7 +4676,7 @@ private fun ModernProfile(
                                 else -> "普通用户"
                             },
                             color = when (memberTier) {
-                                MemberTier.SVIP -> Color(0xFFDCEAF3)
+                                MemberTier.SVIP -> Color(0xFFD5F0E6)
                                 MemberTier.VIP -> Color(0xFFFFE3A0)
                                 MemberTier.NONE -> ModernAccent
                             },
@@ -4699,7 +4699,7 @@ private fun ModernProfile(
                     Text(
                         if (memberTier != MemberTier.NONE) "续期 / 兑换" else "兑换会员",
                         color = when (memberTier) {
-                            MemberTier.SVIP -> Color(0xFFC9DCEB)
+                            MemberTier.SVIP -> Color(0xFFC5E8D9)
                             MemberTier.VIP -> Color(0xFFFFD98C)
                             MemberTier.NONE -> ModernAccent
                         },
@@ -5267,7 +5267,7 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
                     1.5.dp,
                     Brush.linearGradient(
                         if (memberType == "experience") listOf(Color(0xFFFFE7A6), Color(0xFFB77B1C), Color(0xFFFFE7A6))
-                        else listOf(Color(0xFFE5F0F7), Color(0xFF789BB7), Color(0xFFE5F0F7))
+                        else listOf(Color(0xFFBCE8D8), Color(0xFF4F9D89), Color(0xFFBCE8D8))
                     ),
                     RoundedCornerShape(22.dp)
                 ) else Modifier)
