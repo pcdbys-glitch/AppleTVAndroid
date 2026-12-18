@@ -692,6 +692,7 @@ class Api extends Controller
     {
         $cfg = get_addon_config('apptvhome');
         $cfg = is_array($cfg) ? $cfg : array();
+        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
         if (isset($cfg['password_reset_enabled']) && intval($cfg['password_reset_enabled']) !== 1) {
             return json(array('code'=>0,'msg'=>'当前暂未开放找回密码，请联系管理员。'));
         }
@@ -705,11 +706,10 @@ class Api extends Controller
         }
         // Preserve the non-enumerating response without plugin-side mail throttles.
         if (!$user || intval(isset($user['user_status']) ? $user['user_status'] : 0) !== 1) {
-            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。'));
+            return json(array('code'=>1,'msg'=>'若账号存在且已绑定有效邮箱，验证码将发送至绑定邮箱。','retry_after'=>$interval));
         }
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
-        $interval = isset($cfg['email_send_interval']) ? max(0,min(3600,intval($cfg['email_send_interval']))) : 60;
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $retryAfter = 0;
             if ($this->emailSendAllowed($email, $cfg, $retryAfter)) {
