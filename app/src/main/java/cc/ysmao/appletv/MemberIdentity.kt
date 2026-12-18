@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
  * Visual membership tier only. This never changes playback permissions or backend membership data.
  *
  * experience -> VIP (gold)
- * paid isVip -> SVIP (amethyst)
+ * paid isVip -> SVIP (platinum blue)
  */
 enum class MemberTier { NONE, VIP, SVIP }
 
@@ -69,16 +69,16 @@ fun MemberTierSurface(
     )
     val shape = RoundedCornerShape(cornerRadius)
     val backgroundColors = when (tier) {
-        MemberTier.SVIP -> listOf(Color(0xFF120B20), Color(0xFF382052), Color(0xFF170F28))
+        MemberTier.SVIP -> listOf(Color(0xFF101D2B), Color(0xFF29445B), Color(0xFF142638))
         MemberTier.VIP -> listOf(Color(0xFF1B1207), Color(0xFF51320D), Color(0xFF211505))
         MemberTier.NONE -> listOf(Color(0xFFF3F6FA), Color(0xFFF3F6FA))
     }
     val borderColors = when (tier) {
-        MemberTier.SVIP -> listOf(Color(0xFFE9D9FF), Color(0xFF8953D0), Color(0xFFC6A0FF))
+        MemberTier.SVIP -> listOf(Color(0xFFE5F0F7), Color(0xFF789BB7), Color(0xFFBBD2E3))
         MemberTier.VIP -> listOf(Color(0xFFFFE9A7), Color(0xFFB97819), Color(0xFFFFD76B))
         MemberTier.NONE -> listOf(Color(0xFFE3E8EF), Color(0xFFE3E8EF))
     }
-    val accent = if (tier == MemberTier.SVIP) Color(0xFFB98BFF) else Color(0xFFFFD36E)
+    val accent = if (tier == MemberTier.SVIP) Color(0xFFAFC9DD) else Color(0xFFFFD36E)
 
     Box(
         modifier = modifier
@@ -105,7 +105,7 @@ fun MemberTierSurface(
                         Brush.linearGradient(
                             listOf(
                                 Color.Transparent,
-                                accent.copy(alpha = if (tier == MemberTier.SVIP) 0.16f else 0.20f),
+                                accent.copy(alpha = if (tier == MemberTier.SVIP) 0.18f else 0.20f),
                                 Color.White.copy(alpha = if (tier == MemberTier.SVIP) 0.24f else 0.30f),
                                 Color.Transparent
                             ),
