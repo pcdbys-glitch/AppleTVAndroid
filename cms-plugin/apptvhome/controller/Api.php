@@ -115,7 +115,11 @@ class Api extends Controller
         $key = hash('sha256', 'email_send:' . strtolower(trim((string)$email)));
         $token = hash('sha256', uniqid('', true) . mt_rand() . microtime(true));
         $now = time();
-        Db::execute("INSERT IGNORE INTO ".(function(){ $p=config('database.prefix'); if(!is_string($p)) $p='mac_'; return preg_replace('/[^a-zA-Z0-9_]/','',$p); })()."apptvhome_email_rate (email_hash,last_sent,reserved_until,reservation_token,updated_at) VALUES (?,0,0,'',?)", array($key,$now));
+        $prefix = config('database.prefix');
+        if (!is_string($prefix)) $prefix = 'mac_';
+        $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
+        $table = chr(96).$prefix.'apptvhome_email_rate'.chr(96);
+        Db::execute("INSERT IGNORE INTO ".$table." (email_hash,last_sent,reserved_until,reservation_token,updated_at) VALUES (?,0,0,'',?)", array($key,$now));
         Db::startTrans();
         try {
             $row = Db::name('apptvhome_email_rate')->where('email_hash',$key)->lock(true)->find();
@@ -129,10 +133,10 @@ class Api extends Controller
             }
             if ($reservedUntil > $now && !empty($row['reservation_token'])) {
                 Db::commit();
-                return array('ok'=>false,'retry_after'=>max(1,$reservedUntil-$now));
+                return array('ok'=>false,'retry_after'=>min(5,max(1,$reservedUntil-$now)));
             }
             Db::name('apptvhome_email_rate')->where('email_hash',$key)->update(array(
-                'reservation_token'=>$token,'reserved_until'=>$now+120,'updated_at'=>$now
+                'reservation_token'=>$token,'reserved_until'=>$now+45,'updated_at'=>$now
             ));
             Db::commit();
             return array('ok'=>true,'token'=>$token,'key'=>$key,'interval'=>$interval);
@@ -774,7 +778,7 @@ class Api extends Controller
         }
         if (is_object($user) && method_exists($user, 'toArray')) $user = $user->toArray();
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
-        $retryAfter = $interval;
+        $retryAfter = 0;
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $GLOBALS['user'] = $user;
             $result = $this->deliverEmailCode('password_reset','password_reset',$email,2,$cfg);
