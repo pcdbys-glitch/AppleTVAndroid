@@ -15,6 +15,10 @@ button{min-height:40px;padding:9px 18px;border:0;border-radius:9px;background:#3
 {if condition="$message neq ''"}<div class="notice">{$message|htmlspecialchars}</div>{/if}
 <div class="panel"><h3>邮件样式</h3><p class="muted">注册、绑定邮箱、修改密码和找回密码统一使用固定邮件模板。HTML 样式由插件代码管理，避免后台编辑或保存时破坏格式。SMTP 服务器、发件邮箱和授权密码仍在 AppleCMS 原生邮件配置中设置。</p></div>
 <form method="post"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}"><div class="panel"><h3>账号验证设置</h3>
+<label>邮件顶部品牌名称</label><input name="mail_brand_name" maxlength="40" value="{$cfg.mail_brand_name|htmlspecialchars}" placeholder="YSMao">
+<label>邮件安全标题</label><input name="mail_header_title" maxlength="60" value="{$cfg.mail_header_title|htmlspecialchars}" placeholder="ACCOUNT SECURITY">
+<label>邮箱验证码发送间隔（秒）</label><input type="number" name="email_send_interval" min="0" max="3600" value="{$cfg.email_send_interval|intval}">
+<p class="muted">同一个邮箱的注册、绑定、修改密码和找回密码验证码共用此间隔；默认60秒，设置0表示关闭插件额外限制，AppleCMS原生限制仍然生效。</p>
 <label>修改密码验证方式</label><select name="password_change_verify_mode"><option value="old" {if condition="$cfg.password_change_verify_mode eq 'old'"}selected{/if}>当前密码验证</option><option value="email" {if condition="$cfg.password_change_verify_mode eq 'email'"}selected{/if}>绑定邮箱验证码验证</option></select>
 <label>APP 找回密码</label><select name="password_reset_enabled"><option value="1" {if condition="$cfg.password_reset_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.password_reset_enabled eq 0"}selected{/if}>关闭</option></select><div class="actions"><button type="submit">保存设置</button></div></div></form>
 <div class="panel"><h3>固定样式测试</h3><p class="muted">测试邮件与 APP 正式邮件使用同一套固定 HTML 样式，不会生成验证码记录。</p>
