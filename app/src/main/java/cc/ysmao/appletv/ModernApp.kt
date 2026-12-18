@@ -103,6 +103,16 @@ private val ModernRaised = Color(0xFFE9EDF2)
 private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
+/** Returns a UI cooldown only when the server explicitly reports a send-rate limit. */
+private fun serverSendRateLimitCooldown(message: String?, fallbackSeconds: Int): Int {
+    val text = message.orEmpty()
+    if (!Regex("频繁|稍后再试|稍后发送|冷却|发送过于|发送间隔|秒后|分钟后|请在.*后").containsMatchIn(text)) return 0
+    val seconds = Regex("(\\d+)\\s*秒").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    val minutes = Regex("(\\d+)\\s*分钟").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    val parsed = seconds ?: minutes?.times(60)
+    return (parsed ?: fallbackSeconds).coerceIn(1, 3600)
+}
+
 private fun cleanVodDescription(raw: String?): String {
     if (raw.isNullOrBlank()) return ""
     val decoded = android.text.Html.fromHtml(
@@ -4740,8 +4750,9 @@ private fun ModernProfile(
                                     runCatching { CmsClient.api.sendPasswordResetCode(resetAccount.trim()) }
                                         .onSuccess { response ->
                                             message = response.body()?.msg ?: "若账号已绑定邮箱，请查收验证码"
-                                            if (response.isSuccessful && response.body()?.code == 1)
-                                                resetCodeCooldown = runCatching { CmsClient.api.appConfig().data?.passwordResetSendInterval ?: 60 }.getOrDefault(60).coerceIn(0, 3600)
+                                            val wait = runCatching { CmsClient.api.appConfig().data?.passwordResetSendInterval ?: 60 }.getOrDefault(60)
+                                            resetCodeCooldown = if (response.isSuccessful && response.body()?.code == 1) wait.coerceIn(0, 3600)
+                                                else serverSendRateLimitCooldown(response.body()?.msg, wait)
                                         }.onFailure { message = it.message ?: "验证码发送失败" }
                                     sendingResetCode = false
                                 }
@@ -4875,9 +4886,9 @@ private fun ModernProfile(
                                                 .onSuccess { response ->
                                                     val body = response.body()
                                                     message = body?.msg ?: "验证码发送请求失败"
-                                                    if (response.isSuccessful && body?.code == 1) {
-                                                        codeCooldown = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60).coerceIn(0, 3600)
-                                                    }
+                                                    val wait = runCatching { CmsClient.api.appConfig().data?.emailSendInterval ?: 60 }.getOrDefault(60)
+                                                    codeCooldown = if (response.isSuccessful && body?.code == 1) wait.coerceIn(0, 3600)
+                                                        else serverSendRateLimitCooldown(body?.msg, wait)
                                                 }
                                                 .onFailure { message = it.message ?: "验证码发送失败" }
                                             sendingCode = false
