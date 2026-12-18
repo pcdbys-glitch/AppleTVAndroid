@@ -4930,7 +4930,9 @@ private fun ModernProfile(
                     visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
                     shape = RoundedCornerShape(13.dp), colors = fieldColors)
                 if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
-                    label = { Text("确认密码") }, singleLine = true,
+                    label = { Text("确认密码") },
+                    leadingIcon = { Icon(Icons.Default.Lock, null, tint = Color(0xFF8292A7)) },
+                    singleLine = true,
                     trailingIcon = { IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
                         Icon(if (showConfirmPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, "切换密码显示")
                     } },
