@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -303,27 +305,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             Text("账号与安全", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
-        // 名称卡片：回到简洁白卡，铅笔改昵称
-        AnimatedVisibility(
-            visible = message.isNotBlank(),
-            enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { -it / 3 }),
-            exit = fadeOut(tween(160)) + slideOutVertically(targetOffsetY = { -it / 3 })
-        ) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White)
-                    .border(1.dp, if (messageOk) Color(0xFFDCEDE3) else Color(0xFFF2DEDE), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (messageOk) Color(0xFFEAF6EF) else Color(0xFFFFEEEE)), contentAlignment = Alignment.Center) {
-                    Icon(if (messageOk) Icons.Default.CheckCircle else Icons.Default.Warning, null,
-                        tint = if (messageOk) Color(0xFF238653) else Color(0xFFC34B4B), modifier = Modifier.size(17.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(message, color = Color(0xFF263342), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            }
-        }
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
@@ -666,5 +647,43 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+    if (message.isNotBlank()) {
+        Popup(
+            alignment = Alignment.BottomCenter,
+            properties = androidx.compose.ui.window.PopupProperties(focusable = false)
+        ) {
+            AnimatedVisibility(
+                visible = message.isNotBlank(),
+                enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 2 }),
+                exit = fadeOut(tween(180)) + slideOutVertically(targetOffsetY = { it / 2 })
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 22.dp, vertical = 30.dp)
+                        .shadow(14.dp, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .border(1.dp, if (messageOk) Color(0xFFDCEDE3) else Color(0xFFF2DEDE), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(30.dp).clip(RoundedCornerShape(10.dp))
+                            .background(if (messageOk) Color(0xFFEAF6EF) else Color(0xFFFFEEEE)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (messageOk) Icons.Default.CheckCircle else Icons.Default.Warning,
+                            null,
+                            tint = if (messageOk) Color(0xFF238653) else Color(0xFFC34B4B),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(message, color = Color(0xFF263342), style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.widthIn(max = 290.dp))
+                }
+            }
+        }
     }
 }
