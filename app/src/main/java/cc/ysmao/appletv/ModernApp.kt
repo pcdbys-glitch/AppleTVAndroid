@@ -104,13 +104,42 @@ private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
 /** Returns a UI cooldown only when the server explicitly reports a send-rate limit. */
-private fun serverSendRateLimitCooldown(message: String?, fallbackSeconds: Int): Int {
+internal fun serverSendRateLimitCooldown(message: String?, fallbackSeconds: Int): Int {
     val text = message.orEmpty()
     if (!Regex("频繁|稍后再试|稍后发送|冷却|发送过于|发送间隔|秒后|分钟后|请在.*后").containsMatchIn(text)) return 0
     val seconds = Regex("(\\d+)\\s*秒").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
     val minutes = Regex("(\\d+)\\s*分钟").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
     val parsed = seconds ?: minutes?.times(60)
     return (parsed ?: fallbackSeconds).coerceIn(1, 3600)
+}
+
+
+/** Converts only known, user-safe registration API errors into display text. */
+private fun safeRegistrationErrorMessage(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    val json = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return null
+    val candidates = listOf(
+        json.optString("msg"),
+        json.optString("message"),
+        json.optJSONObject("data")?.optString("msg").orEmpty()
+    )
+    val message = candidates.firstOrNull { it.isNotBlank() && it != "null" }?.trim()
+        ?: return null
+    val lower = message.lowercase(java.util.Locale.ROOT)
+    val duplicateEmail = message.contains("邮箱已注册") ||
+        message.contains("邮箱已存在") ||
+        message.contains("邮箱已被使用") ||
+        message.contains("邮箱已经被使用") ||
+        message.contains("该邮箱已被注册") ||
+        message.contains("邮箱重复") ||
+        ((lower.contains("email") || lower.contains("e-mail")) &&
+            (lower.contains("already") || lower.contains("exists") ||
+                lower.contains("duplicate") || lower.contains("taken")))
+    if (duplicateEmail) return "该邮箱已被注册，请更换邮箱或直接登录。"
+    // Never surface stack traces, SQL errors, filesystem paths, or HTML error pages.
+    val unsafe = Regex("(?i)\\b(sqlstate|select\\s|insert\\s|update\\s|delete\\s|exception|stack trace|fatal error|warning:|\\.php\\b|/var/|/www/|\\bat\\s+[\\w.$]+\\()")
+    if (message.length > 100 || unsafe.containsMatchIn(message) || message.contains("<") || message.contains(">")) return null
+    return message
 }
 
 private fun cleanVodDescription(raw: String?): String {
@@ -4984,12 +5013,16 @@ private fun ModernProfile(
                                     // 登录凭据错误统一提示，避免暴露账号是否存在，也不直接透传 CMS 的内部错误文案。
                                     message = "账号或密码不正确，请重新输入。"
                                 } else if (!response.isSuccessful) {
-                                    message = if (response.code() >= 500) {
-                                        "服务器暂时无法响应，请稍后再试。"
-                                    } else if (!register) {
-                                        "账号或密码不正确，请重新输入。"
-                                    } else {
-                                        body?.msg ?: "服务器暂时无法响应，请稍后再试。"
+                                    val registrationError = if (register && emailRegister) {
+                                        safeRegistrationErrorMessage(
+                                            runCatching { response.errorBody()?.string() }.getOrNull()
+                                        )
+                                    } else null
+                                    message = when {
+                                        !register -> "账号或密码不正确，请重新输入。"
+                                        registrationError != null -> registrationError
+                                        response.code() in 400..499 -> "注册信息无效，请检查邮箱、验证码和账号信息。"
+                                        else -> "服务器暂时无法响应，请稍后再试。"
                                     }
                                 } else {
                                     message = body?.msg ?: "服务器暂时无法响应，请稍后再试。"
