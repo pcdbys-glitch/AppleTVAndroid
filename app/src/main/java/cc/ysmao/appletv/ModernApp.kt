@@ -5261,7 +5261,6 @@ private fun ModernMemberPage(scrollState: androidx.compose.foundation.ScrollStat
             }, color = Color(0xFFEAF1FF), style = MaterialTheme.typography.bodySmall)
             if (memberType == "vip" && memberVipExpires > 0L) Text("SVIP 有效期至 " + formatEpochDate(memberVipExpires), color = Color(0xFFB9C9F5), style = MaterialTheme.typography.bodySmall)
             if (memberType == "experience" && memberExperienceExpires > 0L) Text("VIP 有效期至 " + formatEpochDate(memberExperienceExpires), color = Color(0xFFE7C77F), style = MaterialTheme.typography.bodySmall)
-        }
             }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
