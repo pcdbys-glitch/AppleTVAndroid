@@ -4927,7 +4927,7 @@ private fun ModernProfile(
                                                     val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                                     message = body?.msg ?: "验证码发送请求失败"
                                                     codeCooldown = when {
-                                                        response.isSuccessful && body?.code == 1 -> wait
+                                                        response.isSuccessful && body?.code == 1 -> (body?.retryAfterSeconds ?: 0).coerceIn(0, 3600)
                                                         (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                                         else -> serverSendRateLimitCooldown(errorText, wait)
                                                     }
