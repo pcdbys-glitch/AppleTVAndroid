@@ -523,7 +523,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         if (checkVip) {
             val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
             val username = sessionPrefs.getString("username", "").orEmpty()
-            splashMemberIsVip = StartupDataCache.loadMemberInfo(context, username)?.isVip == true
+            splashMemberIsVip = StartupDataCache.loadMemberInfo(context, username)?.let { it.isVip || it.isExperience } == true
         }
         splashVipChecked = true
     }
@@ -1080,7 +1080,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         if (cfg.popupAdVipFree == 1) {
             val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
             val username = sessionPrefs.getString("username", "").orEmpty()
-            if (StartupDataCache.loadMemberInfo(context, username)?.isVip == true) return@LaunchedEffect
+            if (StartupDataCache.loadMemberInfo(context, username)?.let { it.isVip || it.isExperience } == true) return@LaunchedEffect
         }
         val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
         val shownToday = if (popupAdPrefs.getString("count_day", "") == dayKey)
@@ -1429,7 +1429,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
     var homeIsVip by remember(homeUsername) { mutableStateOf(false) }
     LaunchedEffect(homeUsername) {
         homeIsVip = if (homeUsername.isBlank()) false
-            else StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.isVip == true
+            else StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.let { it.isVip || it.isExperience } == true
     }
     var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(homeContext)) }
     val homeNotices = remember(notices) { notices.filter { it.homeDisplay == 1 } }
@@ -5857,7 +5857,7 @@ private fun ModernDetail(
     var detailIsVip by remember(detailUsername) { mutableStateOf(false) }
     LaunchedEffect(detailUsername) {
         detailIsVip = if (detailUsername.isBlank()) false
-            else StartupDataCache.loadMemberInfo(context, detailUsername)?.isVip == true
+            else StartupDataCache.loadMemberInfo(context, detailUsername)?.let { it.isVip || it.isExperience } == true
     }
     var lastConfirmedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
     LaunchedEffect(selectedEpisodeIndex, awaitingManualEpisodeSelection) {
@@ -5884,7 +5884,7 @@ private fun ModernDetail(
         if (needsVipCheck) {
             val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
             val username = sessionPrefs.getString("username", "").orEmpty()
-            memberIsVip = StartupDataCache.loadMemberInfo(context, username)?.isVip == true
+            memberIsVip = StartupDataCache.loadMemberInfo(context, username)?.let { it.isVip || it.isExperience } == true
             vipStatusLoaded = true
         }
     }
