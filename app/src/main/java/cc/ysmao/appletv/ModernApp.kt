@@ -4644,78 +4644,29 @@ private fun ModernProfile(
                 }
             }
             HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 4.dp))
-            MemberTierSurface(
-                tier = memberTier,
-                modifier = Modifier.fillMaxWidth().padding(12.dp).clickable(onClick = onMember),
-                cornerRadius = 14.dp
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFF7F9FC))
+                    .clickable(onClick = onMember)
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFEAF1FA)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
-                            .background(
-                                when (memberTier) {
-                                    MemberTier.SVIP -> Color(0xFF24477F)
-                                    MemberTier.VIP -> Color(0xFF65451C)
-                                    MemberTier.NONE -> Color.White
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Star,
-                            null,
-                            tint = when (memberTier) {
-                                MemberTier.SVIP -> Color(0xFFEAF1FF)
-                                MemberTier.VIP -> Color(0xFFFFD36E)
-                                MemberTier.NONE -> ModernAccent
-                            }
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            when {
-                                memberLoading -> "同步中"
-                                memberTier == MemberTier.VIP -> "VIP 会员"
-                                memberTier == MemberTier.SVIP -> "SVIP 会员"
-                                memberType == "expired" -> "会员已过期"
-                                else -> "普通用户"
-                            },
-                            color = when (memberTier) {
-                                MemberTier.SVIP -> Color(0xFFEAF1FF)
-                                MemberTier.VIP -> Color(0xFFFFE3A0)
-                                MemberTier.NONE -> ModernAccent
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            when {
-                                memberLoading -> "正在获取最新会员信息"
-                                memberTier == MemberTier.VIP -> if (memberExperienceExpires > 0L) "VIP 有效期至 " + formatEpochDate(memberExperienceExpires) else "VIP 权益已生效"
-                                memberTier == MemberTier.SVIP -> "SVIP" + if (memberVipExpires > 0L) " · 至 " + formatEpochDate(memberVipExpires) else ""
-                                memberType == "expired" -> "会员已过期，可兑换卡密续期"
-                                else -> "兑换卡密即可开通会员"
-                            },
-                            color = if (memberTier != MemberTier.NONE) Color(0xFFB9CDDC) else ModernMuted,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Text(
-                        if (memberTier != MemberTier.NONE) "续期 / 兑换" else "兑换会员",
-                        color = when (memberTier) {
-                            MemberTier.SVIP -> Color(0xFFB9C9F5)
-                            MemberTier.VIP -> Color(0xFFFFD98C)
-                            MemberTier.NONE -> ModernAccent
-                        },
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    Icon(Icons.Default.WorkspacePremium, null, tint = Color(0xFF5279A8), modifier = Modifier.size(20.dp))
                 }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("会员中心", color = Color(0xFF253449), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("查看会员状态、有效期与兑换记录", color = Color(0xFF7A8798), fontSize = 11.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text("进入", color = ModernAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Spacer(Modifier.width(3.dp))
+                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3), modifier = Modifier.size(18.dp))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
