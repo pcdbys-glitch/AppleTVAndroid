@@ -931,6 +931,7 @@ class Admin extends Controller
                 $nickname = trim((string)$this->request->post('user_nick_name',''));
                 $email = trim((string)$this->request->post('user_email',''));
                 $newPassword = trim((string)$this->request->post('new_password',''));
+                $deviceLimit = max(0,min(100,intval($this->request->post('device_limit',0)));
                 $user = Db::name('user')->where('user_id',$uid)->find();
                 $group = Db::name('group')->where('group_id',$gid)->where('group_status',1)->find();
                 $vipEnd = $vipEndInput !== '' ? (strtotime(str_replace('T',' ',$vipEndInput)) ?: 0) : 0;
@@ -941,6 +942,7 @@ class Admin extends Controller
                 elseif ($email !== '' && !filter_var($email,FILTER_VALIDATE_EMAIL)) $message = '邮箱格式不正确。';
                 elseif ($email !== '' && Db::name('user')->where('user_email',$email)->where('user_id','<>',$uid)->count() > 0) $message = '该邮箱已被其他账号使用。';
                 elseif ($newPassword !== '' && strlen($newPassword) < 6) $message = '新密码至少需要6位。';
+                elseif ($deviceLimit < 0 || $deviceLimit > 100) $message = '设备上限必须在0到100之间。';
                 else {
                     $saveData = array(
                         'user_id' => $uid, 'user_name' => $user['user_name'],
@@ -965,7 +967,7 @@ class Admin extends Controller
                         if ($updated === false) throw new \Exception('用户资料写入失败。');
                         $meta = Db::name('apptvhome_member')->where('user_id',$uid)->find();
                         $memberType = $vipEnd > time() ? 'vip' : ($experienceEnd > time() ? 'experience' : 'none');
-                        $membershipData = array('member_type'=>$memberType,'vip_expires_at'=>intval($vipEnd),'experience_expires_at'=>intval($experienceEnd),'updated_at'=>time());
+                        $membershipData = array('member_type'=>$memberType,'vip_expires_at'=>intval($vipEnd),'experience_expires_at'=>intval($experienceEnd),'device_limit'=>$deviceLimit,'updated_at'=>time());
                         if ($meta) Db::name('apptvhome_member')->where('user_id',$uid)->update($membershipData);
                         else Db::name('apptvhome_member')->insert(array_merge(array('user_id'=>$uid),$membershipData));
                         Db::commit();
@@ -1009,6 +1011,7 @@ class Admin extends Controller
             $u['experience_expires_at_input'] = $experienceEnd > 0 ? date('Y-m-d\\TH:i',$experienceEnd) : '';
             $u['vip_expires_at'] = $vipEnd;
             $u['experience_expires_at'] = $experienceEnd;
+            $u['device_limit'] = $meta && isset($meta['device_limit']) ? max(0,min(100,intval($meta['device_limit']))) : 0;
         }
         unset($u);
         return $this->fetch('admin/members',array(
