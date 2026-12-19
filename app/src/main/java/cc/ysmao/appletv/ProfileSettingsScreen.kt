@@ -425,17 +425,16 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 AccountTextField(nickname, { nickname = it }, "昵称", Modifier.fillMaxWidth(), fieldColors)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        modifier = Modifier.height(48.dp),
                         onClick = {
                             editingNickname = false
                             nickname = prefs.getString("nickname", "").orEmpty()
                         },
-                        modifier = Modifier.weight(1f).height(42.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("取消") }
                     Button(
                         onClick = { saveNickname() },
-                        modifier = Modifier.weight(1f).height(42.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                         enabled = !loading,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -664,3 +663,4 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         Spacer(Modifier.height(16.dp))
     }
     AccountToast(message, messageOk)
+}
