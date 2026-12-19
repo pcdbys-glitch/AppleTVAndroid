@@ -345,7 +345,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(if (svipAppearance) Icons.Default.EmojiEvents else Icons.Default.Star, null,
+                                        Icon(if (svipAppearance) Icons.Default.WorkspacePremium else Icons.Default.Star, null,
                                             tint = if (svipAppearance) Color(0xFFE8D49A) else Color(0xFFFFD98C),
                                             modifier = Modifier.size(12.dp))
                                         Text(if (svipAppearance) "SVIP" else "VIP",
