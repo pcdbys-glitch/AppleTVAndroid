@@ -22,6 +22,19 @@ internal val IdentitySvipBadgeBackground = Color(0x29D4BE78)
 internal val IdentitySvipBadgeBorder = Color(0x66D4BE78)
 internal val IdentitySvipBadgeText = Color(0xFFE8D49A)
 
+internal val IdentityVipSurfaceStart = Color(0xFF2A1E0D)
+internal val IdentityVipSurfaceMiddle = Color(0xFF5A3A14)
+internal val IdentityVipSurfaceEnd = Color(0xFF2C1E0B)
+internal val IdentitySvipSurfaceStart = Color(0xFF0A1430)
+internal val IdentitySvipSurfaceMiddle = Color(0xFF16305F)
+internal val IdentitySvipSurfaceEnd = Color(0xFF0C1B3E)
+internal val IdentityVipAvatarStart = Color(0xFFFFE8B8)
+internal val IdentityVipAvatarMiddle = Color(0xFFD9A64F)
+internal val IdentityVipAvatarEnd = Color(0xFF8A5A12)
+internal val IdentitySvipAvatarStart = Color(0xFFDCE7FF)
+internal val IdentitySvipAvatarMiddle = Color(0xFF9DBDE8)
+internal val IdentitySvipAvatarEnd = Color(0xFF1E3E78)
+
 @Composable
 fun PremiumIdentityPanel(
     tier: MemberTier,
