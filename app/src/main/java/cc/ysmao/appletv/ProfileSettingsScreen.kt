@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,8 +109,12 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
     Box(
         modifier.size(56.dp).shadow(6.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f)).clip(RoundedCornerShape(18.dp))
             .background(
-                if (isSvip) Brush.linearGradient(listOf(IdentitySvipAvatarStart, IdentitySvipAvatarMiddle))
-                else if (isVip) IdentityVipAvatarStart else Color(0xFFE7F0FA)
+                brush = when {
+                    isSvip -> Brush.linearGradient(listOf(IdentitySvipAvatarStart, IdentitySvipAvatarMiddle))
+                    isVip -> Brush.linearGradient(listOf(IdentityVipAvatarStart, IdentityVipAvatarStart))
+                    else -> Brush.linearGradient(listOf(Color(0xFFE7F0FA), Color(0xFFE7F0FA)))
+                },
+                shape = RoundedCornerShape(18.dp)
             ),
         contentAlignment = Alignment.Center
     ) {
