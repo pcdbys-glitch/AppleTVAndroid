@@ -931,7 +931,7 @@ class Admin extends Controller
                 $nickname = trim((string)$this->request->post('user_nick_name',''));
                 $email = trim((string)$this->request->post('user_email',''));
                 $newPassword = trim((string)$this->request->post('new_password',''));
-                $deviceLimit = max(0,min(100,intval($this->request->post('device_limit',0)));
+                $deviceLimit = max(0,min(100,intval($this->request->post('device_limit',0))));
                 $user = Db::name('user')->where('user_id',$uid)->find();
                 $group = Db::name('group')->where('group_id',$gid)->where('group_status',1)->find();
                 $vipEnd = $vipEndInput !== '' ? (strtotime(str_replace('T',' ',$vipEndInput)) ?: 0) : 0;
