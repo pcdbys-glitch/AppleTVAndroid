@@ -489,10 +489,18 @@ class MovieViewModel : ViewModel() {
             var retryAfterFromServer = 0L
             try {
                 // 搜索请求不做自动重试，避免超时后重复命中后台连续搜索限制。
-                val httpResponse = withTimeout(9_000L) { CmsClient.api.search(keyword = normalized) }
-                retryAfterFromServer = httpResponse.headers()["Retry-After"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
-                if (httpResponse.code() == 429) {
-                    val errorText = httpResponse.errorBody()?.string().orEmpty()
+                // Prefer the addon endpoint so backend search limits remain effective.
+                // If it fails for routing/server reasons, fall back to AppleCMS native search
+                // rather than leaving the app completely unable to search.
+                val addonResponse = try {
+                    withTimeout(9_000L) { CmsClient.api.search(keyword = normalized) }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    null
+                }
+                retryAfterFromServer = addonResponse?.headers()?.get("Retry-After")?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                if (addonResponse?.code() == 429) {
+                    val errorText = addonResponse.errorBody()?.string().orEmpty()
                     val errorJson = runCatching { org.json.JSONObject(errorText) }.getOrNull()
                     retryAfterFromServer = maxOf(
                         retryAfterFromServer,
@@ -501,7 +509,12 @@ class MovieViewModel : ViewModel() {
                     val serverMessage = errorJson?.optString("msg").orEmpty()
                     throw IllegalStateException(serverMessage.ifBlank { "搜索请求过于频繁，请稍后再试" })
                 }
-                val response = httpResponse.body() ?: throw IllegalStateException("搜索接口没有返回有效数据")
+                var response = addonResponse?.takeIf { it.isSuccessful }?.body()
+                if (response?.code != 1) {
+                    response = withTimeout(9_000L) {
+                        CmsClient.api.searchLegacy(keyword = normalized)
+                    }
+                }
                 retryAfterFromServer = maxOf(retryAfterFromServer, response.retryAfterSeconds.coerceAtLeast(0L))
                 if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
                 _state.value = _state.value.copy(
