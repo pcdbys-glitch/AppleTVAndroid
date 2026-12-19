@@ -150,10 +150,10 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
     }
 }
 
-private val SettingsBg = Color(0xFFF6F7F9)
-private val SettingsAccent = Color(0xFF2878D0)
-private val SettingsMuted = Color(0xFF687383)
-private val SettingsInk = Color(0xFF17202D)
+private val SettingsBg = AccountUiColors.Page
+private val SettingsAccent = AccountUiColors.Focus
+private val SettingsMuted = AccountUiColors.Muted
+private val SettingsInk = AccountUiColors.Ink
 
 @Composable
 fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, onBack: () -> Unit, onLogout: () -> Unit) {
@@ -421,14 +421,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
 
             if (editingNickname) {
                 HorizontalDivider(color = Color(0xFFF0F2F5))
-                OutlinedTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("昵称") },
-                    singleLine = true,
-                    colors = fieldColors
-                )
+                AccountTextField(nickname, { nickname = it }, "昵称", Modifier.fillMaxWidth(), fieldColors)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
@@ -473,12 +466,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 color = SettingsMuted,
                 style = MaterialTheme.typography.bodySmall
             )
-            OutlinedTextField(newEmail, { newEmail = it }, Modifier.fillMaxWidth(), label = { Text("新邮箱地址") }, singleLine = true, colors = fieldColors)
+            AccountTextField(newEmail, { newEmail = it }, "新邮箱地址", Modifier.fillMaxWidth(), fieldColors)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    emailVerifyCode, { emailVerifyCode = it }, Modifier.weight(1f),
-                    label = { Text("邮箱验证码") }, singleLine = true, colors = fieldColors
-                )
+                AccountTextField(emailVerifyCode, { emailVerifyCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                 OutlinedButton(
                     onClick = {
                         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches()) flash("请输入正确的新邮箱", false)
@@ -512,7 +502,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 ) {
                     if (sendingEmailCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AccountUiColors.CodeText)
                     else Text(if (emailCooldown > 0) "${emailCooldown}s" else "获取验证码",
-                        color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
+                        color = AccountUiColors.CodeText, fontWeight = FontWeight.SemiBold)
                 }
             }
             Button(
@@ -560,10 +550,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        passwordEmailCode, { passwordEmailCode = it }, Modifier.weight(1f),
-                        label = { Text("邮箱验证码") }, singleLine = true, colors = fieldColors
-                    )
+                    AccountTextField(passwordEmailCode, { passwordEmailCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                     OutlinedButton(
                         onClick = {
                             if (!emailBound) flash("请先绑定邮箱", false)
@@ -590,14 +577,14 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         },
                         enabled = !sendingPasswordCode && passwordCodeCooldown == 0 && !loading,
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color(0xFF315E8A),
-                            disabledContentColor = Color(0xFF52647A),
-                            containerColor = Color(0xFFEAF1FA)
+                            contentColor = AccountUiColors.CodeText,
+                            disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
+                            containerColor = AccountUiColors.CodeBackground
                         )
                     ) {
-                        if (sendingPasswordCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF315E8A))
+                        if (sendingPasswordCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AccountUiColors.CodeText)
                         else Text(if (passwordCodeCooldown > 0) "${passwordCodeCooldown}s" else "获取验证码",
-                            color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
+                            color = AccountUiColors.CodeText, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -628,11 +615,11 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !loading,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF242424),
+                    containerColor = AccountUiColors.Primary,
                     contentColor = Color.White
                 )
             ) {
