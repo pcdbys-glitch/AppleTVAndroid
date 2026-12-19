@@ -1829,7 +1829,7 @@ class Api extends Controller
             }
             Db::commit();
             return json(array('code'=>1,'msg'=>'设备绑定成功。','data'=>array('device_limit'=>$deviceLimit,'bound_devices'=>$existing ? $activeCount : $activeCount+1,'unlimited'=>$deviceLimit===0?1:0)));
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             Db::rollback();
             \think\Log::record('apptvhome bind device: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'设备绑定失败，请稍后重试。'));
