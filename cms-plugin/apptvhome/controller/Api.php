@@ -784,8 +784,8 @@ class Api extends Controller
                 ->field($fields)->select();
             $list = $this->rowsToArray($rows);
             return json(array('code'=>1,'msg'=>'ok','page'=>$page,'pagecount'=>$pageCount,'limit'=>$pageSize,'total'=>$total,'list'=>$list));
-        } catch (\\Throwable $e) {
-            \\think\\Log::record('apptvhome search: '.$e->getMessage(),'error');
+        } catch (\Throwable $e) {
+            \think\Log::record('apptvhome search: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'搜索服务暂时不可用，请稍后重试。','list'=>array()));
         }
     }
@@ -1831,7 +1831,7 @@ class Api extends Controller
             return json(array('code'=>1,'msg'=>'设备绑定成功。','data'=>array('device_limit'=>$deviceLimit,'bound_devices'=>$existing ? $activeCount : $activeCount+1,'unlimited'=>$deviceLimit===0?1:0)));
         } catch (\\Throwable $e) {
             Db::rollback();
-            \\think\\Log::record('apptvhome bind device: '.$e->getMessage(),'error');
+            \think\Log::record('apptvhome bind device: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'设备绑定失败，请稍后重试。'));
         }
     }
