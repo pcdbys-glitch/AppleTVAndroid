@@ -4791,7 +4791,7 @@ private fun ModernProfile(
                                 }
                             }
                         }, enabled = !sendingResetCode && resetCodeCooldown == 0 && !loading,
-                            shape = RoundedCornerShape(11.dp),
+                            shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = AccountUiColors.CodeText,
                                 disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
@@ -4841,7 +4841,7 @@ private fun ModernProfile(
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(AccountUiColors.Input).padding(4.dp)) {
                         listOf(false to "账号登录", true to "注册账号").forEach { (isRegister, label) ->
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                .background(if (register == isRegister) Color.White else Color.Transparent)
+                                .background(if (register == isRegister) AccountUiColors.Focus else Color.Transparent)
                                 .clickable {
                                     register = isRegister
                                     message = ""
@@ -4849,7 +4849,7 @@ private fun ModernProfile(
                                     if (register) emailRegister = appConfig?.registrationEmailEnabled == 1 &&
                                         appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1
                                 }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                Text(label, color = if (register == isRegister) ModernAccent else ModernMuted,
+                                Text(label, color = if (register == isRegister) Color.White else AccountUiColors.Muted,
                                     fontWeight = if (register == isRegister) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
@@ -4882,7 +4882,7 @@ private fun ModernProfile(
                             listOf(false to "普通注册", true to "邮箱验证码注册").forEach { (useEmail, title) ->
                                 Box(
                                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                        .background(if (emailRegister == useEmail) Color.White else Color.Transparent)
+                                        .background(if (emailRegister == useEmail) AccountUiColors.Focus else Color.Transparent)
                                         .clickable {
                                             emailRegister = useEmail
                                             message = ""
@@ -4893,7 +4893,7 @@ private fun ModernProfile(
                                 ) {
                                     Text(
                                         title,
-                                        color = if (emailRegister == useEmail) AccountUiColors.Focus else AccountUiColors.Muted,
+                                        color = if (emailRegister == useEmail) Color.White else AccountUiColors.Muted,
                                         fontWeight = if (emailRegister == useEmail) FontWeight.SemiBold else FontWeight.Medium,
                                         style = MaterialTheme.typography.labelMedium
                                     )
@@ -5905,9 +5905,9 @@ private fun ModernDetail(
             }
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(DetailUiColors.Card)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DetailUiColors.Card)
                         .clickable { showMovieInfo = true }
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5956,12 +5956,12 @@ private fun ModernDetail(
                 adConfig.detailBannerImage.isNotBlank() && !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
-                        "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f)
+                        "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 72f)
                 }
             }
             if (sources.isNotEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -6042,7 +6042,7 @@ private fun ModernDetail(
                                             modifier = Modifier.fillMaxWidth(),
                                             color = if (isCurrentEpisode) DetailUiColors.Accent else DetailUiColors.EpisodeText,
                                             fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1, softWrap = false,
+                                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                                     }
                                 }
