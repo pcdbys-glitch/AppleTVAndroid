@@ -508,7 +508,9 @@ class MovieViewModel : ViewModel() {
                     searchLoading = false,
                     searchMovies = response.list.distinctBy { it.vodId },
                     searchError = null,
-                    searchCooldownUntilMs = 0L
+                    searchCooldownUntilMs = if (response.searchIntervalSeconds > 0)
+                        System.currentTimeMillis() + response.searchIntervalSeconds.coerceIn(0, 3600) * 1000L
+                    else 0L
                 )
             } catch (e: Exception) {
                 if (e is CancellationException && e !is TimeoutCancellationException) throw e
