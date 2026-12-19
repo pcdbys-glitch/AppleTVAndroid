@@ -318,6 +318,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Text("账号资料", color = AccountUiColors.Ink, fontWeight = FontWeight.Bold)
             if (vipAppearance) {
                 MemberTierSurface(
                     tier = memberTier,
@@ -456,6 +457,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            Text("安全设置", color = AccountUiColors.Ink, fontWeight = FontWeight.Bold)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Email, null, tint = SettingsAccent, modifier = Modifier.size(18.dp))
@@ -528,7 +530,11 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !loading && newEmail.isNotBlank() && emailVerifyCode.isNotBlank(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccountUiColors.Primary,
+                    contentColor = Color.White
+                )
             ) { Text("验证并更换邮箱") }
         }
 
