@@ -23,15 +23,6 @@ import androidx.compose.runtime.getValue
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val TierVipStart = Color(0xFF2A1E0D)
-private val TierVipMiddle = Color(0xFF5A3A14)
-private val TierVipEnd = Color(0xFF2C1E0B)
-private val TierSvipStart = Color(0xFF0A1430)
-private val TierSvipMiddle = Color(0xFF16305F)
-private val TierSvipEnd = Color(0xFF0C1B3E)
-private val TierChampagne = Color(0xFFD4BE78)
-private val TierNeutral = Color(0xFFE3E8EF)
-
 @Composable
 fun MemberTierSurface(
     tier: MemberTier,
@@ -63,15 +54,15 @@ fun MemberTierSurface(
         Color(0xFF1E3E78), Color(0xFF172D61), Color(0xFF0B1532)
     )
     val backgroundColors = when (tier) {
-        MemberTier.VIP -> listOf(TierVipStart, TierVipMiddle, TierVipEnd)
-        MemberTier.SVIP -> listOf(TierSvipStart, TierSvipMiddle, TierSvipEnd)
+        MemberTier.VIP -> listOf(IdentityVipSurfaceStart, IdentityVipSurfaceMiddle, IdentityVipSurfaceEnd)
+        MemberTier.SVIP -> listOf(IdentitySvipSurfaceStart, IdentitySvipSurfaceMiddle, IdentitySvipSurfaceEnd)
         MemberTier.NONE -> if (variant == MemberSurfaceVariant.IDENTITY)
             listOf(Color.White, Color.White) else listOf(Color(0xFFF3F6FA), Color(0xFFF3F6FA))
     }
     val borderColor = when (tier) {
         MemberTier.VIP -> Color(0x59FFD782)
         MemberTier.SVIP -> Color(0x66D4BE78)
-        MemberTier.NONE -> TierNeutral
+        MemberTier.NONE -> Color(0xFFE3E8EF)
     }
     Box(
         modifier = modifier.clip(shape).drawWithContent {
