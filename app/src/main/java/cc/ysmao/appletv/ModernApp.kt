@@ -4512,8 +4512,6 @@ private fun ModernProfile(
     var resetConfirmPassword by remember { mutableStateOf("") }
     var sendingResetCode by remember { mutableStateOf(false) }
     var resetCodeCooldown by remember { mutableIntStateOf(0) }
-    var showPassword by remember { mutableStateOf(false) }
-    var showConfirmPassword by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var sendingCode by remember { mutableStateOf(false) }
     var codeCooldown by remember { mutableIntStateOf(0) }
@@ -4743,7 +4741,7 @@ private fun ModernProfile(
                 focusedBorderColor = AccountUiColors.Focus, unfocusedBorderColor = AccountUiColors.Border,
                 cursorColor = AccountUiColors.Focus, focusedContainerColor = AccountUiColors.Input, unfocusedContainerColor = AccountUiColors.Input
             )
-            Column(Modifier.fillMaxSize().background(AccountUiColors.Page).padding(16.dp),
+            Column(Modifier.fillMaxSize().background(AccountUiColors.Page).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                 .background(AccountUiColors.Card).padding(16.dp),
@@ -4762,7 +4760,7 @@ private fun ModernProfile(
                     AccountTextField(resetAccount, { resetAccount = it }, "用户名或邮箱", Modifier.fillMaxWidth(), fieldColors)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AccountTextField(resetCode, { resetCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
-                        OutlinedButton(onClick = {
+                        OutlinedButton(modifier = Modifier.height(48.dp), onClick = {
                             if (resetAccount.isBlank()) message = "请先输入用户名或邮箱"
                             else {
                                 sendingResetCode = true
@@ -4912,7 +4910,9 @@ private fun ModernProfile(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AccountTextField(emailCode, { emailCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                             OutlinedButton(
+                                modifier = Modifier.height(48.dp),
                                 onClick = {
+                                    messageOk = false
                                     if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) message = "请输入正确的邮箱地址"
                                     else {
                                         sendingCode = true
@@ -4924,6 +4924,7 @@ private fun ModernProfile(
                                                 .onSuccess { response ->
                                                     val body = response.body()
                                                     val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
+                                                    messageOk = response.isSuccessful && body?.code == 1
                                                     message = body?.msg ?: "验证码发送请求失败"
                                                     codeCooldown = when {
                                                         response.isSuccessful && body?.code == 1 -> (body?.retryAfterSeconds ?: 0).coerceIn(0, 3600)
