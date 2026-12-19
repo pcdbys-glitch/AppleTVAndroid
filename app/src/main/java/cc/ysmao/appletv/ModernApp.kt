@@ -6141,7 +6141,7 @@ private fun ModernDetail(
             if (!fullScreen && eps.isNotEmpty()) {
                 Box(
                     Modifier.align(Alignment.TopCenter)
-                        .padding(horizontal = 14.dp, top = 10.dp)
+                        .padding(start = 14.dp, end = 14.dp, top = 10.dp)
                         .fillMaxWidth().height(56.dp)
                         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                         .background(Brush.verticalGradient(
