@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -91,7 +90,6 @@ internal fun AccountToast(message: String, ok: Boolean) {
                 )
             }
         }
-        )
     }
 }
 
@@ -138,20 +136,21 @@ internal fun AccountPasswordField(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = AccountUiColors.Muted, style = MaterialTheme.typography.labelMedium)
         OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-        singleLine = true,
-        shape = RoundedCornerShape(13.dp),
-        colors = colors,
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        trailingIcon = {
-            IconButton(onClick = { visible = !visible }) {
-                Icon(
-                    if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = if (visible) "隐藏密码" else "显示密码"
-                )
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            singleLine = true,
+            shape = RoundedCornerShape(13.dp),
+            colors = colors,
+            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (visible) "隐藏密码" else "显示密码"
+                    )
+                }
             }
-        }
-    )
+        )
+    }
 }
