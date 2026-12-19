@@ -4518,6 +4518,7 @@ private fun ModernProfile(
     var sendingCode by remember { mutableStateOf(false) }
     var codeCooldown by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
+    var messageOk by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(codeCooldown) {
         if (codeCooldown > 0) {
@@ -4535,6 +4536,7 @@ private fun ModernProfile(
         if (message.isNotBlank()) {
             delay(3200)
             message = ""
+            messageOk = false
         }
     }
     if (user.isNotBlank()) {
@@ -4736,18 +4738,21 @@ private fun ModernProfile(
     }
     } else {
             val fieldColors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color(0xFF20242B), unfocusedTextColor = Color(0xFF20242B),
-                focusedLabelColor = ModernAccent, unfocusedLabelColor = ModernMuted,
-                focusedBorderColor = ModernAccent, unfocusedBorderColor = Color(0xFFD8DEE8),
-                cursorColor = ModernAccent, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
+                focusedTextColor = AccountUiColors.Ink, unfocusedTextColor = AccountUiColors.Ink,
+                focusedLabelColor = AccountUiColors.Focus, unfocusedLabelColor = AccountUiColors.Muted,
+                focusedBorderColor = AccountUiColors.Focus, unfocusedBorderColor = AccountUiColors.Border,
+                cursorColor = AccountUiColors.Focus, focusedContainerColor = AccountUiColors.Input, unfocusedContainerColor = AccountUiColors.Input
             )
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White))).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Column(Modifier.fillMaxSize().background(AccountUiColors.Page).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(AccountUiColors.Card).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (forgotPassword) {
+                    Text("01  验证身份", color = AccountUiColors.Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { forgotPassword = false; message = "" }) {
-                            Icon(Icons.Default.ArrowBack, "返回登录", tint = Color(0xFF52647A))
+                        IconButton(onClick = { forgotPassword = false; message = ""; messageOk = false }) {
+                            Icon(Icons.Default.ArrowBack, "返回登录", tint = AccountUiColors.CodeText.copy(alpha = 0.55f))
                         }
                         Column(Modifier.weight(1f)) {
                             Text("找回密码", color = Color(0xFF20242B), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
@@ -4772,6 +4777,7 @@ private fun ModernProfile(
                                             val body = response.body()
                                             val errorBodyText = runCatching { response.errorBody()?.string() }.getOrNull()
                                             val errorText = body?.msg ?: errorBodyText
+                                            messageOk = response.isSuccessful && body?.code == 1
                                             message = if (response.isSuccessful && body?.code == 1) {
                                                 body.msg ?: "请求已受理；如果账号已绑定邮箱，请留意邮箱。"
                                             } else {
@@ -4790,21 +4796,19 @@ private fun ModernProfile(
                         }, enabled = !sendingResetCode && resetCodeCooldown == 0 && !loading,
                             shape = RoundedCornerShape(11.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFF315E8A),
-                                disabledContentColor = Color(0xFF52647A),
-                                containerColor = Color(0xFFEAF1FA)
+                                contentColor = AccountUiColors.CodeText,
+                                disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
+                                containerColor = AccountUiColors.CodeBackground
                             )) {
                             Text(when { sendingResetCode -> "发送中"; resetCodeCooldown > 0 -> "${resetCodeCooldown}s"; else -> "获取验证码" },
-                                color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
+                                color = AccountUiColors.CodeText, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    OutlinedTextField(resetNewPassword, { resetNewPassword = it }, Modifier.fillMaxWidth(),
-                        label = { Text("新密码（至少6位）") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(13.dp), colors = fieldColors)
-                    OutlinedTextField(resetConfirmPassword, { resetConfirmPassword = it }, Modifier.fillMaxWidth(),
-                        label = { Text("确认新密码") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(13.dp), colors = fieldColors)
+                    Text("02  设置新密码", color = AccountUiColors.Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    AccountPasswordField(resetNewPassword, { resetNewPassword = it }, "新密码（至少6位）", Modifier.fillMaxWidth(), fieldColors)
+                    AccountPasswordField(resetConfirmPassword, { resetConfirmPassword = it }, "确认新密码", Modifier.fillMaxWidth(), fieldColors)
                     Button(onClick = {
+                        messageOk = false
                         when {
                             resetAccount.isBlank() || resetCode.isBlank() -> message = "请填写账号和邮箱验证码"
                             resetNewPassword.length < 6 -> message = "新密码至少需要6位"
@@ -4816,6 +4820,7 @@ private fun ModernProfile(
                                         .onSuccess { response ->
                                             val body = response.body()
                                             if (response.isSuccessful && body?.code == 1) {
+                                                messageOk = true
                                                 message = body.msg ?: "密码重置成功，请使用新密码登录"
                                                 name = resetAccount.trim()
                                                 password = ""; resetCode = ""; resetNewPassword = ""; resetConfirmPassword = ""
@@ -4826,52 +4831,13 @@ private fun ModernProfile(
                                 }
                             }
                         }
-                    }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) {
+                    }, modifier = Modifier.fillMaxWidth().height(48.dp), enabled = !loading, shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccountUiColors.Primary, contentColor = Color.White)) {
                         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                         else Text("确认重置密码")
                     }
                     TextButton(onClick = { forgotPassword = false; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text("想起密码了？返回登录", color = Color(0xFF666666))
-                    }
-                    // Forgot-password feedback must be rendered in this branch too;
-                    // the login/register toast below is outside this branch.
-                    if (message.isNotBlank()) {
-                        val isSuccess = listOf("成功", "已发送", "请查收").any { message.contains(it) }
-                        val isWarning = listOf("频繁", "请先", "请填写", "不正确", "至少", "不一致").any { message.contains(it) }
-                        Popup(alignment = Alignment.BottomCenter, properties = androidx.compose.ui.window.PopupProperties(focusable = false)) {
-                            AnimatedVisibility(
-                                visible = message.isNotBlank(),
-                                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
-                                exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 }
-                            ) {
-                                Row(
-                                    Modifier.padding(horizontal = 22.dp, vertical = 28.dp)
-                                        .shadow(14.dp, RoundedCornerShape(18.dp))
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(Color.White)
-                                        .border(1.dp, Color(0xFFE9EDF3), RoundedCornerShape(18.dp))
-                                        .padding(horizontal = 16.dp, vertical = 13.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        Modifier.size(28.dp).clip(RoundedCornerShape(50))
-                                            .background(if (isSuccess) Color(0xFFE8F7EF) else if (isWarning) Color(0xFFFFF4E5) else Color(0xFFFFECEC)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            if (isSuccess) Icons.Default.Check else if (isWarning) Icons.Default.Info else Icons.Default.ErrorOutline,
-                                            null,
-                                            tint = if (isSuccess) Color(0xFF239B62) else if (isWarning) Color(0xFFCE8A28) else Color(0xFFD65353),
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                    Text(message, color = Color(0xFF263445), style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(max = 290.dp))
-                                }
-                            }
-                        }
+                        Text("想起密码了？返回登录", color = AccountUiColors.Muted)
                     }
                 } else {
                 if (registrationAvailable) {
@@ -4882,6 +4848,7 @@ private fun ModernProfile(
                                 .clickable {
                                     register = isRegister
                                     message = ""
+                                    messageOk = false
                                     if (register) emailRegister = appConfig?.registrationEmailEnabled == 1 &&
                                         appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1
                                 }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
@@ -4906,30 +4873,14 @@ private fun ModernProfile(
                     }
                 }
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(if (register) "用户名" else "用户名或邮箱") },
-                    leadingIcon = { Icon(Icons.Default.PersonOutline, null, tint = Color(0xFF8292A7)) },
+                    leadingIcon = { Icon(Icons.Default.PersonOutline, null, tint = AccountUiColors.Muted) },
                     singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors)
-                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("密码") },
-                    leadingIcon = { Icon(Icons.Default.Lock, null, tint = Color(0xFF8292A7)) },
-                    singleLine = true,
-                    trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            if (showPassword) "隐藏密码" else "显示密码")
-                    } },
-                    visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(13.dp), colors = fieldColors)
-                if (register) OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(),
-                    label = { Text("确认密码") },
-                    leadingIcon = { Icon(Icons.Default.Lock, null, tint = Color(0xFF8292A7)) },
-                    singleLine = true,
-                    trailingIcon = { IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
-                        Icon(if (showConfirmPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, "切换密码显示")
-                    } },
-                    visualTransformation = if (showConfirmPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(13.dp), colors = fieldColors)
+                AccountPasswordField(password, { password = it }, "密码", Modifier.fillMaxWidth(), fieldColors)
+                if (register) AccountPasswordField(confirm, { confirm = it }, "确认密码", Modifier.fillMaxWidth(), fieldColors)
                 if (register) {
                     if (appConfig?.registrationEmailEnabled == 1 && appConfig?.registrationUsernameEnabled == 1 && appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { emailRegister = !emailRegister; message = ""; emailCode = "" }) {
+                            TextButton(onClick = { emailRegister = !emailRegister; message = ""; messageOk = false; emailCode = "" }) {
                                 Text(if (emailRegister) "切换普通注册" else "切换邮箱验证码注册", color = ModernAccent)
                             }
                             Text(if (emailRegister) "邮箱验证模式" else "普通注册模式", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
@@ -4942,7 +4893,7 @@ private fun ModernProfile(
                     }
                     if (emailRegister && appConfig?.registrationEmailEnabled == 1) {
                         OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("邮箱地址") },
-                            leadingIcon = { Icon(Icons.Default.MailOutline, null, tint = Color(0xFF8292A7)) },
+                            leadingIcon = { Icon(Icons.Default.MailOutline, null, tint = AccountUiColors.Muted) },
                             singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(emailCode, { emailCode = it }, Modifier.weight(1f), label = { Text("邮箱验证码") },
@@ -4974,24 +4925,25 @@ private fun ModernProfile(
                                 },
                                 enabled = !sendingCode && codeCooldown == 0 && !loading,
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color(0xFF315E8A),
-                                    disabledContentColor = Color(0xFF52647A),
-                                    containerColor = Color(0xFFEAF1FA)
+                                    contentColor = AccountUiColors.CodeText,
+                                    disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
+                                    containerColor = AccountUiColors.CodeBackground
                                 )
                             ) {
                                 Text(when { sendingCode -> "发送中"; codeCooldown > 0 -> "${codeCooldown}s"; else -> "获取验证码" },
-                                    color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
+                                    color = AccountUiColors.CodeText, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
                 if (!register && appConfig?.passwordResetEnabled != 0) {
-                    TextButton(onClick = { forgotPassword = true; resetAccount = name; resetCode = ""; resetNewPassword = ""; resetConfirmPassword = ""; message = "" },
+                    TextButton(onClick = { forgotPassword = true; resetAccount = name; resetCode = ""; resetNewPassword = ""; resetConfirmPassword = ""; message = ""; messageOk = false },
                         modifier = Modifier.align(Alignment.End), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) {
-                        Text("忘记密码？", color = Color(0xFF666666), fontWeight = FontWeight.Medium)
+                        Text("忘记密码？", color = AccountUiColors.Muted, fontWeight = FontWeight.Medium)
                     }
                 }
                 Button(onClick = {
+                    messageOk = false
                     if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
                     else if (register && !registrationAvailable) message = "当前暂不支持注册"
                     else if (register && emailRegister && (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || emailCode.isBlank())) message = "请填写邮箱和验证码"
@@ -5034,12 +4986,13 @@ private fun ModernProfile(
                                                 user = registeredProfile?.userName?.takeIf { it.isNotBlank() } ?: name.trim()
                                                 val complete = runCatching { CmsClient.api.registrationComplete(deviceKey, android.os.Build.MODEL) }.getOrNull()
                                                 val completeBody = complete?.body()
+                                                messageOk = true
                                                 message = if (complete?.isSuccessful == true && completeBody?.code == 1) {
                                                     completeBody.msg ?: "注册成功，已自动登录"
                                                 } else "注册成功，已自动登录；设备或奖励信息同步失败，请重新进入会员中心"
                                                 password = ""; confirm = ""; emailCode = ""
                                             }
-                                        } else message = "注册成功，请使用新账号登录"
+                                        } else { messageOk = true; message = "注册成功，请使用新账号登录" }
                                     } else {
                                         // Create the independent server session after AppleCMS validates the password.
                                         val sessionResult = runCatching { CmsClient.api.sessionStart(android.os.Build.MODEL) }.getOrNull()
@@ -5057,6 +5010,7 @@ private fun ModernProfile(
                                                 .putString("nickname", loginProfile?.nickname.orEmpty())
                                                 .apply()
                                             user = canonicalUsername
+                                            messageOk = true
                                             message = "登录成功"
                                             password = ""
                                         }
@@ -5102,46 +5056,9 @@ private fun ModernProfile(
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     else Text(if (register) "注册" else "登录")
                 }
-                // All account-flow feedback uses one floating bottom toast instead of inline text.
-                if (message.isNotBlank()) {
-                    val isSuccess = listOf("成功", "已发送", "请查收").any { message.contains(it) }
-                    val isWarning = listOf("频繁", "请先", "请填写", "不正确", "至少", "不一致").any { message.contains(it) }
-                    Popup(alignment = Alignment.BottomCenter, properties = androidx.compose.ui.window.PopupProperties(focusable = false)) {
-                        AnimatedVisibility(
-                            visible = message.isNotBlank(),
-                            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
-                            exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 }
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 22.dp, vertical = 28.dp)
-                                    .shadow(14.dp, RoundedCornerShape(18.dp))
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(Color.White)
-                                    .border(1.dp, Color(0xFFE9EDF3), RoundedCornerShape(18.dp))
-                                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    Modifier.size(28.dp).clip(RoundedCornerShape(50))
-                                        .background(if (isSuccess) Color(0xFFE8F7EF) else if (isWarning) Color(0xFFFFF4E5) else Color(0xFFFFECEC)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        if (isSuccess) Icons.Default.Check else if (isWarning) Icons.Default.Info else Icons.Default.ErrorOutline,
-                                        null,
-                                        tint = if (isSuccess) Color(0xFF239B62) else if (isWarning) Color(0xFFCE8A28) else Color(0xFFD65353),
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                                Text(message, color = Color(0xFF263445), style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(max = 290.dp))
-                            }
-                        }
-                    }
-                }
                 }
             }
+            AccountToast(message, messageOk)
         }
     }
 
