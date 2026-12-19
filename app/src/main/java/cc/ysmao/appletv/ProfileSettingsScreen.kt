@@ -556,10 +556,10 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     color = SettingsMuted,
                     style = MaterialTheme.typography.bodySmall
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AccountTextField(passwordEmailCode, { passwordEmailCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                     OutlinedButton(
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.height(56.dp),
                         onClick = {
                             if (!emailBound) flash("请先绑定邮箱", false)
                             else {
