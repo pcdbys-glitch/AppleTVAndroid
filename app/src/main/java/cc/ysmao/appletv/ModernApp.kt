@@ -4430,6 +4430,7 @@ private fun ModernProfile(
     var memberType by remember(user) { mutableStateOf(memberPrefs.getString("type_$user", "vip").orEmpty()) }
     var memberVipExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("vip_expires_$user", 0L)) }
     var memberExperienceExpires by remember(user) { mutableLongStateOf(memberPrefs.getLong("experience_expires_$user", 0L)) }
+    var memberUserId by remember(user) { mutableIntStateOf(0) }
     var memberLoading by remember(user) { mutableStateOf(false) }
     var noticeCount by remember { mutableIntStateOf(0) }
     val devicePrefs = remember(context) { context.getSharedPreferences("app_device", Context.MODE_PRIVATE) }
@@ -4473,6 +4474,7 @@ private fun ModernProfile(
                 memberType = memberData.memberType
                 memberVipExpires = memberData.vipExpiresAt
                 memberExperienceExpires = memberData.experienceExpiresAt
+                memberUserId = memberData.userId
                 memberPrefs.edit().putBoolean("vip_$user", memberVip).putString("group_$user", memberGroup)
                     .putString("type_$user", memberType).putLong("expires_$user", memberData.expiresAt)
                     .putLong("vip_expires_$user", memberVipExpires).putLong("experience_expires_$user", memberExperienceExpires)
@@ -4551,72 +4553,95 @@ private fun ModernProfile(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
             MemberTierSurface(
                 tier = memberTier,
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                cornerRadius = 16.dp,
-                contentPadding = PaddingValues(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(10.dp).clickable(onClick = onSettings),
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
                 variant = MemberSurfaceVariant.IDENTITY
             ) {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val vipAppearance = memberTier != MemberTier.NONE
-                val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
                 val svipAppearance = memberTier == MemberTier.SVIP
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(50)).background(
-                    if (svipAppearance) Color(0xFFDCE7FF) else if (vipAppearance) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
-                ), contentAlignment = Alignment.Center) {
-                    if (vipAppearance) {
-                        MemberAppIconAvatar(
-                            isVip = vipAppearance && vipAvatarStyleEnabled,
-                            isSvip = svipAppearance && vipAvatarStyleEnabled,
-                            modifier = Modifier.size(54.dp)
-                        )
-                    } else {
-                        Text(prefs.getString("nickname", "").orEmpty().ifBlank { user }.take(1),
-                            color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(prefs.getString("nickname", "").orEmpty().ifBlank { user },
-                            color = if (!vipAppearance) Color(0xFF1D2735) else if (svipAppearance) Color(0xFFEAF2FF) else Color(0xFFFFE3A0),
-                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val memberBadgeText = when {
-                            memberLoading -> "同步中"
-                            memberTier == MemberTier.VIP -> "VIP会员"
-                            memberTier == MemberTier.SVIP -> "SVIP会员"
-                            memberType == "expired" -> "已过期"
-                            else -> "普通用户"
-                        }
-                        Row(
-                            modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                                .background(when {
-                                    memberTier == MemberTier.VIP -> Color(0xFFFFE8B8)
-                                    memberTier == MemberTier.SVIP -> Color(0x664C78BD)
-                                    else -> Color(0xFFEFF2F6)
-                                }).padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (memberTier != MemberTier.NONE) {
-                                Icon(Icons.Default.Star, contentDescription = null,
-                                    tint = if (memberTier == MemberTier.VIP) Color(0xFF9A6818) else Color(0xFFDCEBFF),
-                                    modifier = Modifier.size(12.dp))
+                val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
+                val displayName = prefs.getString("nickname", "").orEmpty().ifBlank { user }
+                val expiry = if (memberTier == MemberTier.VIP) memberExperienceExpires else memberVipExpires
+                val expiryText = if (expiry > 0L) formatEpochDate(expiry) else ""
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (vipAppearance) {
+                            MemberAppIconAvatar(
+                                isVip = vipAvatarStyleEnabled,
+                                isSvip = svipAppearance && vipAvatarStyleEnabled,
+                                modifier = Modifier.size(56.dp)
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFE7F0FA)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(displayName.take(1), color = ModernAccent, fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleLarge)
                             }
-                            Text(memberBadgeText,
-                                color = when {
-                                    memberTier == MemberTier.VIP -> Color(0xFF9A6818)
-                                    memberTier == MemberTier.SVIP -> Color(0xFFDCEBFF)
-                                    memberType == "expired" -> Color(0xFF9A6A35)
-                                    else -> Color(0xFF687587)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(
+                                    displayName,
+                                    color = when (memberTier) {
+                                        MemberTier.VIP -> Color(0xFFFFE9B8)
+                                        MemberTier.SVIP -> Color(0xFFF2F6FF)
+                                        MemberTier.NONE -> Color(0xFF1D2735)
+                                    },
+                                    fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = true)
+                                )
+                                if (vipAppearance) {
+                                    Row(
+                                        Modifier.clip(RoundedCornerShape(20.dp))
+                                            .background(if (svipAppearance) Color(0x29D4BE78) else Color(0x2EFFDDA0))
+                                            .border(1.dp, if (svipAppearance) Color(0x66D4BE78) else Color(0x59FFD782), RoundedCornerShape(20.dp))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            if (svipAppearance) Icons.Default.EmojiEvents else Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = if (svipAppearance) Color(0xFFE8D49A) else Color(0xFFFFD98C),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(if (svipAppearance) "SVIP" else "VIP",
+                                            color = if (svipAppearance) Color(0xFFE8D49A) else Color(0xFFFFD98C),
+                                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                            Text(
+                                "账号 $user · 点击管理账号",
+                                color = when (memberTier) {
+                                    MemberTier.VIP -> Color(0xFFD9BC8A)
+                                    MemberTier.SVIP -> Color(0xFFC2D3E8)
+                                    MemberTier.NONE -> ModernMuted
                                 },
-                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = if (vipAppearance) Color(0xFFB8C8DC) else Color(0xFF9AA5B3))
+                    }
+                    if (vipAppearance) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Y S M A O", color = if (svipAppearance) Color(0xFFC9D8EE) else Color(0xFFE8CD9A),
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.dp.value.sp)
+                            Spacer(Modifier.weight(1f))
+                            val idPart = if (memberUserId > 0) "ID. $memberUserId · " else ""
+                            val datePart = if (expiryText.isNotBlank()) "有效期至 $expiryText" else "权益已生效"
+                            Text(idPart + datePart,
+                                color = if (svipAppearance) Color(0xFFC9D8EE) else Color(0xFFE8CD9A),
+                                fontSize = 11.sp, letterSpacing = 1.2.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Text("账号 $user · 点击管理账号", color = if (vipAppearance) Color(0xFFC7D9F2) else ModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
-            }
             }
             HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 4.dp))
             MemberTierSurface(
