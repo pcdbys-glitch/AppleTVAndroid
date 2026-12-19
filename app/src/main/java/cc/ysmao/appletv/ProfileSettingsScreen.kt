@@ -186,10 +186,10 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var memberIdentityExpiry by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = SettingsInk, unfocusedTextColor = SettingsInk,
-        focusedLabelColor = SettingsAccent, unfocusedLabelColor = SettingsMuted,
-        focusedBorderColor = SettingsAccent, unfocusedBorderColor = Color(0xFFD8DEE8),
-        cursorColor = SettingsAccent, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
+        focusedTextColor = AccountUiColors.Ink, unfocusedTextColor = AccountUiColors.Ink,
+        focusedLabelColor = AccountUiColors.Focus, unfocusedLabelColor = AccountUiColors.Muted,
+        focusedBorderColor = AccountUiColors.Focus, unfocusedBorderColor = AccountUiColors.Border,
+        cursorColor = AccountUiColors.Focus, focusedContainerColor = AccountUiColors.Input, unfocusedContainerColor = AccountUiColors.Input
     )
 
     fun flash(text: String, ok: Boolean = true) {
@@ -287,7 +287,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     }
 
     Column(
-        Modifier.fillMaxSize().background(SettingsBg).verticalScroll(scrollState)
+        Modifier.fillMaxSize().background(AccountUiColors.Page).verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -444,7 +444,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         enabled = !loading,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF242424),
+                            containerColor = AccountUiColors.Primary,
                             contentColor = Color.White
                         )
                     ) {
@@ -455,25 +455,14 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             }
         }
 
-        OutlinedButton(
-            onClick = onLogout,
-            modifier = Modifier.fillMaxWidth().height(46.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = Color(0xFF343434),
-                containerColor = Color.White
-            )
-        ) {
-            Icon(Icons.Default.Logout, null, modifier = Modifier.size(17.dp))
-            Spacer(Modifier.width(7.dp))
-            Text("退出登录")
-        }
+
 
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Email, null, tint = SettingsAccent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -516,12 +505,12 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     },
                     enabled = !sendingEmailCode && emailCooldown == 0 && !loading,
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF315E8A),
-                        disabledContentColor = Color(0xFF52647A),
-                        containerColor = Color(0xFFEAF1FA)
+                        contentColor = AccountUiColors.CodeText,
+                        disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
+                        containerColor = AccountUiColors.CodeBackground
                     )
                 ) {
-                    if (sendingEmailCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF315E8A))
+                    if (sendingEmailCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AccountUiColors.CodeText)
                     else Text(if (emailCooldown > 0) "${emailCooldown}s" else "获取验证码",
                         color = Color(0xFF315E8A), fontWeight = FontWeight.SemiBold)
                 }
@@ -545,16 +534,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !loading && newEmail.isNotBlank() && emailVerifyCode.isNotBlank(),
                 shape = RoundedCornerShape(12.dp)
             ) { Text("验证并更换邮箱") }
         }
 
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Lock, null, tint = SettingsAccent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -566,11 +552,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 style = MaterialTheme.typography.bodySmall
             )
             if (passwordVerifyMode == "old") {
-                OutlinedTextField(
-                    oldPassword, { oldPassword = it }, Modifier.fillMaxWidth(),
-                    label = { Text("当前密码") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(), colors = fieldColors
-                )
+                AccountPasswordField(oldPassword, { oldPassword = it }, "当前密码", Modifier.fillMaxWidth(), fieldColors)
             } else {
                 Text(
                     if (!emailBound) "请先绑定邮箱后再用验证码改密" else "验证码将发送至 $maskedEmail",
@@ -619,16 +601,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     }
                 }
             }
-            OutlinedTextField(
-                newPassword, { newPassword = it }, Modifier.fillMaxWidth(),
-                label = { Text("新密码（至少 6 位）") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), colors = fieldColors
-            )
-            OutlinedTextField(
-                confirmPassword, { confirmPassword = it }, Modifier.fillMaxWidth(),
-                label = { Text("确认新密码") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), colors = fieldColors
-            )
+            AccountPasswordField(newPassword, { newPassword = it }, "新密码（至少 6 位）", Modifier.fillMaxWidth(), fieldColors)
+            AccountPasswordField(confirmPassword, { confirmPassword = it }, "确认新密码", Modifier.fillMaxWidth(), fieldColors)
             Button(
                 onClick = {
                     when {
@@ -667,44 +641,30 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-    }
-    if (message.isNotBlank()) {
-        Popup(
-            alignment = Alignment.BottomCenter,
-            properties = androidx.compose.ui.window.PopupProperties(focusable = false)
-        ) {
-            AnimatedVisibility(
-                visible = message.isNotBlank(),
-                enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 2 }),
-                exit = fadeOut(tween(180)) + slideOutVertically(targetOffsetY = { it / 2 })
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 22.dp, vertical = 30.dp)
-                        .shadow(14.dp, RoundedCornerShape(16.dp))
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White)
-                        .border(1.dp, if (messageOk) Color(0xFFDCEDE3) else Color(0xFFF2DEDE), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier.size(30.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (messageOk) Color(0xFFEAF6EF) else Color(0xFFFFEEEE)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (messageOk) Icons.Default.CheckCircle else Icons.Default.Warning,
-                            null,
-                            tint = if (messageOk) Color(0xFF238653) else Color(0xFFC34B4B),
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(message, color = Color(0xFF263342), style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.widthIn(max = 290.dp))
-                }
             }
         }
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("账号操作", color = AccountUiColors.Ink, fontWeight = FontWeight.Bold)
+            OutlinedButton(
+                onClick = onLogout,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = AccountUiColors.DangerText,
+                    containerColor = AccountUiColors.DangerBackground
+                ),
+                border = null
+            ) {
+                Icon(Icons.Default.Logout, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("退出登录")
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
     }
-}
+    AccountToast(message, messageOk)
