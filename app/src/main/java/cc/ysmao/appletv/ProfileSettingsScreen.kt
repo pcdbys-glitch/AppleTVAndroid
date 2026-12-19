@@ -661,3 +661,4 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     }
     AccountToast(message, messageOk)
 }
+}
