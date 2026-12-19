@@ -787,7 +787,7 @@ class Api extends Controller
                 ->limit(($page-1)*$pageSize,$pageSize)
                 ->field($fields)->select();
             $list = $this->rowsToArray($rows);
-            return json(array('code'=>1,'msg'=>'ok','page'=>$page,'pagecount'=>$pageCount,'limit'=>$pageSize,'total'=>$total,'list'=>$list));
+            return json(array('code'=>1,'msg'=>'ok','page'=>$page,'pagecount'=>$pageCount,'limit'=>$pageSize,'total'=>$total,'search_interval_seconds'=>$interval,'list'=>$list));
         } catch (\Throwable $e) {
             \think\Log::record('apptvhome search: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'搜索服务暂时不可用，请稍后重试。','list'=>array()));
