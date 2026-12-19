@@ -27,7 +27,7 @@ import kotlin.math.sin
 fun MemberTierSurface(
     tier: MemberTier,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 18.dp,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     variant: MemberSurfaceVariant = MemberSurfaceVariant.BENEFIT,
     content: @Composable () -> Unit
