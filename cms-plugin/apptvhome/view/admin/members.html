@@ -188,7 +188,7 @@ a:hover{color:#1f5fb5}
      <div class="field"><label>会员组</label><select name="group_id" id="editGroup">{volist name="groups" id="g"}<option value="{$g.group_id}">{$g.group_name|htmlspecialchars}</option>{/volist}</select></div>
      <div class="field"><label>SVIP 到期时间</label><input type="datetime-local" name="vip_expires_at" id="editVipEnd"></div>
       <div class="field"><label>VIP 到期时间</label><input type="datetime-local" name="experience_expires_at" id="editExperienceEnd"></div>
-     <div class="field"><label>设备上限（0 继承默认）</label><input type="number" name="device_limit" id="editDeviceLimit" min="0" max="100"></div>
+     <div class="field"><label>账号绑定设备上限（0 不限制）</label><input type="number" name="device_limit" id="editDeviceLimit" min="0" max="100"><small>仅限制该账号可绑定的设备数量；达到上限后，新设备无法登录，已有设备不受影响。</small></div>
      <div class="field"><label>重置密码（留空不修改）</label><input type="password" name="new_password" autocomplete="new-password" placeholder="至少6位"></div>
     </div>
     <div class="modal-actions"><button type="button" class="secondary-btn" onclick="closeMemberEditor()">取消</button><button type="submit">保存修改</button></div>
