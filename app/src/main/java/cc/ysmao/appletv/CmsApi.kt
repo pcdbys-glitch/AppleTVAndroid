@@ -344,8 +344,8 @@ interface CmsApi {
     suspend fun categories(@Query("ac") action: String = "list"): CmsResponse
     @GET("api.php/provide/vod/")
     suspend fun category(@Query("ac") action: String = "detail", @Query("t") typeId: Int, @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
-    @GET("api.php/provide/vod/")
-    suspend fun search(@Query("ac") action: String = "detail", @Query("wd") keyword: String, @Query("pg") page: Int = 1): Response<CmsResponse>
+    @GET("index.php/addons/apptvhome/api/search")
+    suspend fun search(@Query("wd") keyword: String, @Query("pg") page: Int = 1): Response<CmsResponse>
     @GET("api.php/provide/vod/")
     suspend fun detail(@Query("ac") action: String = "detail", @Query("ids") ids: Int): CmsResponse
     @GET("index.php/addons/apptvhome/api/playDetail")
