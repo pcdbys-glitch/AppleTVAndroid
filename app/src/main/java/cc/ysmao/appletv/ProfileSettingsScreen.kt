@@ -213,6 +213,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         val memberData = StartupDataCache.loadMemberInfo(context, username)
         if (memberData != null) {
             currentEmail = memberData.userEmail
+            // The server is authoritative, including an intentionally empty nickname.
             val serverNickname = memberData.nickname
             nickname = serverNickname
             prefs.edit().putString("nickname", serverNickname).apply()
@@ -242,6 +243,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             isPaidSvipMember -> "SVIP会员" + if (identityExpiryText.isNotBlank()) " · 有效期至 $identityExpiryText" else " · 权益已生效"
             else -> "普通用户 · 暂未开通会员"
         }
+        // This admin switch controls avatar decoration and nickname styling only, not the identity card.
         vipAvatarStyleEnabled = (config?.vipAvatarEnabled ?: 1) == 1
     }
     LaunchedEffect(emailCooldown) { if (emailCooldown > 0) { delay(1000); emailCooldown-- } }
@@ -290,8 +292,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = AccountUiColors.Ink) }
-            Text("账号与安全", color = AccountUiColors.Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF20242B)) }
+            Text("账号与安全", color = Color(0xFF20242B), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
         Column(
@@ -428,13 +430,13 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                             nickname = prefs.getString("nickname", "").orEmpty()
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(13.dp)
+                        shape = RoundedCornerShape(12.dp)
                     ) { Text("取消") }
                     Button(
                         onClick = { saveNickname() },
                         modifier = Modifier.weight(1f).height(48.dp),
                         enabled = !loading,
-                        shape = RoundedCornerShape(13.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AccountUiColors.Primary,
                             contentColor = Color.White
@@ -459,7 +461,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Email, null, tint = SettingsAccent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("邮箱绑定", color = AccountUiColors.Ink, fontWeight = FontWeight.Bold)
+                Text("邮箱绑定", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
             }
             Text(
                 if (emailBound) "当前邮箱：$maskedEmail" else "绑定邮箱后可用于验证码改密",
@@ -527,7 +529,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !loading && newEmail.isNotBlank() && emailVerifyCode.isNotBlank(),
-                shape = RoundedCornerShape(13.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AccountUiColors.Primary,
                     contentColor = Color.White
@@ -535,13 +537,11 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             ) { Text("验证并更换邮箱") }
         }
 
-        HorizontalDivider(color = Color(0xFFF0F2F5))
-
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Lock, null, tint = SettingsAccent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("修改密码", color = AccountUiColors.Ink, fontWeight = FontWeight.Bold)
+                Text("修改密码", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
             }
             Text(
                 if (passwordVerifyMode == "email") "验证方式：绑定邮箱验证码" else "验证方式：当前密码",
@@ -625,7 +625,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !loading,
-                shape = RoundedCornerShape(13.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AccountUiColors.Primary,
                     contentColor = Color.White
@@ -645,7 +645,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             OutlinedButton(
                 onClick = onLogout,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(13.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = AccountUiColors.DangerText,
                     containerColor = AccountUiColors.DangerBackground

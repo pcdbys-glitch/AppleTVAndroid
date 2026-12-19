@@ -4791,7 +4791,7 @@ private fun ModernProfile(
                                 }
                             }
                         }, enabled = !sendingResetCode && resetCodeCooldown == 0 && !loading,
-                            shape = RoundedCornerShape(13.dp),
+                            shape = RoundedCornerShape(11.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = AccountUiColors.CodeText,
                                 disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
@@ -4841,7 +4841,7 @@ private fun ModernProfile(
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(AccountUiColors.Input).padding(4.dp)) {
                         listOf(false to "账号登录", true to "注册账号").forEach { (isRegister, label) ->
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                .background(if (register == isRegister) AccountUiColors.Focus else Color.Transparent)
+                                .background(if (register == isRegister) Color.White else Color.Transparent)
                                 .clickable {
                                     register = isRegister
                                     message = ""
@@ -4849,7 +4849,7 @@ private fun ModernProfile(
                                     if (register) emailRegister = appConfig?.registrationEmailEnabled == 1 &&
                                         appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1
                                 }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                Text(label, color = if (register == isRegister) Color.White else AccountUiColors.Muted,
+                                Text(label, color = if (register == isRegister) ModernAccent else ModernMuted,
                                     fontWeight = if (register == isRegister) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
@@ -4882,7 +4882,7 @@ private fun ModernProfile(
                             listOf(false to "普通注册", true to "邮箱验证码注册").forEach { (useEmail, title) ->
                                 Box(
                                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                        .background(if (emailRegister == useEmail) AccountUiColors.Focus else Color.Transparent)
+                                        .background(if (emailRegister == useEmail) Color.White else Color.Transparent)
                                         .clickable {
                                             emailRegister = useEmail
                                             message = ""
@@ -4893,7 +4893,7 @@ private fun ModernProfile(
                                 ) {
                                     Text(
                                         title,
-                                        color = if (emailRegister == useEmail) Color.White else AccountUiColors.Muted,
+                                        color = if (emailRegister == useEmail) AccountUiColors.Focus else AccountUiColors.Muted,
                                         fontWeight = if (emailRegister == useEmail) FontWeight.SemiBold else FontWeight.Medium,
                                         style = MaterialTheme.typography.labelMedium
                                     )
@@ -5680,33 +5680,6 @@ private fun PlayerWindowMode(fullScreen: Boolean, landscapeMode: Boolean) {
     }
 }
 
-private object DetailUiColors {
-    val Page = Color(0xFFF6F7F9)
-    val Card = Color(0xFFFFFFFF)
-    val Title = Color(0xFF1D2735)
-    val Body = Color(0xFF465264)
-    val Muted = Color(0xFF8292A7)
-    val Accent = Color(0xFF2878D0)
-    val Favorite = Color(0xFFE45B78)
-    val TagBackground = Color(0xFFEAF1FA)
-    val MetaBackground = Color(0xFFF4F6F9)
-    val RouteBackground = Color(0xFFF1F3F6)
-    val Divider = Color(0xFFE7EBF0)
-    val EpisodeSelected = Color(0xFFE8F2FF)
-    val EpisodeNormal = Color(0xFFF3F5F8)
-    val EpisodeText = Color(0xFF465264)
-    val DownloadSelected = Color(0xFFF0F6FF)
-    val DownloadPanel = Color(0xFFF5F8FC)
-    val SuccessBackground = Color(0xFFEAF7F0)
-    val SuccessText = Color(0xFF32845B)
-    val DisabledBackground = Color(0xFFE5EAF0)
-    val DisabledText = Color(0xFF9AA5B2)
-    val DialogSecondary = Color(0xFF303B49)
-    val DialogText = Color(0xFF354253)
-    val DialogButtonMuted = Color(0xFF687586)
-    val WarningIconBackground = Color(0xFFEAF1FA)
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModernDetail(
@@ -5891,8 +5864,18 @@ private fun ModernDetail(
     DisposableEffect(player) { onDispose { player?.release() } }
     val ordered = if (descending) eps.asReversed() else eps
     val shown = if (expanded) ordered else ordered.take(15)
-    Scaffold(containerColor = DetailUiColors.Page) { padding ->
-        Box(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else DetailUiColors.Page)) {
+    Scaffold(
+        containerColor = Color(0xFFF5F5F3),
+        topBar = {
+            if (!fullScreen) TopAppBar(
+                title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF1D1D1F)) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3),
+                    titleContentColor = Color(0xFF1D1D1F), navigationIconContentColor = Color(0xFF1D1D1F))
+            )
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else Color(0xFFF5F5F3))) {
             if (!fullScreen) {
                 LazyColumn(
             state = detailListState,
@@ -5905,15 +5888,16 @@ private fun ModernDetail(
             }
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DetailUiColors.Card)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
                         .clickable { showMovieInfo = true }
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(data.vodName, modifier = Modifier.weight(1f),
-                            color = DetailUiColors.Title, fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                        Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
+                            .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影片信息" },
+                            modifier = Modifier.weight(1f), color = Color(0xFF858585),
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
                         if (data.vodId > 0) {
                             IconButton(onClick = {
@@ -5924,29 +5908,48 @@ private fun ModernDetail(
                                     favorite = nextSaved
                                     writeFavorite(context, data, nextSaved)
                                 }
-                            }, modifier = Modifier.size(32.dp)) {
+                            }, modifier = Modifier.size(30.dp)) {
                                 Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                     contentDescription = if (favorite) "取消收藏" else "收藏",
-                                    tint = if (favorite) DetailUiColors.Favorite else DetailUiColors.Muted,
+                                    tint = if (favorite) Color(0xFFE45B78) else Color(0xFF858585),
                                     modifier = Modifier.size(19.dp))
                             }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
-                            .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影片信息" },
-                            modifier = Modifier.weight(1f), color = DetailUiColors.Muted,
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
-                        data.vodRemarks?.takeIf { it.isNotBlank() }?.let { remark ->
-                            Surface(color = DetailUiColors.TagBackground, shape = RoundedCornerShape(7.dp)) {
-                                Text(remark, color = DetailUiColors.Accent,
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!data.vodRemarks.isNullOrBlank()) {
+                            Surface(color = Color(0xFFEAF3FF), shape = RoundedCornerShape(7.dp)) {
+                                Text("更新状态：${data.vodRemarks}", color = Color(0xFF2878D0),
                                     style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                             }
                         }
+                        Spacer(Modifier.weight(1f))
+                        data.vodTime?.take(10)?.takeIf { it.isNotBlank() }?.let { updateDate ->
+                            Surface(color = Color(0xFFF4F5F7), shape = RoundedCornerShape(7.dp)) {
+                                Text("最近更新：$updateDate", color = Color(0xFF6F7782),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    maxLines = 1)
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            "查看影片详情 / 了解更多",
+                            color = Color(0xFF8A8F98),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = Color(0xFF8A8F98),
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
@@ -5956,67 +5959,69 @@ private fun ModernDetail(
                 adConfig.detailBannerImage.isNotBlank() && !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
-                        "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 72f)
+                        "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f)
                 }
             }
             if (sources.isNotEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("选集播放", color = DetailUiColors.Title, fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                            LazyRow(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                contentPadding = PaddingValues(end = 2.dp)
-                            ) {
-                                items(sources.size) { idx ->
-                                    val src = sources[idx]
-                                    Surface(
-                                        modifier = Modifier.height(34.dp).clickable { switchPlaybackSource(idx) },
-                                        shape = RoundedCornerShape(50),
-                                        color = if (idx == sourceIndex) DetailUiColors.Accent else DetailUiColors.RouteBackground,
-                                        border = if (idx == sourceIndex)
-                                            androidx.compose.foundation.BorderStroke(1.dp, DetailUiColors.Accent) else null
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium)
+                             Spacer(Modifier.weight(1f))
+                            data.vodRemarks?.trim()?.takeIf { it.isNotBlank() }?.let { latestRemark ->
+                                Text(latestRemark, color = Color(0xFF536477),
+                                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(end = 4.dp)
+                        ) {
+                            items(sources.size) { idx ->
+                                val src = sources[idx]
+                                Surface(
+                                    modifier = Modifier.height(36.dp).clickable { switchPlaybackSource(idx) },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (idx == sourceIndex) Color(0xFF2878D0) else Color(0xFFF1F3F6),
+                                    border = if (idx == sourceIndex)
+                                        androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2878D0)) else null
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            if (idx == sourceIndex) Icon(Icons.Default.Check, null,
-                                                tint = Color.White, modifier = Modifier.size(13.dp))
-                                            Text(src.name, color = if (idx == sourceIndex) Color.White else DetailUiColors.Body,
-                                                maxLines = 1, style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (idx == sourceIndex) FontWeight.SemiBold else FontWeight.Medium)
-                                        }
+                                        if (idx == sourceIndex) Icon(Icons.Default.Check, null,
+                                            tint = Color.White, modifier = Modifier.size(14.dp))
+                                        Text(src.name, color = if (idx == sourceIndex) Color.White else Color(0xFF536174),
+                                            maxLines = 1, style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (idx == sourceIndex) FontWeight.SemiBold else FontWeight.Medium)
                                     }
                                 }
                             }
                         }
-                        Divider(color = DetailUiColors.Divider)
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("全部剧集", color = DetailUiColors.Title, fontWeight = FontWeight.SemiBold)
+                        Divider(color = Color(0xFFEBEBE8))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("全部剧集", color = Color(0xFF303030), fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { descending = !descending },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                            TextButton(onClick = { descending = !descending }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                                 Icon(Icons.Default.SwapVert, null, modifier = Modifier.size(17.dp))
                                 Text(if (descending) "倒序" else "正序")
                             }
                             TextButton(onClick = { downloadSelection = emptySet(); showDownloads = true },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
-                                Icon(Icons.Default.Download, null, modifier = Modifier.size(17.dp))
-                                Text("下载")
+                                contentPadding = PaddingValues(horizontal = 6.dp)) {
+                                Icon(Icons.Default.Download, null, modifier = Modifier.size(17.dp)); Text("下载")
                             }
                         }
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(4),
                             state = episodeGridState,
                             modifier = Modifier.fillMaxWidth()
-                                .height(if (expanded) 252.dp else (((shown.size + 3) / 4).coerceAtMost(3) * 44 + 4).dp)
+                                .height(if (expanded) 252.dp else (((shown.size + 3) / 4).coerceAtMost(3) * 46 + 4).dp)
                                 .clip(RoundedCornerShape(14.dp)),
                             contentPadding = PaddingValues(2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -6026,23 +6031,29 @@ private fun ModernDetail(
                                 val episodePosition = eps.indexOf(ep)
                                 val isCurrentEpisode = episodePosition == selectedEpisodeIndex
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                                    modifier = Modifier.fillMaxWidth().height(42.dp)
                                         .clickable {
                                             selectedEpisodeIndex = episodePosition
                                             awaitingManualEpisodeSelection = false
                                         },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isCurrentEpisode) DetailUiColors.EpisodeSelected else DetailUiColors.EpisodeNormal,
+                                    color = if (isCurrentEpisode) Color(0xFFE8F2FF) else Color(0xFFF3F5F8),
                                     border = if (isCurrentEpisode)
-                                        androidx.compose.foundation.BorderStroke(1.dp, DetailUiColors.Accent)
+                                        androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2878D0))
                                     else null
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(ep.name,
-                                            modifier = Modifier.fillMaxWidth(),
-                                            color = if (isCurrentEpisode) DetailUiColors.Accent else DetailUiColors.EpisodeText,
+                                            modifier = Modifier.fillMaxWidth().then(
+                                                if (isCurrentEpisode) Modifier.basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    initialDelayMillis = 900,
+                                                    repeatDelayMillis = 900
+                                                ) else Modifier
+                                            ),
+                                            color = if (isCurrentEpisode) Color(0xFF1768B5) else Color(0xFF465264),
                                             fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                                            maxLines = 1, softWrap = false,
                                             style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                                     }
                                 }
@@ -6055,9 +6066,9 @@ private fun ModernDetail(
                                 TextButton(onClick = { expanded = !expanded },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
                                     Text(if (expanded) "收起剧集" else "展开全部 ${eps.size} 集",
-                                        color = DetailUiColors.Accent, fontWeight = FontWeight.SemiBold)
+                                        color = Color(0xFF2878D0), fontWeight = FontWeight.SemiBold)
                                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = null, tint = DetailUiColors.Accent,
+                                        contentDescription = null, tint = Color(0xFF2878D0),
                                         modifier = Modifier.size(18.dp))
                                 }
                             }
@@ -6068,7 +6079,7 @@ private fun ModernDetail(
                 item {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(22.dp),
                         contentAlignment = Alignment.Center) {
-                        Text(if (detail.loading) "正在加载播放线路…" else "暂无可播放内容", color = DetailUiColors.Muted)
+                        Text(if (detail.loading) "正在加载播放线路…" else "暂无可播放内容", color = Color(0xFF858585))
                     }
                 }
             }
@@ -6138,29 +6149,6 @@ private fun ModernDetail(
                     }
                 }
             }
-            if (!fullScreen && eps.isNotEmpty()) {
-                Box(
-                    Modifier.align(Alignment.TopCenter)
-                        .padding(start = 14.dp, end = 14.dp, top = 10.dp)
-                        .fillMaxWidth().height(56.dp)
-                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                        .background(Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.76f), Color.Black.copy(alpha = 0f))
-                        ))
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "返回",
-                                tint = Color.White, modifier = Modifier.size(22.dp))
-                        }
-                        Text(data.vodName, modifier = Modifier.weight(1f),
-                            color = Color.White, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-            }
         }
     }
     if (showDownloads) Dialog(onDismissRequest = { showDownloads = false }) {
@@ -6177,7 +6165,7 @@ private fun ModernDetail(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = DetailUiColors.TagBackground,
+                        color = Color(0xFFEAF3FF),
                         modifier = Modifier.size(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -6187,14 +6175,14 @@ private fun ModernDetail(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("选择下载内容", color = DetailUiColors.Title,
+                        Text("选择下载内容", color = Color(0xFF202833),
                             fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("选择需要离线观看的剧集", color = DetailUiColors.Muted,
+                        Text("选择需要离线观看的剧集", color = Color(0xFF8792A0),
                             style = MaterialTheme.typography.bodySmall)
                     }
                     IconButton(onClick = { showDownloads = false }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Close, contentDescription = "关闭",
-                            tint = DetailUiColors.Muted, modifier = Modifier.size(20.dp))
+                            tint = Color(0xFF8993A0), modifier = Modifier.size(20.dp))
                     }
                 }
 
@@ -6202,7 +6190,7 @@ private fun ModernDetail(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("剧集列表", color = DetailUiColors.DialogSecondary,
+                    Text("剧集列表", color = Color(0xFF303B49),
                         fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.weight(1f))
                     Text("${downloadSelection.size} / ${eps.size} 已选择",
@@ -6213,7 +6201,7 @@ private fun ModernDetail(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    color = DetailUiColors.DownloadPanel
+                    color = Color(0xFFF5F8FC)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable {
@@ -6230,9 +6218,9 @@ private fun ModernDetail(
                             colors = CheckboxDefaults.colors(checkedColor = ModernAccent)
                         )
                         Text("全选全部剧集", modifier = Modifier.weight(1f),
-                            color = DetailUiColors.DialogText, style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF354253), style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium)
-                        Text("${eps.size} 集", color = DetailUiColors.Muted,
+                        Text("${eps.size} 集", color = Color(0xFF8994A2),
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -6247,7 +6235,7 @@ private fun ModernDetail(
                         Row(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) DetailUiColors.DownloadSelected else Color.Transparent)
+                                .background(if (selected) Color(0xFFF0F6FF) else Color.Transparent)
                                 .clickable {
                                     downloadSelection = if (selected) downloadSelection - ep.url
                                         else downloadSelection + ep.url
@@ -6264,12 +6252,12 @@ private fun ModernDetail(
                                 colors = CheckboxDefaults.colors(checkedColor = ModernAccent)
                             )
                             Text(ep.name, modifier = Modifier.weight(1f),
-                                color = DetailUiColors.DialogText, style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF354253), style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (OfflineDownloads.isCompleted(ep.url.hashCode().toString())) {
-                                Surface(shape = RoundedCornerShape(6.dp), color = DetailUiColors.SuccessBackground) {
+                                Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFEAF7F0)) {
                                     Text("已下载", modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                        color = DetailUiColors.SuccessText, style = MaterialTheme.typography.labelSmall)
+                                        color = Color(0xFF32845B), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -6285,7 +6273,7 @@ private fun ModernDetail(
                         onClick = { showDownloads = false },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.textButtonColors(contentColor = DetailUiColors.DialogButtonMuted)
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF687586))
                     ) {
                         Text("取消", fontWeight = FontWeight.Medium)
                     }
@@ -6301,8 +6289,8 @@ private fun ModernDetail(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ModernAccent,
                             contentColor = Color.White,
-                            disabledContainerColor = DetailUiColors.DisabledBackground,
-                            disabledContentColor = DetailUiColors.DisabledText
+                            disabledContainerColor = Color(0xFFE5EAF0),
+                            disabledContentColor = Color(0xFF9AA5B2)
                         )
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null,
@@ -6320,42 +6308,42 @@ private fun ModernDetail(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("影片详情", modifier = Modifier.weight(1f), color = DetailUiColors.Title,
+                    Text("影片详情", modifier = Modifier.weight(1f), color = Color(0xFF1D1D1F),
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     IconButton(onClick = { showMovieInfo = false }) {
-                        Icon(Icons.Default.Close, "关闭", tint = DetailUiColors.Muted)
+                        Icon(Icons.Default.Close, "关闭", tint = Color(0xFF858585))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                     AsyncImage(posterUrl(data.vodPic), data.vodName,
                         Modifier.width(104.dp).height(146.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(data.vodName, color = DetailUiColors.Title, fontWeight = FontWeight.Bold,
+                        Text(data.vodName, color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium)
                         Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
                             .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "暂无" },
-                            color = DetailUiColors.Muted, style = MaterialTheme.typography.bodySmall)
+                            color = Color(0xFF858585), style = MaterialTheme.typography.bodySmall)
                         Text("导演：${data.vodDirector?.takeIf { it.isNotBlank() } ?: "暂无"}",
-                            color = DetailUiColors.Body, style = MaterialTheme.typography.bodySmall)
+                            color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall)
                         Text("演员：${data.vodActor?.takeIf { it.isNotBlank() } ?: "暂无"}",
-                            color = DetailUiColors.Body, style = MaterialTheme.typography.bodySmall)
+                            color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall)
                         Text("更新：${data.vodRemarks?.takeIf { it.isNotBlank() } ?: "暂无"}",
-                            color = DetailUiColors.Body, style = MaterialTheme.typography.bodySmall)
+                            color = Color(0xFF414141), style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                HorizontalDivider(color = DetailUiColors.Divider)
-                Text("剧情简介", color = DetailUiColors.Title, fontWeight = FontWeight.Bold,
+                HorizontalDivider(color = Color(0xFFEEF0F3))
+                Text("剧情简介", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium)
                 Text(cleanVodDescription(data.vodContent).ifBlank { "暂无剧情简介" },
-                    color = DetailUiColors.Body, style = MaterialTheme.typography.bodyMedium)
+                    color = Color(0xFF59616B), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
     if (showSourceMismatch) Dialog(onDismissRequest = { showSourceMismatch = false }) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 330.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = DetailUiColors.Card,
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF20242B),
             shadowElevation = 20.dp
         ) {
             Column(
@@ -6363,17 +6351,17 @@ private fun ModernDetail(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Surface(shape = RoundedCornerShape(10.dp), color = DetailUiColors.WarningIconBackground,
+                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF493923),
                         modifier = Modifier.size(34.dp)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.List, null, tint = DetailUiColors.Accent,
+                            Icon(Icons.Default.List, null, tint = Color(0xFFE9B45F),
                                 modifier = Modifier.size(19.dp))
                         }
                     }
-                    Text("无法自动匹配集数", color = DetailUiColors.Title,
+                    Text("无法自动匹配集数", color = Color.White,
                         fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(sourceMismatchMessage, color = DetailUiColors.Body,
+                Text(sourceMismatchMessage, color = Color(0xFFB9C1CC),
                     fontSize = 13.sp, lineHeight = 19.sp)
                 Button(
                     onClick = {
@@ -6386,8 +6374,8 @@ private fun ModernDetail(
                     modifier = Modifier.fillMaxWidth().height(42.dp),
                     shape = RoundedCornerShape(11.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = DetailUiColors.Accent,
-                        contentColor = Color.White
+                        containerColor = Color(0xFFE0A344),
+                        contentColor = Color(0xFF20242B)
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                 ) {
@@ -6397,18 +6385,9 @@ private fun ModernDetail(
         }
     }
     if (loginPrompt) AlertDialog(
-        onDismissRequest = { loginPrompt = false },
-        shape = RoundedCornerShape(24.dp),
-        containerColor = DetailUiColors.Card,
-        titleContentColor = DetailUiColors.Title,
-        textContentColor = DetailUiColors.Body,
-        title = { Text("需要登录", fontWeight = FontWeight.Bold) },
+        onDismissRequest = { loginPrompt = false }, title = { Text("需要登录") },
         text = { Text("登录网站会员账号后即可收藏影片。") },
-        confirmButton = { TextButton(onClick = { loginPrompt = false; onLogin() }) {
-            Text("去登录", color = DetailUiColors.Accent)
-        } },
-        dismissButton = { TextButton(onClick = { loginPrompt = false }) {
-            Text("取消", color = DetailUiColors.Muted)
-        } }
+        confirmButton = { TextButton(onClick = { loginPrompt = false; onLogin() }) { Text("去登录") } },
+        dismissButton = { TextButton(onClick = { loginPrompt = false }) { Text("取消") } }
     )
 }
