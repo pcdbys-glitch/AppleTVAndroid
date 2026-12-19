@@ -91,7 +91,7 @@ return array (
     'value' => 1,
     'tip' => '0表示不限制；按APP生成的匿名设备标识计数，不读取IMEI。',
   ),
-  26 => array (
+  24 => array (
     'name' => 'registration_ip_daily_limit',
     'title' => '同IP每日注册请求上限',
     'type' => 'number',
