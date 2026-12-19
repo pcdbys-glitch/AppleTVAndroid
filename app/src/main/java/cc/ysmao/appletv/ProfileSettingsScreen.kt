@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -105,7 +106,7 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
         else -> listOf(Color(0xFFE7F0FA), Color(0xFFD5E1EF))
     }
     Box(
-        modifier.size(56.dp).clip(RoundedCornerShape(18.dp))
+        modifier.size(56.dp).shadow(6.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f)).clip(RoundedCornerShape(18.dp))
             .background(
                 if (isSvip) Brush.linearGradient(listOf(Color(0xFFDCE7FF), Color(0xFF9DBDE8)))
                 else if (isVip) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
