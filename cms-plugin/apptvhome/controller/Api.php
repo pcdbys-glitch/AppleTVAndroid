@@ -514,9 +514,13 @@ class Api extends Controller
         try {
             // Serialize concurrent logins for the same account before pruning older sessions.
             Db::name('user')->where('user_id',$userId)->lock(true)->find();
+            $memberMeta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+            $deviceLimit = $memberMeta && isset($memberMeta['device_limit']) ? max(0,min(100,intval($memberMeta['device_limit']))) : 0;
+            if ($deviceLimit > 0 && ($deviceKey === '' || strlen($deviceKey) > 128)) {
+                Db::rollback();
+                return json(array('code'=>0,'msg'=>'当前账号已设置设备数量限制，但客户端未提供有效设备标识，请更新APP后重试。'));
+            }
             if ($deviceKey !== '' && strlen($deviceKey) <= 128) {
-                $memberMeta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
-                $deviceLimit = $memberMeta && isset($memberMeta['device_limit']) ? max(0,min(100,intval($memberMeta['device_limit']))) : 0;
                 $knownDevice = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->lock(true)->find();
                 $boundCount = intval(Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count());
                 if (!$knownDevice && $deviceLimit > 0 && $boundCount >= $deviceLimit) {
