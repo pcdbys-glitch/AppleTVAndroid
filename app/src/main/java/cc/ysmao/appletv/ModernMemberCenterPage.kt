@@ -183,44 +183,44 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(user.ifBlank { "普通用户" },
                                 color = when (centerTier) {
-                                    MemberTier.VIP -> Color(0xFFFFE9B8)
-                                    MemberTier.SVIP -> Color(0xFFF2F6FF)
+                                    MemberTier.VIP -> IdentityVipName
+                                    MemberTier.SVIP -> IdentitySvipName
                                     MemberTier.NONE -> Color(0xFF1D2735)
                                 }, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f))
                             if (hasPremiumMembership) {
                                 Row(Modifier.clip(RoundedCornerShape(20.dp))
-                                    .background(if (centerTier == MemberTier.SVIP) Color(0x29D4BE78) else Color(0x2EFFDDA0))
-                                    .border(1.dp, if (centerTier == MemberTier.SVIP) Color(0x66D4BE78) else Color(0x59FFD782), RoundedCornerShape(20.dp))
+                                    .background(if (centerTier == MemberTier.SVIP) IdentitySvipBadgeBackground else IdentityVipBadgeBackground)
+                                    .border(1.dp, if (centerTier == MemberTier.SVIP) IdentitySvipBadgeBorder else IdentityVipBadgeBorder, RoundedCornerShape(20.dp))
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(if (centerTier == MemberTier.SVIP) Icons.Default.WorkspacePremium else Icons.Default.Star, null,
-                                        tint = if (centerTier == MemberTier.SVIP) Color(0xFFE8D49A) else Color(0xFFFFD98C),
+                                        tint = if (centerTier == MemberTier.SVIP) IdentitySvipBadgeText else IdentityVipBadgeText,
                                         modifier = Modifier.size(12.dp))
                                     Text(if (centerTier == MemberTier.SVIP) "SVIP" else "VIP",
-                                        color = if (centerTier == MemberTier.SVIP) Color(0xFFE8D49A) else Color(0xFFFFD98C),
+                                        color = if (centerTier == MemberTier.SVIP) IdentitySvipBadgeText else IdentityVipBadgeText,
                                         fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
                         Text("账号 $user · 点击管理账号",
                             color = when (centerTier) {
-                                MemberTier.VIP -> Color(0xFFD9BC8A)
-                                MemberTier.SVIP -> Color(0xFFC2D3E8)
+                                MemberTier.VIP -> IdentityVipSubtitle
+                                MemberTier.SVIP -> IdentitySvipSubtitle
                                 MemberTier.NONE -> ModernMuted
                             }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (hasPremiumMembership) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Y S M A O", color = if (centerTier == MemberTier.SVIP) Color(0xFFC9D8EE) else Color(0xFFE8CD9A),
+                        Text("Y S M A O", color = if (centerTier == MemberTier.SVIP) IdentitySvipFooter else IdentityVipFooter,
                             fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Spacer(Modifier.weight(1f))
                         val idPart = if (memberUserId > 0) "ID. $memberUserId · " else ""
                         val expiryText = if (centerExpiry > 0L) "有效期至 " + formatEpochDate(centerExpiry) else "权益已生效"
                         Text(idPart + expiryText,
-                            color = if (centerTier == MemberTier.SVIP) Color(0xFFC9D8EE) else Color(0xFFE8CD9A),
+                            color = if (centerTier == MemberTier.SVIP) IdentitySvipFooter else IdentityVipFooter,
                             fontSize = 11.sp, letterSpacing = 1.2.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
