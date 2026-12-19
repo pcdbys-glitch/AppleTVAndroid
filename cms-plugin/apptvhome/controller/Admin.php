@@ -931,7 +931,8 @@ class Admin extends Controller
                 $nickname = trim((string)$this->request->post('user_nick_name',''));
                 $email = trim((string)$this->request->post('user_email',''));
                 $newPassword = trim((string)$this->request->post('new_password',''));
-                $deviceLimit = max(0,min(100,intval($this->request->post('device_limit',0))));
+                $deviceLimitInput = intval($this->request->post('device_limit',0));
+                $deviceLimit = max(0,min(100,$deviceLimitInput));
                 $user = Db::name('user')->where('user_id',$uid)->find();
                 $group = Db::name('group')->where('group_id',$gid)->where('group_status',1)->find();
                 $vipEnd = $vipEndInput !== '' ? (strtotime(str_replace('T',' ',$vipEndInput)) ?: 0) : 0;
@@ -942,7 +943,7 @@ class Admin extends Controller
                 elseif ($email !== '' && !filter_var($email,FILTER_VALIDATE_EMAIL)) $message = '邮箱格式不正确。';
                 elseif ($email !== '' && Db::name('user')->where('user_email',$email)->where('user_id','<>',$uid)->count() > 0) $message = '该邮箱已被其他账号使用。';
                 elseif ($newPassword !== '' && strlen($newPassword) < 6) $message = '新密码至少需要6位。';
-                elseif ($deviceLimit < 0 || $deviceLimit > 100) $message = '设备上限必须在0到100之间。';
+                elseif ($deviceLimitInput < 0 || $deviceLimitInput > 100) $message = '设备上限必须在0到100之间。';
                 else {
                     $saveData = array(
                         'user_id' => $uid, 'user_name' => $user['user_name'],
