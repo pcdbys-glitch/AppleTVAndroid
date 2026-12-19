@@ -195,7 +195,7 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
                                     .border(1.dp, if (centerTier == MemberTier.SVIP) Color(0x66D4BE78) else Color(0x59FFD782), RoundedCornerShape(20.dp))
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(if (centerTier == MemberTier.SVIP) Icons.Default.EmojiEvents else Icons.Default.Star, null,
+                                    Icon(if (centerTier == MemberTier.SVIP) Icons.Default.WorkspacePremium else Icons.Default.Star, null,
                                         tint = if (centerTier == MemberTier.SVIP) Color(0xFFE8D49A) else Color(0xFFFFD98C),
                                         modifier = Modifier.size(12.dp))
                                     Text(if (centerTier == MemberTier.SVIP) "SVIP" else "VIP",
