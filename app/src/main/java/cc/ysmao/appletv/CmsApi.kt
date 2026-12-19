@@ -347,6 +347,9 @@ interface CmsApi {
     suspend fun category(@Query("ac") action: String = "detail", @Query("t") typeId: Int, @Query("pg") page: Int = 1, @Query("pagesize") pageSize: Int = 60): CmsResponse
     @GET("index.php/addons/apptvhome/api/search")
     suspend fun search(@Query("wd") keyword: String, @Query("pg") page: Int = 1): Response<CmsResponse>
+    // Emergency compatibility path: keep AppleCMS native search available if the addon endpoint is unavailable.
+    @GET("api.php/provide/vod/")
+    suspend fun searchLegacy(@Query("wd") keyword: String, @Query("pg") page: Int = 1): CmsResponse
     @GET("api.php/provide/vod/")
     suspend fun detail(@Query("ac") action: String = "detail", @Query("ids") ids: Int): CmsResponse
     @GET("index.php/addons/apptvhome/api/playDetail")
