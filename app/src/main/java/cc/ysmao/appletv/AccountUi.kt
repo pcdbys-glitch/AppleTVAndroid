@@ -42,6 +42,9 @@ internal object AccountUiColors {
     val ToastSuccess = Color(0xFF238653)
     val ToastSuccessBg = Color(0xFFEAF6EF)
     val ToastErrorBg = Color(0xFFFFEEEE)
+    val ToastSuccessBorder = Color(0xFFDCEDE3)
+    val ToastErrorBorder = Color(0xFFF2DEDE)
+    val ToastText = Color(0xFF263342)
 }
 
 @Composable
@@ -63,7 +66,7 @@ internal fun AccountToast(message: String, ok: Boolean) {
                     .background(AccountUiColors.Card)
                     .border(
                         1.dp,
-                        if (ok) Color(0xFFDCEDE3) else Color(0xFFF2DEDE),
+                        if (ok) AccountUiColors.ToastSuccessBorder else AccountUiColors.ToastErrorBorder,
                         RoundedCornerShape(16.dp)
                     )
                     .padding(horizontal = 16.dp, vertical = 13.dp),
@@ -84,7 +87,7 @@ internal fun AccountToast(message: String, ok: Boolean) {
                 Spacer(Modifier.width(10.dp))
                 Text(
                     message,
-                    color = Color(0xFF263342),
+                    color = AccountUiColors.ToastText,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.widthIn(max = 290.dp)
                 )
