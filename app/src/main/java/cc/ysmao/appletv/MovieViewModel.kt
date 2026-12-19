@@ -509,11 +509,9 @@ class MovieViewModel : ViewModel() {
                     val serverMessage = errorJson?.optString("msg").orEmpty()
                     throw IllegalStateException(serverMessage.ifBlank { "搜索请求过于频繁，请稍后再试" })
                 }
-                var response = addonResponse?.takeIf { it.isSuccessful }?.body()
-                if (response?.code != 1) {
-                    response = withTimeout(9_000L) {
-                        CmsClient.api.searchLegacy(keyword = normalized)
-                    }
+                val addonBody = addonResponse?.takeIf { it.isSuccessful }?.body()
+                val response = addonBody?.takeIf { it.code == 1 } ?: withTimeout(9_000L) {
+                    CmsClient.api.searchLegacy(keyword = normalized)
                 }
                 retryAfterFromServer = maxOf(retryAfterFromServer, response.retryAfterSeconds.coerceAtLeast(0L))
                 if (response.code != 1) throw IllegalStateException(response.msg ?: "搜索接口异常")
