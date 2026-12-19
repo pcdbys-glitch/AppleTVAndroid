@@ -91,6 +91,33 @@ internal fun AccountToast(message: String, ok: Boolean) {
                 )
             }
         }
+        )
+    }
+}
+
+@Composable
+internal fun AccountTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = AccountUiColors.Focus,
+        unfocusedBorderColor = AccountUiColors.Border,
+        focusedContainerColor = AccountUiColors.Input,
+        unfocusedContainerColor = AccountUiColors.Input
+    )
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = AccountUiColors.Muted, style = MaterialTheme.typography.labelMedium)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            singleLine = true,
+            shape = RoundedCornerShape(13.dp),
+            colors = colors
+        )
     }
 }
 
@@ -108,11 +135,12 @@ internal fun AccountPasswordField(
     )
 ) {
     var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = AccountUiColors.Muted, style = MaterialTheme.typography.labelMedium)
+        OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.height(56.dp),
-        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth().height(48.dp),
         singleLine = true,
         shape = RoundedCornerShape(13.dp),
         colors = colors,
