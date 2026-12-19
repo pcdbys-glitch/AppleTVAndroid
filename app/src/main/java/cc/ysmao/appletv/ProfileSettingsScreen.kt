@@ -469,10 +469,10 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 style = MaterialTheme.typography.bodySmall
             )
             AccountTextField(newEmail, { newEmail = it }, "新邮箱地址", Modifier.fillMaxWidth(), fieldColors)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccountTextField(emailVerifyCode, { emailVerifyCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                 OutlinedButton(
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.height(56.dp),
                     onClick = {
                         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches()) flash("请输入正确的新邮箱", false)
                         else {

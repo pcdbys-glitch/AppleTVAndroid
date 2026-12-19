@@ -107,17 +107,19 @@ internal fun AccountTextField(
         unfocusedBorderColor = AccountUiColors.Border,
         focusedContainerColor = AccountUiColors.Input,
         unfocusedContainerColor = AccountUiColors.Input
-    )
+    ),
+    leadingIcon: (@Composable () -> Unit)? = null
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = AccountUiColors.Muted, style = MaterialTheme.typography.labelMedium)
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(13.dp),
-            colors = colors
+            colors = colors,
+            leadingIcon = leadingIcon
         )
     }
 }
@@ -141,7 +143,7 @@ internal fun AccountPasswordField(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(13.dp),
             colors = colors,

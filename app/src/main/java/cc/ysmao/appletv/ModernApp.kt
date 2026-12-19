@@ -4758,9 +4758,9 @@ private fun ModernProfile(
                         }
                     }
                     AccountTextField(resetAccount, { resetAccount = it }, "用户名或邮箱", Modifier.fillMaxWidth(), fieldColors)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AccountTextField(resetCode, { resetCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
-                        OutlinedButton(modifier = Modifier.height(48.dp), onClick = {
+                        OutlinedButton(modifier = Modifier.height(56.dp), onClick = {
                             messageOk = false
                             if (resetAccount.isBlank()) message = "请先输入用户名或邮箱"
                             else {
@@ -4869,7 +4869,11 @@ private fun ModernProfile(
                             color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                AccountTextField(name, { name = it }, if (register) "用户名" else "用户名或邮箱", Modifier.fillMaxWidth(), fieldColors)
+                AccountTextField(
+                    name, { name = it }, if (register) "用户名" else "用户名或邮箱",
+                    Modifier.fillMaxWidth(), fieldColors,
+                    leadingIcon = { Icon(Icons.Default.PersonOutline, null, tint = AccountUiColors.Muted) }
+                )
                 AccountPasswordField(password, { password = it }, "密码", Modifier.fillMaxWidth(), fieldColors)
                 if (register) AccountPasswordField(confirm, { confirm = it }, "确认密码", Modifier.fillMaxWidth(), fieldColors)
                 if (register) {
@@ -4907,11 +4911,14 @@ private fun ModernProfile(
                         Text("请先在 AppleCMS 后台启用邮箱验证码注册", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (emailRegister && appConfig?.registrationEmailEnabled == 1) {
-                        AccountTextField(email, { email = it }, "邮箱地址", Modifier.fillMaxWidth(), fieldColors)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AccountTextField(
+                            email, { email = it }, "邮箱地址", Modifier.fillMaxWidth(), fieldColors,
+                            leadingIcon = { Icon(Icons.Default.MailOutline, null, tint = AccountUiColors.Muted) }
+                        )
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AccountTextField(emailCode, { emailCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                             OutlinedButton(
-                                modifier = Modifier.height(48.dp),
+                                modifier = Modifier.height(56.dp),
                                 onClick = {
                                     messageOk = false
                                     if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) message = "请输入正确的邮箱地址"
