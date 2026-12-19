@@ -635,6 +635,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 else Text("更新密码")
             }
         }
+        }
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
