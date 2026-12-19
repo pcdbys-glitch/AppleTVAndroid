@@ -24,6 +24,7 @@ data class CmsResponse(
     val code: Int = 0, val msg: String? = null, val page: Int = 1,
     val pagecount: Int = 1, val limit: Int = 20, val total: Int = 0,
     @SerializedName("retry_after") val retryAfterSeconds: Long = 0L,
+    @SerializedName("search_interval_seconds") val searchIntervalSeconds: Int = 0,
     val list: List<Movie> = emptyList(),
     @SerializedName("class") val categories: List<MovieCategory> = emptyList()
 )
