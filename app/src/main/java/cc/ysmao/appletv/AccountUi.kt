@@ -135,7 +135,8 @@ internal fun AccountPasswordField(
         unfocusedBorderColor = AccountUiColors.Border,
         focusedContainerColor = AccountUiColors.Input,
         unfocusedContainerColor = AccountUiColors.Input
-    )
+    ),
+    leadingIcon: (@Composable () -> Unit)? = null
 ) {
     var visible by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -147,6 +148,7 @@ internal fun AccountPasswordField(
             singleLine = true,
             shape = RoundedCornerShape(13.dp),
             colors = colors,
+            leadingIcon = leadingIcon,
             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 IconButton(onClick = { visible = !visible }) {

@@ -4802,8 +4802,8 @@ private fun ModernProfile(
                         }
                     }
                     Text("02  设置新密码", color = AccountUiColors.Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    AccountPasswordField(resetNewPassword, { resetNewPassword = it }, "新密码（至少6位）", Modifier.fillMaxWidth(), fieldColors)
-                    AccountPasswordField(resetConfirmPassword, { resetConfirmPassword = it }, "确认新密码", Modifier.fillMaxWidth(), fieldColors)
+                    AccountPasswordField(resetNewPassword, { resetNewPassword = it }, "新密码（至少6位）", Modifier.fillMaxWidth(), fieldColors, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccountUiColors.Muted) })
+                    AccountPasswordField(resetConfirmPassword, { resetConfirmPassword = it }, "确认新密码", Modifier.fillMaxWidth(), fieldColors, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccountUiColors.Muted) })
                     Button(onClick = {
                         messageOk = false
                         when {
@@ -4874,8 +4874,8 @@ private fun ModernProfile(
                     Modifier.fillMaxWidth(), fieldColors,
                     leadingIcon = { Icon(Icons.Default.PersonOutline, null, tint = AccountUiColors.Muted) }
                 )
-                AccountPasswordField(password, { password = it }, "密码", Modifier.fillMaxWidth(), fieldColors)
-                if (register) AccountPasswordField(confirm, { confirm = it }, "确认密码", Modifier.fillMaxWidth(), fieldColors)
+                AccountPasswordField(password, { password = it }, "密码", Modifier.fillMaxWidth(), fieldColors, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccountUiColors.Muted) })
+                if (register) AccountPasswordField(confirm, { confirm = it }, "确认密码", Modifier.fillMaxWidth(), fieldColors, leadingIcon = { Icon(Icons.Default.Lock, null, tint = AccountUiColors.Muted) })
                 if (register) {
                     if (appConfig?.registrationEmailEnabled == 1 && appConfig?.registrationUsernameEnabled == 1 && appConfig?.cmsEmailRegistration == 1 && appConfig?.cmsPhoneRegistration != 1) {
                         Row(
