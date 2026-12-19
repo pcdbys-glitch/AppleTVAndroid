@@ -4587,8 +4587,8 @@ private fun ModernProfile(
                                 Text(
                                     displayName,
                                     color = when (memberTier) {
-                                        MemberTier.VIP -> Color(0xFFFFE9B8)
-                                        MemberTier.SVIP -> Color(0xFFF2F6FF)
+                                        MemberTier.VIP -> IdentityVipName
+                                        MemberTier.SVIP -> IdentitySvipName
                                         MemberTier.NONE -> Color(0xFF1D2735)
                                     },
                                     fontSize = 16.sp, fontWeight = FontWeight.Bold,
@@ -4598,8 +4598,8 @@ private fun ModernProfile(
                                 if (vipAppearance) {
                                     Row(
                                         Modifier.clip(RoundedCornerShape(20.dp))
-                                            .background(if (svipAppearance) Color(0x29D4BE78) else Color(0x2EFFDDA0))
-                                            .border(1.dp, if (svipAppearance) Color(0x66D4BE78) else Color(0x59FFD782), RoundedCornerShape(20.dp))
+                                            .background(if (svipAppearance) IdentitySvipBadgeBackground else IdentityVipBadgeBackground)
+                                            .border(1.dp, if (svipAppearance) IdentitySvipBadgeBorder else IdentityVipBadgeBorder, RoundedCornerShape(20.dp))
                                             .padding(horizontal = 8.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -4607,11 +4607,11 @@ private fun ModernProfile(
                                         Icon(
                                             if (svipAppearance) Icons.Default.WorkspacePremium else Icons.Default.Star,
                                             contentDescription = null,
-                                            tint = if (svipAppearance) Color(0xFFE8D49A) else Color(0xFFFFD98C),
+                                            tint = if (svipAppearance) IdentitySvipBadgeText else IdentityVipBadgeText,
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Text(if (svipAppearance) "SVIP" else "VIP",
-                                            color = if (svipAppearance) Color(0xFFE8D49A) else Color(0xFFFFD98C),
+                                            color = if (svipAppearance) IdentitySvipBadgeText else IdentityVipBadgeText,
                                             fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
@@ -4619,8 +4619,8 @@ private fun ModernProfile(
                             Text(
                                 "账号 $user · 点击管理账号",
                                 color = when (memberTier) {
-                                    MemberTier.VIP -> Color(0xFFD9BC8A)
-                                    MemberTier.SVIP -> Color(0xFFC2D3E8)
+                                    MemberTier.VIP -> IdentityVipSubtitle
+                                    MemberTier.SVIP -> IdentitySvipSubtitle
                                     MemberTier.NONE -> ModernMuted
                                 },
                                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -4630,13 +4630,13 @@ private fun ModernProfile(
                     }
                     if (vipAppearance) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Y S M A O", color = if (svipAppearance) Color(0xFFC9D8EE) else Color(0xFFE8CD9A),
+                            Text("Y S M A O", color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.dp.value.sp)
                             Spacer(Modifier.weight(1f))
                             val idPart = if (memberUserId > 0) "ID. $memberUserId · " else ""
                             val datePart = if (expiryText.isNotBlank()) "有效期至 $expiryText" else "权益已生效"
                             Text(idPart + datePart,
-                                color = if (svipAppearance) Color(0xFFC9D8EE) else Color(0xFFE8CD9A),
+                                color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
                                 fontSize = 11.sp, letterSpacing = 1.2.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
