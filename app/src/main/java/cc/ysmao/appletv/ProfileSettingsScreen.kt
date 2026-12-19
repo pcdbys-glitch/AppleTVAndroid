@@ -424,6 +424,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 AccountTextField(nickname, { nickname = it }, "昵称", Modifier.fillMaxWidth(), fieldColors)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
+                        modifier = Modifier.height(48.dp),
                         onClick = {
                             editingNickname = false
                             nickname = prefs.getString("nickname", "").orEmpty()
@@ -470,6 +471,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccountTextField(emailVerifyCode, { emailVerifyCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                 OutlinedButton(
+                    modifier = Modifier.height(48.dp),
                     onClick = {
                         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail.trim()).matches()) flash("请输入正确的新邮箱", false)
                         else {
@@ -552,6 +554,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AccountTextField(passwordEmailCode, { passwordEmailCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                     OutlinedButton(
+                        modifier = Modifier.height(48.dp),
                         onClick = {
                             if (!emailBound) flash("请先绑定邮箱", false)
                             else {
