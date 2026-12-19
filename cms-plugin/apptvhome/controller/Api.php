@@ -499,6 +499,8 @@ class Api extends Controller
             return json(array('code'=>1401,'msg'=>'登录验证失败，请重新登录。'));
         }
         $userId = intval($check['info']['user_id']);
+        $deviceKey = trim((string)$this->request->header('x-device-key',''));
+        $deviceName = substr(trim((string)$this->request->post('device_name','')),0,120);
         $cfg = get_addon_config('apptvhome');
         $limit = is_array($cfg) && isset($cfg['max_concurrent_sessions'])
             ? max(0,min(100,intval($cfg['max_concurrent_sessions']))) : 2;
@@ -512,6 +514,21 @@ class Api extends Controller
         try {
             // Serialize concurrent logins for the same account before pruning older sessions.
             Db::name('user')->where('user_id',$userId)->lock(true)->find();
+            if ($deviceKey !== '' && strlen($deviceKey) <= 128) {
+                $memberMeta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+                $deviceLimit = $memberMeta && isset($memberMeta['device_limit']) ? max(0,min(100,intval($memberMeta['device_limit']))) : 0;
+                $knownDevice = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->lock(true)->find();
+                $boundCount = intval(Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count());
+                if (!$knownDevice && $deviceLimit > 0 && $boundCount >= $deviceLimit) {
+                    Db::rollback();
+                    return json(array('code'=>0,'msg'=>'此账号绑定设备数量已达到管理员设置的上限，请先联系管理员处理旧设备。','data'=>array('device_limit'=>$deviceLimit,'bound_devices'=>$boundCount)));
+                }
+                if ($knownDevice) {
+                    Db::name('apptvhome_device')->where('id',intval($knownDevice['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'last_active'=>$now));
+                } else {
+                    Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now,'last_active'=>$now));
+                }
+            }
             // Expire stale sessions before applying the concurrent-session limit;
             // otherwise an idle session can occupy a slot and evict a valid login.
             Db::name('apptvhome_session')->where('user_id',$userId)->where('status',1)
