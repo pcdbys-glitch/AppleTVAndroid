@@ -99,80 +99,48 @@ fun VipCrownAvatar(modifier: Modifier = Modifier) {
 
 @Composable
 fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "member-app-icon-avatar")
-    val sweep by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isSvip) 5200 else 6800, easing = LinearEasing)
-        ),
-        label = "member-avatar-frame-sweep"
-    )
-    val accent = if (isSvip) Color(0xFFD4E2F8) else Color(0xFFFFC64D)
-    Box(modifier.size(62.dp), contentAlignment = Alignment.Center) {
-        if (isVip) {
-            Canvas(Modifier.fillMaxSize()) {
-                val inset = 3.dp.toPx()
-                val frameSize = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
-                val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
-                val corner = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
-                val stroke = size.minDimension * 0.055f
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        if (isSvip) listOf(Color(0xFFDCE7FF), Color(0xFF548FCB), Color(0xFFA3C9EB), Color(0xFF426BC0))
-                        else listOf(Color(0xFFFFF2C5), Color(0xFFB97819), Color(0xFFFFD76B), Color(0xFF8C510D))
-                    ),
-                    topLeft = topLeft,
-                    size = frameSize,
-                    cornerRadius = corner,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
-                )
-                if (isSvip) {
-                    // SVIP uses a calm star-metal frame; its motion lives in the card's flowing color field.
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            listOf(Color(0xFFDCEBFF), Color(0xFF548FCB), Color(0xFFEAF3FF), Color(0xFF426BC0))
-                        ),
-                        topLeft = topLeft,
-                        size = frameSize,
-                        cornerRadius = corner,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.72f)
-                    )
-                } else {
-                    val x = -size.width * 0.8f + size.width * 2.6f * sweep
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.9f), accent.copy(alpha = 0.8f), Color.Transparent),
-                            start = androidx.compose.ui.geometry.Offset(x, 0f),
-                            end = androidx.compose.ui.geometry.Offset(x + size.width * 0.52f, size.height)
-                        ),
-                        topLeft = topLeft,
-                        size = frameSize,
-                        cornerRadius = corner,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.9f)
-                    )
-                }
-            }
-        }
+    val frameColors = when {
+        isSvip -> listOf(Color(0xFFDCE7FF), Color(0xFF9DBDE8), Color(0xFF1E3E78))
+        isVip -> listOf(Color(0xFFFFE8B8), Color(0xFFD9A64F), Color(0xFF8A5A12))
+        else -> listOf(Color(0xFFE7F0FA), Color(0xFFD5E1EF))
+    }
+    Box(
+        modifier.size(56.dp).clip(RoundedCornerShape(18.dp))
+            .background(
+                if (isSvip) Brush.linearGradient(listOf(Color(0xFFDCE7FF), Color(0xFF9DBDE8)))
+                else if (isVip) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
+            ),
+        contentAlignment = Alignment.Center
+    ) {
         Image(
             painter = painterResource(id = R.drawable.ysmao_launcher),
             contentDescription = "影视猫应用头像",
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier
-                .size(if (isVip) 50.dp else 52.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .then(
-                    if (isVip) Modifier.border(
-                        1.4.dp,
-                        if (isSvip) Brush.linearGradient(
-                            listOf(Color(0xFFD4E2F8), Color(0xFF548FCB), Color(0xFFA3C9EB))
-                        ) else Brush.linearGradient(
-                            listOf(Color(0xFFFFF0B8), Color(0xFFB97819), Color(0xFFFFD76B))
-                        ),
-                        RoundedCornerShape(14.dp)
-                    ) else Modifier
-                )
+            modifier = Modifier.fillMaxSize().padding(2.dp)
+                .clip(RoundedCornerShape(16.dp))
         )
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = if (isSvip) 1.8.dp.toPx() else 1.4.dp.toPx()
+            val inset = stroke / 2f
+            val frame = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            val corner = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx())
+            drawRoundRect(
+                brush = Brush.linearGradient(frameColors),
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = frame,
+                cornerRadius = corner,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
+            )
+            if (isSvip) {
+                drawRoundRect(
+                    brush = Brush.linearGradient(listOf(Color(0xFFEAF2FF), Color(0xFF7FA6D9), Color(0xFFDCE7FF))),
+                    topLeft = androidx.compose.ui.geometry.Offset(3.dp.toPx(), 3.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(size.width - 6.dp.toPx(), size.height - 6.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(15.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(0.8.dp.toPx())
+                )
+            }
+        }
     }
 }
 
