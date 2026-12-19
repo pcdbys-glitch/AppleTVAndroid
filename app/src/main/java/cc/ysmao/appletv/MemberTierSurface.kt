@@ -100,7 +100,7 @@ fun MemberTierSurface(
                     radius = w * 0.60f, center = right
                 )
             } else {
-                drawRect(Brush.linearGradient(backgroundColors))
+                drawRect(Brush.linearGradient(backgroundColors, start = Offset(w, 0f), end = Offset(0f, h)))
                 if (tier == MemberTier.VIP) {
                     val glow = Offset(w * 0.88f, h * 0.10f)
                     drawCircle(
