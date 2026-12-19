@@ -1587,7 +1587,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                     val categoryIcon = when {
                         item.typeName.contains("电影") -> Icons.Default.Movie
                         item.typeName.contains("电视") || item.typeName.contains("剧") -> Icons.Default.LiveTv
-                        item.typeName.contains("综艺") -> Icons.Default.EmojiEvents
+                        item.typeName.contains("综艺") -> Icons.Default.WorkspacePremium
                         item.typeName.contains("动漫") -> Icons.Default.ChildCare
                         item.typeName.contains("纪录") -> Icons.Default.VideoLibrary
                         else -> Icons.Default.PlayCircle
@@ -1709,7 +1709,7 @@ private fun ModernCategories(
                         val icon = when {
                             cat.typeName.contains("电影") -> Icons.Default.Movie
                             cat.typeName.contains("电视剧") || cat.typeName.contains("剧") -> Icons.Default.LiveTv
-                            cat.typeName.contains("综艺") -> Icons.Default.EmojiEvents
+                            cat.typeName.contains("综艺") -> Icons.Default.WorkspacePremium
                             cat.typeName.contains("动漫") -> Icons.Default.ChildCare
                             cat.typeName.contains("短剧") -> Icons.Default.VideoLibrary
                             else -> Icons.Default.Theaters
@@ -4605,7 +4605,7 @@ private fun ModernProfile(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(
-                                            if (svipAppearance) Icons.Default.EmojiEvents else Icons.Default.Star,
+                                            if (svipAppearance) Icons.Default.WorkspacePremium else Icons.Default.Star,
                                             contentDescription = null,
                                             tint = if (svipAppearance) Color(0xFFE8D49A) else Color(0xFFFFD98C),
                                             modifier = Modifier.size(12.dp)
