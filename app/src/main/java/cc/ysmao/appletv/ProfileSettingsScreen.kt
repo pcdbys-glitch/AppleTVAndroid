@@ -636,9 +636,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
             }
         }
 
-            }
-        }
-
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
