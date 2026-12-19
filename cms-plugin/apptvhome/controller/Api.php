@@ -283,6 +283,33 @@ class Api extends Controller
         return $hits <= max(1,intval($limit));
     }
 
+    /** Atomically allow one request per device in a rolling interval. */
+    private function consumeIntervalLimit($key, $intervalSeconds)
+    {
+        Schema::ensure();
+        $prefix = config('database.prefix');
+        if (!is_string($prefix)) $prefix = 'mac_';
+        $prefix = preg_replace('/[^a-zA-Z0-9_]/', '', $prefix);
+        $table = chr(96).$prefix.'apptvhome_rate_limit'.chr(96);
+        $now = time();
+        $interval = max(1,intval($intervalSeconds));
+        $bucket = hash('sha256',(string)$key);
+        Db::execute(
+            "INSERT INTO ".$table." (bucket_key,window_start,hits,updated_at) VALUES (?,?,1,?)"
+            ." ON DUPLICATE KEY UPDATE "
+            ."hits=IF(updated_at<=VALUES(updated_at)-?,1,hits+1),"
+            ."window_start=IF(updated_at<=VALUES(updated_at)-?,VALUES(window_start),window_start),"
+            ."updated_at=IF(updated_at<=VALUES(updated_at)-?,VALUES(updated_at),updated_at)",
+            array($bucket,$now,$now,$interval,$interval,$interval)
+        );
+        $row = Db::name('apptvhome_rate_limit')->where('bucket_key',$bucket)->find();
+        if (is_object($row) && method_exists($row,'toArray')) $row = $row->toArray();
+        $hits = is_array($row) && isset($row['hits']) ? intval($row['hits']) : 0;
+        $lastAllowedAt = is_array($row) && isset($row['updated_at']) ? intval($row['updated_at']) : $now;
+        if ($hits <= 1) return array('allowed'=>true,'retry_after'=>0);
+        return array('allowed'=>false,'retry_after'=>max(1,$interval-max(0,$now-$lastAllowedAt)));
+    }
+
     private function clearRateLimit($key)
     {
         $bucket = hash('sha256', (string)$key);
@@ -697,11 +724,63 @@ class Api extends Controller
             return json(array('code' => 0, 'msg' => '首页数据暂时不可用'));
         }
     }
+    /** Search the active AppleCMS catalogue with a server-enforced per-device cooldown. */
+    public function search()
+    {
+        $keyword = trim((string)$this->request->get('wd',''));
+        if ($keyword === '') return json(array('code'=>1,'msg'=>'ok','page'=>1,'pagecount'=>1,'limit'=>20,'total'=>0,'list'=>array()));
+
+        $cfg = get_addon_config('apptvhome');
+        $cfg = is_array($cfg) ? $cfg : array();
+        $interval = isset($cfg['search_interval_seconds']) ? max(0,min(3600,intval($cfg['search_interval_seconds']))) : 5;
+        if ($interval > 0) {
+            $deviceKey = trim((string)$this->request->header('x-device-key',''));
+            if ($deviceKey === '' || strlen($deviceKey) > 128) {
+                return json(array('code'=>0,'msg'=>'设备标识无效，无法执行搜索限制。','retry_after'=>0,'list'=>array()));
+            }
+            $gate = $this->consumeIntervalLimit('search:device:'.$deviceKey,$interval);
+            if (empty($gate['allowed'])) {
+                $retryAfter = max(1,intval($gate['retry_after']));
+                if (!headers_sent()) {
+                    http_response_code(429);
+                    header('Retry-After: '.$retryAfter);
+                    header('Cache-Control: no-store');
+                }
+                return json(array('code'=>0,'msg'=>'搜索过于频繁，请 '.$retryAfter.' 秒后再试。','retry_after'=>$retryAfter,'list'=>array()));
+            }
+        }
+
+        $page = max(1,intval($this->request->get('pg',1)));
+        $pageSize = max(1,min(60,intval($this->request->get('pagesize',20))));
+        $like = '%'.$keyword.'%';
+        try {
+            $countQuery = Db::name('vod')->where('vod_status',1)
+                ->where('vod_name|vod_en|vod_actor|vod_director','like',$like);
+            $total = intval($countQuery->count());
+            $pageCount = max(1,intval(ceil($total / $pageSize)));
+            $page = min($page,$pageCount);
+            $fields = 'vod_id,type_id,vod_name,vod_sub,vod_en,vod_status,vod_letter,vod_color,vod_tag,vod_class,vod_pic,vod_pic_thumb,vod_pic_slide,vod_actor,vod_director,vod_remarks,vod_blurb,vod_content,vod_year,vod_area,vod_lang,vod_time,vod_score,vod_hits,vod_hits_day,vod_hits_week,vod_hits_month,vod_duration,vod_play_from,vod_play_server,vod_play_note';
+            $rows = Db::name('vod')->where('vod_status',1)
+                ->where('vod_name|vod_en|vod_actor|vod_director','like',$like)
+                ->order('vod_time desc,vod_id desc')
+                ->limit(($page-1)*$pageSize,$pageSize)
+                ->field($fields)->select();
+            $list = $this->rowsToArray($rows);
+            return json(array('code'=>1,'msg'=>'ok','page'=>$page,'pagecount'=>$pageCount,'limit'=>$pageSize,'total'=>$total,'list'=>$list));
+        } catch (\\Throwable $e) {
+            \\think\\Log::record('apptvhome search: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'搜索服务暂时不可用，请稍后重试。','list'=>array()));
+        }
+    }
+
     /** Send a registration email code through the native AppleCMS message model. */
     public function sendRegistrationCode()
     {
         $cfg = get_addon_config('apptvhome');
         $cfg = is_array($cfg) ? $cfg : array();
+        if (isset($cfg['app_registration_enabled']) && intval($cfg['app_registration_enabled']) !== 1) {
+            return json(array('code'=>0,'msg'=>'APP暂未开放注册。'));
+        }
         if (!isset($cfg['registration_email_enabled']) || intval($cfg['registration_email_enabled']) !== 1) {
             return json(array('code'=>0,'msg'=>'后台尚未开放邮箱注册。'));
         }
@@ -1705,16 +1784,39 @@ class Api extends Controller
 
     public function bindDevice()
     {
-        // 兼容旧版 APP：设备数量限制已停用，登录不再受设备绑定数量影响。
+        Schema::ensure();
         $check = $this->currentUser();
         if (!is_array($check) || intval($check['code']) !== 1) {
             return $this->authFailure($check,'请先登录。');
         }
-        return json(array(
-            'code'=>1,
-            'msg'=>'设备数量限制已停用。',
-            'data'=>array('device_limit'=>0,'unlimited'=>1)
-        ));
+        $userId = intval($check['info']['user_id']);
+        $deviceKey = trim((string)$this->request->post('device_key',$this->request->header('x-device-key','')));
+        $deviceName = substr(trim((string)$this->request->post('device_name','')),0,120);
+        if ($deviceKey === '' || strlen($deviceKey) > 128) return json(array('code'=>0,'msg'=>'设备标识无效。'));
+        $meta = Db::name('apptvhome_member')->where('user_id',$userId)->find();
+        $deviceLimit = $meta && isset($meta['device_limit']) ? max(0,min(100,intval($meta['device_limit']))) : 0;
+        Db::startTrans();
+        try {
+            Db::name('user')->where('user_id',$userId)->lock(true)->find();
+            $existing = Db::name('apptvhome_device')->where('user_id',$userId)->where('device_key',$deviceKey)->lock(true)->find();
+            $activeCount = intval(Db::name('apptvhome_device')->where('user_id',$userId)->where('status',1)->count());
+            if (!$existing && $deviceLimit > 0 && $activeCount >= $deviceLimit) {
+                Db::rollback();
+                return json(array('code'=>0,'msg'=>'此账号绑定设备数量已达到管理员设置的上限，请先联系管理员处理旧设备。','data'=>array('device_limit'=>$deviceLimit,'bound_devices'=>$activeCount)));
+            }
+            $now = time();
+            if ($existing) {
+                Db::name('apptvhome_device')->where('id',intval($existing['id']))->update(array('device_name'=>$deviceName,'last_seen'=>$now,'last_active'=>$now));
+            } else {
+                Db::name('apptvhome_device')->insert(array('user_id'=>$userId,'device_key'=>$deviceKey,'device_name'=>$deviceName,'status'=>1,'first_seen'=>$now,'last_seen'=>$now,'last_active'=>$now));
+            }
+            Db::commit();
+            return json(array('code'=>1,'msg'=>'设备绑定成功。','data'=>array('device_limit'=>$deviceLimit,'bound_devices'=>$existing ? $activeCount : $activeCount+1,'unlimited'=>$deviceLimit===0?1:0)));
+        } catch (\\Throwable $e) {
+            Db::rollback();
+            \\think\\Log::record('apptvhome bind device: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'设备绑定失败，请稍后重试。'));
+        }
     }
 
 }
