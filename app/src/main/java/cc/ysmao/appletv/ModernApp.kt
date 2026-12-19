@@ -4761,6 +4761,7 @@ private fun ModernProfile(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AccountTextField(resetCode, { resetCode = it }, "邮箱验证码", Modifier.weight(1f), fieldColors)
                         OutlinedButton(modifier = Modifier.height(48.dp), onClick = {
+                            messageOk = false
                             if (resetAccount.isBlank()) message = "请先输入用户名或邮箱"
                             else {
                                 sendingResetCode = true
@@ -5065,8 +5066,8 @@ private fun ModernProfile(
                             loading = false
                         }
                     }
-                }, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !loading, shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) {
+                }, modifier = Modifier.fillMaxWidth().height(48.dp), enabled = !loading, shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccountUiColors.Primary, contentColor = Color.White)) {
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     else Text(if (register) "注册" else "登录")
                 }
