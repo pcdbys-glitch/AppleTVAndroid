@@ -101,15 +101,15 @@ fun VipCrownAvatar(modifier: Modifier = Modifier) {
 @Composable
 fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Modifier) {
     val frameColors = when {
-        isSvip -> listOf(Color(0xFFDCE7FF), Color(0xFF9DBDE8), Color(0xFF1E3E78))
-        isVip -> listOf(Color(0xFFFFE8B8), Color(0xFFD9A64F), Color(0xFF8A5A12))
+        isSvip -> listOf(IdentitySvipAvatarStart, IdentitySvipAvatarMiddle, IdentitySvipAvatarEnd)
+        isVip -> listOf(IdentityVipAvatarStart, IdentityVipAvatarMiddle, IdentityVipAvatarEnd)
         else -> listOf(Color(0xFFE7F0FA), Color(0xFFD5E1EF))
     }
     Box(
         modifier.size(56.dp).shadow(6.dp, RoundedCornerShape(18.dp), ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f)).clip(RoundedCornerShape(18.dp))
             .background(
-                if (isSvip) Brush.linearGradient(listOf(Color(0xFFDCE7FF), Color(0xFF9DBDE8)))
-                else if (isVip) Color(0xFFFFE8B8) else Color(0xFFE7F0FA)
+                if (isSvip) Brush.linearGradient(listOf(IdentitySvipAvatarStart, IdentitySvipAvatarMiddle))
+                else if (isVip) IdentityVipAvatarStart else Color(0xFFE7F0FA)
             ),
         contentAlignment = Alignment.Center
     ) {
