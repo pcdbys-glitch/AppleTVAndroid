@@ -5076,6 +5076,7 @@ private fun ModernProfile(
             AccountToast(message, messageOk)
         }
     }
+}
 
 @Composable
 private fun ModernFavoritesPage(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onOpen: (Movie) -> Unit) {
