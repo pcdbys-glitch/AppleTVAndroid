@@ -4833,12 +4833,12 @@ private fun ModernProfile(
                         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                         else Text("确认重置密码")
                     }
-                    TextButton(onClick = { forgotPassword = false; message = "" }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    TextButton(onClick = { forgotPassword = false; message = ""; messageOk = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text("想起密码了？返回登录", color = AccountUiColors.Muted)
                     }
                 } else {
                 if (registrationAvailable) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFF1F4F8)).padding(4.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(AccountUiColors.Input).padding(4.dp)) {
                         listOf(false to "账号登录", true to "注册账号").forEach { (isRegister, label) ->
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                                 .background(if (register == isRegister) Color.White else Color.Transparent)
