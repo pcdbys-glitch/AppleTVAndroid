@@ -50,6 +50,7 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.pow
 
 @Composable
 internal fun PremiumIdentityCard(
