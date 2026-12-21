@@ -6,6 +6,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +44,7 @@ data class HomeState(
     val searchCooldownUntilMs: Long = 0L
 )
 data class DetailState(val loading: Boolean = false, val movie: Movie? = null, val error: String? = null)
+data class RefreshNotice(val message: String, val success: Boolean)
 
 private fun Movie.releaseYearOrNull(): Int? =
     Regex("(?:19|20)\\d{2}").find(vodYear.orEmpty())?.value?.toIntOrNull()
@@ -63,6 +66,8 @@ class MovieViewModel : ViewModel() {
     val state = _state.asStateFlow()
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
+    private val _refreshNotices = MutableSharedFlow<RefreshNotice>(extraBufferCapacity = 8)
+    val refreshNotices = _refreshNotices.asSharedFlow()
     private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
     private var homeRefreshJob: Job? = null
     private var homeCategoryRefreshJob: Job? = null
@@ -197,9 +202,14 @@ class MovieViewModel : ViewModel() {
                     CmsClient.saveHomeCache(updated)
                     // 分类内容改为用户进入分类后按需加载，避免首页启动时遍历全部分类。
                 }
+                _refreshNotices.tryEmit(RefreshNotice("首页已更新", true))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
+                _refreshNotices.tryEmit(RefreshNotice(
+                    if (cached != null) "首页更新失败，已保留旧缓存" else "首页加载失败，请检查网络",
+                    false
+                ))
             }
         }
     }
@@ -224,19 +234,29 @@ class MovieViewModel : ViewModel() {
 
             // Homepage root categories are independent requests. Launch all eligible roots
             // together; keep categorySemaphore reserved for category-page tree loading.
-            coroutineScope {
+            val results = coroutineScope {
                 roots.map { category ->
                     async {
                         val typeId = category.typeId
                         if (CmsClient.isCategoryCacheFresh(typeId) ||
                             !CmsClient.canRetryCategoryRefresh(typeId) ||
                             typeId in _state.value.loadingCategoryIds
-                        ) return@async
+                        ) return@async null
 
                         CmsClient.markCategoryRefreshAttempt(typeId)
                         refreshHomeCategorySilently(typeId)
                     }
                 }.awaitAll()
+            }
+            val attempted = results.filterNotNull()
+            if (attempted.isNotEmpty()) {
+                val succeeded = attempted.count { it }
+                val total = attempted.size
+                _refreshNotices.tryEmit(RefreshNotice(
+                    if (succeeded == total) "首页分类已更新（$succeeded/$total）"
+                    else "部分分类更新失败（$succeeded/$total），失败项已保留旧缓存",
+                    succeeded == total
+                ))
             }
         }
     }
@@ -246,7 +266,7 @@ class MovieViewModel : ViewModel() {
      * AppleCMS returns the root category's aggregated movie list, so child IDs are
      * deliberately not traversed here. Category pages continue using fetchCategoryTree().
      */
-    private suspend fun refreshHomeCategorySilently(typeId: Int) {
+    private suspend fun refreshHomeCategorySilently(typeId: Int): Boolean {
         _state.update { current ->
             current.copy(
                 loadingCategoryIds = current.loadingCategoryIds + typeId,
@@ -282,6 +302,7 @@ class MovieViewModel : ViewModel() {
             }
             CmsClient.saveHomeCache(_state.value)
             CmsClient.markCategoryCacheFresh(typeId, categorySuccessAt)
+            return true
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             _state.update { current ->
@@ -290,6 +311,7 @@ class MovieViewModel : ViewModel() {
                     categoryErrors = current.categoryErrors + (typeId to (e.message ?: "分类刷新失败"))
                 )
             }
+            return false
         }
     }
 
@@ -321,12 +343,15 @@ class MovieViewModel : ViewModel() {
                 )
                 CmsClient.saveHomeCache(_state.value)
                 CmsClient.markCategoryCacheFresh(typeId, categorySuccessAt)
+                _refreshNotices.tryEmit(RefreshNotice("${categories.firstOrNull { it.typeId == typeId }?.typeName?.takeIf { it.isNotBlank() } ?: "分类"}已更新", true))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.value = _state.value.copy(
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
                     categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "分类加载失败"))
                 )
+                val name = categories.firstOrNull { it.typeId == typeId }?.typeName?.takeIf { it.isNotBlank() } ?: "分类"
+                _refreshNotices.tryEmit(RefreshNotice("$name更新失败，已保留旧缓存", false))
             }
         }
     }
