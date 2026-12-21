@@ -221,9 +221,6 @@ internal fun PremiumIdentityCard(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
-            verticalAlignment = Alignment.CenterVertically
-        ) {
             if (avatarEnabled) MemberAppIconAvatar(isVip = true, isSvip = svip, modifier = Modifier.size(54.dp))
             else MemberAppIconAvatar(isVip = false, isSvip = false, modifier = Modifier.size(54.dp))
             Spacer(Modifier.width(12.dp))
