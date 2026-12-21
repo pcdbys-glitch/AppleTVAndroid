@@ -4584,94 +4584,35 @@ private fun ModernProfile(
     ) {
         Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
-            MemberTierSurface(
-                tier = memberTier,
-                modifier = Modifier.fillMaxWidth().padding(10.dp).clickable(onClick = onSettings),
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-                variant = MemberSurfaceVariant.IDENTITY
-            ) {
-                val vipAppearance = memberTier != MemberTier.NONE
-                val svipAppearance = memberTier == MemberTier.SVIP
+            if (memberTier != MemberTier.NONE) {
                 val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
                 val displayName = prefs.getString("nickname", "").orEmpty().ifBlank { user }
                 val expiry = if (memberTier == MemberTier.VIP) memberExperienceExpires else memberVipExpires
-                val expiryText = if (expiry > 0L) formatEpochDate(expiry) else ""
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (vipAppearance) {
-                            MemberAppIconAvatar(
-                                isVip = vipAvatarStyleEnabled,
-                                isSvip = svipAppearance && vipAvatarStyleEnabled,
-                                modifier = Modifier.size(56.dp)
-                            )
-                        } else {
-                            Box(
-                                Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFE7F0FA)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(displayName.take(1), color = ModernAccent, fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleLarge)
-                            }
-                        }
+                PremiumIdentityCard(
+                    tier = memberTier,
+                    displayName = displayName,
+                    username = user,
+                    expiresAtSeconds = expiry,
+                    avatarEnabled = vipAvatarStyleEnabled,
+                    modifier = Modifier.fillMaxWidth().padding(10.dp).clickable(onClick = onSettings)
+                )
+            } else {
+                MemberTierSurface(
+                    tier = memberTier,
+                    modifier = Modifier.fillMaxWidth().padding(10.dp).clickable(onClick = onSettings),
+                    cornerRadius = 20.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+                    variant = MemberSurfaceVariant.IDENTITY
+                ) {
+                    val displayName = prefs.getString("nickname", "").orEmpty().ifBlank { user }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MemberAppIconAvatar(isVip = false, isSvip = false, modifier = Modifier.size(56.dp))
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(
-                                    displayName,
-                                    color = when (memberTier) {
-                                        MemberTier.VIP -> IdentityVipName
-                                        MemberTier.SVIP -> IdentitySvipName
-                                        MemberTier.NONE -> Color(0xFF1D2735)
-                                    },
-                                    fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = true)
-                                )
-                                if (vipAppearance) {
-                                    Row(
-                                        Modifier.clip(RoundedCornerShape(20.dp))
-                                            .background(if (svipAppearance) IdentitySvipBadgeBackground else IdentityVipBadgeBackground)
-                                            .border(1.dp, if (svipAppearance) IdentitySvipBadgeBorder else IdentityVipBadgeBorder, RoundedCornerShape(20.dp))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            if (svipAppearance) Icons.Default.WorkspacePremium else Icons.Default.Star,
-                                            contentDescription = null,
-                                            tint = if (svipAppearance) IdentitySvipBadgeText else IdentityVipBadgeText,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Text(if (svipAppearance) "SVIP" else "VIP",
-                                            color = if (svipAppearance) IdentitySvipBadgeText else IdentityVipBadgeText,
-                                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
-                            Text(
-                                "账号 $user · 点击管理账号",
-                                color = when (memberTier) {
-                                    MemberTier.VIP -> IdentityVipSubtitle
-                                    MemberTier.SVIP -> IdentitySvipSubtitle
-                                    MemberTier.NONE -> ModernMuted
-                                },
-                                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                            )
+                        Column(Modifier.weight(1f)) {
+                            Text(displayName, color = Color(0xFF1D2735), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("账号 $user · 点击管理账号", color = ModernMuted, fontSize = 12.sp)
                         }
-                        Icon(Icons.Default.ChevronRight, null, tint = if (vipAppearance) Color(0xFFB8C8DC) else Color(0xFF9AA5B3))
-                    }
-                    if (vipAppearance) {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Y S M A O", color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.dp.value.sp)
-                            val idPart = if (memberUserId > 0) "ID. $memberUserId" else ""
-                            val datePart = if (expiryText.isNotBlank()) "有效期至 $expiryText" else "权益已生效"
-                            Text(listOf(idPart, datePart).filter { it.isNotBlank() }.joinToString("  ·  "),
-                                color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
-                                fontSize = 11.sp, letterSpacing = 1.0.sp,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
                     }
                 }
             }
