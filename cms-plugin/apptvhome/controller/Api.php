@@ -745,6 +745,60 @@ class Api extends Controller
             return json(array('code' => 0, 'msg' => '首页数据暂时不可用'));
         }
     }
+    /**
+     * Globally paginated category feed including every active descendant category.
+     * The app requests one page per selected category; aggregation stays server-side.
+     */
+    public function categoryFeed()
+    {
+        $typeId = intval($this->request->get('type_id', 0));
+        $page = max(1, intval($this->request->get('pg', 1)));
+        $pageSize = max(1, min(240, intval($this->request->get('pagesize', 24))));
+        if ($typeId <= 0) return json(array('code'=>0,'msg'=>'分类参数无效。','list'=>array()));
+
+        try {
+            $rows = $this->rowsToArray(Db::name('type')->where('type_status',1)->field('type_id,type_pid')->select());
+            $children = array();
+            $active = array();
+            foreach ($rows as $row) {
+                $id = intval($row['type_id']);
+                $parent = intval($row['type_pid']);
+                $active[$id] = true;
+                if (!isset($children[$parent])) $children[$parent] = array();
+                $children[$parent][] = $id;
+            }
+            if (!isset($active[$typeId])) return json(array('code'=>0,'msg'=>'分类不存在或已停用。','list'=>array()));
+
+            $ids = array();
+            $visited = array();
+            $pending = array($typeId);
+            while (!empty($pending)) {
+                $current = array_shift($pending);
+                if (isset($visited[$current])) continue;
+                $visited[$current] = true;
+                $ids[] = $current;
+                foreach (isset($children[$current]) ? $children[$current] : array() as $childId) {
+                    if (!isset($visited[$childId])) $pending[] = $childId;
+                }
+            }
+
+            $total = intval(Db::name('vod')->where('vod_status',1)->where('type_id','in',$ids)->count());
+            $pageCount = max(1, intval(ceil($total / $pageSize)));
+            $page = min($page, $pageCount);
+            $fields = 'vod_id,type_id,vod_name,vod_sub,vod_en,vod_status,vod_letter,vod_color,vod_tag,vod_class,vod_pic,vod_pic_thumb,vod_pic_slide,vod_actor,vod_director,vod_remarks,vod_blurb,vod_content,vod_year,vod_area,vod_lang,vod_time,vod_score,vod_hits,vod_hits_day,vod_hits_week,vod_hits_month,vod_duration,vod_play_from,vod_play_server,vod_play_note';
+            $result = Db::name('vod')->where('vod_status',1)->where('type_id','in',$ids)
+                ->order('vod_time desc,vod_id desc')
+                ->limit(($page-1)*$pageSize,$pageSize)->field($fields)->select();
+            return json(array(
+                'code'=>1,'msg'=>'ok','page'=>$page,'pagecount'=>$pageCount,
+                'limit'=>$pageSize,'total'=>$total,'list'=>$this->rowsToArray($result)
+            ));
+        } catch (\\Throwable $e) {
+            \\think\\Log::record('apptvhome categoryFeed: '.$e->getMessage(),'error');
+            return json(array('code'=>0,'msg'=>'分类内容暂时不可用，请稍后重试。','list'=>array()));
+        }
+    }
+
     /** Search the active AppleCMS catalogue with a server-enforced per-device cooldown. */
     public function search()
     {

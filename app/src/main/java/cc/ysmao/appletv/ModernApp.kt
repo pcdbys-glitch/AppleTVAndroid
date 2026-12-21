@@ -1877,45 +1877,42 @@ private fun ModernCategories(
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (categoryError != null) Text(categoryError, color = Color(0xFFD06A6A),
-                                    style = MaterialTheme.typography.bodySmall)
-                                Row(verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = {
-                                        retryPage = 1
-                                        categoryScope.launch { categoryGridState.scrollToItem(0) }
-                                        onLoadPage(activeTypeId, 1)
-                                    }, enabled = !isLoading && currentPage > 1) {
-                                        Text("首页", color = if (currentPage > 1) ModernAccent else ModernMuted)
-                                    }
-                                    TextButton(onClick = {
-                                        retryPage = currentPage - 1
-                                        categoryScope.launch { categoryGridState.scrollToItem(0) }
-                                        onLoadPage(activeTypeId, retryPage)
-                                    }, enabled = !isLoading && currentPage > 1) {
-                                        Text("上一页", color = if (currentPage > 1) ModernAccent else ModernMuted)
-                                    }
-                                    Text(if (isLoading) "正在加载…" else "第 $currentPage 页",
-                                        color = ModernMuted, style = MaterialTheme.typography.labelMedium)
-                                    TextButton(onClick = {
-                                        if (categoryError == null) retryPage = currentPage + 1
-                                        categoryScope.launch { categoryGridState.scrollToItem(0) }
-                                        onLoadPage(activeTypeId, retryPage)
-                                    }, enabled = !isLoading && (hasMore || categoryError != null)) {
-                                        Text(if (categoryError != null) "重试" else "下一页",
-                                            color = if (hasMore || categoryError != null) ModernAccent else ModernMuted)
-                                    }
-                                }
-                                if (!hasMore && categoryError == null && !isLoading) {
-                                    Text("已经是最后一页", color = ModernMuted,
-                                        style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
+
+                    }
+                }
+                if (categoryError != null) {
+                    Text(categoryError, color = Color(0xFFD06A6A),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    TextButton(onClick = {
+                        retryPage = 1
+                        categoryScope.launch { categoryGridState.scrollToItem(0) }
+                        onLoadPage(activeTypeId, 1)
+                    }, enabled = !isLoading && currentPage > 1) {
+                        Text("首页", color = if (currentPage > 1) ModernAccent else ModernMuted)
+                    }
+                    TextButton(onClick = {
+                        retryPage = currentPage - 1
+                        categoryScope.launch { categoryGridState.scrollToItem(0) }
+                        onLoadPage(activeTypeId, retryPage)
+                    }, enabled = !isLoading && currentPage > 1) {
+                        Text("上一页", color = if (currentPage > 1) ModernAccent else ModernMuted)
+                    }
+                    Text(if (isLoading) "正在加载…" else "第 $currentPage 页",
+                        color = ModernMuted, style = MaterialTheme.typography.labelMedium)
+                    TextButton(onClick = {
+                        if (categoryError == null) retryPage = currentPage + 1
+                        categoryScope.launch { categoryGridState.scrollToItem(0) }
+                        onLoadPage(activeTypeId, retryPage)
+                    }, enabled = !isLoading && (hasMore || categoryError != null)) {
+                        Text(if (categoryError != null) "重试" else "下一页",
+                            color = if (hasMore || categoryError != null) ModernAccent else ModernMuted)
                     }
                 }
             }
