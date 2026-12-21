@@ -120,7 +120,6 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
     var memberExpires by remember { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
     var memberVipExpires by remember { mutableLongStateOf(memberPrefs.getLong("vip_expires_$user", 0L)) }
     var memberExperienceExpires by remember { mutableLongStateOf(memberPrefs.getLong("experience_expires_$user", 0L)) }
-    var memberUserId by remember { mutableIntStateOf(0) }
     var memberLoading by remember { mutableStateOf(true) }
     var cardCode by remember { mutableStateOf("") }
     var redeemMessage by remember { mutableStateOf("") }
@@ -143,7 +142,6 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
             memberExpires = member.expiresAt
             memberVipExpires = member.vipExpiresAt
             memberExperienceExpires = member.experienceExpiresAt
-            memberUserId = member.userId
             cacheMember()
         }
         runCatching { CmsClient.api.redeemHistory() }.onSuccess { records = it.data }
@@ -224,7 +222,6 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
                                         memberExpires = member.expiresAt
                                         memberVipExpires = member.vipExpiresAt
                                         memberExperienceExpires = member.experienceExpiresAt
-                                        memberUserId = member.userId
                                         cacheMember()
                                     }
                                 }
