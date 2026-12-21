@@ -377,7 +377,6 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                 fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    }
                 }
             } else {
                 Row(
