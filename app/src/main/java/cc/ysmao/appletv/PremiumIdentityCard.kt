@@ -54,11 +54,21 @@ internal fun PremiumIdentityCard(
     nicknameAction: (@Composable () -> Unit)? = null
 ) {
     val svip = tier == MemberTier.SVIP
-    val expiry = if (expiresAtSeconds > 0L) {
-        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(expiresAtSeconds * 1000L))
+    // Member APIs normally return Unix seconds. Be defensive if an older cache or
+    // server response supplies milliseconds, or an invalid/out-of-range timestamp.
+    val expiryEpochSeconds = when {
+        expiresAtSeconds <= 0L -> 0L
+        expiresAtSeconds > 100_000_000_000L -> expiresAtSeconds / 1_000L
+        else -> expiresAtSeconds
+    }.takeIf { it in 1L..253_402_300_799L } ?: 0L
+    val expiry = if (expiryEpochSeconds > 0L) {
+        runCatching {
+            SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(expiryEpochSeconds * 1_000L))
+        }.getOrDefault("权益已生效")
     } else "权益已生效"
-    val remainingDays = if (expiresAtSeconds > 0L) {
-        ceil((expiresAtSeconds * 1000.0 - System.currentTimeMillis()) / 86_400_000.0).toInt().coerceAtLeast(0)
+    val remainingDays = if (expiryEpochSeconds > 0L) {
+        ceil((expiryEpochSeconds * 1_000.0 - System.currentTimeMillis()) / 86_400_000.0)
+            .coerceAtLeast(0.0).coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()
     } else null
     val cardShape = RoundedCornerShape(18.dp)
     val gold = Color(0xFFFFD98A)
