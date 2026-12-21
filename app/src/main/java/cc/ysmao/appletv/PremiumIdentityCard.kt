@@ -86,25 +86,65 @@ internal fun PremiumIdentityCard(
                 val w = size.width
                 val h = size.height
                 if (svip) {
+                    // Blue, sapphire, violet, magenta and cyan travel through the
+                    // identity card; the CENTER benefit surface keeps its own palette.
                     drawRect(
                         Brush.linearGradient(
-                            listOf(Color(0xFF421C68), Color(0xFF152D72), Color(0xFF101D50), Color(0xFF183F8A), Color(0xFF351A70)),
-                            start = Offset(w * (flow - 0.7f), 0f),
-                            end = Offset(w * (flow + 0.85f), h)
+                            listOf(
+                                Color(0xFF101B49), Color(0xFF2457A0), Color(0xFF6243A5),
+                                Color(0xFFB04491), Color(0xFF4A4FA2), Color(0xFF168BAA),
+                                Color(0xFF101B49)
+                            ),
+                            start = Offset(w * (flow - 0.82f), h * 0.08f),
+                            end = Offset(w * (flow + 1.02f), h * 0.92f)
                         )
                     )
-                    val glowX = w * (0.55f + 0.12f * kotlin.math.sin(flow * 6.28318f))
-                    drawCircle(Brush.radialGradient(listOf(Color(0xAA25BFFF), Color(0x665B52FF), Color.Transparent), Offset(w, h * 0.58f), w * 0.72f), w * 0.72f, Offset(w, h * 0.58f))
-                    drawCircle(Brush.radialGradient(listOf(Color(0x887D35FF), Color(0x55F13DBD), Color.Transparent), Offset(w * 0.78f, h * 0.42f), w * 0.62f), w * 0.62f, Offset(w * 0.78f, h * 0.42f))
-                    for (i in 0..3) {
+                    val wave = flow * 6.28318f
+                    val cyanCenter = Offset(w * (0.20f + 0.13f * kotlin.math.sin(wave)), h * (0.48f + 0.08f * kotlin.math.cos(wave)))
+                    val violetCenter = Offset(w * (0.58f + 0.10f * kotlin.math.cos(wave + 1.2f)), h * 0.34f)
+                    val pinkCenter = Offset(w * (0.88f + 0.08f * kotlin.math.sin(wave + 2.1f)), h * (0.58f + 0.07f * kotlin.math.cos(wave)))
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xAA27CFFF), Color(0x554A83FF), Color.Transparent), cyanCenter, w * 0.66f),
+                        w * 0.66f, cyanCenter
+                    )
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0x997D55FF), Color(0x555B52FF), Color.Transparent), violetCenter, w * 0.62f),
+                        w * 0.62f, violetCenter
+                    )
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0x99F04DBD), Color(0x554C4DB0), Color.Transparent), pinkCenter, w * 0.58f),
+                        w * 0.58f, pinkCenter
+                    )
+                    // Layered flowing ribbons create visible motion without changing
+                    // the card's size, content layout, or interaction behavior.
+                    for (i in 0..4) {
+                        val offset = i * 0.045f
                         val path = Path().apply {
-                            moveTo(w * (0.46f + i * 0.06f), h * (0.74f + i * 0.045f))
-                            cubicTo(w * 0.72f, h * (0.80f + i * 0.025f), w * 0.82f, h * (0.46f + i * 0.035f), w * (1.04f), h * (0.48f + i * 0.04f))
+                            moveTo(w * (0.34f + offset + 0.08f * kotlin.math.sin(wave)), h * (0.78f + i * 0.035f))
+                            cubicTo(
+                                w * (0.56f + offset), h * (0.88f - i * 0.018f),
+                                w * (0.72f + offset), h * (0.34f + i * 0.035f),
+                                w * (1.04f), h * (0.46f + i * 0.045f)
+                            )
                         }
-                        drawPath(path, Brush.linearGradient(listOf(Color.Transparent, if (i % 2 == 0) Color(0xFF31D8FF) else Color(0xFFE45CFF), Color(0xAA8A75FF), Color.Transparent)), style = Stroke(width = (2.0f - i * 0.25f).dp.toPx()))
+                        val ribbonColor = when (i % 3) {
+                            0 -> Color(0xFF55DFFF)
+                            1 -> Color(0xFFE56BFF)
+                            else -> Color(0xFF9A8CFF)
+                        }
+                        drawPath(
+                            path,
+                            Brush.linearGradient(listOf(Color.Transparent, ribbonColor.copy(alpha = 0.82f), Color(0xAAFFFFFF), Color.Transparent)),
+                            style = Stroke(width = (2.2f - i * 0.22f).dp.toPx())
+                        )
                     }
-                    drawCircle(Color(0xCCB9EFFF), 1.6.dp.toPx(), Offset(glowX, h * 0.72f))
-                    drawLine(Color(0xAA55D9FF), Offset(0f, h * 0.58f), Offset(w, h * 0.58f), 0.7.dp.toPx())
+                    val glintX = w * (0.18f + 0.70f * flow)
+                    drawCircle(Color(0xD6D9F8FF), 1.7.dp.toPx(), Offset(glintX, h * 0.72f))
+                    drawCircle(Color(0x8855DFFF), 4.2.dp.toPx(), Offset(glintX, h * 0.72f))
+                    drawLine(
+                        Brush.linearGradient(listOf(Color.Transparent, Color(0x6655DFFF), Color(0x55F18BFF), Color.Transparent)),
+                        Offset(0f, h * 0.58f), Offset(w, h * 0.58f), 0.9.dp.toPx()
+                    )
                 } else {
                     drawRect(Brush.linearGradient(listOf(Color(0xFF101B34), Color(0xFF172A50), Color(0xFF171F35), Color(0xFF33251E)), start = Offset(0f, 0f), end = Offset(w, h)))
                     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD77A), Color(0x99F4A83D), Color.Transparent), Offset(w * 0.86f, h * 0.43f), w * 0.48f), w * 0.48f, Offset(w * 0.86f, h * 0.43f))
