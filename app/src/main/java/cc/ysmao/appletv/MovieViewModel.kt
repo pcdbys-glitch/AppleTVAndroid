@@ -66,7 +66,7 @@ class MovieViewModel : ViewModel() {
     val state = _state.asStateFlow()
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
-    private val _refreshNotices = MutableSharedFlow<RefreshNotice>(extraBufferCapacity = 8)
+    private val _refreshNotices = MutableSharedFlow<RefreshNotice>(replay = 1, extraBufferCapacity = 8)
     val refreshNotices = _refreshNotices.asSharedFlow()
     private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
     private var homeRefreshJob: Job? = null
@@ -351,7 +351,7 @@ class MovieViewModel : ViewModel() {
                     categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "分类加载失败"))
                 )
                 val name = categories.firstOrNull { it.typeId == typeId }?.typeName?.takeIf { it.isNotBlank() } ?: "分类"
-                _refreshNotices.tryEmit(RefreshNotice("$name更新失败，已保留旧缓存", false))
+                _refreshNotices.tryEmit(RefreshNotice("$name加载失败，未覆盖已有数据", false))
             }
         }
     }
