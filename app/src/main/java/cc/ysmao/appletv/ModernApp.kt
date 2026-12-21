@@ -104,6 +104,13 @@ private val ModernRaised = Color(0xFFE9EDF2)
 private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
+/** Limits registration usernames by Unicode code point, not UTF-16 code unit. */
+private fun limitAccountNameLength(value: String, maxCodePoints: Int = 16): String {
+    val count = value.codePointCount(0, value.length)
+    if (count <= maxCodePoints) return value
+    return value.substring(0, value.offsetByCodePoints(0, maxCodePoints))
+}
+
 /** Returns a UI cooldown only when the server explicitly reports a send-rate limit. */
 internal fun serverSendRateLimitCooldown(message: String?, fallbackSeconds: Int): Int {
     val text = message.orEmpty()
@@ -4895,7 +4902,7 @@ private fun ModernProfile(
                     }
                 }
                 AccountTextField(
-                    name, { name = it }, if (register) "用户名" else "用户名或邮箱",
+                    name, { name = if (register) limitAccountNameLength(it) else it }, if (register) "用户名（6～16位）" else "用户名或邮箱",
                     Modifier.fillMaxWidth(), fieldColors,
                     leadingIcon = { Icon(Icons.Default.PersonOutline, null, tint = AccountUiColors.Muted) }
                 )
@@ -4992,6 +4999,7 @@ private fun ModernProfile(
                 Button(onClick = {
                     messageOk = false
                     if (name.isBlank() || password.isBlank() || (register && password != confirm)) message = "请检查账号和密码"
+                    else if (register && name.codePointCount(0, name.length) !in 6..16) message = "账号长度需为 6～16 位"
                     else if (register && !registrationAvailable) message = "当前暂不支持注册"
                     else if (register && emailRegister && (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || emailCode.isBlank())) message = "请填写邮箱和验证码"
                     else {

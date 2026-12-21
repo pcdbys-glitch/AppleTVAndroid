@@ -12,13 +12,14 @@ if (!class_exists(__NAMESPACE__ . '\\User', false)) {
     class User extends Validate
     {
         protected $rule = array(
-            'user_name' => 'require|min:6',
+            'user_name' => 'require|min:6|max:16',
             'user_pwd'  => 'require',
         );
 
         protected $message = array(
             'user_name.require' => 'validate/require_name',
             'user_name.min'     => 'validate/require_name_min',
+            'user_name.max'     => '账号长度不能超过16位',
             'user_pwd.require'  => 'validate/require_pass',
         );
 
