@@ -793,8 +793,8 @@ class Api extends Controller
                 'code'=>1,'msg'=>'ok','page'=>$page,'pagecount'=>$pageCount,
                 'limit'=>$pageSize,'total'=>$total,'list'=>$this->rowsToArray($result)
             ));
-        } catch (\\Throwable $e) {
-            \\think\\Log::record('apptvhome categoryFeed: '.$e->getMessage(),'error');
+        } catch (\Throwable $e) {
+            \think\Log::record('apptvhome categoryFeed: '.$e->getMessage(),'error');
             return json(array('code'=>0,'msg'=>'分类内容暂时不可用，请稍后重试。','list'=>array()));
         }
     }
