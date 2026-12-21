@@ -38,7 +38,7 @@ fun MemberTierSurface(
 ) {
     val transition = rememberInfiniteTransition(label = "member-tier-surface")
     val phase by transition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
+        initialValue = 0f, targetValue = (2.0 * Math.PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing)),
         label = "member-surface-flow"
     )
@@ -60,7 +60,8 @@ fun MemberTierSurface(
         Color(0xFF111A3A)
     ) else if (variant == MemberSurfaceVariant.CENTER) listOf(
         Color(0xFF0A1532), Color(0xFF244A83), Color(0xFF624A91),
-        Color(0xFF9A477E), Color(0xFF315F91), Color(0xFF14294F)
+        Color(0xFF9A477E), Color(0xFF315F91), Color(0xFF14294F),
+        Color(0xFF0A1532)
     ) else listOf(
         Color(0xFF0B1532), Color(0xFF172D61), Color(0xFF315BA8),
         Color(0xFF1E3E78), Color(0xFF172D61), Color(0xFF0B1532)
@@ -81,7 +82,7 @@ fun MemberTierSurface(
             val w = size.width
             val h = size.height
             if (tier == MemberTier.SVIP) {
-                val travel = -w * 1.4f + w * 2.8f * phase
+                val travel = -w * 0.7f + w * 1.4f * (0.5f - 0.5f * cos(phase))
                 drawRect(
                     Brush.linearGradient(
                         colors = svipColors,
