@@ -1507,7 +1507,7 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                         Text("发现好片 · 享受每一刻", color = Color(0xFF8993A2),
                             style = MaterialTheme.typography.labelMedium)
                         val homeStatusText = when {
-                            state.loading && state.movies.isNotEmpty() -> "正在更新首页数据"
+                            state.loading -> "正在更新首页数据"
                             state.error != null -> "更新失败 · 上次成功：${refreshAgeLabel(state.homeLastSuccessAt)}"
                             state.homeLastSuccessAt > 0L -> "已更新 · ${refreshAgeLabel(state.homeLastSuccessAt)}"
                             state.movies.isNotEmpty() -> "当前显示本地缓存 · 尚无成功更新记录"
