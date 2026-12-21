@@ -140,14 +140,32 @@ internal fun PremiumIdentityCard(
                         val blue = Color(0xFF64DFFF)
                         val violet = Color(0xFFB69AFF)
                         val pink = Color(0xFFFF8DCE)
-                        val cyanGlow = Offset(w * (0.28f + 0.05f * sin(phase)), h * (0.35f + 0.08f * cos(phase)))
-                        val violetGlow = Offset(w * (0.78f + 0.06f * cos(phase + 1f)), h * 0.30f)
+                        // Broad animated color wash is the primary light effect;
+                        // the thin curved ribbons below are only secondary accents.
+                        val sweepCenter = w * (0.5f + 0.30f * sin(phase))
+                        val sweepPulse = 0.84f + 0.16f * (0.5f + 0.5f * sin(phase + 0.7f))
+                        drawRect(
+                            Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.Transparent,
+                                    0.20f to blue.copy(alpha = 0.22f * sweepPulse),
+                                    0.42f to violet.copy(alpha = 0.40f * sweepPulse),
+                                    0.58f to pink.copy(alpha = 0.36f * sweepPulse),
+                                    0.80f to blue.copy(alpha = 0.20f * sweepPulse),
+                                    1.00f to Color.Transparent
+                                ),
+                                start = Offset(sweepCenter - w * 0.72f, h * 0.02f),
+                                end = Offset(sweepCenter + w * 0.72f, h * 0.98f)
+                            )
+                        )
+                        val cyanGlow = Offset(w * (0.28f + 0.18f * sin(phase)), h * (0.38f + 0.10f * cos(phase)))
+                        val violetGlow = Offset(w * (0.76f + 0.16f * cos(phase + 1f)), h * 0.34f)
                         drawCircle(
-                            Brush.radialGradient(listOf(blue.copy(alpha = 0.34f), blue.copy(alpha = 0.10f), Color.Transparent), cyanGlow, w * 0.42f),
+                            Brush.radialGradient(listOf(blue.copy(alpha = 0.58f), blue.copy(alpha = 0.22f), Color.Transparent), cyanGlow, w * 0.42f),
                             w * 0.42f, cyanGlow
                         )
                         drawCircle(
-                            Brush.radialGradient(listOf(violet.copy(alpha = 0.38f), pink.copy(alpha = 0.12f), Color.Transparent), violetGlow, w * 0.38f),
+                            Brush.radialGradient(listOf(violet.copy(alpha = 0.56f), pink.copy(alpha = 0.24f), Color.Transparent), violetGlow, w * 0.38f),
                             w * 0.38f, violetGlow
                         )
                         val colors = listOf(blue, violet, pink)
@@ -197,10 +215,27 @@ internal fun PremiumIdentityCard(
                         }
                     } else {
                         val gold = Color(0xFFFFD77A)
-                        val glowCenter = Offset(w * (0.79f + 0.06f * sin(phase)), h * (0.36f + 0.10f * cos(phase)))
+                        // Wide champagne-gold sheen, clearly visible behind the content.
+                        val sweepCenter = w * (0.5f + 0.30f * sin(phase))
+                        val sweepPulse = 0.84f + 0.16f * (0.5f + 0.5f * sin(phase + 0.6f))
+                        drawRect(
+                            Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.Transparent,
+                                    0.20f to Color(0xFFFFC45A).copy(alpha = 0.22f * sweepPulse),
+                                    0.42f to Color(0xFFFFE6A0).copy(alpha = 0.48f * sweepPulse),
+                                    0.58f to Color(0xFFFFB84A).copy(alpha = 0.40f * sweepPulse),
+                                    0.80f to Color(0xFFFFE7B0).copy(alpha = 0.18f * sweepPulse),
+                                    1.00f to Color.Transparent
+                                ),
+                                start = Offset(sweepCenter - w * 0.72f, h * 0.02f),
+                                end = Offset(sweepCenter + w * 0.72f, h * 0.98f)
+                            )
+                        )
+                        val glowCenter = Offset(w * (0.68f + 0.20f * sin(phase)), h * (0.40f + 0.12f * cos(phase)))
                         drawCircle(
-                            Brush.radialGradient(listOf(gold.copy(alpha = 0.42f), Color(0x66F4A83D), Color.Transparent), glowCenter, w * 0.40f),
-                            w * 0.40f, glowCenter
+                            Brush.radialGradient(listOf(gold.copy(alpha = 0.64f), Color(0x99F4A83D), Color.Transparent), glowCenter, w * 0.56f),
+                            w * 0.56f, glowCenter
                         )
                         for (i in 0..1) {
                             // Offset the two broad S-curves vertically and give
