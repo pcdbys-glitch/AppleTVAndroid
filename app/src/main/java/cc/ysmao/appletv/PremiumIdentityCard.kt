@@ -156,29 +156,7 @@ internal fun PremiumIdentityCard(
                             end = Offset(w * (0.5f + 0.22f * sin(base + 0.5f)) + w * 0.7f, h)
                         ))
                         val colors = listOf(blue, violet, pink)
-                        for (i in 0..2) {
-                            val p0 = when(i) { 0 -> Offset(w*0.08f,h*0.78f); 1 -> Offset(w*0.10f,h*0.46f); else -> Offset(w*0.12f,h*0.18f) }
-                            val p1 = when(i) { 0 -> Offset(w*0.30f,h*0.02f); 1 -> Offset(w*0.34f,h*0.98f); else -> Offset(w*0.38f,h*0.00f) }
-                            val p2 = when(i) { 0 -> Offset(w*0.70f,h*1.02f); 1 -> Offset(w*0.70f,h*0.00f); else -> Offset(w*0.74f,h*0.96f) }
-                            val p3 = when(i) { 0 -> Offset(w*1.02f,h*0.28f); 1 -> Offset(w*1.02f,h*0.76f); else -> Offset(w*1.02f,h*0.46f) }
-                            val points = (0..64).map { curve(it / 64f, p0,p1,p2,p3) }
-                            val track = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x,it.y) } }
-                            drawPath(track, colors[i].copy(alpha = 0.075f), style = Stroke(width = 1.5.dp.toPx()))
-                            // A long, tapered luminous ribbon travels back and forth along the curve.
-                            val center = 0.5f + 0.43f * sin(base * (if (i == 1) 0.82f else 1f) + i * 1.7f)
-                            for (j in 0 until 64) {
-                                val t = (j + 0.5f) / 64f
-                                val distance = kotlin.math.abs(t - center)
-                                val halfLength = 0.30f
-                                if (distance < halfLength) {
-                                    val strength = (1f - distance / halfLength).let { it * it }
-                                    val a = curve(j / 64f,p0,p1,p2,p3)
-                                    val b = curve((j+1) / 64f,p0,p1,p2,p3)
-                                    drawLine(colors[i].copy(alpha = 0.82f * strength), a,b, strokeWidth = (3.2f - i*0.35f).dp.toPx())
-                                    drawLine(Color.White.copy(alpha = 0.22f * strength), a,b, strokeWidth = 0.8.dp.toPx())
-                                }
-                            }
-                        }
+                        drawFiberField(w, h, phase, listOf(blue, violet, pink), 88)
                     } else {
                         val gold = Color(0xFFFFD77A)
                         val glow = Offset(w * (0.48f + 0.30f * sin(base)), h * (0.44f + 0.12f * cos(base)))
@@ -192,28 +170,7 @@ internal fun PremiumIdentityCard(
                             start = Offset(w * (0.5f + 0.22f * sin(base + 0.4f)) - w * 0.72f, 0f),
                             end = Offset(w * (0.5f + 0.22f * sin(base + 0.4f)) + w * 0.72f, h)
                         ))
-                        for (i in 0..1) {
-                            val p0 = if (i == 0) Offset(w*0.08f,h*0.78f) else Offset(w*0.10f,h*0.22f)
-                            val p1 = if (i == 0) Offset(w*0.30f,h*0.00f) else Offset(w*0.34f,h*1.00f)
-                            val p2 = if (i == 0) Offset(w*0.72f,h*1.00f) else Offset(w*0.74f,h*0.00f)
-                            val p3 = if (i == 0) Offset(w*1.02f,h*0.28f) else Offset(w*1.02f,h*0.78f)
-                            val points = (0..64).map { curve(it / 64f,p0,p1,p2,p3) }
-                            val track = Path().apply { moveTo(points.first().x,points.first().y); points.drop(1).forEach { lineTo(it.x,it.y) } }
-                            drawPath(track, gold.copy(alpha = 0.065f), style = Stroke(width = 1.6.dp.toPx()))
-                            val center = 0.5f + 0.43f * sin(base * (if (i == 0) 1f else 0.86f) + i * 1.4f)
-                            for (j in 0 until 64) {
-                                val t = (j + 0.5f) / 64f
-                                val distance = kotlin.math.abs(t - center)
-                                val halfLength = 0.32f
-                                if (distance < halfLength) {
-                                    val strength = (1f - distance / halfLength).let { it * it }
-                                    val a = curve(j / 64f,p0,p1,p2,p3)
-                                    val b = curve((j+1) / 64f,p0,p1,p2,p3)
-                                    drawLine(gold.copy(alpha = 0.88f * strength),a,b,strokeWidth = (3.5f-i*0.5f).dp.toPx())
-                                    drawLine(Color.White.copy(alpha = 0.20f * strength),a,b,strokeWidth = 0.85.dp.toPx())
-                                }
-                            }
-                        }
+                        drawFiberField(w, h, phase, listOf(gold, Color(0xFFFFE8B0)), 76)
                     }
                 }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -343,6 +300,95 @@ private fun PremiumCrown(svip: Boolean, phase: Float, modifier: Modifier = Modif
             val px = cx + i * cw * 0.24f
             val py = cy + if (i == 0) -ch * 0.43f else if (kotlin.math.abs(i) == 1) -ch * 0.18f else -ch * 0.12f
             drawCircle(Color.White.copy(alpha = sparkleAlpha), 1.45.dp.toPx(), Offset(px, py))
+        }
+    }
+}
+
+
+/**
+ * Fine, independently drifting luminous fibers. Every strand is built from
+ * periodic sine/cosine motion, so the 2π animation loop returns to its exact
+ * starting geometry without a visible restart.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFiberField(
+    width: Float,
+    height: Float,
+    phase: Float,
+    palette: List<Color>,
+    strandCount: Int
+) {
+    fun point(t: Float, p0: Offset, p1: Offset, p2: Offset, p3: Offset): Offset {
+        val u = 1f - t
+        return Offset(
+            u*u*u*p0.x + 3f*u*u*t*p1.x + 3f*u*t*t*p2.x + t*t*t*p3.x,
+            u*u*u*p0.y + 3f*u*u*t*p1.y + 3f*u*t*t*p2.y + t*t*t*p3.y
+        )
+    }
+
+    val tau = (2.0 * Math.PI).toFloat()
+    for (i in 0 until strandCount) {
+        val seed = i.toFloat()
+        val wave = phase + seed * 2.3999632f
+        val short = i % 5 == 0
+        val x0 = width * (0.02f + ((i * 37) % 97) / 100f)
+        val y0 = height * (((i * 53) % 101) / 100f)
+        val travelX = width * (if (short) 0.12f + (i % 4) * 0.035f else 0.42f + (i % 6) * 0.075f)
+        val travelY = height * (if (short) 0.10f + (i % 3) * 0.055f else 0.22f + (i % 5) * 0.10f)
+        val direction = if (i % 2 == 0) 1f else -1f
+        val drift = sin(wave) * height * 0.045f
+        val p0 = Offset(x0, y0)
+        val p3 = Offset(
+            (x0 + direction * travelX).coerceIn(-width * 0.12f, width * 1.12f),
+            (y0 + (if (i % 3 == 0) -1f else 1f) * travelY + drift).coerceIn(-height * 0.35f, height * 1.35f)
+        )
+        val p1 = Offset(
+            x0 + direction * travelX * (0.22f + 0.12f * sin(wave * 0.71f)),
+            y0 + height * (0.18f * sin(wave * 0.83f + 1.2f))
+        )
+        val p2 = Offset(
+            x0 + direction * travelX * (0.72f + 0.10f * cos(wave * 0.67f)),
+            p3.y + height * (0.16f * cos(wave * 0.91f + 0.4f))
+        )
+        val color = palette[i % palette.size]
+        val alpha = if (short) 0.045f + (i % 4) * 0.012f else 0.075f + (i % 6) * 0.014f
+        val steps = if (short) 12 else 24
+        val path = Path().apply {
+            moveTo(p0.x, p0.y)
+            for (step in 1..steps) {
+                val p = point(step / steps.toFloat(), p0, p1, p2, p3)
+                lineTo(p.x, p.y)
+            }
+        }
+        val widthPx = (if (short) 0.32f else 0.42f + (i % 4) * 0.10f).dp.toPx()
+        drawPath(path, color.copy(alpha = alpha), style = Stroke(width = widthPx))
+
+        // A soft travelling glint reveals only a portion of each hair-thin fiber.
+        val center = 0.5f + 0.48f * sin(phase * (0.72f + (i % 5) * 0.09f) + seed * 1.31f)
+        val halfSpan = if (short) 0.18f else 0.24f
+        for (step in 0 until steps) {
+            val t = (step + 0.5f) / steps
+            val distance = kotlin.math.abs(t - center)
+            if (distance < halfSpan) {
+                val strength = 1f - distance / halfSpan
+                val a = point(step / steps.toFloat(), p0, p1, p2, p3)
+                val b = point((step + 1) / steps.toFloat(), p0, p1, p2, p3)
+                drawLine(
+                    color.copy(alpha = (0.20f + 0.42f * strength) * (if (short) 0.65f else 1f)),
+                    a, b, strokeWidth = widthPx * (1.05f + strength * 0.45f)
+                )
+            }
+        }
+
+        // Sparse, very short offshoots break up the regularity without making a mesh.
+        if (i % 4 == 0) {
+            val t = 0.28f + (i % 5) * 0.09f
+            val origin = point(t, p0, p1, p2, p3)
+            val sign = if (i % 8 == 0) -1f else 1f
+            val tip = Offset(
+                origin.x + sign * width * (0.025f + (i % 3) * 0.012f),
+                origin.y + height * (0.07f + (i % 4) * 0.018f) * sign
+            )
+            drawLine(color.copy(alpha = alpha * 0.72f), origin, tip, strokeWidth = widthPx * 0.72f)
         }
     }
 }
