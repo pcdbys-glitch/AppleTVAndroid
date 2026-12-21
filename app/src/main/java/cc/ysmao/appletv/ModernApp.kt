@@ -4583,64 +4583,58 @@ private fun ModernProfile(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("我的", color = Color(0xFF17202D), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)) {
-            if (memberTier != MemberTier.NONE) {
-                val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
-                val displayName = prefs.getString("nickname", "").orEmpty().ifBlank { user }
-                val expiry = if (memberTier == MemberTier.VIP) memberExperienceExpires else memberVipExpires
-                PremiumIdentityCard(
-                    tier = memberTier,
-                    displayName = displayName,
-                    username = user,
-                    expiresAtSeconds = expiry,
-                    avatarEnabled = vipAvatarStyleEnabled,
-                    modifier = Modifier.fillMaxWidth().padding(10.dp).clickable(onClick = onSettings)
-                )
-            } else {
-                MemberTierSurface(
-                    tier = memberTier,
-                    modifier = Modifier.fillMaxWidth().padding(10.dp).clickable(onClick = onSettings),
-                    cornerRadius = 20.dp,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-                    variant = MemberSurfaceVariant.IDENTITY
-                ) {
-                    val displayName = prefs.getString("nickname", "").orEmpty().ifBlank { user }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        MemberAppIconAvatar(isVip = false, isSvip = false, modifier = Modifier.size(56.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(displayName, color = Color(0xFF1D2735), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text("账号 $user · 点击管理账号", color = ModernMuted, fontSize = 12.sp)
-                        }
-                        Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
-                    }
-                }
-            }
-            HorizontalDivider(color = Color(0xFFF0F2F5), modifier = Modifier.padding(horizontal = 4.dp))
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFF7F9FC))
-                    .clickable(onClick = onMember)
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically
+        if (memberTier != MemberTier.NONE) {
+            val vipAvatarStyleEnabled = (appConfig?.vipAvatarEnabled ?: 1) == 1
+            val displayName = prefs.getString("nickname", "").orEmpty().ifBlank { user }
+            val expiry = if (memberTier == MemberTier.VIP) memberExperienceExpires else memberVipExpires
+            PremiumIdentityCard(
+                tier = memberTier,
+                displayName = displayName,
+                username = user,
+                expiresAtSeconds = expiry,
+                avatarEnabled = vipAvatarStyleEnabled,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onSettings)
+            )
+        } else {
+            MemberTierSurface(
+                tier = memberTier,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onSettings),
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+                variant = MemberSurfaceVariant.IDENTITY
             ) {
-                Box(
-                    Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFEAF1FA)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.WorkspacePremium, null, tint = Color(0xFF5279A8), modifier = Modifier.size(20.dp))
+                val displayName = prefs.getString("nickname", "").orEmpty().ifBlank { user }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MemberAppIconAvatar(isVip = false, isSvip = false, modifier = Modifier.size(56.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(displayName, color = Color(0xFF1D2735), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("账号 $user · 点击管理账号", color = ModernMuted, fontSize = 12.sp)
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3))
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("会员中心", color = Color(0xFF253449), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("查看会员状态、有效期与兑换记录", color = Color(0xFF7A8798), fontSize = 11.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Text("进入", color = ModernAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                Spacer(Modifier.width(3.dp))
-                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3), modifier = Modifier.size(18.dp))
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+                .clickable(onClick = onMember).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFEAF1FA)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.WorkspacePremium, null, tint = Color(0xFF5279A8), modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("会员中心", color = Color(0xFF253449), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("查看会员状态、有效期与兑换记录", color = Color(0xFF7A8798), fontSize = 11.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text("进入", color = ModernAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Spacer(Modifier.width(3.dp))
+            Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9AA5B3), modifier = Modifier.size(18.dp))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ProfileTile(Icons.Default.History, historyCount.toString(), "历史", onHistory, Modifier.weight(1f))
