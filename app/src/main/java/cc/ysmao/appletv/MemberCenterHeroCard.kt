@@ -34,7 +34,7 @@ import java.util.Locale
 
 @Composable
 internal fun MemberCenterHeroCard(
-    username: String,
+    nickname: String,
     tier: MemberTier,
     hasPremiumMembership: Boolean,
     isExperienceMember: Boolean,
@@ -78,14 +78,14 @@ internal fun MemberCenterHeroCard(
                             .background(Color(0xFFE7F0FA)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(username.take(1).ifBlank { "Y" }, color = Color(0xFF2878D0),
+                        Text(nickname.trim().take(1).ifBlank { "Y" }, color = Color(0xFF2878D0),
                             fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
-                        username.ifBlank { "普通用户" },
+                        nickname.trim().ifBlank { "未设置昵称" },
                         color = titleColor,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
