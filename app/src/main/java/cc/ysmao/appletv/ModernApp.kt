@@ -478,13 +478,15 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var refreshToastSuccess by remember { mutableStateOf(true) }
     LaunchedEffect(vm) {
         vm.refreshNotices.collectLatest { notice ->
-            if (movie == null && !splashVisible) {
-                refreshToastMessage = notice.message
-                refreshToastSuccess = notice.success
-                delay(if (notice.success) 2_000L else 3_000L)
-                refreshToastMessage = ""
-            }
+            refreshToastMessage = notice.message
+            refreshToastSuccess = notice.success
         }
+    }
+    LaunchedEffect(refreshToastMessage, refreshToastSuccess, splashVisible, movie?.vodId) {
+        val message = refreshToastMessage
+        if (message.isBlank() || splashVisible || movie != null) return@LaunchedEffect
+        delay(if (refreshToastSuccess) 2_000L else 3_000L)
+        if (refreshToastMessage == message) refreshToastMessage = ""
     }
     LaunchedEffect(movie?.vodId, offlineEpisode?.url) {
         if (movie != null && offlineEpisode == null) {
