@@ -137,13 +137,66 @@ internal fun PremiumIdentityCard(
                     close()
                 }
                 val crownGlow = if (svip) Color(0xAA7DEBFF) else Color(0xFFFFD36A)
-                drawCircle(Brush.radialGradient(listOf(crownGlow.copy(alpha = 0.72f), crownGlow.copy(alpha = 0.18f), Color.Transparent), Offset(cx, cy), cw * 1.55f), cw * 1.55f, Offset(cx, cy))
-                drawPath(crown, Brush.linearGradient(if (svip) listOf(Color(0xFF8BEAFF), Color(0xFFB58BFF), Color(0xFFFF8FD4)) else listOf(Color(0xFFFFF3B2), Color(0xFFFFC64F), Color(0xFFFFE58A)), Offset(cx - cw, cy - ch), Offset(cx + cw, cy + ch)))
-                drawPath(crown, if (svip) Color(0xFFDAF7FF) else Color(0xFFFFF2C0), style = Stroke(width = 1.2.dp.toPx()))
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(crownGlow.copy(alpha = 0.78f), crownGlow.copy(alpha = 0.22f), Color.Transparent),
+                        Offset(cx, cy), cw * 1.7f
+                    ), cw * 1.7f, Offset(cx, cy)
+                )
+                // A restrained offset silhouette gives the crown visible depth without
+                // changing card measurement or introducing image-loading work.
+                val crownShadow = Path().apply {
+                    addPath(crown)
+                    translate(Offset(0f, ch * 0.10f))
+                }
+                drawPath(crownShadow, Color(0x990A0D18))
+                drawPath(
+                    crown,
+                    Brush.linearGradient(
+                        if (svip) listOf(Color(0xFFE9FCFF), Color(0xFF8BEAFF), Color(0xFF9A72E8), Color(0xFFFF8FD4))
+                        else listOf(Color(0xFFFFFBE0), Color(0xFFFFE08A), Color(0xFFE5A02F), Color(0xFFFFD66A)),
+                        Offset(cx - cw, cy - ch), Offset(cx + cw, cy + ch)
+                    )
+                )
+                // Faceted panels catch light like polished metal rather than a flat icon.
+                val leftFacet = Path().apply {
+                    moveTo(cx - cw * 0.34f, cy + ch * 0.22f)
+                    lineTo(cx - cw * 0.19f, cy - ch * 0.44f)
+                    lineTo(cx, cy + ch * 0.03f)
+                    lineTo(cx - cw * 0.12f, cy + ch * 0.40f)
+                    close()
+                }
+                val rightFacet = Path().apply {
+                    moveTo(cx, cy + ch * 0.03f)
+                    lineTo(cx + cw * 0.18f, cy - ch * 0.43f)
+                    lineTo(cx + cw * 0.34f, cy + ch * 0.20f)
+                    lineTo(cx + cw * 0.12f, cy + ch * 0.40f)
+                    close()
+                }
+                drawPath(leftFacet, if (svip) Color(0x66FFFFFF) else Color(0x88FFF8D7))
+                drawPath(rightFacet, if (svip) Color(0x667E5BC8) else Color(0x668A4B0B))
+                drawRoundRect(
+                    Brush.verticalGradient(
+                        if (svip) listOf(Color(0xFFEAFBFF), Color(0xFF9D83E8), Color(0xFF654A9F))
+                        else listOf(Color(0xFFFFF5C9), Color(0xFFFFC34D), Color(0xFF9A5B13))
+                    ),
+                    Offset(cx - cw * 0.39f, cy + ch * 0.34f),
+                    androidx.compose.ui.geometry.Size(cw * 0.78f, ch * 0.17f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(ch * 0.055f)
+                )
+                drawPath(crown, if (svip) Color(0xFFEAFBFF) else Color(0xFFFFF7D7), style = Stroke(width = 1.35.dp.toPx()))
+                // Fine specular streaks add a metallic highlight to the center peak.
+                drawLine(
+                    Color.White.copy(alpha = 0.88f),
+                    Offset(cx - cw * 0.04f, cy - ch * 0.30f),
+                    Offset(cx, cy + ch * 0.02f),
+                    1.1.dp.toPx()
+                )
                 for (i in -2..2) {
                     val px = cx + i * cw * 0.24f
                     val py = cy + if (i == 0) -ch * 0.44f else if (kotlin.math.abs(i) == 1) -ch * 0.18f else -ch * 0.16f
-                    drawCircle(Color.White.copy(alpha = 0.9f), 1.8.dp.toPx(), Offset(px, py))
+                    drawCircle(Color.White.copy(alpha = 0.96f), 2.0.dp.toPx(), Offset(px, py))
+                    drawCircle(crownGlow.copy(alpha = 0.75f), 3.0.dp.toPx(), Offset(px, py))
                 }
                 drawRoundRect(
                     color = if (svip) Color(0xAA8B75FF) else Color(0x99E8B95F),
