@@ -454,6 +454,10 @@ object CmsClient {
         return updatedAt > 0L && now - updatedAt in 0..HOME_REFRESH_INTERVAL_MS
     }
 
+    fun homeCacheUpdatedAt(): Long =
+        appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.getLong(HOME_UPDATED_KEY, 0L) ?: 0L
+
     fun markHomeCacheFresh(now: Long = System.currentTimeMillis()) {
         appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
             ?.edit()?.putLong(HOME_UPDATED_KEY, now)?.apply()
@@ -464,6 +468,10 @@ object CmsClient {
             ?.getLong(CATEGORY_UPDATED_PREFIX + typeId, 0L) ?: 0L
         return updatedAt > 0L && now - updatedAt in 0..CATEGORY_REFRESH_INTERVAL_MS
     }
+
+    fun categoryCacheUpdatedAt(typeId: Int): Long =
+        appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            ?.getLong(CATEGORY_UPDATED_PREFIX + typeId, 0L) ?: 0L
 
     fun markCategoryCacheFresh(typeId: Int, now: Long = System.currentTimeMillis()) {
         appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
@@ -483,6 +491,12 @@ object CmsClient {
                 categoryMovies = parsed.categoryMovies.orEmpty(),
                 categoryPages = parsed.categoryPages.orEmpty(),
                 categoryHasMore = parsed.categoryHasMore.orEmpty(),
+                homeLastSuccessAt = parsed.homeLastSuccessAt.takeIf { it > 0L } ?: homeCacheUpdatedAt(),
+                categoryLastSuccessAt = parsed.categoryLastSuccessAt.orEmpty().ifEmpty {
+                    parsed.categoryMovies.orEmpty().keys.mapNotNull { id ->
+                        categoryCacheUpdatedAt(id).takeIf { it > 0L }?.let { id to it }
+                    }.toMap()
+                },
                 searchLoading = false
             )
         }
@@ -491,7 +505,13 @@ object CmsClient {
     fun saveHomeCache(state: HomeState) {
         runCatching {
             appContext?.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)?.edit()
-                ?.putString(CACHE_KEY, gson.toJson(state.copy(loading = false, error = null, loadingCategoryIds = emptySet(), categoryErrors = emptyMap())))?.apply()
+                ?.putString(CACHE_KEY, gson.toJson(state.copy(
+                    loading = false,
+                    error = null,
+                    loadingCategoryIds = emptySet(),
+                    categoryErrors = emptyMap(),
+                    categoryLastSuccessAt = state.categoryLastSuccessAt.orEmpty()
+                )))?.apply()
         }
     }
 

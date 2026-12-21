@@ -34,6 +34,8 @@ data class HomeState(
     val categoryErrors: Map<Int, String> = emptyMap(),
     val categoryPages: Map<Int, Int> = emptyMap(),
     val categoryHasMore: Map<Int, Boolean> = emptyMap(),
+    val homeLastSuccessAt: Long = 0L,
+    val categoryLastSuccessAt: Map<Int, Long> = emptyMap(),
     val searchLoading: Boolean = false,
     val searchError: String? = null,
     val searchCooldownUntilMs: Long = 0L
@@ -88,14 +90,33 @@ class MovieViewModel : ViewModel() {
         homeRefreshJob = viewModelScope.launch {
             val cached = CmsClient.cachedHome()
             if (cached != null) {
-                _state.value = cached.copy(loading = false, error = null, movies = cached.movies.forHomeDisplay(), featuredMovies = cached.featuredMovies.forHomeDisplay())
+                _state.value = cached.copy(
+                    loading = false,
+                    error = null,
+                    movies = cached.movies.forHomeDisplay(),
+                    featuredMovies = cached.featuredMovies.forHomeDisplay(),
+                    homeLastSuccessAt = CmsClient.homeCacheUpdatedAt(),
+                    categoryLastSuccessAt = cached.categoryLastSuccessAt.orEmpty().ifEmpty {
+                        cached.categoryMovies.orEmpty().keys.mapNotNull { id ->
+                            CmsClient.categoryCacheUpdatedAt(id).takeIf { it > 0L }?.let { id to it }
+                        }.toMap()
+                    }
+                )
                 // A recent successful snapshot is shown immediately without another
                 // request. Once stale, keep rendering it while the background refresh runs.
                 if (!forceRefresh && CmsClient.isHomeCacheFresh()) return@launch
             } else {
-                _state.value = _state.value.copy(loading = true, error = null)
+                _state.value = _state.value.copy(
+                    loading = true,
+                    error = null,
+                    homeLastSuccessAt = CmsClient.homeCacheUpdatedAt()
+                )
             }
-            if (cached != null) _state.value = _state.value.copy(loading = true, error = null)
+            if (cached != null) _state.value = _state.value.copy(
+                loading = true,
+                error = null,
+                homeLastSuccessAt = CmsClient.homeCacheUpdatedAt()
+            )
             try {
                 // 首页只请求一次首页列表和分类目录，不再同步遍历全部分类及分页。
                 // 旧逻辑可能触发数十/数百次连续请求，弱网时加载动画会持续很久。
@@ -127,9 +148,11 @@ class MovieViewModel : ViewModel() {
                     searchError = currentState.searchError,
                     searchCooldownUntilMs = currentState.searchCooldownUntilMs
                 )
-                _state.value = result
-                CmsClient.saveHomeCache(result)
-                CmsClient.markHomeCacheFresh()
+                val homeSuccessAt = System.currentTimeMillis()
+                CmsClient.markHomeCacheFresh(homeSuccessAt)
+                val successfulResult = result.copy(homeLastSuccessAt = homeSuccessAt)
+                _state.value = successfulResult
+                CmsClient.saveHomeCache(successfulResult)
                 val pluginData = pluginTask.await().getOrNull()?.takeIf { it.code == 1 }
                 if (pluginData != null) {
                     CmsClient.playerRemarks = pluginData.playerRemarks
@@ -191,17 +214,27 @@ class MovieViewModel : ViewModel() {
                 .filter { it.typePid == 0 }
                 .ifEmpty { _state.value.categories }
                 .distinctBy { it.typeId }
-                .take(8)
+                .take(4)
             if (roots.isEmpty() || !CmsClient.tryMarkHomeCategoryRefreshStarted()) return@launch
 
-            for (category in roots) {
-                val typeId = category.typeId
-                if (CmsClient.isCategoryCacheFresh(typeId)) continue
-                if (!CmsClient.canRetryCategoryRefresh(typeId)) continue
-                if (typeId in _state.value.loadingCategoryIds) continue
-                CmsClient.markCategoryRefreshAttempt(typeId)
-                refreshHomeCategorySilently(typeId)
-                kotlinx.coroutines.delay(250L)
+            coroutineScope {
+                roots.map { category ->
+                    async {
+                        val typeId = category.typeId
+                        if (CmsClient.isCategoryCacheFresh(typeId) ||
+                            !CmsClient.canRetryCategoryRefresh(typeId) ||
+                            typeId in _state.value.loadingCategoryIds
+                        ) return@async
+
+                        categorySemaphore.acquire()
+                        try {
+                            CmsClient.markCategoryRefreshAttempt(typeId)
+                            refreshHomeCategorySilently(typeId)
+                        } finally {
+                            categorySemaphore.release()
+                        }
+                    }
+                }.awaitAll()
             }
         }
     }
@@ -233,15 +266,17 @@ class MovieViewModel : ViewModel() {
             if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
                 throw IllegalStateException("分类返回了空数据，已保留上次缓存")
             }
+            val categorySuccessAt = System.currentTimeMillis()
             val updated = _state.value.copy(
                 loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                categoryLastSuccessAt = _state.value.categoryLastSuccessAt + (typeId to categorySuccessAt),
                 categoryMovies = _state.value.categoryMovies + (typeId to result),
                 categoryPages = _state.value.categoryPages + (typeId to 1),
                 categoryHasMore = _state.value.categoryHasMore + (typeId to (response.pagecount > 1))
             )
             _state.value = updated
             CmsClient.saveHomeCache(updated)
-            CmsClient.markCategoryCacheFresh(typeId)
+            CmsClient.markCategoryCacheFresh(typeId, categorySuccessAt)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             _state.value = _state.value.copy(
@@ -269,14 +304,16 @@ class MovieViewModel : ViewModel() {
                 if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
                     throw IllegalStateException("分类返回了空数据，已保留上次成功缓存")
                 }
+                val categorySuccessAt = System.currentTimeMillis()
                 _state.value = _state.value.copy(
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryLastSuccessAt = _state.value.categoryLastSuccessAt + (typeId to categorySuccessAt),
                     categoryMovies = _state.value.categoryMovies + (typeId to result),
                     categoryPages = _state.value.categoryPages + (typeId to 1),
                     categoryHasMore = _state.value.categoryHasMore + (typeId to hasMore)
                 )
                 CmsClient.saveHomeCache(_state.value)
-                CmsClient.markCategoryCacheFresh(typeId)
+                CmsClient.markCategoryCacheFresh(typeId, categorySuccessAt)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.value = _state.value.copy(
@@ -302,14 +339,16 @@ class MovieViewModel : ViewModel() {
                     .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
                         .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
                 if (result.isEmpty()) throw IllegalStateException("这一页暂时没有影片，已保留当前页面")
+                val categorySuccessAt = System.currentTimeMillis()
                 _state.value = _state.value.copy(
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryLastSuccessAt = _state.value.categoryLastSuccessAt + (typeId to categorySuccessAt),
                     categoryMovies = _state.value.categoryMovies + (typeId to result),
                     categoryPages = _state.value.categoryPages + (typeId to page),
                     categoryHasMore = _state.value.categoryHasMore + (typeId to hasMore)
                 )
                 CmsClient.saveHomeCache(_state.value)
-                CmsClient.markCategoryCacheFresh(typeId)
+                CmsClient.markCategoryCacheFresh(typeId, categorySuccessAt)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.value = _state.value.copy(
@@ -335,14 +374,16 @@ class MovieViewModel : ViewModel() {
                     .distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
                         .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
+                val categorySuccessAt = System.currentTimeMillis()
                 _state.value = _state.value.copy(
                     loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
+                    categoryLastSuccessAt = _state.value.categoryLastSuccessAt + (typeId to categorySuccessAt),
                     categoryMovies = _state.value.categoryMovies + (typeId to merged),
                     categoryPages = _state.value.categoryPages + (typeId to nextPage),
                     categoryHasMore = _state.value.categoryHasMore + (typeId to (hasMore && newMovies.isNotEmpty()))
                 )
                 CmsClient.saveHomeCache(_state.value)
-                CmsClient.markCategoryCacheFresh(typeId)
+                CmsClient.markCategoryCacheFresh(typeId, categorySuccessAt)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.value = _state.value.copy(

@@ -1372,6 +1372,17 @@ private fun ModernAnnouncementDialog(
     }
 }
 
+private fun refreshAgeLabel(timestamp: Long): String {
+    if (timestamp <= 0L) return "尚无成功更新记录"
+    val elapsed = (System.currentTimeMillis() - timestamp).coerceAtLeast(0L)
+    return when {
+        elapsed < 60_000L -> "刚刚"
+        elapsed < 60L * 60L * 1000L -> "${elapsed / 60_000L} 分钟前"
+        elapsed < 24L * 60L * 60L * 1000L -> "${elapsed / (60L * 60L * 1000L)} 小时前"
+        else -> "${elapsed / (24L * 60L * 60L * 1000L)} 天前"
+    }
+}
+
 @Composable
 private fun ModernSection(title: String, subtitle: String, action: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1495,6 +1506,21 @@ private fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundatio
                             style = MaterialTheme.typography.headlineSmall)
                         Text("发现好片 · 享受每一刻", color = Color(0xFF8993A2),
                             style = MaterialTheme.typography.labelMedium)
+                        val homeStatusText = when {
+                            state.loading && state.movies.isNotEmpty() -> "正在更新首页数据"
+                            state.error != null -> "更新失败 · 上次成功：${refreshAgeLabel(state.homeLastSuccessAt)}"
+                            state.homeLastSuccessAt > 0L -> "已更新 · ${refreshAgeLabel(state.homeLastSuccessAt)}"
+                            state.movies.isNotEmpty() -> "当前显示本地缓存 · 尚无成功更新记录"
+                            else -> "等待首次同步"
+                        }
+                        val homeStatusColor = when {
+                            state.loading -> Color(0xFF3478C8)
+                            state.error != null -> Color(0xFFC45B5B)
+                            state.homeLastSuccessAt > 0L -> Color(0xFF39845D)
+                            else -> ModernMuted
+                        }
+                        Text(homeStatusText, color = homeStatusColor,
+                            style = MaterialTheme.typography.labelSmall)
                     }
                     IconButton(onClick = onSearch) {
                         Icon(Icons.Default.Search, contentDescription = "搜索", tint = ModernAccent,
@@ -1754,6 +1780,23 @@ private fun ModernCategories(
                         fontWeight = FontWeight.Bold)
                     Text(if (activeTypeId == selected.typeId) "全部内容" else activeName,
                         color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    val categorySuccessAt = state.categoryLastSuccessAt[activeTypeId] ?: 0L
+                    val categoryStatusText = when {
+                        isLoading && categoryItems.isNotEmpty() -> "正在更新 · 当前显示已有内容"
+                        isLoading -> "正在获取分类内容"
+                        categoryError != null -> "更新失败 · 上次成功：${refreshAgeLabel(categorySuccessAt)}"
+                        categorySuccessAt > 0L -> "已更新 · ${refreshAgeLabel(categorySuccessAt)}"
+                        categoryItems.isNotEmpty() -> "当前显示缓存 · 尚无成功更新记录"
+                        else -> "等待首次加载"
+                    }
+                    val categoryStatusColor = when {
+                        isLoading -> Color(0xFF3478C8)
+                        categoryError != null -> Color(0xFFC45B5B)
+                        categorySuccessAt > 0L -> Color(0xFF39845D)
+                        else -> ModernMuted
+                    }
+                    Text(categoryStatusText, color = categoryStatusColor,
+                        style = MaterialTheme.typography.labelSmall)
                 }
             }
             if (childCategories.isNotEmpty()) {
