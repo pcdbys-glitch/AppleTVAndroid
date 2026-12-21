@@ -107,8 +107,14 @@ internal fun PremiumIdentityCard(
                                 Color(0xFFB04491), Color(0xFF4A4FA2), Color(0xFF168BAA),
                                 Color(0xFF101B49)
                             ),
-                            start = Offset(0f, 0f),
-                            end = Offset(w, h)
+                            start = Offset(
+                                w * (0.10f + 0.16f * sin(phase)),
+                                h * (0.08f + 0.10f * cos(phase))
+                            ),
+                            end = Offset(
+                                w * (0.90f + 0.16f * cos(phase + 0.7f)),
+                                h * (0.92f + 0.10f * sin(phase + 0.7f))
+                            )
                         )
                     )
                 } else {
