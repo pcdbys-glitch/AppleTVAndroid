@@ -1,10 +1,6 @@
 package cc.ysmao.appletv
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,8 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,24 +23,27 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -64,156 +67,155 @@ internal fun PremiumIdentityCard(
     val remainingDays = if (expiresAtSeconds > 0L) {
         ceil((expiresAtSeconds * 1000.0 - System.currentTimeMillis()) / 86_400_000.0).toInt().coerceAtLeast(0)
     } else null
-    val transition = rememberInfiniteTransition(label = "identity-neon-flow")
-    val flow by transition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
-        label = "identity-light-sweep"
-    )
     val cardShape = RoundedCornerShape(18.dp)
-    Column(
-        modifier.fillMaxWidth().clip(cardShape)
-            .drawBehind {
-                val w = size.width
-                val h = size.height
-                if (svip) {
-                    drawRect(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF421C68), Color(0xFF152D72), Color(0xFF101D50), Color(0xFF183F8A), Color(0xFF351A70)),
-                            start = Offset(w * (flow - 0.7f), 0f),
-                            end = Offset(w * (flow + 0.85f), h)
-                        )
+    val gold = Color(0xFFFFD98A)
+    val svipText = Color(0xFFF2E8FF)
+
+    Box(
+        modifier.fillMaxWidth().aspectRatio(1.63f)
+            .clip(cardShape)
+            .border(1.dp, if (svip) Color(0xAA9E83FF) else Color(0xAADDBB70), cardShape)
+    ) {
+        Image(
+            painter = painterResource(if (svip) R.drawable.member_svip_bg else R.drawable.member_vip_bg),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.matchParentSize()
+        )
+        // A restrained translucent wash keeps the foreground legible without hiding the artwork.
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    listOf(Color(0x22101835), Color(0x080B1530), Color(0x30101835))
+                )
+            )
+        )
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(0.50f).fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 92.dp, top = 13.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MemberAppIconAvatar(
+                        isVip = avatarEnabled,
+                        isSvip = avatarEnabled && svip,
+                        modifier = Modifier.size(66.dp)
                     )
-                    val glowX = w * (0.55f + 0.12f * kotlin.math.sin(flow * 6.28318f))
-                    drawCircle(Brush.radialGradient(listOf(Color(0xAA25BFFF), Color(0x665B52FF), Color.Transparent), Offset(w, h * 0.58f), w * 0.72f), w * 0.72f, Offset(w, h * 0.58f))
-                    drawCircle(Brush.radialGradient(listOf(Color(0x887D35FF), Color(0x55F13DBD), Color.Transparent), Offset(w * 0.78f, h * 0.42f), w * 0.62f), w * 0.62f, Offset(w * 0.78f, h * 0.42f))
-                    for (i in 0..3) {
-                        val path = Path().apply {
-                            moveTo(w * (0.46f + i * 0.06f), h * (0.74f + i * 0.045f))
-                            cubicTo(w * 0.72f, h * (0.80f + i * 0.025f), w * 0.82f, h * (0.46f + i * 0.035f), w * (1.04f), h * (0.48f + i * 0.04f))
+                    Spacer(Modifier.width(10.dp))
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(if (email.isNullOrBlank()) 7.dp else 4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                displayName,
+                                color = Color.White,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            nicknameAction?.invoke()
                         }
-                        drawPath(path, Brush.linearGradient(listOf(Color.Transparent, if (i % 2 == 0) Color(0xFF31D8FF) else Color(0xFFE45CFF), Color(0xAA8A75FF), Color.Transparent)), style = Stroke(width = (2.0f - i * 0.25f).dp.toPx()))
-                    }
-                    drawCircle(Color(0xCCB9EFFF), 1.6.dp.toPx(), Offset(glowX, h * 0.72f))
-                    drawLine(Color(0xAA55D9FF), Offset(0f, h * 0.58f), Offset(w, h * 0.58f), 0.7.dp.toPx())
-                } else {
-                    drawRect(Brush.linearGradient(listOf(Color(0xFF101B34), Color(0xFF172A50), Color(0xFF171F35), Color(0xFF33251E)), start = Offset(0f, 0f), end = Offset(w, h)))
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD77A), Color(0x99F4A83D), Color.Transparent), Offset(w * 0.86f, h * 0.43f), w * 0.48f), w * 0.48f, Offset(w * 0.86f, h * 0.43f))
-                    for (i in 0..3) {
-                        val path = Path().apply {
-                            moveTo(w * (0.57f + i * 0.035f), h * (0.72f + i * 0.035f))
-                            cubicTo(w * 0.78f, h * (0.80f + i * 0.02f), w * 0.84f, h * (0.42f + i * 0.04f), w * 1.03f, h * (0.49f + i * 0.035f))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.Person, null, tint = Color(0xFFD8E1F5), modifier = Modifier.size(16.dp))
+                            Text("账号：$username", color = Color(0xFFF0F3FA), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        drawPath(path, Brush.linearGradient(listOf(Color.Transparent, Color(0xFFFFE7A0), Color(0xFFFFB83E), Color.Transparent)), style = Stroke(width = (2.4f - i * 0.3f).dp.toPx()))
+                        if (!email.isNullOrBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Default.Mail, null, tint = Color(0xFFD8E1F5), modifier = Modifier.size(16.dp))
+                                Text("邮箱：$email", color = Color(0xFFF0F3FA), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
-                    drawPath(Path().apply {
-                        moveTo(w * 0.68f, h * 0.12f); cubicTo(w * 0.52f, h * 0.26f, w * 0.46f, h * 0.46f, w * 0.25f, h * 0.60f)
-                    }, Color(0x44FFE5A4), style = Stroke(width = 1.dp.toPx()))
                 }
-                // Large jeweled crown on the right, matching the reference artwork.
-                val cx = w * 0.82f
-                val cy = h * 0.48f
-                val cw = w * 0.18f
-                val ch = h * 0.22f
-                val crown = Path().apply {
-                    moveTo(cx - cw * 0.50f, cy - ch * 0.18f)
-                    lineTo(cx - cw * 0.34f, cy + ch * 0.22f)
-                    lineTo(cx - cw * 0.19f, cy - ch * 0.44f)
-                    lineTo(cx, cy + ch * 0.03f)
-                    lineTo(cx + cw * 0.18f, cy - ch * 0.43f)
-                    lineTo(cx + cw * 0.34f, cy + ch * 0.20f)
-                    lineTo(cx + cw * 0.50f, cy - ch * 0.16f)
-                    lineTo(cx + cw * 0.39f, cy + ch * 0.48f)
-                    lineTo(cx - cw * 0.39f, cy + ch * 0.48f)
-                    close()
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                if (svip) listOf(Color(0xFF73DFFF), Color(0xFFB78BFF), Color(0xFFF18BDF))
+                                else listOf(Color(0xFFFFE7A0), Color(0xFFFFC34E), Color(0xFFFFE7A0))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.68f), RoundedCornerShape(28.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    PremiumCrownIcon(if (svip) Color(0xFF1A2358) else Color(0xFF4B2C0A), Modifier.size(19.dp))
+                    Text(if (svip) "SVIP" else "VIP", color = if (svip) Color(0xFF17204B) else Color(0xFF4B2C0A), fontSize = 17.sp, fontWeight = FontWeight.Black)
                 }
-                val crownGlow = if (svip) Color(0xAA7DEBFF) else Color(0xFFFFD36A)
-                drawCircle(Brush.radialGradient(listOf(crownGlow.copy(alpha = 0.72f), crownGlow.copy(alpha = 0.18f), Color.Transparent), Offset(cx, cy), cw * 1.55f), cw * 1.55f, Offset(cx, cy))
-                drawPath(crown, Brush.linearGradient(if (svip) listOf(Color(0xFF8BEAFF), Color(0xFFB58BFF), Color(0xFFFF8FD4)) else listOf(Color(0xFFFFF3B2), Color(0xFFFFC64F), Color(0xFFFFE58A)), Offset(cx - cw, cy - ch), Offset(cx + cw, cy + ch)))
-                drawPath(crown, if (svip) Color(0xFFDAF7FF) else Color(0xFFFFF2C0), style = Stroke(width = 1.2.dp.toPx()))
-                for (i in -2..2) {
-                    val px = cx + i * cw * 0.24f
-                    val py = cy + if (i == 0) -ch * 0.44f else if (kotlin.math.abs(i) == 1) -ch * 0.18f else -ch * 0.16f
-                    drawCircle(Color.White.copy(alpha = 0.9f), 1.8.dp.toPx(), Offset(px, py))
+            }
+
+            Row(
+                Modifier.weight(0.30f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(Icons.Default.CalendarMonth, null, tint = Color(0xFFE1E8F7), modifier = Modifier.size(18.dp))
+                        Text("到期时间", color = Color(0xFFF0F3FA), fontSize = 13.sp)
+                    }
+                    Text(expiry, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 25.dp), maxLines = 1)
                 }
-                drawRoundRect(
-                    color = if (svip) Color(0xAA8B75FF) else Color(0x99E8B95F),
-                    style = Stroke(width = 1.dp.toPx()),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx())
+                Box(Modifier.width(1.dp).height(42.dp).background(Color.White.copy(alpha = 0.48f)))
+                Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(Icons.Default.AccessTime, null, tint = Color(0xFFE1E8F7), modifier = Modifier.size(18.dp))
+                        Text("剩余天数", color = Color(0xFFF0F3FA), fontSize = 13.sp)
+                    }
+                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 25.dp)) {
+                        Text(remainingDays?.toString() ?: "—", color = Color(0xFFFFE36F), fontSize = 23.sp, fontWeight = FontWeight.Black)
+                        Text(" 天", color = Color(0xFFFFE8A5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Row(
+                Modifier.weight(0.20f).fillMaxWidth()
+                    .background(if (svip) Brush.horizontalGradient(listOf(Color(0xDD241744), Color(0xDD27245D), Color(0xDD17365F))) else Brush.horizontalGradient(listOf(Color(0xDD29252A), Color(0xDD2A2930), Color(0xDD29252A))))
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("YSMao", color = gold, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(28.dp).background(Color(0xB8F4D68A)))
+                Text(
+                    if (svip) "◆  SVIP 专属特权 · 畅享极致体验" else "◆  尊享会员特权 · 畅享高清影视",
+                    color = if (svip) svipText else Color(0xFFFFE3A3),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            .border(1.dp, if (svip) Color(0xAA9C83FF) else Color(0xAAE7B85F), cardShape)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (avatarEnabled) MemberAppIconAvatar(isVip = true, isSvip = svip, modifier = Modifier.size(68.dp))
-            else MemberAppIconAvatar(isVip = false, isSvip = false, modifier = Modifier.size(68.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(displayName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    nicknameAction?.invoke()
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.Person, null, tint = Color(0xFFD4DDF1), modifier = Modifier.size(16.dp))
-                    Text("账号：$username", color = Color(0xFFE5EAF5), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (!email.isNullOrBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.Mail, null, tint = Color(0xFFD4DDF1), modifier = Modifier.size(16.dp))
-                        Text("邮箱：$email", color = Color(0xFFE5EAF5), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            Column(
-                Modifier.clip(RoundedCornerShape(24.dp))
-                    .background(Brush.horizontalGradient(if (svip) listOf(Color(0xFF71DFFF), Color(0xFFB98AFF), Color(0xFFFF8DDA)) else listOf(Color(0xFFFFE59A), Color(0xFFFFB83F), Color(0xFFFFE28A))))
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Default.WorkspacePremium, null, tint = if (svip) Color(0xFF17204F) else Color(0xFF55320B), modifier = Modifier.size(17.dp))
-                    Text(if (svip) "SVIP" else "VIP", color = if (svip) Color(0xFF17204F) else Color(0xFF55320B), fontSize = 17.sp, fontWeight = FontWeight.Black)
-                }
-            }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
-                .background(Color.White.copy(alpha = 0.22f))
-        ) {}
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(Icons.Default.CalendarMonth, null, tint = Color(0xFFDCE5F6), modifier = Modifier.size(18.dp))
-                    Text("到期时间", color = Color(0xFFE8EDF8), fontSize = 13.sp)
-                }
-                Text(expiry, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 25.dp))
-            }
-            Box(Modifier.width(1.dp).height(42.dp).background(Color.White.copy(alpha = 0.42f)))
-            Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(Icons.Default.AccessTime, null, tint = Color(0xFFDCE5F6), modifier = Modifier.size(18.dp))
-                    Text("剩余天数", color = Color(0xFFE8EDF8), fontSize = 13.sp)
-                }
-                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 25.dp)) {
-                    Text(remainingDays?.toString() ?: "—", color = Color(0xFFFFE56E), fontSize = 23.sp, fontWeight = FontWeight.Black)
-                    Text(" 天", color = Color(0xFFFFE6A0), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+    }
+}
+
+@Composable
+private fun PremiumCrownIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val crown = Path().apply {
+            moveTo(w * 0.08f, h * 0.30f)
+            lineTo(w * 0.27f, h * 0.49f)
+            lineTo(w * 0.39f, h * 0.12f)
+            lineTo(w * 0.53f, h * 0.48f)
+            lineTo(w * 0.72f, h * 0.10f)
+            lineTo(w * 0.82f, h * 0.48f)
+            lineTo(w * 0.98f, h * 0.29f)
+            lineTo(w * 0.87f, h * 0.86f)
+            lineTo(w * 0.17f, h * 0.86f)
+            close()
         }
-        Row(
-            Modifier.fillMaxWidth().background(if (svip) Brush.horizontalGradient(listOf(Color(0xFF26194D), Color(0xFF25215B), Color(0xFF172B5B))) else Brush.horizontalGradient(listOf(Color(0xFF29262A), Color(0xFF292A35), Color(0xFF28262A))))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("YSMao", color = Color(0xFFFFD98C), fontSize = 19.sp, fontWeight = FontWeight.Black)
-            Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(30.dp).background(Color(0x99F6D88B)))
-            Text(if (svip) "◆  SVIP 专属特权 · 畅享极致体验" else "◆  尊享会员特权 · 畅享高清影视", color = if (svip) Color(0xFFF0D8FF) else Color(0xFFFFE2A0), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        drawPath(crown, color)
+        drawRect(color, androidx.compose.ui.geometry.Offset(w * 0.17f, h * 0.83f), androidx.compose.ui.geometry.Size(w * 0.70f, h * 0.10f))
+        drawCircle(color, h * 0.07f, androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.30f))
+        drawCircle(color, h * 0.07f, androidx.compose.ui.geometry.Offset(w * 0.39f, h * 0.12f))
+        drawCircle(color, h * 0.07f, androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.10f))
+        drawCircle(color, h * 0.07f, androidx.compose.ui.geometry.Offset(w * 0.98f, h * 0.29f))
     }
 }
