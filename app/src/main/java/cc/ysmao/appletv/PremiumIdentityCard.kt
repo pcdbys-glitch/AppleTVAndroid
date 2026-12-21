@@ -118,6 +118,27 @@ internal fun PremiumIdentityCard(
                     drawPath(Path().apply {
                         moveTo(w * 0.68f, h * 0.12f); cubicTo(w * 0.52f, h * 0.26f, w * 0.46f, h * 0.46f, w * 0.25f, h * 0.60f)
                     }, Color(0x44FFE5A4), style = Stroke(width = 1.dp.toPx()))
+                    // Subtle diagonal gold rays enrich the existing glow while staying
+                    // behind the content and within the original card bounds.
+                    drawPath(
+                        Path().apply {
+                            moveTo(w * 0.42f, h * 0.04f)
+                            cubicTo(w * 0.58f, h * 0.20f, w * 0.72f, h * 0.26f, w * 0.96f, h * 0.30f)
+                        },
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, Color(0x66FFE6A2), Color(0x22FFC65A), Color.Transparent),
+                            Offset(w * 0.42f, h * 0.04f), Offset(w * 0.96f, h * 0.30f)
+                        ),
+                        style = Stroke(width = 1.35.dp.toPx())
+                    )
+                    drawPath(
+                        Path().apply {
+                            moveTo(w * 0.53f, h * 0.02f)
+                            cubicTo(w * 0.68f, h * 0.18f, w * 0.82f, h * 0.22f, w * 1.02f, h * 0.24f)
+                        },
+                        Color(0x33FFF0C4),
+                        style = Stroke(width = 0.7.dp.toPx())
+                    )
                 }
                 // Large jeweled crown on the right, matching the reference artwork.
                 val cx = w * 0.82f
