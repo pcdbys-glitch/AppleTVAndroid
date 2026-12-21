@@ -100,9 +100,9 @@ internal fun PremiumIdentityCard(
                         )
                     )
                     val wave = flow * 6.28318f
-                    val cyanCenter = Offset(w * (0.20f + 0.13f * kotlin.math.sin(wave)), h * (0.48f + 0.08f * kotlin.math.cos(wave)))
-                    val violetCenter = Offset(w * (0.58f + 0.10f * kotlin.math.cos(wave + 1.2f)), h * 0.34f)
-                    val pinkCenter = Offset(w * (0.88f + 0.08f * kotlin.math.sin(wave + 2.1f)), h * (0.58f + 0.07f * kotlin.math.cos(wave)))
+                    val cyanCenter = Offset(w * (0.18f + 0.08f * kotlin.math.sin(wave)), h * 0.20f)
+                    val violetCenter = Offset(w * (0.48f + 0.06f * kotlin.math.cos(wave + 1.2f)), h * 0.18f)
+                    val pinkCenter = Offset(w * (0.78f + 0.05f * kotlin.math.sin(wave + 2.1f)), h * 0.20f)
                     drawCircle(
                         Brush.radialGradient(listOf(Color(0xAA27CFFF), Color(0x554A83FF), Color.Transparent), cyanCenter, w * 0.66f),
                         w * 0.66f, cyanCenter
@@ -138,16 +138,12 @@ internal fun PremiumIdentityCard(
                             style = Stroke(width = (2.2f - i * 0.22f).dp.toPx())
                         )
                     }
-                    val glintX = w * (0.18f + 0.70f * flow)
-                    drawCircle(Color(0xD6D9F8FF), 1.7.dp.toPx(), Offset(glintX, h * 0.72f))
-                    drawCircle(Color(0x8855DFFF), 4.2.dp.toPx(), Offset(glintX, h * 0.72f))
-                    drawLine(
-                        Brush.linearGradient(listOf(Color.Transparent, Color(0x6655DFFF), Color(0x55F18BFF), Color.Transparent)),
-                        Offset(0f, h * 0.58f), Offset(w, h * 0.58f), 0.9.dp.toPx()
-                    )
+                    val glintX = w * (0.18f + 0.62f * flow)
+                    drawCircle(Color(0xD6D9F8FF), 1.5.dp.toPx(), Offset(glintX, h * 0.30f))
+                    drawCircle(Color(0x8855DFFF), 3.6.dp.toPx(), Offset(glintX, h * 0.30f))
                 } else {
                     drawRect(Brush.linearGradient(listOf(Color(0xFF101B34), Color(0xFF172A50), Color(0xFF171F35), Color(0xFF33251E)), start = Offset(0f, 0f), end = Offset(w, h)))
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD77A), Color(0x99F4A83D), Color.Transparent), Offset(w * 0.86f, h * 0.43f), w * 0.48f), w * 0.48f, Offset(w * 0.86f, h * 0.43f))
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD77A), Color(0x99F4A83D), Color.Transparent), Offset(w * 0.78f, h * 0.20f), w * 0.34f), w * 0.34f, Offset(w * 0.78f, h * 0.20f))
                     for (i in 0..3) {
                         val path = Path().apply {
                             moveTo(w * (0.57f + i * 0.035f), h * (0.72f + i * 0.035f))
@@ -181,10 +177,10 @@ internal fun PremiumIdentityCard(
                     )
                 }
                 // Large jeweled crown on the right, matching the reference artwork.
-                val cx = w * 0.82f
-                val cy = h * 0.48f
-                val cw = w * 0.18f
-                val ch = h * 0.22f
+                val cx = w * 0.73f
+                val cy = h * 0.19f
+                val cw = w * 0.105f
+                val ch = h * 0.115f
                 val crown = Path().apply {
                     moveTo(cx - cw * 0.50f, cy - ch * 0.18f)
                     lineTo(cx - cw * 0.34f, cy + ch * 0.22f)
@@ -268,25 +264,25 @@ internal fun PremiumIdentityCard(
             .border(1.dp, if (svip) Color(0xAA9C83FF) else Color(0xAAE7B85F), cardShape)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (avatarEnabled) MemberAppIconAvatar(isVip = true, isSvip = svip, modifier = Modifier.size(68.dp))
-            else MemberAppIconAvatar(isVip = false, isSvip = false, modifier = Modifier.size(68.dp))
+            if (avatarEnabled) MemberAppIconAvatar(isVip = true, isSvip = svip, modifier = Modifier.size(54.dp))
+            else MemberAppIconAvatar(isVip = false, isSvip = false, modifier = Modifier.size(54.dp))
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(displayName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(displayName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     nicknameAction?.invoke()
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Default.Person, null, tint = Color(0xFFD4DDF1), modifier = Modifier.size(16.dp))
-                    Text("账号：$username", color = Color(0xFFE5EAF5), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Default.Person, null, tint = Color(0xFFD4DDF1), modifier = Modifier.size(14.dp))
+                    Text("账号：$username", color = Color(0xFFE5EAF5), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (!email.isNullOrBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.Mail, null, tint = Color(0xFFD4DDF1), modifier = Modifier.size(16.dp))
-                        Text("邮箱：$email", color = Color(0xFFE5EAF5), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Default.Mail, null, tint = Color(0xFFD4DDF1), modifier = Modifier.size(14.dp))
+                        Text("邮箱：$email", color = Color(0xFFE5EAF5), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -294,7 +290,7 @@ internal fun PremiumIdentityCard(
                 Modifier.clip(RoundedCornerShape(24.dp))
                     .background(Brush.horizontalGradient(if (svip) listOf(Color(0xFF71DFFF), Color(0xFFB98AFF), Color(0xFFFF8DDA)) else listOf(Color(0xFFFFE59A), Color(0xFFFFB83F), Color(0xFFFFE28A))))
                     .border(1.dp, if (svip) Color(0x99F1E9FF) else Color(0xCCFFF0C2), RoundedCornerShape(24.dp))
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -304,11 +300,7 @@ internal fun PremiumIdentityCard(
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
-                .background(Color.White.copy(alpha = 0.22f))
-        ) {}
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -316,23 +308,23 @@ internal fun PremiumIdentityCard(
                     Icon(Icons.Default.CalendarMonth, null, tint = Color(0xFFDCE5F6), modifier = Modifier.size(18.dp))
                     Text("到期时间", color = Color(0xFFE8EDF8), fontSize = 13.sp)
                 }
-                Text(expiry, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 25.dp))
+                Text(expiry, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 25.dp))
             }
-            Box(Modifier.width(1.dp).height(42.dp).background(Color.White.copy(alpha = 0.42f)))
+            Box(Modifier.width(1.dp).height(34.dp).background(Color.White.copy(alpha = 0.28f)))
             Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(Icons.Default.AccessTime, null, tint = Color(0xFFDCE5F6), modifier = Modifier.size(18.dp))
                     Text("剩余天数", color = Color(0xFFE8EDF8), fontSize = 13.sp)
                 }
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 25.dp)) {
-                    Text(remainingDays?.toString() ?: "—", color = Color(0xFFFFE56E), fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Text(remainingDays?.toString() ?: "—", color = Color(0xFFFFE56E), fontSize = 20.sp, fontWeight = FontWeight.Black)
                     Text(" 天", color = Color(0xFFFFE6A0), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         Row(
             Modifier.fillMaxWidth().background(if (svip) Brush.horizontalGradient(listOf(Color(0xFF26194D), Color(0xFF25215B), Color(0xFF172B5B))) else Brush.horizontalGradient(listOf(Color(0xFF29262A), Color(0xFF292A35), Color(0xFF28262A))))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("YSMao", color = if (svip) Color(0xFFD7E9FF) else Color(0xFFFFD98C), fontSize = 19.sp, fontWeight = FontWeight.Black)
