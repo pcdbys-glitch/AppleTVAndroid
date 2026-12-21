@@ -5856,34 +5856,29 @@ private fun ModernDetail(
     val ordered = if (descending) eps.asReversed() else eps
     val shown = if (expanded) ordered else ordered.take(15)
     Scaffold(
-        containerColor = Color(0xFFF5F5F3),
-        topBar = {
-            if (!fullScreen) TopAppBar(
-                title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF1D1D1F)) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3),
-                    titleContentColor = Color(0xFF1D1D1F), navigationIconContentColor = Color(0xFF1D1D1F))
-            )
-        }
+        containerColor = Color(0xFFF5F5F3)
     ) { padding ->
         Box(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else Color(0xFFF5F5F3))) {
             if (!fullScreen) {
                 LazyColumn(
             state = detailListState,
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             if (eps.isNotEmpty()) item {
                 Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             }
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+                    Modifier.fillMaxWidth()
                         .clickable { showMovieInfo = true }
-                        .padding(horizontal = 13.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Text(data.vodName, color = Color(0xFF1D1D1F),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
                             .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影片信息" },
@@ -5955,10 +5950,10 @@ private fun ModernDetail(
             }
             if (sources.isNotEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(15.dp),
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("选集播放", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
+                            Text("播放线路", color = Color(0xFF1D1D1F), fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium)
                              Spacer(Modifier.weight(1f))
                             data.vodRemarks?.trim()?.takeIf { it.isNotBlank() }?.let { latestRemark ->
@@ -5997,7 +5992,7 @@ private fun ModernDetail(
                         }
                         Divider(color = Color(0xFFEBEBE8))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("全部剧集", color = Color(0xFF303030), fontWeight = FontWeight.SemiBold)
+                            Text("选集", color = Color(0xFF303030), fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { descending = !descending }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                                 Icon(Icons.Default.SwapVert, null, modifier = Modifier.size(17.dp))
@@ -6079,9 +6074,8 @@ private fun ModernDetail(
             if (eps.isNotEmpty()) {
                 val playbackSurfaceModifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
                     else Modifier.align(Alignment.TopCenter)
-                        .padding(top = padding.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp)
                         .fillMaxWidth().aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(20.dp)).background(Color.Black)
+                        .background(Color.Black)
                 if (player == null && preRollStarted && adConfig != null) {
                     ModernAdPlayback(
                         modifier = playbackSurfaceModifier,
@@ -6137,6 +6131,20 @@ private fun ModernDetail(
                         } else {
                             Text("当前账号暂无播放权限", color = Color.White)
                         }
+                    }
+                }
+                if (!fullScreen && offlineEpisode == null) {
+                    Box(
+                        Modifier.align(Alignment.TopStart)
+                            .padding(start = 12.dp, top = 12.dp)
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.48f))
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "返回",
+                            tint = Color.White, modifier = Modifier.size(21.dp))
                     }
                 }
             }
