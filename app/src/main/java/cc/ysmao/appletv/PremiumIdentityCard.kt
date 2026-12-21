@@ -120,11 +120,11 @@ internal fun PremiumIdentityCard(
                     for (i in 0..4) {
                         val offset = i * 0.045f
                         val path = Path().apply {
-                            moveTo(w * (0.34f + offset + 0.08f * kotlin.math.sin(wave)), h * (0.78f + i * 0.035f))
+                            moveTo(w * (0.34f + offset + 0.05f * kotlin.math.sin(wave)), h * (0.28f + i * 0.018f))
                             cubicTo(
-                                w * (0.56f + offset), h * (0.88f - i * 0.018f),
-                                w * (0.72f + offset), h * (0.34f + i * 0.035f),
-                                w * (1.04f), h * (0.46f + i * 0.045f)
+                                w * (0.56f + offset), h * (0.36f - i * 0.012f),
+                                w * (0.72f + offset), h * (0.16f + i * 0.018f),
+                                w * (1.04f), h * (0.27f + i * 0.018f)
                             )
                         }
                         val ribbonColor = when (i % 3) {
@@ -146,13 +146,13 @@ internal fun PremiumIdentityCard(
                     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD77A), Color(0x99F4A83D), Color.Transparent), Offset(w * 0.78f, h * 0.20f), w * 0.34f), w * 0.34f, Offset(w * 0.78f, h * 0.20f))
                     for (i in 0..3) {
                         val path = Path().apply {
-                            moveTo(w * (0.57f + i * 0.035f), h * (0.72f + i * 0.035f))
-                            cubicTo(w * 0.78f, h * (0.80f + i * 0.02f), w * 0.84f, h * (0.42f + i * 0.04f), w * 1.03f, h * (0.49f + i * 0.035f))
+                            moveTo(w * (0.57f + i * 0.025f), h * (0.24f + i * 0.018f))
+                            cubicTo(w * 0.78f, h * (0.34f + i * 0.012f), w * 0.84f, h * (0.16f + i * 0.02f), w * 1.03f, h * (0.25f + i * 0.018f))
                         }
                         drawPath(path, Brush.linearGradient(listOf(Color.Transparent, Color(0xFFFFE7A0), Color(0xFFFFB83E), Color.Transparent)), style = Stroke(width = (2.4f - i * 0.3f).dp.toPx()))
                     }
                     drawPath(Path().apply {
-                        moveTo(w * 0.68f, h * 0.12f); cubicTo(w * 0.52f, h * 0.26f, w * 0.46f, h * 0.46f, w * 0.25f, h * 0.60f)
+                        moveTo(w * 0.68f, h * 0.08f); cubicTo(w * 0.60f, h * 0.16f, w * 0.46f, h * 0.23f, w * 0.25f, h * 0.30f)
                     }, Color(0x44FFE5A4), style = Stroke(width = 1.dp.toPx()))
                     // Subtle diagonal gold rays enrich the existing glow while staying
                     // behind the content and within the original card bounds.
@@ -177,10 +177,10 @@ internal fun PremiumIdentityCard(
                     )
                 }
                 // Large jeweled crown on the right, matching the reference artwork.
-                val cx = w * 0.73f
+                val cx = w * 0.77f
                 val cy = h * 0.19f
-                val cw = w * 0.105f
-                val ch = h * 0.115f
+                val cw = w * 0.070f
+                val ch = h * 0.105f
                 val crown = Path().apply {
                     moveTo(cx - cw * 0.50f, cy - ch * 0.18f)
                     lineTo(cx - cw * 0.34f, cy + ch * 0.22f)
@@ -197,8 +197,8 @@ internal fun PremiumIdentityCard(
                 drawCircle(
                     Brush.radialGradient(
                         listOf(crownGlow.copy(alpha = 0.78f), crownGlow.copy(alpha = 0.22f), Color.Transparent),
-                        Offset(cx, cy), cw * 1.7f
-                    ), cw * 1.7f, Offset(cx, cy)
+                        Offset(cx, cy), cw * 1.25f
+                    ), cw * 1.25f, Offset(cx, cy)
                 )
                 // A restrained offset silhouette gives the crown visible depth without
                 // changing card measurement or introducing image-loading work.
@@ -286,6 +286,7 @@ internal fun PremiumIdentityCard(
                     }
                 }
             }
+            Spacer(Modifier.width(28.dp))
             Column(
                 Modifier.clip(RoundedCornerShape(24.dp))
                     .background(Brush.horizontalGradient(if (svip) listOf(Color(0xFF71DFFF), Color(0xFFB98AFF), Color(0xFFFF8DDA)) else listOf(Color(0xFFFFE59A), Color(0xFFFFB83F), Color(0xFFFFE28A))))
