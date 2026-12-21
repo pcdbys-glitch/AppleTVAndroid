@@ -256,6 +256,13 @@ interface CmsApi {
     @GET("index.php/addons/apptvhome/api/index")
     suspend fun homePlugin(): HomePluginResponse
 
+    @GET("index.php/addons/apptvhome/api/categoryFeed")
+    suspend fun categoryFeed(
+        @Query("type_id") typeId: Int,
+        @Query("pg") page: Int = 1,
+        @Query("pagesize") pageSize: Int = 24
+    ): CmsResponse
+
     @retrofit2.http.Headers("Cache-Control: no-cache, no-store, max-age=0", "Pragma: no-cache")
     @GET("index.php/addons/apptvhome/api/member")
     suspend fun memberInfo(@Query("_profile_refresh") refreshToken: Long = System.currentTimeMillis()): MemberInfoResponse

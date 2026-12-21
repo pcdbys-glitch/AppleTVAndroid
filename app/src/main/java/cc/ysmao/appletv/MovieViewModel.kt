@@ -68,7 +68,6 @@ class MovieViewModel : ViewModel() {
     val detail = _detail.asStateFlow()
     private val _refreshNotices = MutableSharedFlow<RefreshNotice>(replay = 1, extraBufferCapacity = 8)
     val refreshNotices = _refreshNotices.asSharedFlow()
-    private val categorySemaphore = kotlinx.coroutines.sync.Semaphore(4)
     private var homeRefreshJob: Job? = null
     private var homeCategoryRefreshJob: Job? = null
     private suspend fun <T> requestWithRetry(block: suspend () -> T): T {
@@ -275,11 +274,7 @@ class MovieViewModel : ViewModel() {
         }
         try {
             val response = withTimeout(8_500L) {
-                CmsClient.api.category(
-                    typeId = typeId,
-                    page = 1,
-                    pageSize = CATEGORY_API_PAGE_SIZE
-                )
+                CmsClient.api.categoryFeed(typeId = typeId, page = 1, pageSize = CATEGORY_DISPLAY_PAGE_SIZE)
             }
             if (response.code != 1) {
                 throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
@@ -327,11 +322,7 @@ class MovieViewModel : ViewModel() {
             )
             try {
                 val response = withTimeout(8_500L) {
-                    CmsClient.api.category(
-                        typeId = typeId,
-                        page = 1,
-                        pageSize = CATEGORY_API_PAGE_SIZE
-                    )
+                    CmsClient.api.categoryFeed(typeId = typeId, page = 1, pageSize = CATEGORY_DISPLAY_PAGE_SIZE)
                 }
                 if (response.code != 1) {
                     throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
@@ -376,10 +367,14 @@ class MovieViewModel : ViewModel() {
                 categoryErrors = _state.value.categoryErrors - typeId
             )
             try {
-                val (pageMovies, hasMore) = fetchCategoryTree(typeId, categories, page)
-                val result = pageMovies.distinctBy { it.vodId }
+                val response = withTimeout(8_500L) {
+                    CmsClient.api.categoryFeed(typeId = typeId, page = page, pageSize = CATEGORY_DISPLAY_PAGE_SIZE)
+                }
+                if (response.code != 1) throw IllegalStateException(response.msg ?: "分类分页暂时不可用")
+                val result = response.list.distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
                         .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
+                val hasMore = response.pagecount > page
                 if (result.isEmpty()) throw IllegalStateException("这一页暂时没有影片，已保留当前页面")
                 val categorySuccessAt = System.currentTimeMillis()
                 _state.value = _state.value.copy(
@@ -411,7 +406,12 @@ class MovieViewModel : ViewModel() {
                 categoryErrors = _state.value.categoryErrors - typeId
             )
             try {
-                val (newMovies, hasMore) = fetchCategoryTree(typeId, categories, nextPage)
+                val response = withTimeout(8_500L) {
+                    CmsClient.api.categoryFeed(typeId = typeId, page = nextPage, pageSize = CATEGORY_DISPLAY_PAGE_SIZE)
+                }
+                if (response.code != 1) throw IllegalStateException(response.msg ?: "分类分页暂时不可用")
+                val newMovies = response.list
+                val hasMore = response.pagecount > nextPage
                 val merged = (_state.value.categoryMovies[typeId].orEmpty() + newMovies)
                     .distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
@@ -438,86 +438,6 @@ class MovieViewModel : ViewModel() {
 
     private companion object {
         const val CATEGORY_DISPLAY_PAGE_SIZE = 24
-        // Ask AppleCMS for larger batches so distant jumps need fewer round trips.
-        // The actual accepted limit is read from the API response and used below.
-        const val CATEGORY_API_PAGE_SIZE = 240
-    }
-
-    private suspend fun fetchCategoryTree(rootTypeId: Int, categories: List<MovieCategory>, page: Int): Pair<List<Movie>, Boolean> {
-        val childrenByParent = categories.groupBy { it.typePid }
-        val typeIds = linkedSetOf<Int>()
-        val pending = ArrayDeque<Int>()
-        pending.add(rootTypeId)
-        while (pending.isNotEmpty()) {
-            val current = pending.removeFirst()
-            if (!typeIds.add(current)) continue
-            childrenByParent[current].orEmpty().forEach { pending.add(it.typeId) }
-        }
-
-        // A category can contain several child types. Fetching page N from every child
-        // and merging those pages creates oversized pages and skips rows when moving
-        // between global pages. Build enough rows from each child first, then paginate
-        // the merged, de-duplicated result as one list.
-        val requiredRows = page * CATEGORY_DISPLAY_PAGE_SIZE
-        val apiPagesNeeded = ((requiredRows + CATEGORY_API_PAGE_SIZE - 1) / CATEGORY_API_PAGE_SIZE)
-            .coerceAtLeast(1)
-
-        return coroutineScope {
-            val childResults = typeIds.map { id ->
-                async {
-                    val collected = mutableListOf<Movie>()
-                    var lastPageCount = 1
-                    var fetchedPages = 0
-                    var apiPage = 1
-                    var pagesNeeded = apiPagesNeeded
-                    while (apiPage <= pagesNeeded && apiPage <= lastPageCount) {
-                        categorySemaphore.acquire()
-                        try {
-                            val response = withTimeout(8_500L) {
-                                CmsClient.api.category(
-                                    typeId = id,
-                                    page = apiPage,
-                                    pageSize = CATEGORY_API_PAGE_SIZE
-                                )
-                            }
-                            if (response.code != 1) {
-                                throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
-                            }
-                            collected += response.list
-                            lastPageCount = response.pagecount.coerceAtLeast(1)
-                            fetchedPages = apiPage
-                            if (apiPage == 1) {
-                                // Some AppleCMS servers cap pagesize. Recalculate from
-                                // the effective limit so we never skip records if capped.
-                                val actualPageSize = maxOf(response.limit, response.list.size, 1)
-                                pagesNeeded = ((requiredRows + actualPageSize - 1) / actualPageSize)
-                                    .coerceAtLeast(1)
-                            }
-                        } catch (e: TimeoutCancellationException) {
-                            throw IllegalStateException("分类刷新超时，已保留上次缓存", e)
-                        } finally {
-                            categorySemaphore.release()
-                        }
-                        apiPage++
-                    }
-                    Triple(collected, lastPageCount, fetchedPages)
-                }
-            }.awaitAll()
-
-            val merged = childResults.flatMap { it.first }
-                .distinctBy { it.vodId }
-                .sortedWith(
-                    compareByDescending<Movie> { it.vodTime.orEmpty() }
-                        .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
-                )
-            val start = (page - 1) * CATEGORY_DISPLAY_PAGE_SIZE
-            val end = start + CATEGORY_DISPLAY_PAGE_SIZE
-            val pageRows = merged.drop(start).take(CATEGORY_DISPLAY_PAGE_SIZE)
-            val hasMore = merged.size > end || childResults.any { (_, pageCount, fetchedPages) ->
-                pageCount > fetchedPages
-            }
-            pageRows to hasMore
-        }
     }
 
     fun loadRandomDiscover() {
