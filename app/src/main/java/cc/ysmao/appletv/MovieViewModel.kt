@@ -326,10 +326,20 @@ class MovieViewModel : ViewModel() {
                 categoryErrors = _state.value.categoryErrors - typeId
             )
             try {
-                val (pageMovies, hasMore) = fetchCategoryTree(typeId, categories, 1)
-                val result = pageMovies.distinctBy { it.vodId }
+                val response = withTimeout(8_500L) {
+                    CmsClient.api.category(
+                        typeId = typeId,
+                        page = 1,
+                        pageSize = CATEGORY_API_PAGE_SIZE
+                    )
+                }
+                if (response.code != 1) {
+                    throw IllegalStateException(response.msg ?: "分类接口暂时不可用")
+                }
+                val result = response.list.distinctBy { it.vodId }
                     .sortedWith(compareByDescending<Movie> { it.vodTime.orEmpty() }
                         .thenByDescending { it.vodYear?.filter(Char::isDigit)?.toIntOrNull() ?: 0 })
+                val hasMore = response.pagecount > 1
                 if (result.isEmpty() && !_state.value.categoryMovies[typeId].isNullOrEmpty()) {
                     throw IllegalStateException("分类返回了空数据，已保留上次成功缓存")
                 }
