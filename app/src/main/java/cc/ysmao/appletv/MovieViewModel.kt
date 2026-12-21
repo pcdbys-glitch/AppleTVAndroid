@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeout
@@ -212,13 +213,17 @@ class MovieViewModel : ViewModel() {
         if (_state.value.categories.isEmpty() || !CmsClient.canStartHomeCategoryRefresh()) return
         homeCategoryRefreshJob = viewModelScope.launch {
             kotlinx.coroutines.delay(4_000L)
+            // Refresh every top-level category returned by the server. Do not cap this
+            // list: the catalog can grow or shrink independently of app releases.
             val roots = _state.value.categories
+                .asSequence()
                 .filter { it.typePid == 0 }
-                .ifEmpty { _state.value.categories }
                 .distinctBy { it.typeId }
-                .take(4)
+                .toList()
             if (roots.isEmpty() || !CmsClient.tryMarkHomeCategoryRefreshStarted()) return@launch
 
+            // Homepage root categories are independent requests. Launch all eligible roots
+            // together; keep categorySemaphore reserved for category-page tree loading.
             coroutineScope {
                 roots.map { category ->
                     async {
@@ -228,13 +233,8 @@ class MovieViewModel : ViewModel() {
                             typeId in _state.value.loadingCategoryIds
                         ) return@async
 
-                        categorySemaphore.acquire()
-                        try {
-                            CmsClient.markCategoryRefreshAttempt(typeId)
-                            refreshHomeCategorySilently(typeId)
-                        } finally {
-                            categorySemaphore.release()
-                        }
+                        CmsClient.markCategoryRefreshAttempt(typeId)
+                        refreshHomeCategorySilently(typeId)
                     }
                 }.awaitAll()
             }
@@ -247,10 +247,12 @@ class MovieViewModel : ViewModel() {
      * deliberately not traversed here. Category pages continue using fetchCategoryTree().
      */
     private suspend fun refreshHomeCategorySilently(typeId: Int) {
-        _state.value = _state.value.copy(
-            loadingCategoryIds = _state.value.loadingCategoryIds + typeId,
-            categoryErrors = _state.value.categoryErrors - typeId
-        )
+        _state.update { current ->
+            current.copy(
+                loadingCategoryIds = current.loadingCategoryIds + typeId,
+                categoryErrors = current.categoryErrors - typeId
+            )
+        }
         try {
             val response = withTimeout(8_500L) {
                 CmsClient.api.category(
@@ -269,22 +271,25 @@ class MovieViewModel : ViewModel() {
                 throw IllegalStateException("分类返回了空数据，已保留上次缓存")
             }
             val categorySuccessAt = System.currentTimeMillis()
-            val updated = _state.value.copy(
-                loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
-                categoryLastSuccessAt = _state.value.categoryLastSuccessAt + (typeId to categorySuccessAt),
-                categoryMovies = _state.value.categoryMovies + (typeId to result),
-                categoryPages = _state.value.categoryPages + (typeId to 1),
-                categoryHasMore = _state.value.categoryHasMore + (typeId to (response.pagecount > 1))
-            )
-            _state.value = updated
-            CmsClient.saveHomeCache(updated)
+            _state.update { current ->
+                current.copy(
+                    loadingCategoryIds = current.loadingCategoryIds - typeId,
+                    categoryLastSuccessAt = current.categoryLastSuccessAt + (typeId to categorySuccessAt),
+                    categoryMovies = current.categoryMovies + (typeId to result),
+                    categoryPages = current.categoryPages + (typeId to 1),
+                    categoryHasMore = current.categoryHasMore + (typeId to (response.pagecount > 1))
+                )
+            }
+            CmsClient.saveHomeCache(_state.value)
             CmsClient.markCategoryCacheFresh(typeId, categorySuccessAt)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            _state.value = _state.value.copy(
-                loadingCategoryIds = _state.value.loadingCategoryIds - typeId,
-                categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "分类刷新失败"))
-            )
+            _state.update { current ->
+                current.copy(
+                    loadingCategoryIds = current.loadingCategoryIds - typeId,
+                    categoryErrors = current.categoryErrors + (typeId to (e.message ?: "分类刷新失败"))
+                )
+            }
         }
     }
 
