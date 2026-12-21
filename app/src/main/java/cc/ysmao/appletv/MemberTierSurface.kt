@@ -58,6 +58,9 @@ fun MemberTierSurface(
         Color(0xFF111A3A), Color(0xFF263B78), Color(0xFF684A91),
         Color(0xFF9A477E), Color(0xFF315F91), Color(0xFF14294F),
         Color(0xFF111A3A)
+    ) else if (variant == MemberSurfaceVariant.CENTER) listOf(
+        Color(0xFF0A1532), Color(0xFF244A83), Color(0xFF624A91),
+        Color(0xFF9A477E), Color(0xFF315F91), Color(0xFF14294F)
     ) else listOf(
         Color(0xFF0B1532), Color(0xFF172D61), Color(0xFF315BA8),
         Color(0xFF1E3E78), Color(0xFF172D61), Color(0xFF0B1532)
@@ -70,7 +73,7 @@ fun MemberTierSurface(
     }
     val borderColor = when (tier) {
         MemberTier.VIP -> Color(0x99E7B85F)
-        MemberTier.SVIP -> if (identitySurface) Color(0xAA9C8BEF) else Color(0x66D4BE78)
+        MemberTier.SVIP -> if (identitySurface) Color(0xAA9C8BEF) else if (variant == MemberSurfaceVariant.CENTER) Color(0x887F9FE8) else Color(0x66D4BE78)
         MemberTier.NONE -> Color(0xFFE3E8EF)
     }
     Box(
