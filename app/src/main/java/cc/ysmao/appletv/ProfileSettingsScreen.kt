@@ -190,6 +190,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     var memberIdentityFooter by remember { mutableStateOf("会员信息同步中") }
     var memberIdentityUserId by remember { mutableIntStateOf(0) }
     var memberIdentityExpiry by remember { mutableStateOf("") }
+    var memberIdentityExpiryEpoch by remember { mutableStateOf(0L) }
     val scope = rememberCoroutineScope()
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = AccountUiColors.Ink, unfocusedTextColor = AccountUiColors.Ink,
@@ -243,6 +244,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 .format(java.util.Date(identityExpiresAt * 1000L))
         } else ""
         memberIdentityExpiry = identityExpiryText
+        memberIdentityExpiryEpoch = identityExpiresAt
         memberIdentityFooter = when {
             memberData?.memberType == "expired" -> "会员已过期"
             isExperienceMember -> "VIP会员" + if (identityExpiryText.isNotBlank()) " · 有效期至 $identityExpiryText" else " · 权益已生效"
@@ -316,11 +318,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     displayName = displayName,
                     username = username,
                     email = maskedEmail,
-                    expiresAtSeconds = if (memberTier == MemberTier.VIP) {
-                        memberData?.experienceExpiresAt ?: 0L
-                    } else {
-                        memberData?.vipExpiresAt ?: 0L
-                    },
+                    expiresAtSeconds = memberIdentityExpiryEpoch,
                     avatarEnabled = vipAvatarStyleEnabled,
                     modifier = Modifier.fillMaxWidth(),
                     nicknameAction = {
