@@ -2694,11 +2694,16 @@ private fun ModernPlayer(
             delay(400)
         }
     }
-    LaunchedEffect(controlsVisible, isPlaying, index, playerPanel, playbackState) {
-        if (controlsVisible && isPlaying && playerPanel.isBlank() &&
+    LaunchedEffect(controlsVisible, isPlaying, index, playerPanel, playbackState, seekBarDragging) {
+        // Never hide the transport controls while the user is actively dragging the seek bar.
+        // When dragging ends (or is cancelled), this effect restarts the full hide delay.
+        if (controlsVisible && isPlaying && !seekBarDragging && playerPanel.isBlank() &&
             playbackState != Player.STATE_BUFFERING) {
             delay(3500)
-            if (playerPanel.isBlank() && playbackState != Player.STATE_BUFFERING) controlsVisible = false
+            if (!seekBarDragging && playerPanel.isBlank() &&
+                playbackState != Player.STATE_BUFFERING) {
+                controlsVisible = false
+            }
         }
     }
     LaunchedEffect(isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,
