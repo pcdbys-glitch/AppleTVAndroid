@@ -143,6 +143,8 @@ class MovieViewModel : ViewModel() {
                     categoryErrors = currentState.categoryErrors,
                     categoryPages = cached?.categoryPages.orEmpty() + currentState.categoryPages,
                     categoryHasMore = cached?.categoryHasMore.orEmpty() + currentState.categoryHasMore,
+                    homeLastSuccessAt = currentState.homeLastSuccessAt,
+                    categoryLastSuccessAt = currentState.categoryLastSuccessAt,
                     searchMovies = currentState.searchMovies,
                     searchLoading = currentState.searchLoading,
                     searchError = currentState.searchError,
