@@ -351,7 +351,7 @@ class MovieViewModel : ViewModel() {
                     categoryErrors = _state.value.categoryErrors + (typeId to (e.message ?: "分类加载失败"))
                 )
                 val name = categories.firstOrNull { it.typeId == typeId }?.typeName?.takeIf { it.isNotBlank() } ?: "分类"
-                _refreshNotices.tryEmit(RefreshNotice("$name加载失败，未覆盖已有数据", false))
+                _refreshNotices.tryEmit(RefreshNotice("${name}加载失败，未覆盖已有数据", false))
             }
         }
     }
