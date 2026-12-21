@@ -99,7 +99,6 @@ internal fun PremiumIdentityCard(
                 val w = size.width
                 val h = size.height
                 if (svip) {
-                    val sweep = 0.5f + 0.5f * sin(phase)
                     drawRect(
                         Brush.linearGradient(
                             listOf(
@@ -107,8 +106,8 @@ internal fun PremiumIdentityCard(
                                 Color(0xFFB04491), Color(0xFF4A4FA2), Color(0xFF168BAA),
                                 Color(0xFF101B49)
                             ),
-                            start = Offset(w * (sweep - 0.82f), h * 0.08f),
-                            end = Offset(w * (sweep + 1.02f), h * 0.92f)
+                            start = Offset(0f, 0f),
+                            end = Offset(w, h)
                         )
                     )
                 } else {
@@ -153,11 +152,28 @@ internal fun PremiumIdentityCard(
                         )
                         val colors = listOf(blue, violet, pink)
                         for (i in 0..2) {
-                            val shift = i * 0.045f
-                            val p0 = Offset(w * (0.43f + shift), h * (0.82f - i * 0.10f))
-                            val p1 = Offset(w * (0.56f + shift), h * (0.02f + i * 0.06f))
-                            val p2 = Offset(w * (0.78f + shift), h * (1.02f - i * 0.08f))
-                            val p3 = Offset(w * 1.04f, h * (0.24f + i * 0.12f))
+                            // Three ribbons occupy separate vertical lanes and span
+                            // almost the full safe width of the identity header.
+                            val p0 = when (i) {
+                                0 -> Offset(w * 0.20f, h * 0.78f)
+                                1 -> Offset(w * 0.27f, h * 0.48f)
+                                else -> Offset(w * 0.23f, h * 0.18f)
+                            }
+                            val p1 = when (i) {
+                                0 -> Offset(w * 0.40f, h * 0.04f)
+                                1 -> Offset(w * 0.43f, h * 0.96f)
+                                else -> Offset(w * 0.48f, h * 0.02f)
+                            }
+                            val p2 = when (i) {
+                                0 -> Offset(w * 0.72f, h * 0.98f)
+                                1 -> Offset(w * 0.73f, h * 0.02f)
+                                else -> Offset(w * 0.76f, h * 0.92f)
+                            }
+                            val p3 = when (i) {
+                                0 -> Offset(w * 0.98f, h * 0.30f)
+                                1 -> Offset(w * 0.98f, h * 0.72f)
+                                else -> Offset(w * 0.96f, h * 0.48f)
+                            }
                             val path = Path().apply {
                                 moveTo(p0.x, p0.y)
                                 cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
@@ -187,11 +203,12 @@ internal fun PremiumIdentityCard(
                             w * 0.40f, glowCenter
                         )
                         for (i in 0..1) {
-                            val shift = i * 0.055f
-                            val p0 = Offset(w * (0.43f + shift), h * (0.82f - i * 0.12f))
-                            val p1 = Offset(w * (0.56f + shift), h * (0.02f + i * 0.08f))
-                            val p2 = Offset(w * (0.80f + shift), h * (1.02f - i * 0.10f))
-                            val p3 = Offset(w * 1.04f, h * (0.25f + i * 0.14f))
+                            // Offset the two broad S-curves vertically and give
+                            // them opposite bends to avoid a tight parallel bundle.
+                            val p0 = if (i == 0) Offset(w * 0.20f, h * 0.78f) else Offset(w * 0.24f, h * 0.24f)
+                            val p1 = if (i == 0) Offset(w * 0.40f, h * 0.02f) else Offset(w * 0.42f, h * 0.96f)
+                            val p2 = if (i == 0) Offset(w * 0.72f, h * 1.02f) else Offset(w * 0.74f, h * 0.02f)
+                            val p3 = if (i == 0) Offset(w * 0.98f, h * 0.28f) else Offset(w * 0.98f, h * 0.78f)
                             val path = Path().apply {
                                 moveTo(p0.x, p0.y)
                                 cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
@@ -212,8 +229,8 @@ internal fun PremiumIdentityCard(
                             )
                         }
                         val hairline = Path().apply {
-                            moveTo(w * 0.48f, h * 0.58f)
-                            cubicTo(w * 0.62f, h * 0.10f, w * 0.84f, h * 0.96f, w * 1.02f, h * 0.40f)
+                            moveTo(w * 0.22f, h * 0.52f)
+                            cubicTo(w * 0.43f, h * 0.30f, w * 0.70f, h * 0.72f, w * 0.97f, h * 0.52f)
                         }
                         drawPath(hairline, Color(0x66FFF0C4), style = Stroke(width = 0.9.dp.toPx()))
                     }
