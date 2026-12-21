@@ -4655,16 +4655,15 @@ private fun ModernProfile(
                         Icon(Icons.Default.ChevronRight, null, tint = if (vipAppearance) Color(0xFFB8C8DC) else Color(0xFF9AA5B3))
                     }
                     if (vipAppearance) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Y S M A O", color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.dp.value.sp)
-                            Spacer(Modifier.weight(1f))
-                            val idPart = if (memberUserId > 0) "ID. $memberUserId · " else ""
+                            val idPart = if (memberUserId > 0) "ID. $memberUserId" else ""
                             val datePart = if (expiryText.isNotBlank()) "有效期至 $expiryText" else "权益已生效"
-                            Text(idPart + datePart,
+                            Text(listOf(idPart, datePart).filter { it.isNotBlank() }.joinToString("  ·  "),
                                 color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
-                                fontSize = 11.sp, letterSpacing = 1.2.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                fontSize = 11.sp, letterSpacing = 1.0.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

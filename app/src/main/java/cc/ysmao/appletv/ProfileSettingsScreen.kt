@@ -150,6 +150,12 @@ fun MemberAppIconAvatar(isVip: Boolean, isSvip: Boolean, modifier: Modifier = Mo
     }
 }
 
+private fun limitNicknameLength(value: String, maxCodePoints: Int = 16): String {
+    val count = value.codePointCount(0, value.length)
+    val end = value.offsetByCodePoints(0, minOf(count, maxCodePoints))
+    return value.substring(0, end)
+}
+
 private val SettingsBg = AccountUiColors.Page
 private val SettingsAccent = AccountUiColors.Focus
 private val SettingsMuted = AccountUiColors.Muted
@@ -255,6 +261,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
     val emailBound = currentEmail.isNotBlank()
 
     fun saveNickname() {
+        nickname = limitNicknameLength(nickname.trim())
         if (nickname.isBlank()) {
             flash("昵称不能为空", false)
             return
