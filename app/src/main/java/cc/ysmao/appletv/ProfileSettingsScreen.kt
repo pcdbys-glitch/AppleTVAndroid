@@ -311,73 +311,30 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         ) {
             Text("账号资料", color = AccountUiColors.Ink, fontWeight = FontWeight.Bold)
             if (vipAppearance) {
-                MemberTierSurface(
+                PremiumIdentityCard(
                     tier = memberTier,
+                    displayName = displayName,
+                    username = username,
+                    email = maskedEmail,
+                    expiresAtSeconds = if (memberTier == MemberTier.VIP) {
+                        memberData?.experienceExpiresAt ?: 0L
+                    } else {
+                        memberData?.vipExpiresAt ?: 0L
+                    },
+                    avatarEnabled = vipAvatarStyleEnabled,
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 20.dp,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-                    variant = MemberSurfaceVariant.IDENTITY
-                ) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            MemberAppIconAvatar(
-                                isVip = vipAvatarStyleEnabled,
-                                isSvip = svipAppearance && vipAvatarStyleEnabled,
-                                modifier = Modifier.size(56.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text(
-                                        displayName,
-                                        color = if (svipAppearance) IdentitySvipName else IdentityVipName,
-                                        fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = true)
-                                    )
-                                    Icon(Icons.Default.Edit, contentDescription = "修改昵称",
-                                        tint = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
-                                        modifier = Modifier.size(17.dp).clickable {
-                                            editingNickname = !editingNickname
-                                            if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
-                                        })
-                                    Row(
-                                        Modifier.clip(RoundedCornerShape(20.dp))
-                                            .background(if (svipAppearance) IdentitySvipBadgeBackground else IdentityVipBadgeBackground)
-                                            .border(1.dp, if (svipAppearance) IdentitySvipBadgeBorder else IdentityVipBadgeBorder, RoundedCornerShape(20.dp))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(if (svipAppearance) Icons.Default.WorkspacePremium else Icons.Default.Star, null,
-                                            tint = if (svipAppearance) IdentitySvipBadgeText else IdentityVipBadgeText,
-                                            modifier = Modifier.size(12.dp))
-                                        Text(if (svipAppearance) "SVIP" else "VIP",
-                                            color = if (svipAppearance) IdentitySvipBadgeText else IdentityVipBadgeText,
-                                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
+                    nicknameAction = {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "修改昵称",
+                            tint = Color(0xFFE7D8B5),
+                            modifier = Modifier.size(17.dp).clickable {
+                                editingNickname = !editingNickname
+                                if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
                             }
-                        }
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("账号  $username",
-                                color = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
-                                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("邮箱  $maskedEmail",
-                                color = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
-                                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Y S M A O", color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            val idPart = if (memberIdentityUserId > 0) "ID. $memberIdentityUserId" else ""
-                            Text(listOf(idPart, if (memberIdentityExpiry.isNotBlank()) "有效期至 $memberIdentityExpiry" else "权益已生效")
-                                    .filter { it.isNotBlank() }.joinToString("  ·  "),
-                                color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
-                                fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
+                        )
                     }
-                }
+                )
             } else {
                 Row(
                     Modifier.fillMaxWidth(),
