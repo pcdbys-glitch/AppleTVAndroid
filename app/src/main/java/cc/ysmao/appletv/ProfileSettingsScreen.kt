@@ -390,7 +390,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AccountUiColors.Primary,
-                            contentColor = Color.White
+                            contentColor = Color.White,
+                            disabledContainerColor = AccountUiColors.Primary,
+                            disabledContentColor = Color.White
                         )
                     ) {
                         if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
@@ -451,7 +453,8 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = AccountUiColors.CodeText,
                         disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
-                        containerColor = AccountUiColors.CodeBackground
+                        containerColor = AccountUiColors.CodeBackground,
+                        disabledContainerColor = AccountUiColors.CodeBackground
                     )
                 ) {
                     if (sendingEmailCode) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AccountUiColors.CodeText)
@@ -483,7 +486,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AccountUiColors.Primary,
-                    contentColor = Color.White
+                    contentColor = Color.White,
+                    disabledContainerColor = AccountUiColors.Primary,
+                    disabledContentColor = Color.White
                 )
             ) { Text("验证并更换邮箱") }
         }
@@ -579,7 +584,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AccountUiColors.Primary,
-                    contentColor = Color.White
+                    contentColor = Color.White,
+                    disabledContainerColor = AccountUiColors.Primary,
+                    disabledContentColor = Color.White
                 )
             ) {
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
