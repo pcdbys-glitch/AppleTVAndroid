@@ -304,25 +304,9 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
         }
 
         Column(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
-                .then(if (vipAppearance) Modifier
-                    .border(1.5.dp, Brush.linearGradient(
-                        if (svipAppearance) listOf(Color(0xFF233D79), Color(0xFFD4E2F8), Color(0xFFA3C9EB))
-                        else listOf(Color(0xFFB77B1C), Color(0xFFFFE7A6), Color(0xFFC38A2A))
-                    ), RoundedCornerShape(20.dp))
-                    .drawWithContent {
-                        val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.12f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                if (svipAppearance) listOf(Color(0x335D9BE8), Color.Transparent)
-                                else listOf(Color(0x22D39A31), Color.Transparent),
-                                center = glowCenter, radius = size.width * 0.62f),
-                            radius = size.width * 0.62f, center = glowCenter)
-                        drawContent()
-                    } else Modifier)
-                .padding(16.dp),
+            if (vipAppearance) Modifier.fillMaxWidth()
+            else Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(Color.White).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("账号资料", color = AccountUiColors.Ink, fontWeight = FontWeight.Bold)
@@ -334,7 +318,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
                     variant = MemberSurfaceVariant.IDENTITY
                 ) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             MemberAppIconAvatar(
                                 isVip = vipAvatarStyleEnabled,
@@ -342,7 +326,7 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                 modifier = Modifier.size(56.dp)
                             )
                             Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text(
                                         displayName,
@@ -351,6 +335,12 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = true)
                                     )
+                                    Icon(Icons.Default.Edit, contentDescription = "修改昵称",
+                                        tint = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
+                                        modifier = Modifier.size(17.dp).clickable {
+                                            editingNickname = !editingNickname
+                                            if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
+                                        })
                                     Row(
                                         Modifier.clip(RoundedCornerShape(20.dp))
                                             .background(if (svipAppearance) IdentitySvipBadgeBackground else IdentityVipBadgeBackground)
@@ -367,30 +357,26 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
                                             fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("账号 $username · 点击管理账号",
-                                        color = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
-                                        fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f))
-                                    Icon(Icons.Default.Edit, contentDescription = "修改昵称",
-                                        tint = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
-                                        modifier = Modifier.size(16.dp).clickable {
-                                            editingNickname = !editingNickname
-                                            if (!editingNickname) nickname = prefs.getString("nickname", "").orEmpty()
-                                        })
-                                }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("账号  $username",
+                                color = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
+                                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("邮箱  $maskedEmail",
+                                color = if (svipAppearance) IdentitySvipSubtitle else IdentityVipSubtitle,
+                                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Y S M A O", color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            Spacer(Modifier.weight(1f))
-                            val idPart = if (memberIdentityUserId > 0) "ID. $memberIdentityUserId · " else ""
-                            Text(idPart + if (memberIdentityExpiry.isNotBlank()) "有效期至 $memberIdentityExpiry" else "权益已生效",
+                            val idPart = if (memberIdentityUserId > 0) "ID. $memberIdentityUserId" else ""
+                            Text(listOf(idPart, if (memberIdentityExpiry.isNotBlank()) "有效期至 $memberIdentityExpiry" else "权益已生效")
+                                    .filter { it.isNotBlank() }.joinToString("  ·  "),
                                 color = if (svipAppearance) IdentitySvipFooter else IdentityVipFooter,
-                                fontSize = 11.sp, letterSpacing = 1.2.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                    }
                     }
                 }
             } else {
@@ -429,7 +415,11 @@ fun ModernProfileSettings(scrollState: androidx.compose.foundation.ScrollState, 
 
             if (editingNickname) {
                 HorizontalDivider(color = Color(0xFFF0F2F5))
-                AccountTextField(nickname, { nickname = it }, "昵称", Modifier.fillMaxWidth(), fieldColors)
+                AccountTextField(nickname, { nickname = limitNicknameLength(it) }, "昵称（最多 16 个字符）", Modifier.fillMaxWidth(), fieldColors)
+                Text("${nickname.codePointCount(0, nickname.length)} / 16",
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AccountUiColors.Muted, style = MaterialTheme.typography.labelSmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
