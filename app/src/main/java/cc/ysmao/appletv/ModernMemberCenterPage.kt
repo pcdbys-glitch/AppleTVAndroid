@@ -114,7 +114,8 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
     val prefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val user = prefs.getString("username", "").orEmpty()
     val memberPrefs = remember(context) { context.getSharedPreferences("member_cache", Context.MODE_PRIVATE) }
-    var memberVip by remember { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
+    var memberNickname by remember(user) { mutableStateOf(StartupDataCache.cachedMemberInfo(context, user)?.nickname.orEmpty()) }
+    var memberVip by remember(user) { mutableStateOf(memberPrefs.getBoolean("vip_$user", false)) }
     var memberGroup by remember { mutableStateOf(memberPrefs.getString("group_$user", "").orEmpty()) }
     var memberType by remember { mutableStateOf(memberPrefs.getString("type_$user", "").orEmpty()) }
     var memberExpires by remember { mutableLongStateOf(memberPrefs.getLong("expires_$user", 0L)) }
@@ -136,6 +137,7 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
         memberLoading = true
         val member = StartupDataCache.loadMemberInfo(context, user)
         if (member != null) {
+            memberNickname = member.nickname
             memberVip = member.isVip
             memberGroup = member.groupName
             memberType = member.memberType
@@ -160,7 +162,7 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
         val centerTier = resolveMemberTier(memberType, memberVip)
         val centerExpiry = if (isExperienceMember) memberExperienceExpires else memberVipExpires
         MemberCenterHeroCard(
-            username = user,
+            nickname = memberNickname,
             tier = centerTier,
             hasPremiumMembership = hasPremiumMembership,
             isExperienceMember = isExperienceMember,
@@ -216,6 +218,7 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
                                 cardCode = ""
                                 runCatching { StartupDataCache.loadMemberInfo(context, user, force = true) }.onSuccess { member ->
                                     if (member != null) {
+                                        memberNickname = member.nickname
                                         memberVip = member.isVip
                                         memberGroup = member.groupName
                                         memberType = member.memberType
