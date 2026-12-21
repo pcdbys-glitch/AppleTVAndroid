@@ -161,72 +161,13 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
         val hasPremiumMembership = memberVip || isExperienceMember
         val centerTier = resolveMemberTier(memberType, memberVip)
         val centerExpiry = if (isExperienceMember) memberExperienceExpires else memberVipExpires
-        MemberTierSurface(
+        MemberCenterHeroCard(
+            username = user,
             tier = centerTier,
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 20.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-            variant = MemberSurfaceVariant.CENTER
-        ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (hasPremiumMembership) {
-                        MemberAppIconAvatar(isVip = true, isSvip = !isExperienceMember, modifier = Modifier.size(56.dp))
-                    } else {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFE7F0FA)),
-                            contentAlignment = Alignment.Center) {
-                            Text(user.take(1), color = ModernAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(user.ifBlank { "普通用户" },
-                                color = when (centerTier) {
-                                    MemberTier.VIP -> IdentityVipName
-                                    MemberTier.SVIP -> IdentitySvipName
-                                    MemberTier.NONE -> Color(0xFF1D2735)
-                                }, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f))
-                            if (hasPremiumMembership) {
-                                Row(Modifier.clip(RoundedCornerShape(20.dp))
-                                    .background(if (centerTier == MemberTier.SVIP) IdentitySvipBadgeBackground else IdentityVipBadgeBackground)
-                                    .border(1.dp, if (centerTier == MemberTier.SVIP) IdentitySvipBadgeBorder else IdentityVipBadgeBorder, RoundedCornerShape(20.dp))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(if (centerTier == MemberTier.SVIP) Icons.Default.WorkspacePremium else Icons.Default.Star, null,
-                                        tint = if (centerTier == MemberTier.SVIP) IdentitySvipBadgeText else IdentityVipBadgeText,
-                                        modifier = Modifier.size(12.dp))
-                                    Text(if (centerTier == MemberTier.SVIP) "SVIP" else "VIP",
-                                        color = if (centerTier == MemberTier.SVIP) IdentitySvipBadgeText else IdentityVipBadgeText,
-                                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                        Text("账号 $user · 点击管理账号",
-                            color = when (centerTier) {
-                                MemberTier.VIP -> IdentityVipSubtitle
-                                MemberTier.SVIP -> IdentitySvipSubtitle
-                                MemberTier.NONE -> ModernMuted
-                            }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                if (hasPremiumMembership) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Y S M A O", color = if (centerTier == MemberTier.SVIP) IdentitySvipFooter else IdentityVipFooter,
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Spacer(Modifier.weight(1f))
-                        val idPart = if (memberUserId > 0) "ID. $memberUserId · " else ""
-                        val expiryText = if (centerExpiry > 0L) "有效期至 " + formatEpochDate(centerExpiry) else "权益已生效"
-                        Text(idPart + expiryText,
-                            color = if (centerTier == MemberTier.SVIP) IdentitySvipFooter else IdentityVipFooter,
-                            fontSize = 11.sp, letterSpacing = 1.2.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
+            hasPremiumMembership = hasPremiumMembership,
+            isExperienceMember = isExperienceMember,
+            expiryEpochSeconds = centerExpiry
+        )
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("卡密兑换", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
             OutlinedTextField(
