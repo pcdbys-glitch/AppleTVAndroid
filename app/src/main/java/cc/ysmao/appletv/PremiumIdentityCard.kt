@@ -128,146 +128,92 @@ internal fun PremiumIdentityCard(
                 .drawBehind {
                     val w = size.width
                     val h = size.height
-                    val cycle = phase / (2.0 * Math.PI).toFloat()
-                    fun cubic(t: Float, p0: Offset, p1: Offset, p2: Offset, p3: Offset): Offset {
+                    val base = phase
+                    fun curve(t: Float, p0: Offset, p1: Offset, p2: Offset, p3: Offset): Offset {
                         val u = 1f - t
                         return Offset(
                             u*u*u*p0.x + 3f*u*u*t*p1.x + 3f*u*t*t*p2.x + t*t*t*p3.x,
                             u*u*u*p0.y + 3f*u*u*t*p1.y + 3f*u*t*t*p2.y + t*t*t*p3.y
                         )
                     }
+                    // Broad, slowly drifting light fields form the primary effect.
+                    // They remain behind the identity content and never alter the card palette.
                     if (svip) {
-                        val blue = Color(0xFF64DFFF)
-                        val violet = Color(0xFFB69AFF)
-                        val pink = Color(0xFFFF8DCE)
-                        // Broad animated color wash is the primary light effect;
-                        // the thin curved ribbons below are only secondary accents.
-                        val sweepCenter = w * (0.5f + 0.30f * sin(phase))
-                        val sweepPulse = 0.84f + 0.16f * (0.5f + 0.5f * sin(phase + 0.7f))
-                        drawRect(
-                            Brush.linearGradient(
-                                colorStops = arrayOf(
-                                    0.00f to Color.Transparent,
-                                    0.20f to blue.copy(alpha = 0.22f * sweepPulse),
-                                    0.42f to violet.copy(alpha = 0.40f * sweepPulse),
-                                    0.58f to pink.copy(alpha = 0.36f * sweepPulse),
-                                    0.80f to blue.copy(alpha = 0.20f * sweepPulse),
-                                    1.00f to Color.Transparent
-                                ),
-                                start = Offset(sweepCenter - w * 0.72f, h * 0.02f),
-                                end = Offset(sweepCenter + w * 0.72f, h * 0.98f)
-                            )
-                        )
-                        val cyanGlow = Offset(w * (0.28f + 0.18f * sin(phase)), h * (0.38f + 0.10f * cos(phase)))
-                        val violetGlow = Offset(w * (0.76f + 0.16f * cos(phase + 1f)), h * 0.34f)
-                        drawCircle(
-                            Brush.radialGradient(listOf(blue.copy(alpha = 0.58f), blue.copy(alpha = 0.22f), Color.Transparent), cyanGlow, w * 0.42f),
-                            w * 0.42f, cyanGlow
-                        )
-                        drawCircle(
-                            Brush.radialGradient(listOf(violet.copy(alpha = 0.56f), pink.copy(alpha = 0.24f), Color.Transparent), violetGlow, w * 0.38f),
-                            w * 0.38f, violetGlow
-                        )
+                        val blue = Color(0xFF63DFFF)
+                        val violet = Color(0xFFB99AFF)
+                        val pink = Color(0xFFFF8BCF)
+                        val c1 = Offset(w * (0.22f + 0.30f * sin(base)), h * (0.42f + 0.12f * cos(base)))
+                        val c2 = Offset(w * (0.78f + 0.22f * cos(base + 1.1f)), h * (0.48f + 0.10f * sin(base + 1.1f)))
+                        drawCircle(Brush.radialGradient(listOf(blue.copy(alpha = 0.58f), blue.copy(alpha = 0.22f), Color.Transparent), c1, w * 0.62f), w * 0.62f, c1)
+                        drawCircle(Brush.radialGradient(listOf(violet.copy(alpha = 0.48f), pink.copy(alpha = 0.22f), Color.Transparent), c2, w * 0.58f), w * 0.58f, c2)
+                        drawRect(Brush.linearGradient(
+                            colorStops = arrayOf(
+                                0f to Color.Transparent, 0.28f to blue.copy(alpha = 0.14f),
+                                0.50f to violet.copy(alpha = 0.22f), 0.72f to pink.copy(alpha = 0.14f),
+                                1f to Color.Transparent
+                            ),
+                            start = Offset(w * (0.5f + 0.22f * sin(base + 0.5f)) - w * 0.7f, 0f),
+                            end = Offset(w * (0.5f + 0.22f * sin(base + 0.5f)) + w * 0.7f, h)
+                        ))
                         val colors = listOf(blue, violet, pink)
                         for (i in 0..2) {
-                            // Three ribbons occupy separate vertical lanes and span
-                            // almost the full safe width of the identity header.
-                            val p0 = when (i) {
-                                0 -> Offset(w * 0.20f, h * 0.78f)
-                                1 -> Offset(w * 0.27f, h * 0.48f)
-                                else -> Offset(w * 0.23f, h * 0.18f)
+                            val p0 = when(i) { 0 -> Offset(w*0.08f,h*0.78f); 1 -> Offset(w*0.10f,h*0.46f); else -> Offset(w*0.12f,h*0.18f) }
+                            val p1 = when(i) { 0 -> Offset(w*0.30f,h*0.02f); 1 -> Offset(w*0.34f,h*0.98f); else -> Offset(w*0.38f,h*0.00f) }
+                            val p2 = when(i) { 0 -> Offset(w*0.70f,h*1.02f); 1 -> Offset(w*0.70f,h*0.00f); else -> Offset(w*0.74f,h*0.96f) }
+                            val p3 = when(i) { 0 -> Offset(w*1.02f,h*0.28f); 1 -> Offset(w*1.02f,h*0.76f); else -> Offset(w*1.02f,h*0.46f) }
+                            val points = (0..64).map { curve(it / 64f, p0,p1,p2,p3) }
+                            val track = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x,it.y) } }
+                            drawPath(track, colors[i].copy(alpha = 0.075f), style = Stroke(width = 1.5.dp.toPx()))
+                            // A long, tapered luminous ribbon travels back and forth along the curve.
+                            val center = 0.5f + 0.43f * sin(base * (if (i == 1) 0.82f else 1f) + i * 1.7f)
+                            for (j in 0 until 64) {
+                                val t = (j + 0.5f) / 64f
+                                val distance = kotlin.math.abs(t - center)
+                                val halfLength = 0.30f
+                                if (distance < halfLength) {
+                                    val strength = (1f - distance / halfLength).let { it * it }
+                                    val a = curve(j / 64f,p0,p1,p2,p3)
+                                    val b = curve((j+1) / 64f,p0,p1,p2,p3)
+                                    drawLine(colors[i].copy(alpha = 0.82f * strength), a,b, strokeWidth = (3.2f - i*0.35f).dp.toPx())
+                                    drawLine(Color.White.copy(alpha = 0.22f * strength), a,b, strokeWidth = 0.8.dp.toPx())
+                                }
                             }
-                            val p1 = when (i) {
-                                0 -> Offset(w * 0.40f, h * 0.04f)
-                                1 -> Offset(w * 0.43f, h * 0.96f)
-                                else -> Offset(w * 0.48f, h * 0.02f)
-                            }
-                            val p2 = when (i) {
-                                0 -> Offset(w * 0.72f, h * 0.98f)
-                                1 -> Offset(w * 0.73f, h * 0.02f)
-                                else -> Offset(w * 0.76f, h * 0.92f)
-                            }
-                            val p3 = when (i) {
-                                0 -> Offset(w * 0.98f, h * 0.30f)
-                                1 -> Offset(w * 0.98f, h * 0.72f)
-                                else -> Offset(w * 0.96f, h * 0.48f)
-                            }
-                            val path = Path().apply {
-                                moveTo(p0.x, p0.y)
-                                cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
-                            }
-                            drawPath(
-                                path,
-                                Brush.linearGradient(
-                                    listOf(Color.Transparent, colors[i].copy(alpha = 0.22f), colors[i].copy(alpha = 0.92f), Color.White.copy(alpha = 0.78f), Color.Transparent),
-                                    start = p0, end = p3
-                                ),
-                                style = Stroke(width = (2.3f - i * 0.35f).dp.toPx())
-                            )
-                            // A soft moving glint travels along the curved ribbon;
-                            // its sinusoidal travel eases at both ends without a snap.
-                            val t = 0.5f + 0.5f * sin(phase + i * 1.8f)
-                            val point = cubic(t, p0, p1, p2, p3)
-                            drawCircle(
-                                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.90f), colors[i].copy(alpha = 0.42f), Color.Transparent), point, 10.dp.toPx()),
-                                10.dp.toPx(), point
-                            )
                         }
                     } else {
                         val gold = Color(0xFFFFD77A)
-                        // Wide champagne-gold sheen, clearly visible behind the content.
-                        val sweepCenter = w * (0.5f + 0.30f * sin(phase))
-                        val sweepPulse = 0.84f + 0.16f * (0.5f + 0.5f * sin(phase + 0.6f))
-                        drawRect(
-                            Brush.linearGradient(
-                                colorStops = arrayOf(
-                                    0.00f to Color.Transparent,
-                                    0.20f to Color(0xFFFFC45A).copy(alpha = 0.22f * sweepPulse),
-                                    0.42f to Color(0xFFFFE6A0).copy(alpha = 0.48f * sweepPulse),
-                                    0.58f to Color(0xFFFFB84A).copy(alpha = 0.40f * sweepPulse),
-                                    0.80f to Color(0xFFFFE7B0).copy(alpha = 0.18f * sweepPulse),
-                                    1.00f to Color.Transparent
-                                ),
-                                start = Offset(sweepCenter - w * 0.72f, h * 0.02f),
-                                end = Offset(sweepCenter + w * 0.72f, h * 0.98f)
-                            )
-                        )
-                        val glowCenter = Offset(w * (0.68f + 0.20f * sin(phase)), h * (0.40f + 0.12f * cos(phase)))
-                        drawCircle(
-                            Brush.radialGradient(listOf(gold.copy(alpha = 0.64f), Color(0x99F4A83D), Color.Transparent), glowCenter, w * 0.56f),
-                            w * 0.56f, glowCenter
-                        )
+                        val glow = Offset(w * (0.48f + 0.30f * sin(base)), h * (0.44f + 0.12f * cos(base)))
+                        val glow2 = Offset(w * (0.78f + 0.18f * cos(base + 1f)), h * 0.38f)
+                        drawCircle(Brush.radialGradient(listOf(gold.copy(alpha = 0.62f), Color(0x99F4A83D), Color.Transparent), glow, w * 0.66f), w * 0.66f, glow)
+                        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE8B0).copy(alpha = 0.34f), gold.copy(alpha = 0.12f), Color.Transparent), glow2, w * 0.52f), w * 0.52f, glow2)
+                        drawRect(Brush.linearGradient(
+                            colorStops = arrayOf(0f to Color.Transparent, 0.30f to Color(0xFFFFC45A).copy(alpha = 0.12f),
+                                0.50f to Color(0xFFFFE6A0).copy(alpha = 0.25f), 0.70f to Color(0xFFFFB84A).copy(alpha = 0.12f),
+                                1f to Color.Transparent),
+                            start = Offset(w * (0.5f + 0.22f * sin(base + 0.4f)) - w * 0.72f, 0f),
+                            end = Offset(w * (0.5f + 0.22f * sin(base + 0.4f)) + w * 0.72f, h)
+                        ))
                         for (i in 0..1) {
-                            // Offset the two broad S-curves vertically and give
-                            // them opposite bends to avoid a tight parallel bundle.
-                            val p0 = if (i == 0) Offset(w * 0.20f, h * 0.78f) else Offset(w * 0.24f, h * 0.24f)
-                            val p1 = if (i == 0) Offset(w * 0.40f, h * 0.02f) else Offset(w * 0.42f, h * 0.96f)
-                            val p2 = if (i == 0) Offset(w * 0.72f, h * 1.02f) else Offset(w * 0.74f, h * 0.02f)
-                            val p3 = if (i == 0) Offset(w * 0.98f, h * 0.28f) else Offset(w * 0.98f, h * 0.78f)
-                            val path = Path().apply {
-                                moveTo(p0.x, p0.y)
-                                cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
+                            val p0 = if (i == 0) Offset(w*0.08f,h*0.78f) else Offset(w*0.10f,h*0.22f)
+                            val p1 = if (i == 0) Offset(w*0.30f,h*0.00f) else Offset(w*0.34f,h*1.00f)
+                            val p2 = if (i == 0) Offset(w*0.72f,h*1.00f) else Offset(w*0.74f,h*0.00f)
+                            val p3 = if (i == 0) Offset(w*1.02f,h*0.28f) else Offset(w*1.02f,h*0.78f)
+                            val points = (0..64).map { curve(it / 64f,p0,p1,p2,p3) }
+                            val track = Path().apply { moveTo(points.first().x,points.first().y); points.drop(1).forEach { lineTo(it.x,it.y) } }
+                            drawPath(track, gold.copy(alpha = 0.065f), style = Stroke(width = 1.6.dp.toPx()))
+                            val center = 0.5f + 0.43f * sin(base * (if (i == 0) 1f else 0.86f) + i * 1.4f)
+                            for (j in 0 until 64) {
+                                val t = (j + 0.5f) / 64f
+                                val distance = kotlin.math.abs(t - center)
+                                val halfLength = 0.32f
+                                if (distance < halfLength) {
+                                    val strength = (1f - distance / halfLength).let { it * it }
+                                    val a = curve(j / 64f,p0,p1,p2,p3)
+                                    val b = curve((j+1) / 64f,p0,p1,p2,p3)
+                                    drawLine(gold.copy(alpha = 0.88f * strength),a,b,strokeWidth = (3.5f-i*0.5f).dp.toPx())
+                                    drawLine(Color.White.copy(alpha = 0.20f * strength),a,b,strokeWidth = 0.85.dp.toPx())
+                                }
                             }
-                            drawPath(
-                                path,
-                                Brush.linearGradient(
-                                    listOf(Color.Transparent, Color(0x55FFE7A0), Color(0xFFFFE7A0), Color(0xFFFFB83E), Color.Transparent),
-                                    start = p0, end = p3
-                                ),
-                                style = Stroke(width = (2.5f - i * 0.55f).dp.toPx())
-                            )
-                            val t = 0.5f + 0.5f * sin(phase + i * 1.35f)
-                            val point = cubic(t, p0, p1, p2, p3)
-                            drawCircle(
-                                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), gold.copy(alpha = 0.50f), Color.Transparent), point, 11.dp.toPx()),
-                                11.dp.toPx(), point
-                            )
                         }
-                        val hairline = Path().apply {
-                            moveTo(w * 0.22f, h * 0.52f)
-                            cubicTo(w * 0.43f, h * 0.30f, w * 0.70f, h * 0.72f, w * 0.97f, h * 0.52f)
-                        }
-                        drawPath(hairline, Color(0x66FFF0C4), style = Stroke(width = 0.9.dp.toPx()))
                     }
                 }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
