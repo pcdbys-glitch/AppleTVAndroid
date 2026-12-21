@@ -90,6 +90,7 @@ import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -473,6 +474,18 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }.onFailure { updateStatus = it.message ?: "启动安装程序失败。" }
     }
     val state by vm.state.collectAsState()
+    var refreshToastMessage by remember { mutableStateOf("") }
+    var refreshToastSuccess by remember { mutableStateOf(true) }
+    LaunchedEffect(vm) {
+        vm.refreshNotices.collectLatest { notice ->
+            if (movie == null && !splashVisible) {
+                refreshToastMessage = notice.message
+                refreshToastSuccess = notice.success
+                delay(if (notice.success) 2_000L else 3_000L)
+                refreshToastMessage = ""
+            }
+        }
+    }
     LaunchedEffect(movie?.vodId, offlineEpisode?.url) {
         if (movie != null && offlineEpisode == null) {
             playbackPermission = null
@@ -870,6 +883,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
             }
         }
+    }
+    if (refreshToastMessage.isNotBlank() && movie == null && !splashVisible) {
+        AccountToast(refreshToastMessage, refreshToastSuccess)
     }
     if (permissionMessage.isNotBlank()) {
         AlertDialog(
