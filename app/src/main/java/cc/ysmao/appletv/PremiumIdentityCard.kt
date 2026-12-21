@@ -306,9 +306,11 @@ private fun PremiumCrown(svip: Boolean, phase: Float, modifier: Modifier = Modif
 
 
 /**
- * Fine, independently drifting luminous fibers. Every strand is built from
- * periodic sine/cosine motion, so the 2π animation loop returns to its exact
- * starting geometry without a visible restart.
+ * Directional, hair-like light strands.
+ *
+ * The strands share one gentle flow direction and stay in neighboring lanes,
+ * rather than crossing into a random mesh. Their curves breathe together,
+ * while tiny phase offsets keep the motion organic. All motion is periodic.
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFiberField(
     width: Float,
@@ -317,78 +319,59 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFiberField(
     palette: List<Color>,
     strandCount: Int
 ) {
-    fun point(t: Float, p0: Offset, p1: Offset, p2: Offset, p3: Offset): Offset {
-        val u = 1f - t
-        return Offset(
-            u*u*u*p0.x + 3f*u*u*t*p1.x + 3f*u*t*t*p2.x + t*t*t*p3.x,
-            u*u*u*p0.y + 3f*u*u*t*p1.y + 3f*u*t*t*p2.y + t*t*t*p3.y
-        )
-    }
-
     val tau = (2.0 * Math.PI).toFloat()
+    val breathing = 0.72f + 0.28f * (0.5f + 0.5f * sin(phase))
+    val laneGap = height / (strandCount + 1f)
+
     for (i in 0 until strandCount) {
         val seed = i.toFloat()
-        val wave = phase + seed * 2.3999632f
-        val short = i % 5 == 0
-        val x0 = width * (0.02f + ((i * 37) % 97) / 100f)
-        val y0 = height * (((i * 53) % 101) / 100f)
-        val travelX = width * (if (short) 0.12f + (i % 4) * 0.035f else 0.42f + (i % 6) * 0.075f)
-        val travelY = height * (if (short) 0.10f + (i % 3) * 0.055f else 0.22f + (i % 5) * 0.10f)
-        val direction = if (i % 2 == 0) 1f else -1f
-        val drift = sin(wave) * height * 0.045f
-        val p0 = Offset(x0, y0)
-        val p3 = Offset(
-            (x0 + direction * travelX).coerceIn(-width * 0.12f, width * 1.12f),
-            (y0 + (if (i % 3 == 0) -1f else 1f) * travelY + drift).coerceIn(-height * 0.35f, height * 1.35f)
-        )
-        val p1 = Offset(
-            x0 + direction * travelX * (0.22f + 0.12f * sin(wave * 0.71f)),
-            y0 + height * (0.18f * sin(wave * 0.83f + 1.2f))
-        )
-        val p2 = Offset(
-            x0 + direction * travelX * (0.72f + 0.10f * cos(wave * 0.67f)),
-            p3.y + height * (0.16f * cos(wave * 0.91f + 0.4f))
-        )
+        val lane = (i + 1f) * laneGap
+        val personalPhase = phase + seed * 0.105f
+        val startX = -width * (0.10f + (i % 7) * 0.012f)
+        val endX = width * (1.02f + (i % 6) * 0.014f)
+        val startY = lane + sin(personalPhase * 0.72f) * height * 0.006f
+        val endY = lane + sin(personalPhase * 0.72f + 0.55f) * height * 0.008f
         val color = palette[i % palette.size]
-        val alpha = if (short) 0.045f + (i % 4) * 0.012f else 0.075f + (i % 6) * 0.014f
-        val steps = if (short) 12 else 24
+        val isFine = i % 5 == 0
+        val lineAlpha = (if (isFine) 0.035f else 0.052f + (i % 4) * 0.008f) * breathing
+        val stroke = (if (isFine) 0.28f else 0.38f + (i % 3) * 0.07f).dp.toPx()
+        val steps = 36
+        val points = ArrayList<Offset>(steps + 1)
+
+        for (step in 0..steps) {
+            val t = step / steps.toFloat()
+            val smoothEnvelope = sin(Math.PI.toFloat() * t)
+            val broadWave = sin(t * tau * 0.78f + personalPhase * 0.52f) * height * 0.012f
+            val fineWave = sin(t * tau * 1.35f + personalPhase * 0.83f + seed * 0.035f) * height * 0.0045f
+            val slowSway = sin(personalPhase * 0.61f + t * 1.8f) * height * 0.008f
+            val y = startY + (endY - startY) * t +
+                (broadWave + fineWave + slowSway) * smoothEnvelope * breathing
+            points += Offset(startX + (endX - startX) * t, y)
+        }
+
         val path = Path().apply {
-            moveTo(p0.x, p0.y)
-            for (step in 1..steps) {
-                val p = point(step / steps.toFloat(), p0, p1, p2, p3)
-                lineTo(p.x, p.y)
+            moveTo(points.first().x, points.first().y)
+            for (index in 1 until points.size) {
+                lineTo(points[index].x, points[index].y)
             }
         }
-        val widthPx = (if (short) 0.32f else 0.42f + (i % 4) * 0.10f).dp.toPx()
-        drawPath(path, color.copy(alpha = alpha), style = Stroke(width = widthPx))
+        drawPath(path, color.copy(alpha = lineAlpha), style = Stroke(width = stroke))
 
-        // A soft travelling glint reveals only a portion of each hair-thin fiber.
-        val center = 0.5f + 0.48f * sin(phase * (0.72f + (i % 5) * 0.09f) + seed * 1.31f)
-        val halfSpan = if (short) 0.18f else 0.24f
+        // One soft highlight glides along each strand; it never forms a bead.
+        val center = 0.5f + 0.46f * sin(phase * 0.62f + seed * 0.19f)
+        val halfSpan = if (isFine) 0.10f else 0.16f
         for (step in 0 until steps) {
-            val t = (step + 0.5f) / steps
+            val t = (step + 0.5f) / steps.toFloat()
             val distance = kotlin.math.abs(t - center)
             if (distance < halfSpan) {
                 val strength = 1f - distance / halfSpan
-                val a = point(step / steps.toFloat(), p0, p1, p2, p3)
-                val b = point((step + 1) / steps.toFloat(), p0, p1, p2, p3)
                 drawLine(
-                    color.copy(alpha = (0.20f + 0.42f * strength) * (if (short) 0.65f else 1f)),
-                    a, b, strokeWidth = widthPx * (1.05f + strength * 0.45f)
+                    color.copy(alpha = (0.10f + 0.22f * strength) * breathing),
+                    points[step],
+                    points[step + 1],
+                    strokeWidth = stroke * (1.05f + strength * 0.25f)
                 )
             }
-        }
-
-        // Sparse, very short offshoots break up the regularity without making a mesh.
-        if (i % 4 == 0) {
-            val t = 0.28f + (i % 5) * 0.09f
-            val origin = point(t, p0, p1, p2, p3)
-            val sign = if (i % 8 == 0) -1f else 1f
-            val tip = Offset(
-                origin.x + sign * width * (0.025f + (i % 3) * 0.012f),
-                origin.y + height * (0.07f + (i % 4) * 0.018f) * sign
-            )
-            drawLine(color.copy(alpha = alpha * 0.72f), origin, tip, strokeWidth = widthPx * 0.72f)
         }
     }
 }
