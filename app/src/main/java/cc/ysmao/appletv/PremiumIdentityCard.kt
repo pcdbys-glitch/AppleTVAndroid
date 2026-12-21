@@ -306,11 +306,12 @@ private fun PremiumCrown(svip: Boolean, phase: Float, modifier: Modifier = Modif
 
 
 /**
- * Directional, hair-like light strands.
+ * Organic flowing fiber bundles.
  *
- * The strands share one gentle flow direction and stay in neighboring lanes,
- * rather than crossing into a random mesh. Their curves breathe together,
- * while tiny phase offsets keep the motion organic. All motion is periodic.
+ * Four loose ribbons replace the old evenly spaced lanes. Each ribbon contains
+ * a small cluster of tapered filaments with a broad, unmistakable S-curve.
+ * The bundles breathe and drift together; individual fibers lag slightly so
+ * the result feels like illuminated silk rather than parallel strings.
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFiberField(
     width: Float,
@@ -320,57 +321,84 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFiberField(
     strandCount: Int
 ) {
     val tau = (2.0 * Math.PI).toFloat()
-    val breathing = 0.72f + 0.28f * (0.5f + 0.5f * sin(phase))
-    val laneGap = height / (strandCount + 1f)
+    val breathe = 0.5f + 0.5f * sin(phase)
+    val bundleCenters = listOf(0.16f, 0.39f, 0.64f, 0.86f)
+    val fibersPerBundle = 6
+    val steps = 64
 
-    for (i in 0 until strandCount) {
-        val seed = i.toFloat()
-        val lane = (i + 1f) * laneGap
-        val personalPhase = phase + seed * 0.105f
-        val startX = -width * (0.10f + (i % 7) * 0.012f)
-        val endX = width * (1.02f + (i % 6) * 0.014f)
-        val startY = lane + sin(personalPhase * 0.72f) * height * 0.006f
-        val endY = lane + sin(personalPhase * 0.72f + 0.55f) * height * 0.008f
-        val color = palette[i % palette.size]
-        val isFine = i % 5 == 0
-        val lineAlpha = (if (isFine) 0.035f else 0.052f + (i % 4) * 0.008f) * breathing
-        val stroke = (if (isFine) 0.28f else 0.38f + (i % 3) * 0.07f).dp.toPx()
-        val steps = 36
-        val points = ArrayList<Offset>(steps + 1)
+    for (bundle in bundleCenters.indices) {
+        val bundlePhase = phase * 0.48f + bundle * 1.37f
+        val center = height * (
+            bundleCenters[bundle] +
+                0.022f * sin(phase * 0.72f + bundle * 1.1f)
+            )
+        val bend = height * (0.075f + 0.018f * sin(phase * 0.55f + bundle))
+        val paletteColor = palette[bundle % palette.size]
 
+        // A diffuse ribbon glow gives the cluster volume without making a bead.
+        val glowPoints = ArrayList<Offset>(steps + 1)
         for (step in 0..steps) {
             val t = step / steps.toFloat()
-            val smoothEnvelope = sin(Math.PI.toFloat() * t)
-            val broadWave = sin(t * tau * 0.78f + personalPhase * 0.52f) * height * 0.012f
-            val fineWave = sin(t * tau * 1.35f + personalPhase * 0.83f + seed * 0.035f) * height * 0.0045f
-            val slowSway = sin(personalPhase * 0.61f + t * 1.8f) * height * 0.008f
-            val y = startY + (endY - startY) * t +
-                (broadWave + fineWave + slowSway) * smoothEnvelope * breathing
-            points += Offset(startX + (endX - startX) * t, y)
+            val wave = sin(t * tau * 0.78f + bundlePhase) * bend
+            val secondary = sin(t * tau * 1.52f - bundlePhase * 0.62f) * height * 0.022f
+            val y = center + (wave + secondary) * (0.88f + 0.12f * breathe)
+            glowPoints += Offset(width * (-0.08f + 1.16f * t), y)
         }
-
-        val path = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            for (index in 1 until points.size) {
-                lineTo(points[index].x, points[index].y)
-            }
-        }
-        drawPath(path, color.copy(alpha = lineAlpha), style = Stroke(width = stroke))
-
-        // One soft highlight glides along each strand; it never forms a bead.
-        val center = 0.5f + 0.46f * sin(phase * 0.62f + seed * 0.19f)
-        val halfSpan = if (isFine) 0.10f else 0.16f
         for (step in 0 until steps) {
             val t = (step + 0.5f) / steps.toFloat()
-            val distance = kotlin.math.abs(t - center)
-            if (distance < halfSpan) {
-                val strength = 1f - distance / halfSpan
+            val taper = sin(Math.PI.toFloat() * t).coerceAtLeast(0f)
+            drawLine(
+                paletteColor.copy(alpha = 0.025f + 0.025f * breathe),
+                glowPoints[step],
+                glowPoints[step + 1],
+                strokeWidth = (height * 0.035f * taper).coerceAtLeast(1.dp.toPx())
+            )
+        }
+
+        for (fiber in 0 until fibersPerBundle) {
+            val fiberOffset = (fiber - (fibersPerBundle - 1) / 2f) * height * 0.0085f
+            val personalPhase = bundlePhase + fiber * 0.19f
+            val points = ArrayList<Offset>(steps + 1)
+
+            for (step in 0..steps) {
+                val t = step / steps.toFloat()
+                val envelope = sin(Math.PI.toFloat() * t)
+                val primary = sin(t * tau * 0.78f + personalPhase) * bend
+                val secondary = sin(t * tau * 1.52f - personalPhase * 0.62f) * height * 0.022f
+                val gentleDrift = sin(phase * 0.63f + t * 2.1f + fiber * 0.24f) * height * 0.012f
+                val y = center + fiberOffset + (primary + secondary + gentleDrift) * envelope
+                val x = width * (-0.08f + 1.16f * t)
+                points += Offset(x, y)
+            }
+
+            val fine = fiber == 0 || fiber == fibersPerBundle - 1
+            val baseAlpha = if (fine) 0.075f else 0.13f + (fiber % 3) * 0.018f
+            val stroke = if (fine) 0.34f else 0.48f + (fiber % 2) * 0.16f
+            val color = paletteColor.copy(alpha = baseAlpha * (0.82f + breathe * 0.18f))
+
+            for (step in 0 until steps) {
+                val t = (step + 0.5f) / steps.toFloat()
+                val taper = sin(Math.PI.toFloat() * t).coerceAtLeast(0f).pow(0.72f)
+                val shimmer = 0.84f + 0.16f * sin(phase * 0.7f + fiber * 0.31f + t * 2f)
                 drawLine(
-                    color.copy(alpha = (0.10f + 0.22f * strength) * breathing),
+                    color.copy(alpha = color.alpha * taper * shimmer),
                     points[step],
                     points[step + 1],
-                    strokeWidth = stroke * (1.05f + strength * 0.25f)
+                    strokeWidth = stroke.dp.toPx()
                 )
+
+                // A wide, soft traveling highlight; deliberately no point-like beads.
+                val head = 0.5f + 0.42f * sin(phase * 0.34f + bundle * 0.8f + fiber * 0.12f)
+                val distance = kotlin.math.abs(t - head)
+                val highlight = kotlin.math.exp(-(distance * distance) / 0.010f).toFloat()
+                if (highlight > 0.025f) {
+                    drawLine(
+                        paletteColor.copy(alpha = 0.22f * highlight * taper),
+                        points[step],
+                        points[step + 1],
+                        strokeWidth = (stroke * 1.9f).dp.toPx()
+                    )
+                }
             }
         }
     }
