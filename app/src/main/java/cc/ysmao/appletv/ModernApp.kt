@@ -4796,7 +4796,12 @@ private fun ModernProfile(
                             }
                         }
                     }, modifier = Modifier.fillMaxWidth().height(48.dp), enabled = !loading, shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccountUiColors.Primary, contentColor = Color.White)) {
+                        colors = ButtonDefaults.buttonColors(
+                        containerColor = AccountUiColors.Primary,
+                        contentColor = Color.White,
+                        disabledContainerColor = AccountUiColors.Primary,
+                        disabledContentColor = Color.White
+                    )) {
                         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                         else Text("确认重置密码")
                     }
@@ -4916,7 +4921,8 @@ private fun ModernProfile(
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = AccountUiColors.CodeText,
                                     disabledContentColor = AccountUiColors.CodeText.copy(alpha = 0.55f),
-                                    containerColor = AccountUiColors.CodeBackground
+                                    containerColor = AccountUiColors.CodeBackground,
+                                    disabledContainerColor = AccountUiColors.CodeBackground
                                 )
                             ) {
                                 Text(when { sendingCode -> "发送中"; codeCooldown > 0 -> "${codeCooldown}s"; else -> "获取验证码" },
@@ -5042,7 +5048,12 @@ private fun ModernProfile(
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(48.dp), enabled = !loading, shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccountUiColors.Primary, contentColor = Color.White)) {
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccountUiColors.Primary,
+                        contentColor = Color.White,
+                        disabledContainerColor = AccountUiColors.Primary,
+                        disabledContentColor = Color.White
+                    )) {
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     else Text(if (register) "注册" else "登录")
                 }
