@@ -93,119 +93,135 @@ internal fun PremiumIdentityCard(
 
     Column(
         modifier.fillMaxWidth().clip(cardShape)
+            // Restore the original full-card base palette. Only the decorative
+            // light artwork below is clipped to the top identity row.
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                if (svip) {
+                    val sweep = 0.5f + 0.5f * sin(phase)
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(
+                                Color(0xFF101B49), Color(0xFF2457A0), Color(0xFF6243A5),
+                                Color(0xFFB04491), Color(0xFF4A4FA2), Color(0xFF168BAA),
+                                Color(0xFF101B49)
+                            ),
+                            start = Offset(w * (sweep - 0.82f), h * 0.08f),
+                            end = Offset(w * (sweep + 1.02f), h * 0.92f)
+                        )
+                    )
+                } else {
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF101B34), Color(0xFF172A50), Color(0xFF171F35), Color(0xFF33251E)),
+                            start = Offset(0f, 0f), end = Offset(w, h)
+                        )
+                    )
+                }
+            }
             .border(1.dp, if (svip) Color(0xAA9C83FF) else Color(0xAAE7B85F), cardShape)
     ) {
-        // The animated artwork is isolated to this top identity region. The
-        // date row and footer are separate siblings and cannot be crossed by it.
+        // Top-only decorative layer: the base card color remains continuous
+        // behind the date section, while every glow/ribbon is clipped here.
         Row(
             modifier = Modifier.fillMaxWidth()
                 .drawBehind {
                     val w = size.width
                     val h = size.height
-                    val s = sin(phase)
-                    val c = cos(phase)
+                    val cycle = phase / (2.0 * Math.PI).toFloat()
+                    fun cubic(t: Float, p0: Offset, p1: Offset, p2: Offset, p3: Offset): Offset {
+                        val u = 1f - t
+                        return Offset(
+                            u*u*u*p0.x + 3f*u*u*t*p1.x + 3f*u*t*t*p2.x + t*t*t*p3.x,
+                            u*u*u*p0.y + 3f*u*u*t*p1.y + 3f*u*t*t*p2.y + t*t*t*p3.y
+                        )
+                    }
                     if (svip) {
-                        drawRect(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF0A1430), Color(0xFF16305F), Color(0xFF25224E), Color(0xFF0C1B3E))
-                            )
-                        )
-                        // Two soft nebulae only; their centers travel on smooth,
-                        // closed sinusoidal paths so the loop never jumps.
-                        val blueCenter = Offset(w * (0.20f + 0.09f * s), h * (0.28f + 0.05f * c))
-                        val violetCenter = Offset(w * (0.76f + 0.07f * c), h * (0.24f + 0.05f * s))
+                        val blue = Color(0xFF64DFFF)
+                        val violet = Color(0xFFB69AFF)
+                        val pink = Color(0xFFFF8DCE)
+                        val cyanGlow = Offset(w * (0.28f + 0.05f * sin(phase)), h * (0.35f + 0.08f * cos(phase)))
+                        val violetGlow = Offset(w * (0.78f + 0.06f * cos(phase + 1f)), h * 0.30f)
                         drawCircle(
-                            Brush.radialGradient(
-                                listOf(Color(0x773CCBFF), Color(0x333B75D8), Color.Transparent),
-                                blueCenter, w * 0.48f
-                            ), w * 0.48f, blueCenter
+                            Brush.radialGradient(listOf(blue.copy(alpha = 0.34f), blue.copy(alpha = 0.10f), Color.Transparent), cyanGlow, w * 0.42f),
+                            w * 0.42f, cyanGlow
                         )
                         drawCircle(
-                            Brush.radialGradient(
-                                listOf(Color(0x886D58E8), Color(0x44D45DBD), Color.Transparent),
-                                violetCenter, w * 0.46f
-                            ), w * 0.46f, violetCenter
+                            Brush.radialGradient(listOf(violet.copy(alpha = 0.38f), pink.copy(alpha = 0.12f), Color.Transparent), violetGlow, w * 0.38f),
+                            w * 0.38f, violetGlow
                         )
-                        // Three fine ribbons: blue/cyan, violet and pink.
-                        // The curves stay in the upper identity band.
+                        val colors = listOf(blue, violet, pink)
                         for (i in 0..2) {
-                            val lane = i * 0.045f
-                            val drift = 0.025f * s
+                            val shift = i * 0.045f
+                            val p0 = Offset(w * (0.43f + shift), h * (0.82f - i * 0.10f))
+                            val p1 = Offset(w * (0.56f + shift), h * (0.02f + i * 0.06f))
+                            val p2 = Offset(w * (0.78f + shift), h * (1.02f - i * 0.08f))
+                            val p3 = Offset(w * 1.04f, h * (0.24f + i * 0.12f))
                             val path = Path().apply {
-                                moveTo(w * (0.30f + lane + drift), h * (0.18f + i * 0.055f))
-                                cubicTo(
-                                    w * (0.48f + lane + 0.025f * c), h * (0.34f + i * 0.025f),
-                                    w * (0.72f + lane - 0.025f * s), h * (0.08f + i * 0.065f),
-                                    w * 1.02f, h * (0.22f + i * 0.055f)
-                                )
+                                moveTo(p0.x, p0.y)
+                                cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
                             }
-                            val ribbon = when (i) {
-                                0 -> Color(0xFF64DFFF)
-                                1 -> Color(0xFFB69AFF)
-                                else -> Color(0xFFFF8DCE)
-                            }
-                            val alpha = 0.48f + 0.18f * (0.5f + 0.5f * sin(phase + i))
                             drawPath(
                                 path,
                                 Brush.linearGradient(
-                                    listOf(Color.Transparent, ribbon.copy(alpha = alpha), Color.White.copy(alpha = alpha * 0.72f), Color.Transparent)
+                                    listOf(Color.Transparent, colors[i].copy(alpha = 0.22f), colors[i].copy(alpha = 0.92f), Color.White.copy(alpha = 0.78f), Color.Transparent),
+                                    start = p0, end = p3
                                 ),
-                                style = Stroke(width = (1.8f - i * 0.25f).dp.toPx())
+                                style = Stroke(width = (2.3f - i * 0.35f).dp.toPx())
+                            )
+                            // A soft moving glint travels along the curved ribbon;
+                            // its sinusoidal travel eases at both ends without a snap.
+                            val t = 0.5f + 0.5f * sin(phase + i * 1.8f)
+                            val point = cubic(t, p0, p1, p2, p3)
+                            drawCircle(
+                                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.90f), colors[i].copy(alpha = 0.42f), Color.Transparent), point, 10.dp.toPx()),
+                                10.dp.toPx(), point
                             )
                         }
-                        val glintX = w * (0.50f + 0.34f * s)
-                        drawCircle(Color(0xBFFFFFFF), 1.3.dp.toPx(), Offset(glintX, h * 0.22f))
-                        drawCircle(Color(0x6655DFFF), 3.2.dp.toPx(), Offset(glintX, h * 0.22f))
                     } else {
-                        drawRect(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF21190F), Color(0xFF4A3218), Color(0xFF302315), Color(0xFF19150F)),
-                                start = Offset(0f, 0f), end = Offset(w, h)
-                            )
-                        )
-                        val glowCenter = Offset(w * (0.78f + 0.07f * s), h * (0.22f + 0.035f * c))
-                        val glowAlpha = 0.78f + 0.12f * (0.5f + 0.5f * sin(phase))
+                        val gold = Color(0xFFFFD77A)
+                        val glowCenter = Offset(w * (0.79f + 0.06f * sin(phase)), h * (0.36f + 0.10f * cos(phase)))
                         drawCircle(
-                            Brush.radialGradient(
-                                listOf(Color(0xFFFFD77A).copy(alpha = glowAlpha), Color(0x77F4A83D), Color.Transparent),
-                                glowCenter, w * 0.38f
-                            ), w * 0.38f, glowCenter
+                            Brush.radialGradient(listOf(gold.copy(alpha = 0.42f), Color(0x66F4A83D), Color.Transparent), glowCenter, w * 0.40f),
+                            w * 0.40f, glowCenter
                         )
-                        // Two flowing champagne-gold arcs plus one hairline.
-                        // They rise from the left, curve toward the crown, then fade.
                         for (i in 0..1) {
-                            val lane = i * 0.045f
+                            val shift = i * 0.055f
+                            val p0 = Offset(w * (0.43f + shift), h * (0.82f - i * 0.12f))
+                            val p1 = Offset(w * (0.56f + shift), h * (0.02f + i * 0.08f))
+                            val p2 = Offset(w * (0.80f + shift), h * (1.02f - i * 0.10f))
+                            val p3 = Offset(w * 1.04f, h * (0.25f + i * 0.14f))
                             val path = Path().apply {
-                                moveTo(w * (0.30f + lane + 0.025f * s), h * (0.34f + i * 0.035f))
-                                cubicTo(
-                                    w * (0.50f + 0.025f * c), h * (0.20f + i * 0.045f),
-                                    w * (0.76f + 0.025f * s), h * (0.10f + i * 0.055f),
-                                    w * 1.02f, h * (0.25f + i * 0.035f)
-                                )
+                                moveTo(p0.x, p0.y)
+                                cubicTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)
                             }
-                            val alpha = 0.56f + 0.22f * (0.5f + 0.5f * sin(phase + i * 0.7f))
                             drawPath(
                                 path,
                                 Brush.linearGradient(
-                                    listOf(Color.Transparent, Color(0xFFFFE7A0).copy(alpha = alpha), Color(0xFFFFB83E).copy(alpha = alpha * 0.82f), Color.Transparent)
+                                    listOf(Color.Transparent, Color(0x55FFE7A0), Color(0xFFFFE7A0), Color(0xFFFFB83E), Color.Transparent),
+                                    start = p0, end = p3
                                 ),
-                                style = Stroke(width = (2.0f - i * 0.35f).dp.toPx())
+                                style = Stroke(width = (2.5f - i * 0.55f).dp.toPx())
+                            )
+                            val t = 0.5f + 0.5f * sin(phase + i * 1.35f)
+                            val point = cubic(t, p0, p1, p2, p3)
+                            drawCircle(
+                                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), gold.copy(alpha = 0.50f), Color.Transparent), point, 11.dp.toPx()),
+                                11.dp.toPx(), point
                             )
                         }
-                        drawPath(
-                            Path().apply {
-                                moveTo(w * 0.24f, h * 0.23f)
-                                cubicTo(w * 0.48f, h * (0.08f + 0.018f * c), w * 0.72f, h * 0.13f, w * 0.96f, h * 0.19f)
-                            },
-                            Color(0x55FFE9B0),
-                            style = Stroke(width = 0.8.dp.toPx())
-                        )
-                        val glintX = w * (0.42f + 0.40f * s)
-                        drawCircle(Color(0xCCFFF6D9), 1.2.dp.toPx(), Offset(glintX, h * 0.25f))
-                        drawCircle(Color(0x66FFD36A), 3.0.dp.toPx(), Offset(glintX, h * 0.25f))
+                        val hairline = Path().apply {
+                            moveTo(w * 0.48f, h * 0.58f)
+                            cubicTo(w * 0.62f, h * 0.10f, w * 0.84f, h * 0.96f, w * 1.02f, h * 0.40f)
+                        }
+                        drawPath(hairline, Color(0x66FFF0C4), style = Stroke(width = 0.9.dp.toPx()))
                     }
                 }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (avatarEnabled) MemberAppIconAvatar(isVip = true, isSvip = svip, modifier = Modifier.size(54.dp))
