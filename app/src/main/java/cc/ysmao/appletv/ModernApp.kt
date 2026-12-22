@@ -2694,14 +2694,12 @@ private fun ModernPlayer(
             delay(400)
         }
     }
-    LaunchedEffect(controlsVisible, isPlaying, index, playerPanel, playbackState, seekBarDragging) {
-        // Never hide the transport controls while the user is actively dragging the seek bar.
-        // When dragging ends (or is cancelled), this effect restarts the full hide delay.
-        if (controlsVisible && isPlaying && !seekBarDragging && playerPanel.isBlank() &&
-            playbackState != Player.STATE_BUFFERING) {
+    LaunchedEffect(controlsVisible, index, playerPanel, seekBarDragging) {
+        // Hide the overlay after inactivity in both playing and paused states.
+        // Keep it visible only while the user is dragging the seek bar or a player panel is open.
+        if (controlsVisible && !seekBarDragging && playerPanel.isBlank()) {
             delay(3500)
-            if (!seekBarDragging && playerPanel.isBlank() &&
-                playbackState != Player.STATE_BUFFERING) {
+            if (!seekBarDragging && playerPanel.isBlank()) {
                 controlsVisible = false
             }
         }
@@ -3369,10 +3367,8 @@ private fun ModernPlayer(
                         .padding(start = 8.dp, end = 8.dp, top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!embedded) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
-                        }
+                    IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                     }
                     // Keep episode information in compact mode; only the movie title is removed.
                     Text(
