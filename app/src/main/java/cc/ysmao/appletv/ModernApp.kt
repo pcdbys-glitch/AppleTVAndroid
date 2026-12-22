@@ -6079,7 +6079,7 @@ private fun ModernDetail(
             if (eps.isNotEmpty()) {
                 val playbackSurfaceModifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black)
                     else Modifier.align(Alignment.TopCenter)
-                        .padding(top = padding.calculateTopPadding() + 10.dp, start = 14.dp, end = 14.dp)
+                        .padding(top = padding.calculateTopPadding() + 10.dp)
                         .fillMaxWidth().aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(20.dp)).background(Color.Black)
                 if (player == null && preRollStarted && adConfig != null) {
