@@ -562,7 +562,7 @@ object CmsClient {
 
     private const val BASE_URL = "https://ysmao.cc/"
     private const val PRIMARY_HOST = "ysmao.cc"
-    private val BACKUP_HOSTS = listOf("3210880.xyz")
+    private val BACKUP_HOSTS = listOf("app.3210880.xyz")
     private val ALL_CMS_HOSTS = listOf(PRIMARY_HOST) + BACKUP_HOSTS
     @Volatile private var activeHost: String = PRIMARY_HOST
     @Volatile private var apiInstance: CmsApi? = null
@@ -760,7 +760,7 @@ object CmsClient {
                             setActiveHost(context, host)
                             val payload = runCatching { response.peekBody(2048).string() }.getOrDefault("")
                             if (payload.contains("\"code\":1409") || payload.contains("\"code\": 1409")) {
-                                SecureSessionStore.remove(context, "session_token", "cookies", "cookies_ysmao.cc", "cookies_3210880.xyz")
+                                SecureSessionStore.remove(context, "session_token", "cookies", "cookies_ysmao.cc", "cookies_app.3210880.xyz")
                                 prefs.edit().remove("username").remove("nickname").apply()
                             }
                             finalResponse = response
