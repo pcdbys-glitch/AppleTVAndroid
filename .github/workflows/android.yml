@@ -143,7 +143,7 @@ jobs:
 
           if [[ "${{ steps.changes.outputs.plugin_changed }}" == "true" ]]; then
             VERSION="1.0.${GITHUB_RUN_NUMBER}"
-            printf "<?php\\nreturn '%s';\\n" "$VERSION" > cms-plugin/apptvhome/version.php
+            printf "<?php\nreturn '%s';\n" "$VERSION" > cms-plugin/apptvhome/version.php
             sed -i "s/^version[[:space:]]*=.*/version = $VERSION/" cms-plugin/apptvhome/info.ini
             cd cms-plugin
             zip -r ../dist/AppleTV-AppleCMS-Homepage-Plugin.zip apptvhome
