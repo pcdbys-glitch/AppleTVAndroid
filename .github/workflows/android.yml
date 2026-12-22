@@ -24,10 +24,42 @@ jobs:
       - name: Detect changed components
         id: changes
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          echo "app_changed=true" >> "$GITHUB_OUTPUT"
-          echo "plugin_changed=true" >> "$GITHUB_OUTPUT"
-          echo "any_changed=true" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            APP_CHANGED=true
+            PLUGIN_CHANGED=true
+          else
+            CHANGED_FILES="$(git diff --name-only "$BASE_SHA" "$GITHUB_SHA")"
+            APP_CHANGED=false
+            PLUGIN_CHANGED=false
+
+            while IFS= read -r file; do
+              case "$file" in
+                app/*|build.gradle|build.gradle.kts|settings.gradle|settings.gradle.kts|gradle.properties|gradle/*|buildSrc/*|gradlew|gradlew.bat|.github/workflows/*)
+                  APP_CHANGED=true
+                  ;;
+              esac
+              case "$file" in
+                cms-plugin/*|.github/workflows/*)
+                  PLUGIN_CHANGED=true
+                  ;;
+              esac
+            done <<< "$CHANGED_FILES"
+          fi
+
+          ANY_CHANGED=false
+          if [[ "$APP_CHANGED" == "true" || "$PLUGIN_CHANGED" == "true" ]]; then
+            ANY_CHANGED=true
+          fi
+
+          echo "app_changed=$APP_CHANGED" >> "$GITHUB_OUTPUT"
+          echo "plugin_changed=$PLUGIN_CHANGED" >> "$GITHUB_OUTPUT"
+          echo "any_changed=$ANY_CHANGED" >> "$GITHUB_OUTPUT"
+          echo "App changed: $APP_CHANGED"
+          echo "AppleCMS plugin changed: $PLUGIN_CHANGED"
 
       - name: Explain skipped build
         if: steps.changes.outputs.any_changed != 'true'
@@ -79,18 +111,15 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in /tmp/release.keystore.enc -out app/release.keystore -pass env:SIGNING_SECRET
           keytool -list -keystore app/release.keystore -storepass "$SIGNING_SECRET" -alias appletv >/dev/null
 
-      - name: Build debug APK
-        if: steps.changes.outputs.app_changed == 'true'
-        run: gradle --no-daemon assembleDebug
-
-      - name: Build stable signed release APK
+      - name: Build debug and stable signed release APKs
         if: steps.changes.outputs.app_changed == 'true'
         env:
           SIGNING_SECRET: ${{ secrets.SIGNING_SECRET }}
         run: |
           if [ -n "$SIGNING_SECRET" ] && [ -f app/release.keystore ]; then
-            gradle --no-daemon assembleRelease
+            gradle --no-daemon assembleDebug assembleRelease
           else
+            gradle --no-daemon assembleDebug
             echo "Stable signing secret not configured; skipping release APK."
           fi
 
