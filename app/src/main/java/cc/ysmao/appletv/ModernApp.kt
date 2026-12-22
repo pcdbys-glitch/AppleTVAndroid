@@ -3369,10 +3369,8 @@ private fun ModernPlayer(
                         .padding(start = 8.dp, end = 8.dp, top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!embedded) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
-                        }
+                    IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.White)
                     }
                     // Keep episode information in compact mode; only the movie title is removed.
                     Text(
@@ -5857,14 +5855,7 @@ private fun ModernDetail(
     val shown = if (expanded) ordered else ordered.take(15)
     Scaffold(
         containerColor = Color(0xFFF5F5F3),
-        topBar = {
-            if (!fullScreen) TopAppBar(
-                title = { Text(data.vodName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = Color(0xFF1D1D1F)) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF5F5F3),
-                    titleContentColor = Color(0xFF1D1D1F), navigationIconContentColor = Color(0xFF1D1D1F))
-            )
-        }
+        topBar = {}
     ) { padding ->
         Box(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else Color(0xFFF5F5F3))) {
             if (!fullScreen) {
@@ -6081,7 +6072,7 @@ private fun ModernDetail(
                     else Modifier.align(Alignment.TopCenter)
                         .padding(top = padding.calculateTopPadding() + 10.dp)
                         .fillMaxWidth().aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(20.dp)).background(Color.Black)
+                        .background(Color.Black)
                 if (player == null && preRollStarted && adConfig != null) {
                     ModernAdPlayback(
                         modifier = playbackSurfaceModifier,
