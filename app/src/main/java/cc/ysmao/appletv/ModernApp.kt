@@ -5866,7 +5866,7 @@ private fun ModernDetail(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (eps.isNotEmpty()) item {
-                Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                Spacer(Modifier.fillMaxWidth().height(LocalConfiguration.current.screenWidthDp.dp * 9f / 16f))
             }
             item {
                 Column(
@@ -5875,6 +5875,14 @@ private fun ModernDetail(
                         .padding(horizontal = 13.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Text(
+                        data.vodName,
+                        color = Color(0xFF202833),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(listOfNotNull(data.vodYear, data.vodArea, data.typeName)
                             .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "影片信息" },
