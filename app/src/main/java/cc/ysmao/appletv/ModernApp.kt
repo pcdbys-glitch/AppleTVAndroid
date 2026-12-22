@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -5866,7 +5867,7 @@ private fun ModernDetail(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (eps.isNotEmpty()) item {
-                Spacer(Modifier.fillMaxWidth().height(LocalConfiguration.current.screenWidthDp.dp * 9f / 16f))
+                Spacer(Modifier.fillMaxWidth().height(LocalConfiguration.current.screenWidthDp.dp * (9f / 16f)))
             }
             item {
                 Column(
