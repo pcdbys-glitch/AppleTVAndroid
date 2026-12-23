@@ -1,0 +1,50 @@
+name: One-time artifact cleanup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/one-time-artifact-cleanup.yml"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove old build artifacts and preserve latest required outputs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const keep = new Set([
+              17534512550, // latest successful signed release APK (run 1552)
+              17533414674, // latest successful debug APK (run 1552)
+              17495985555  // latest plugin from a successful run (run 1549)
+            ]);
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 }
+            );
+            core.info(`Found ${artifacts.length} artifacts; preserving ${keep.size} verified outputs.`);
+            let deleted = 0;
+            let freed = 0;
+            for (const artifact of artifacts) {
+              if (keep.has(artifact.id) || artifact.expired) continue;
+              await github.rest.actions.deleteArtifact({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                artifact_id: artifact.id
+              });
+              deleted++;
+              freed += artifact.size_in_bytes || 0;
+            }
+            core.summary.addHeading("Artifact cleanup complete");
+            core.summary.addTable([
+              [{data:"Metric",header:true},{data:"Result",header:true}],
+              ["Artifacts deleted", String(deleted)],
+              ["Approximate storage released", `${(freed / 1024 / 1024 / 1024).toFixed(2)} GiB`],
+              ["Preserved artifacts", "Signed release APK, Debug APK, AppleCMS plugin"]
+            ]);
+            await core.summary.write();
