@@ -48,3 +48,5 @@ jobs:
               ["Preserved artifacts", "Signed release APK, Debug APK, AppleCMS plugin"]
             ]);
             await core.summary.write();
+
+# Trigger registration follow-up.
