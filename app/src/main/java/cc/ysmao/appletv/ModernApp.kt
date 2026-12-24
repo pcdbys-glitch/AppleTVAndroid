@@ -5695,8 +5695,10 @@ private fun ModernDetail(
     val detail by vm.detail.collectAsState()
     val homeState by vm.state.collectAsState()
     LaunchedEffect(movie.vodId, movie.vodName, offlineEpisode?.url, permissionGranted) {
-        if (offlineEpisode == null) {
-            vm.loadDetail(movie.vodId, movie.vodName, includePlaybackData = permissionGranted == true)
+        if (offlineEpisode == null && permissionGranted != null) {
+            // Wait for the playback permission result before loading detail data.
+            // Otherwise the unauthorised detail response may briefly contain no routes.
+            vm.loadDetail(movie.vodId, movie.vodName, includePlaybackData = permissionGranted)
         }
     }
     // A shared ViewModel can briefly expose the previous movie while the next detail request starts.
@@ -6083,7 +6085,21 @@ private fun ModernDetail(
                 item {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(22.dp),
                         contentAlignment = Alignment.Center) {
-                        Text(if (detail.loading) "正在加载播放线路…" else "暂无可播放内容", color = Color(0xFF858585))
+                        when {
+                            permissionGranted == null -> Text("正在验证会员身份…", color = Color(0xFF858585))
+                            detail.loading -> Text("正在加载播放线路…", color = Color(0xFF858585))
+                            detail.error != null -> Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("线路加载失败，请稍后重试", color = Color(0xFF858585))
+                                TextButton(onClick = {
+                                    vm.loadDetail(movie.vodId, movie.vodName, includePlaybackData = permissionGranted == true)
+                                }) { Text("重新加载") }
+                            }
+                            permissionGranted == false -> Text("当前账号暂无播放权限", color = Color(0xFF858585))
+                            else -> Text("暂无可播放内容", color = Color(0xFF858585))
+                        }
                     }
                 }
             }
