@@ -774,7 +774,7 @@ object CmsClient {
                         )
                     // Never replay non-idempotent mail-code POSTs on another host.
                     val preferred = if (oneShotMailPost) {
-                        listOf(activeHost)
+                        listOf(if (backupMode) BACKUP_HOSTS.first() else activeHost)
                     } else if (backupMode) {
                         listOf(BACKUP_HOSTS.first())
                     } else {
@@ -793,14 +793,14 @@ object CmsClient {
                         if (!sessionToken.isNullOrBlank()) requestBuilder.header("X-App-Session", sessionToken)
                         try {
                             val response = chain.proceed(requestBuilder.build())
+                            if (host == PRIMARY_HOST && response.code in 500..599) {
+                                val failures = networkPrefs.getInt("primary_failure_count", 0) + 1
+                                val editor = networkPrefs.edit().putInt("primary_failure_count", failures)
+                                    .putInt("primary_probe_success_count", 0)
+                                if (failures >= 2) editor.putLong("primary_circuit_open_until", now + 180_000L)
+                                editor.apply()
+                            }
                             if (response.code in 500..599 && host != preferred.distinct().last()) {
-                                if (host == PRIMARY_HOST) {
-                                    val failures = networkPrefs.getInt("primary_failure_count", 0) + 1
-                                    val editor = networkPrefs.edit().putInt("primary_failure_count", failures)
-                                        .putInt("primary_probe_success_count", 0)
-                                    if (failures >= 2) editor.putLong("primary_circuit_open_until", now + 180_000L)
-                                    editor.apply()
-                                }
                                 response.close()
                                 continue
                             }
