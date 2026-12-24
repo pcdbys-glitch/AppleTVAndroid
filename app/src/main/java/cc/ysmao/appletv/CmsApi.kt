@@ -719,11 +719,51 @@ object CmsClient {
                     val sessionToken = SecureSessionStore.get(context, "session_token")
                     val networkPrefs = context.applicationContext.getSharedPreferences("cms_network", Context.MODE_PRIVATE)
                     val now = System.currentTimeMillis()
-                    val shouldProbePrimary = activeHost != PRIMARY_HOST &&
-                        now - networkPrefs.getLong("last_primary_probe_at", 0L) >= 60_000L
-                    if (shouldProbePrimary) {
+                    val circuitOpenUntil = networkPrefs.getLong("primary_circuit_open_until", 0L)
+                    val backupMode = activeHost != PRIMARY_HOST || now < circuitOpenUntil
+
+                    // While using the backup, probe the primary independently in the
+                    // background. Two consecutive healthy appConfig responses are
+                    // required before switching traffic back to the primary.
+                    if (backupMode && now - networkPrefs.getLong("last_primary_probe_at", 0L) >= 60_000L) {
                         networkPrefs.edit().putLong("last_primary_probe_at", now).apply()
+                        Thread({
+                            val probeClient = OkHttpClient.Builder()
+                                .connectTimeout(3, TimeUnit.SECONDS)
+                                .readTimeout(3, TimeUnit.SECONDS)
+                                .callTimeout(4, TimeUnit.SECONDS)
+                                .followRedirects(false)
+                                .build()
+                            val probeRequest = okhttp3.Request.Builder()
+                                .url("https://$PRIMARY_HOST/index.php/addons/apptvhome/api/appConfig")
+                                .header("Accept", "application/json")
+                                .build()
+                            val healthy = runCatching {
+                                probeClient.newCall(probeRequest).execute().use { response ->
+                                    if (!response.isSuccessful) false else {
+                                        val body = response.body?.string().orEmpty()
+                                        body.contains("\"code\":1") || body.contains("\"code\": 1")
+                                    }
+                                }
+                            }.getOrDefault(false)
+                            val latest = context.applicationContext.getSharedPreferences("cms_network", Context.MODE_PRIVATE)
+                            if (healthy) {
+                                val successes = latest.getInt("primary_probe_success_count", 0) + 1
+                                latest.edit().putInt("primary_probe_success_count", successes).apply()
+                                if (successes >= 2) {
+                                    latest.edit()
+                                        .putInt("primary_failure_count", 0)
+                                        .putLong("primary_circuit_open_until", 0L)
+                                        .putInt("primary_probe_success_count", 0)
+                                        .apply()
+                                    setActiveHost(context, PRIMARY_HOST)
+                                }
+                            } else {
+                                latest.edit().putInt("primary_probe_success_count", 0).apply()
+                            }
+                        }, "cms-primary-health-probe").start()
                     }
+
                     val oneShotMailPost = original.method.equals("POST", ignoreCase = true) &&
                         original.url.encodedPath.substringAfterLast('/').lowercase() in setOf(
                             "sendpasswordcode",
@@ -731,14 +771,13 @@ object CmsClient {
                             "sendbindemailcode",
                             "sendregistrationcode"
                         )
-                    // Mail-code POSTs can deliver successfully even when their HTTP
-                    // response is lost. Never replay them against another host.
+                    // Never replay non-idempotent mail-code POSTs on another host.
                     val preferred = if (oneShotMailPost) {
-                        listOf(activeHost)
-                    } else if (shouldProbePrimary) {
-                        listOf(PRIMARY_HOST, activeHost) + ALL_CMS_HOSTS
+                        listOf(if (backupMode) BACKUP_HOSTS.first() else activeHost)
+                    } else if (backupMode) {
+                        listOf(BACKUP_HOSTS.first())
                     } else {
-                        listOf(activeHost) + ALL_CMS_HOSTS
+                        listOf(PRIMARY_HOST) + BACKUP_HOSTS
                     }
                     var lastError: java.io.IOException? = null
                     var finalResponse: okhttp3.Response? = null
@@ -753,11 +792,26 @@ object CmsClient {
                         if (!sessionToken.isNullOrBlank()) requestBuilder.header("X-App-Session", sessionToken)
                         try {
                             val response = chain.proceed(requestBuilder.build())
+                            if (host == PRIMARY_HOST && response.code in 500..599) {
+                                val failures = networkPrefs.getInt("primary_failure_count", 0) + 1
+                                val editor = networkPrefs.edit().putInt("primary_failure_count", failures)
+                                    .putInt("primary_probe_success_count", 0)
+                                if (failures >= 2) editor.putLong("primary_circuit_open_until", now + 180_000L)
+                                editor.apply()
+                            }
                             if (response.code in 500..599 && host != preferred.distinct().last()) {
                                 response.close()
                                 continue
                             }
-                            setActiveHost(context, host)
+                            if (host == PRIMARY_HOST) {
+                                if (response.code in 200..499) {
+                                    networkPrefs.edit().putInt("primary_failure_count", 0).apply()
+                                }
+                                if (response.isSuccessful) setActiveHost(context, PRIMARY_HOST)
+                            } else if (host in BACKUP_HOSTS &&
+                                networkPrefs.getInt("primary_failure_count", 0) >= 2) {
+                                setActiveHost(context, host)
+                            }
                             val payload = runCatching { response.peekBody(2048).string() }.getOrDefault("")
                             if (payload.contains("\"code\":1409") || payload.contains("\"code\": 1409")) {
                                 SecureSessionStore.remove(context, "session_token", "cookies", "cookies_ysmao.cc", "cookies_app.3210880.xyz")
@@ -766,6 +820,13 @@ object CmsClient {
                             finalResponse = response
                             break
                         } catch (error: java.io.IOException) {
+                            if (host == PRIMARY_HOST) {
+                                val failures = networkPrefs.getInt("primary_failure_count", 0) + 1
+                                val editor = networkPrefs.edit().putInt("primary_failure_count", failures)
+                                    .putInt("primary_probe_success_count", 0)
+                                if (failures >= 2) editor.putLong("primary_circuit_open_until", now + 180_000L)
+                                editor.apply()
+                            }
                             lastError = error
                         }
                     }

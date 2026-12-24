@@ -105,6 +105,19 @@ private val ModernRaised = Color(0xFFE9EDF2)
 private val ModernAccent = Color(0xFF2878D0)
 private val ModernMuted = Color(0xFF687383)
 
+/** Formats CMS vod_time values as a Beijing calendar date. */
+private fun formatVodUpdateDate(raw: String?): String? {
+    val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (Regex("^\\d{4}-\\d{2}-\\d{2}").containsMatchIn(value)) return value.take(10)
+    val timestamp = value.toLongOrNull() ?: return null
+    if (timestamp <= 0L) return null
+    val millis = if (timestamp >= 100_000_000_000L) timestamp else timestamp * 1000L
+    if (millis !in 1L..32_503_680_000_000L) return null
+    return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).apply {
+        timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+    }.format(java.util.Date(millis))
+}
+
 /** Limits registration usernames by Unicode code point, not UTF-16 code unit. */
 private fun limitAccountNameLength(value: String, maxCodePoints: Int = 16): String {
     val count = value.codePointCount(0, value.length)
@@ -5916,7 +5929,7 @@ private fun ModernDetail(
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        data.vodTime?.take(10)?.takeIf { it.isNotBlank() }?.let { updateDate ->
+                        formatVodUpdateDate(data.vodTime)?.let { updateDate ->
                             Surface(color = Color(0xFFF4F5F7), shape = RoundedCornerShape(7.dp)) {
                                 Text("最近更新：$updateDate", color = Color(0xFF6F7782),
                                     style = MaterialTheme.typography.labelSmall,

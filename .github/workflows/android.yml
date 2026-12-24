@@ -1,8 +1,9 @@
+# Manual rebuild trigger: keep workflow push event observable.
 name: Build Android APK and AppleCMS plugin
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feature/stable-domain-failover ]
   workflow_dispatch:
 
 permissions:

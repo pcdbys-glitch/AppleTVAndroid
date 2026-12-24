@@ -72,9 +72,10 @@ object CacheMaintenance {
     }
 
     fun clearTemporary(context: Context) {
-        // Only catalogue snapshots and app cache files are removed. User downloads live
-        // under filesDir/offline_media and are intentionally outside this cleanup path.
+        // Clear online playback buffers together with other temporary cache. Offline downloads
+        // live under filesDir/offline_media and are intentionally outside this cleanup path.
         context.getSharedPreferences("home_cache", Context.MODE_PRIVATE).edit().clear().apply()
+        OfflineDownloads.clearPlaybackCache(context)
         context.cacheDir.listFiles()?.filter { it.name != STREAM_CACHE_DIR }?.forEach { it.deleteRecursively() }
     }
 
@@ -93,8 +94,6 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
     var usage by remember { mutableStateOf(CacheMaintenance.usage(context)) }
     var cleaning by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
-    var showStreamConfirm by remember { mutableStateOf(false) }
-    var clearingStream by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
 
     fun refresh() { usage = CacheMaintenance.usage(context) }
@@ -144,14 +143,6 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
                 }
                 Text(CacheMaintenance.format(usage.streamBytes), color = Color(0xFF59616B))
             }
-            TextButton(
-                onClick = { showStreamConfirm = true },
-                enabled = !cleaning && !clearingStream,
-                modifier = Modifier.align(Alignment.End)
-            ) {
-                if (clearingStream) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                else Text("清理播放缓存")
-            }
             HorizontalDivider(color = Color(0xFFF0F2F5))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Storage, null, tint = Color(0xFF2878D0))
@@ -198,37 +189,14 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
             }
         }
         if (notice.isNotBlank()) Text(notice, color = Color(0xFF2878D0), style = MaterialTheme.typography.bodySmall)
-        Text("普通清理不会删除播放缓存、已下载视频、登录状态、会员资料、收藏或观看记录。下载视频请到下载管理中删除。",
+        Text("清理临时缓存会一并清除在线播放缓冲缓存，但不会删除已下载视频、登录状态、会员资料、收藏或观看记录。下载视频请到下载管理中删除。",
             color = Color(0xFF8993A2), style = MaterialTheme.typography.bodySmall)
     }
-
-    if (showStreamConfirm) AlertDialog(
-        onDismissRequest = { if (!clearingStream) showStreamConfirm = false },
-        title = { Text("清理播放缓存？", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-        text = { Text("只清理在线播放产生的缓冲数据，不会删除下载管理中的影片。正在播放的内容可能需要重新缓冲。", color = Color(0xFF59616B)) },
-        confirmButton = {
-            TextButton(
-                enabled = !clearingStream,
-                onClick = {
-                    showStreamConfirm = false
-                    clearingStream = true
-                    scope.launch {
-                        val success = withContext(Dispatchers.IO) { OfflineDownloads.clearPlaybackCache() }
-                        refresh()
-                        notice = if (success) "播放缓存已清理" else "播放缓存清理失败，请稍后重试"
-                        clearingStream = false
-                    }
-                }
-            ) { Text("确认清理", color = Color(0xFF2878D0)) }
-        },
-        dismissButton = { TextButton(onClick = { showStreamConfirm = false }) { Text("取消") } },
-        containerColor = Color.White
-    )
 
     if (showConfirm) AlertDialog(
         onDismissRequest = { showConfirm = false },
         title = { Text("清理临时缓存？", color = Color(0xFF20242B), fontWeight = FontWeight.Bold) },
-        text = { Text("将清理图片缓存和首页、分类缓存。播放缓冲缓存会继续由系统自动控制。", color = Color(0xFF59616B)) },
+        text = { Text("将清理图片缓存、首页与分类数据、其他临时文件，同时清理在线播放缓冲缓存。下载管理中的离线视频不会被删除。", color = Color(0xFF59616B)) },
         confirmButton = {
             TextButton(onClick = {
                 showConfirm = false
@@ -236,7 +204,7 @@ fun ModernCacheManagementPage(onBack: () -> Unit) {
                 scope.launch {
                     withContext(Dispatchers.IO) { CacheMaintenance.clearTemporary(context) }
                     refresh()
-                    notice = "缓存已清理"
+                    notice = "临时缓存和播放缓冲缓存已清理"
                     cleaning = false
                 }
             }) { Text("确认清理", color = Color(0xFF2878D0)) }
