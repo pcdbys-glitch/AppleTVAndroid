@@ -545,8 +545,10 @@ class MovieViewModel : ViewModel() {
     }
 
     fun loadDetail(id: Int, name: String, includePlaybackData: Boolean = false) {
+        // Publish loading synchronously so Compose cannot render an old empty/error
+        // detail state in the frame before this coroutine starts.
+        _detail.value = DetailState(loading = true)
         viewModelScope.launch {
-            _detail.value = DetailState(loading = true)
             try {
                 // Detail metadata must not depend on playback authorization.
                 // The server may intentionally omit stream URLs while still returning
