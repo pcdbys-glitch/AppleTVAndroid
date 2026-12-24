@@ -719,7 +719,6 @@ object CmsClient {
                     val sessionToken = SecureSessionStore.get(context, "session_token")
                     val networkPrefs = context.applicationContext.getSharedPreferences("cms_network", Context.MODE_PRIVATE)
                     val now = System.currentTimeMillis()
-                    val primaryFailures = networkPrefs.getInt("primary_failure_count", 0)
                     val circuitOpenUntil = networkPrefs.getLong("primary_circuit_open_until", 0L)
                     val backupMode = activeHost != PRIMARY_HOST || now < circuitOpenUntil
 
