@@ -324,8 +324,13 @@ object OfflineDownloads {
             .setReadTimeoutMs(30000)
 
     /** Clears only online playback cache; offline downloads are stored in a separate SimpleCache. */
-    fun clearPlaybackCache(): Boolean {
-        val cache = streamCache ?: return false
+    fun clearPlaybackCache(context: Context? = null): Boolean {
+        val cache = streamCache
+        if (cache == null) {
+            val appContext = context?.applicationContext ?: return false
+            return runCatching { File(appContext.cacheDir, "stream_cache").deleteRecursively(); true }
+                .getOrDefault(false)
+        }
         return runCatching {
             cache.keys.toList().forEach { key -> cache.removeResource(key) }
             true
