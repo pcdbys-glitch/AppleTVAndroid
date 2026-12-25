@@ -791,6 +791,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             onDownload = { episode ->
                 permissionScope.launch {
                     if (checkFeaturePermission("download") == true) {
+                        (context as? MainActivity)?.requestDownloadNotificationPermission()
                         OfflineDownloads.setDownloadPermissionAllowed(true)
                         if (!OfflineDownloads.enqueue(context, episode)) permissionMessage = "下载任务未能创建，请稍后重试。"
                     } else {
