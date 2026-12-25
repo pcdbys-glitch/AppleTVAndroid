@@ -15,6 +15,7 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import java.io.File
@@ -47,6 +48,9 @@ object OfflineDownloads {
     val entries = mutableStateListOf<DownloadEntry>()
     @Volatile private var manager: DownloadManager? = null
     @Volatile private var downloadPermissionGranted: Boolean = false
+    @Volatile private var appContext: Context? = null
+    // Distinct from a task the user paused manually (stop reason 1).
+    private const val AUTOMATIC_STOP_REASON = 2
     @Volatile var isPausedByUser: Boolean = false
         private set
     @Volatile private var offlineCache: SimpleCache? = null
@@ -258,6 +262,9 @@ object OfflineDownloads {
         synchronized(this) {
             if (manager != null) return
             val app = context.applicationContext
+            appContext = app
+            val prefs = app.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
+            isPausedByUser = prefs.getBoolean("paused_by_user", false)
             val database = StandaloneDatabaseProvider(app)
             // Explicit downloads stay in app-private storage. Streaming cache is separate.
             val downloadDirectory = File(app.filesDir, "offline_media")
@@ -282,8 +289,7 @@ object OfflineDownloads {
             val downloadManager = DownloadManager(
                 app, database, downloadsCache, downloadCacheFactory, Executors.newCachedThreadPool()
             )
-            val downloadPrefs = app.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
-            val savedParallelCount = downloadPrefs.getInt("max_parallel_downloads", 2)
+            val savedParallelCount = prefs.getInt("max_parallel_downloads", 2)
             downloadManager.maxParallelDownloads = if (savedParallelCount <= 0) Int.MAX_VALUE else savedParallelCount.coerceIn(1, 4)
             downloadManager.addListener(listener)
             // Media3 may restore queued work from its index on process start.
@@ -312,6 +318,51 @@ object OfflineDownloads {
                 }
                 persist(app)
             }
+            // DownloadService resumes the manager when it is recreated. Persist a distinct
+            // stop reason before handing the manager to it until the app revalidates permission.
+            setAutomaticStop(downloadManager, true)
+        }
+    }
+
+    internal fun downloadManager(context: Context): DownloadManager {
+        initialize(context)
+        return checkNotNull(manager)
+    }
+
+    private fun setAutomaticStop(target: DownloadManager, stop: Boolean) {
+        runCatching {
+            target.downloadIndex.getDownloads().use { cursor ->
+                while (cursor.moveToNext()) {
+                    val download = cursor.download
+                    if (download.state == Download.STATE_COMPLETED ||
+                        download.state == Download.STATE_FAILED ||
+                        download.state == Download.STATE_REMOVING) continue
+                    if (stop && download.stopReason == Download.STOP_REASON_NONE) {
+                        target.setStopReason(download.request.id, AUTOMATIC_STOP_REASON)
+                    } else if (!stop && download.stopReason == AUTOMATIC_STOP_REASON) {
+                        target.setStopReason(download.request.id, Download.STOP_REASON_NONE)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startServiceIfNeeded(target: DownloadManager) {
+        val app = appContext ?: return
+        if (!downloadPermissionGranted || isPausedByUser) return
+        val pending = runCatching {
+            target.downloadIndex.getDownloads().use { cursor ->
+                var found = false
+                while (cursor.moveToNext()) {
+                    val d = cursor.download
+                    if (d.state != Download.STATE_COMPLETED && d.state != Download.STATE_FAILED &&
+                        d.state != Download.STATE_REMOVING) { found = true; break }
+                }
+                found
+            }
+        }.getOrDefault(false)
+        if (pending) runCatching {
+            DownloadService.startForeground(app, OfflineDownloadService::class.java)
         }
     }
 
@@ -366,11 +417,21 @@ object OfflineDownloads {
             .setMimeType(if (episode.url.contains(".m3u8", true)) MimeTypes.APPLICATION_M3U8 else null)
             .build()
         val target = manager ?: return false
-        target.addDownload(request)
-        target.resumeDownloads()
-        entries.add(DownloadEntry(id, episode.name, episode.url, episode.movieName, episode.poster, episode.episodeNumber))
+        val entry = DownloadEntry(id, episode.name, episode.url, episode.movieName, episode.poster, episode.episodeNumber)
+        entries.add(entry)
         persist(context)
-        return true
+        val added = runCatching {
+            if (isPausedByUser) {
+                target.addDownload(request, AUTOMATIC_STOP_REASON)
+            } else {
+                DownloadService.sendAddDownload(context.applicationContext, OfflineDownloadService::class.java, request, true)
+            }
+        }.isSuccess
+        if (!added) {
+            entries.removeAll { it.id == id }
+            persist(context)
+        }
+        return added
     }
 
     // Per-task stop reason preserves the task's existing cached media segments.
@@ -379,9 +440,11 @@ object OfflineDownloads {
     }
 
     fun resume(entry: DownloadEntry): Boolean {
-        if (!downloadPermissionGranted) return false
+        if (!downloadPermissionGranted || isPausedByUser) return false
         val target = manager ?: return false
         target.setStopReason(entry.id, Download.STOP_REASON_NONE)
+        target.resumeDownloads()
+        startServiceIfNeeded(target)
         return true
     }
 
@@ -399,19 +462,37 @@ object OfflineDownloads {
     }
 
     fun pauseAll() {
-        manager?.pauseDownloads()
         isPausedByUser = true
+        appContext?.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
+            ?.edit()?.putBoolean("paused_by_user", true)?.apply()
+        manager?.let { target ->
+            setAutomaticStop(target, true)
+            target.pauseDownloads()
+        }
     }
 
     fun setDownloadPermissionAllowed(allowed: Boolean) {
+        if (downloadPermissionGranted == allowed) return
         downloadPermissionGranted = allowed
-        if (allowed) manager?.resumeDownloads() else manager?.pauseDownloads()
+        manager?.let { target ->
+            val canRun = allowed && !isPausedByUser
+            setAutomaticStop(target, !canRun)
+            if (canRun) {
+                target.resumeDownloads()
+                startServiceIfNeeded(target)
+            } else target.pauseDownloads()
+        }
     }
 
     fun resumeAll() {
-        if (downloadPermissionGranted) {
-            manager?.resumeDownloads()
-            isPausedByUser = false
+        if (!downloadPermissionGranted) return
+        isPausedByUser = false
+        appContext?.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
+            ?.edit()?.putBoolean("paused_by_user", false)?.apply()
+        manager?.let { target ->
+            setAutomaticStop(target, false)
+            target.resumeDownloads()
+            startServiceIfNeeded(target)
         }
     }
 
@@ -423,8 +504,11 @@ object OfflineDownloads {
             .setMimeType(if (entry.url.contains(".m3u8", true)) MimeTypes.APPLICATION_M3U8 else null)
             .build()
         target.removeDownload(entry.id)
-        target.addDownload(request)
-        target.resumeDownloads()
+        target.addDownload(request, if (isPausedByUser) AUTOMATIC_STOP_REASON else Download.STOP_REASON_NONE)
+        if (!isPausedByUser) {
+            target.resumeDownloads()
+            startServiceIfNeeded(target)
+        }
         val index = entries.indexOfFirst { it.id == entry.id }
         if (index >= 0) entries[index] = entry.copy(
             state = Download.STATE_QUEUED, percent = -1f, bytesDownloaded = 0L,
