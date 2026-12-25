@@ -6317,7 +6317,9 @@ private fun ModernDetail(
                             modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(7.dp))
                         Text("加入下载（${downloadSelection.size}）",
-                            fontWeight = FontWeight.SemiBold)
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false)
                     }
                 }
             }
