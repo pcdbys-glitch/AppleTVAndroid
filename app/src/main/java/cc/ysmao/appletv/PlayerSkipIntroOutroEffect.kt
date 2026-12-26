@@ -4,9 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableBooleanStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
@@ -57,8 +56,8 @@ internal fun PlayerSkipIntroOutroEffect(
 
     // Media3 reports seek discontinuities directly. Keep the first position of a drag
     // until the UI releases it, so rapid slider/gesture seeks cannot disappear between polls.
-    val seekEventPending = remember(player) { mutableBooleanStateOf(false) }
-    val seekEventStartPosition = remember(player) { mutableLongStateOf(0L) }
+    val seekEventPending = remember(player) { mutableStateOf(false) }
+    val seekEventStartPosition = remember(player) { mutableStateOf(0L) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPositionDiscontinuity(
@@ -69,10 +68,10 @@ internal fun PlayerSkipIntroOutroEffect(
                 if (reason == Player.DISCONTINUITY_REASON_SEEK ||
                     reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
                 ) {
-                    if (!seekEventPending.booleanValue) {
-                        seekEventStartPosition.longValue = oldPosition.positionMs
+                    if (!seekEventPending.value) {
+                        seekEventStartPosition.value = oldPosition.positionMs
                     }
-                    seekEventPending.booleanValue = true
+                    seekEventPending.value = true
                 }
             }
         }
@@ -111,7 +110,7 @@ internal fun PlayerSkipIntroOutroEffect(
                 if (!latestAutoSkipEnabled || latestActiveDlnaDevice != null ||
                     latestManualSelectionRequired
                 ) {
-                    seekEventPending.booleanValue = false
+                    seekEventPending.value = false
                     previousPosition = at
                 }
                 // While a temporary UI/lifecycle gate is active, preserve the last
@@ -119,9 +118,9 @@ internal fun PlayerSkipIntroOutroEffect(
                 continue
             }
 
-            val seekChangedPosition = seekEventPending.booleanValue &&
-                kotlin.math.abs(at - seekEventStartPosition.longValue) > 500L
-            seekEventPending.booleanValue = false
+            val seekChangedPosition = seekEventPending.value &&
+                kotlin.math.abs(at - seekEventStartPosition.value) > 500L
+            seekEventPending.value = false
 
             if (canEvaluate) {
                 val introEnd = skipConfig.introEndMs
