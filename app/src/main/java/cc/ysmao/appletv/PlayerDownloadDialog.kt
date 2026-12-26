@@ -109,7 +109,7 @@ internal fun PlayerDownloadDialog(
     selectedUrls: Set<String>, setSelected: (Set<String>) -> Unit,
     download: (PlayEpisode) -> Unit
 ) {
-    if (visible && !offlineOnly) {
+    if (visible) {
         ModalBottomSheet(
             onDismissRequest = { setVisible(false) },
             containerColor = Color.White,
