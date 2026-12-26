@@ -4453,7 +4453,7 @@ private fun ModernPlayer(
                             Icon(Icons.Default.Close, contentDescription = "关闭", tint = ModernMuted)
                         }
                     }
-                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (dlnaSearching) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
@@ -4464,7 +4464,7 @@ private fun ModernPlayer(
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("正在搜索附近设备", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
-                                Text("请稍候，正在扫描局域网", color = ModernMuted,
+                                Text(if (dlnaMessage == "正在检查投屏权限…") "正在检查投屏权限" else "请稍候，正在扫描局域网", color = ModernMuted,
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -4520,7 +4520,7 @@ private fun ModernPlayer(
                                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                         }
                     }
-                    if (dlnaMessage.isNotBlank() && (dlnaSearching || dlnaDevices.isNotEmpty() || dlnaMessage.contains("失败") || dlnaMessage.contains("暂无投屏权限"))) {
+                    if (dlnaMessage.isNotBlank() && dlnaDevices.isNotEmpty()) {
                         Text(dlnaMessage, color = if (dlnaMessage.contains("失败") || dlnaMessage.contains("暂无")) Color(0xFFB54747) else ModernMuted,
                             style = MaterialTheme.typography.bodySmall)
                     }
@@ -4530,6 +4530,7 @@ private fun ModernPlayer(
                             scope.launch {
                                 dlnaSearching = true
                                 dlnaDevices = emptyList()
+                                dlnaMessage = "正在检查投屏权限…"
                                 val allowed = checkFeaturePermission("cast") == true
                                 if (!allowed) {
                                     dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
