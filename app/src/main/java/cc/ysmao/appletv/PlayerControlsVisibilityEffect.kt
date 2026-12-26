@@ -43,38 +43,22 @@ internal fun PlayerControlsVisibilityEffect(
         }
     }
 
-    LaunchedEffect(
-        isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,
-        activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
-        adConfig?.pauseAdExpiresAt, adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay,
-        adConfig?.pauseAdFrequency, adConfig?.pauseAdMediaUrl, adConfig?.adVipFree, adConfig?.adSvipFree,
-        pauseAdDismissed, pauseAdShownCount, isVip, offlineOnly
-    ) {
-        if (isPlaying) {
-            setPauseAdVisible(false)
-            setPauseAdDismissed(false)
-        } else {
-            val cfg = adConfig
-            val frequency = cfg?.pauseAdFrequency ?: 0
-            val underLimit = frequency == 0 || pauseAdShownCount < frequency
-            val explicitlyPaused = userPauseRequested && !player.playWhenReady &&
-                playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
-            val eligible = explicitlyPaused && !offlineOnly && hasStartedPlayback &&
-                playbackState != Player.STATE_ENDED && cfg != null && cfg.pauseAdEnabled == 1 &&
-                (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt) &&
-                cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
-                !(cfg.hasAdExemptions() && isVip) && !pauseAdDismissed && underLimit
-            if (eligible) {
-                delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
-                val stillExplicitlyPaused = userPauseRequested && !player.playWhenReady &&
-                    playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
-                if (stillExplicitlyPaused && !pauseAdDismissed && cfg.pauseAdEnabled == 1 &&
-                    (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt)) {
-                    setPauseAdVisible(true)
-                    incrementPauseAdShownCount()
-                    setControlsVisible(false)
-                }
-            }
-        }
-    }
+    PlayerPauseAdCoordinator(
+        isPlaying = isPlaying,
+        player = player,
+        playbackState = playbackState,
+        playerScreenResumed = playerScreenResumed,
+        userPauseRequested = userPauseRequested,
+        activeDlnaDevice = activeDlnaDevice,
+        index = index,
+        hasStartedPlayback = hasStartedPlayback,
+        adConfig = adConfig,
+        isVip = isVip,
+        offlineOnly = offlineOnly,
+        pauseAdDismissed = pauseAdDismissed,
+        pauseAdShownCount = pauseAdShownCount,
+        setPauseAdVisible = setPauseAdVisible,
+        setPauseAdDismissed = setPauseAdDismissed,
+        incrementPauseAdShownCount = incrementPauseAdShownCount
+    )
 }
