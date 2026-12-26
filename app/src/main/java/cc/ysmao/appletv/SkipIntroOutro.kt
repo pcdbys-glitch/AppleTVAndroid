@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import java.net.URLEncoder
 
 private fun formatSkipTime(value: Long): String {
@@ -90,105 +89,107 @@ internal fun SkipIntroOutroPanel(
 ) {
     var draft by remember(config) { mutableStateOf(config) }
     var validationMessage by remember { mutableStateOf("") }
+    val primary = Color(0xFFF5F7FA)
+    val secondary = Color(0xFFB8C3D0)
+    val accent = ModernAccent
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = Color.White,
-            shadowElevation = 18.dp
-        ) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("片头片尾", color = Color(0xFF202833),
-                        fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("在播放到对应位置时，直接将当前位置设为时间点",
-                        color = Color(0xFF7C8795), fontSize = 11.sp)
-                }
-
-                SkipTimeSection(
-                    title = "片头",
-                    startLabel = "片头开始",
-                    endLabel = "片头结束",
-                    startMs = draft.introStartMs,
-                    endMs = draft.introEndMs,
-                    onStart = { draft = draft.copy(introStartMs = currentPositionMs); validationMessage = "" },
-                    onEnd = { draft = draft.copy(introEndMs = currentPositionMs); validationMessage = "" }
-                )
-                SkipTimeSection(
-                    title = "片尾",
-                    startLabel = "片尾开始",
-                    endLabel = "片尾结束",
-                    startMs = draft.outroStartMs,
-                    endMs = draft.outroEndMs,
-                    onStart = { draft = draft.copy(outroStartMs = currentPositionMs); validationMessage = "" },
-                    onEnd = {
-                        draft = draft.copy(outroEndMs = currentPositionMs)
-                        validationMessage = ""
-                    }
-                )
-
-                HorizontalDivider(color = Color(0xFFEEF0F3), thickness = 0.7.dp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("自动跳过片头", color = Color(0xFF27313D),
-                            fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("播放进入片头区间时自动跳过", color = Color(0xFF8993A0), fontSize = 10.sp)
-                    }
-                    Switch(checked = draft.autoSkipIntro,
-                        onCheckedChange = { draft = draft.copy(autoSkipIntro = it) })
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("自动跳过片尾", color = Color(0xFF27313D),
-                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("跳到片尾结束，交由现有自动连播逻辑处理", color = Color(0xFF8993A0), fontSize = 10.sp)
-                    }
-                    Switch(checked = draft.autoSkipOutro,
-                        onCheckedChange = { draft = draft.copy(autoSkipOutro = it) })
-                }
-
-                if (validationMessage.isNotBlank()) {
-                    Text(validationMessage, color = Color(0xFFD04444), fontSize = 12.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        onClear()
-                        onDismiss()
-                    }) { Text("清除本集", color = Color(0xFF7B8795)) }
-                    Spacer(Modifier.weight(1f))
-                    OutlinedButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) { Text("取消", fontSize = 12.sp) }
-                    Button(
-                        onClick = {
-                            val introSet = draft.introEndMs >= 0L
-                            val outroSet = draft.outroStartMs >= 0L
-                            if (introSet && draft.introEndMs <= draft.introStartMs) {
-                                validationMessage = "片头结束时间必须晚于开始时间"
-                            } else if (outroSet && (draft.outroEndMs < 0L ||
-                                    draft.outroEndMs <= draft.outroStartMs)) {
-                                validationMessage = "片尾结束时间必须晚于开始时间"
-                            } else if (introSet && outroSet &&
-                                draft.introEndMs > draft.outroStartMs &&
-                                draft.outroEndMs > draft.introStartMs) {
-                                validationMessage = "片头和片尾时间不能重叠"
-                            } else if ((draft.introEndMs > durationMs && durationMs > 0L) ||
-                                (draft.outroEndMs > durationMs && durationMs > 0L)) {
-                                validationMessage = "设置时间不能超过视频总时长"
-                            } else {
-                                val normalized = if (draft.outroStartMs >= 0L && draft.outroEndMs < 0L &&
-                                    durationMs > 1_000L) draft.copy(outroEndMs = durationMs) else draft
-                                onSave(normalized)
-                                onDismiss()
-                            }
-                        },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
-                    ) { Text("保存", fontSize = 12.sp) }
-                }
+    Column(
+        Modifier.widthIn(max = 286.dp).heightIn(max = 390.dp)
+            .verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("片头片尾", color = primary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("在播放进度处标记时间点", color = secondary, fontSize = 10.sp)
             }
+            TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) {
+                Text("返回", color = accent, fontSize = 12.sp)
+            }
+        }
+
+        SkipTimeSection(
+            title = "片头",
+            startLabel = "开始",
+            endLabel = "结束",
+            startMs = draft.introStartMs,
+            endMs = draft.introEndMs,
+            onStart = { draft = draft.copy(introStartMs = currentPositionMs); validationMessage = "" },
+            onEnd = { draft = draft.copy(introEndMs = currentPositionMs); validationMessage = "" }
+        )
+        HorizontalDivider(color = Color(0xFF354150), thickness = 0.7.dp)
+        SkipTimeSection(
+            title = "片尾",
+            startLabel = "开始",
+            endLabel = "结束",
+            startMs = draft.outroStartMs,
+            endMs = draft.outroEndMs,
+            onStart = { draft = draft.copy(outroStartMs = currentPositionMs); validationMessage = "" },
+            onEnd = { draft = draft.copy(outroEndMs = currentPositionMs); validationMessage = "" }
+        )
+        HorizontalDivider(color = Color(0xFF354150), thickness = 0.7.dp)
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("自动跳过片头", color = primary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Switch(
+                checked = draft.autoSkipIntro,
+                onCheckedChange = { draft = draft.copy(autoSkipIntro = it) },
+                modifier = Modifier.height(32.dp),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White, checkedTrackColor = accent,
+                    uncheckedThumbColor = Color(0xFFD5DCE5), uncheckedTrackColor = Color(0xFF566272)
+                )
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("自动跳过片尾", color = primary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Switch(
+                checked = draft.autoSkipOutro,
+                onCheckedChange = { draft = draft.copy(autoSkipOutro = it) },
+                modifier = Modifier.height(32.dp),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White, checkedTrackColor = accent,
+                    uncheckedThumbColor = Color(0xFFD5DCE5), uncheckedTrackColor = Color(0xFF566272)
+                )
+            )
+        }
+
+        if (validationMessage.isNotBlank()) {
+            Text(validationMessage, color = Color(0xFFFF8585), fontSize = 11.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(
+                onClick = { onClear(); onDismiss() },
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+            ) { Text("清除本集", color = secondary, fontSize = 11.sp) }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)) {
+                Text("取消", color = secondary, fontSize = 11.sp)
+            }
+            Button(
+                onClick = {
+                    val introSet = draft.introEndMs >= 0L
+                    val outroSet = draft.outroStartMs >= 0L
+                    if (introSet && draft.introEndMs <= draft.introStartMs) {
+                        validationMessage = "片头结束时间必须晚于开始时间"
+                    } else if (outroSet && (draft.outroEndMs < 0L || draft.outroEndMs <= draft.outroStartMs)) {
+                        validationMessage = "片尾结束时间必须晚于开始时间"
+                    } else if (introSet && outroSet && draft.introEndMs > draft.outroStartMs &&
+                        draft.outroEndMs > draft.introStartMs) {
+                        validationMessage = "片头和片尾时间不能重叠"
+                    } else if ((draft.introEndMs > durationMs && durationMs > 0L) ||
+                        (draft.outroEndMs > durationMs && durationMs > 0L)) {
+                        validationMessage = "设置时间不能超过视频总时长"
+                    } else {
+                        val normalized = if (draft.outroStartMs >= 0L && draft.outroEndMs < 0L &&
+                            durationMs > 1_000L) draft.copy(outroEndMs = durationMs) else draft
+                        onSave(normalized)
+                        onDismiss()
+                    }
+                },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent)
+            ) { Text("保存", fontSize = 11.sp) }
         }
     }
 }
