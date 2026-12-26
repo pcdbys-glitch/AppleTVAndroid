@@ -5298,10 +5298,13 @@ private fun ModernHistoryPage(listState: androidx.compose.foundation.lazy.LazyLi
 private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyListState, onBack: () -> Unit, onRetry: (DownloadEntry) -> Unit, onPlay: (PlayEpisode) -> Unit) {
     val context = LocalContext.current
     val entries = OfflineDownloads.entries
+    val detailListState = rememberLazyListState()
+    fun movieKey(entry: DownloadEntry) = if (entry.movieId > 0) "id:${entry.movieId}" else "legacy:${entry.movieName.ifBlank { entry.name }}:${entry.poster.orEmpty()}"
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var manageMode by remember { mutableStateOf(false) }
     var downloadFilter by remember { mutableIntStateOf(0) }
     var selectedMovieKey by remember { mutableStateOf<String?>(null) }
+    val scopedEntries = entries.filter { selectedMovieKey == null || movieKey(it) == selectedMovieKey }
     BackHandler(selectedMovieKey != null) { selectedMovieKey = null; manageMode = false; selectedIds = emptySet() }
     var confirmDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
     var storageBytes by remember { mutableStateOf(OfflineDownloads.storageBytes()) }
@@ -5360,9 +5363,9 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         }
         if (manageMode) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { selectedIds = entries.map { it.id }.toSet() }) { Text("全选") }
+                TextButton(onClick = { selectedIds = scopedEntries.map { it.id }.toSet() }) { Text("全选") }
                 TextButton(onClick = {
-                    selectedIds = entries.map { it.id }.filterNot { it in selectedIds }.toSet()
+                    selectedIds = scopedEntries.map { it.id }.filterNot { it in selectedIds }.toSet()
                 }) { Text("反选") }
                 Text("已选 ${selectedIds.size} 项", color = ModernMuted, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.weight(1f))
@@ -5390,14 +5393,14 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
             }
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (selectedMovieKey == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("全部", "下载中", "已完成", "失败").forEachIndexed { index, label ->
                 TextButton(onClick = { downloadFilter = index }) {
                     Text(label, color = if (downloadFilter == index) ModernAccent else ModernMuted)
                 }
             }
         }
-        val filteredEntries = entries.filter {
+        val filteredEntries = scopedEntries.filter {
             when (downloadFilter) {
                 1 -> it.state != androidx.media3.exoplayer.offline.Download.STATE_COMPLETED && it.state != androidx.media3.exoplayer.offline.Download.STATE_FAILED
                 2 -> it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
@@ -5408,16 +5411,17 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         if (filteredEntries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
         } else {
-            val grouped = filteredEntries.groupBy { if (it.movieId > 0) "id:${it.movieId}" else "legacy:${it.movieName.ifBlank { it.name }}:${it.poster.orEmpty()}" }
+            val grouped = filteredEntries.groupBy { movieKey(it) }
             if (selectedMovieKey == null) {
                 LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(grouped.keys.toList(), key = { it }) { group ->
                         val episodes = grouped[group].orEmpty()
+                        val allEpisodes = entries.filter { movieKey(it) == group }
                         val first = episodes.first()
                         val movie = first.movieName.ifBlank { first.name }
-                        val completedCount = episodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
-                        val activeCount = episodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING }
-                        val failedCount = episodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED }
+                        val completedCount = allEpisodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
+                        val activeCount = allEpisodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING }
+                        val failedCount = allEpisodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED }
                         Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
                             .clickable { selectedMovieKey = group; manageMode = false; selectedIds = emptySet() }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -5429,7 +5433,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text(movie, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                                Text(if (completedCount == episodes.size) "已下载 $completedCount 集" else "已完成 $completedCount / ${episodes.size} 集",
+                                Text(if (completedCount == allEpisodes.size) "已下载 $completedCount 集" else "已完成 $completedCount / ${allEpisodes.size} 集",
                                     color = ModernMuted, style = MaterialTheme.typography.bodySmall)
                                 if (activeCount > 0 || failedCount > 0) Text(listOfNotNull(if (activeCount > 0) "$activeCount 集下载中" else null, if (failedCount > 0) "$failedCount 集失败" else null).joinToString(" · "),
                                     color = if (failedCount > 0) Color(0xFFB54747) else ModernAccent, style = MaterialTheme.typography.labelSmall)
@@ -5440,7 +5444,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                 }
             } else {
                 val episodes = grouped[selectedMovieKey].orEmpty()
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(state = detailListState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(episodes, key = { it.id }) { entry ->
                 val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
                 val failed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED
