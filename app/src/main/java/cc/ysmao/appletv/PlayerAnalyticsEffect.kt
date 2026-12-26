@@ -28,11 +28,11 @@ internal fun PlayerAnalyticsEffect(
     firstFrameRendered: () -> Boolean,
     videoAspectRatio: () -> Float?,
     mediaLoadGeneration: () -> Int,
-    onIsPlayingChanged: (Boolean) -> Unit,
+    updateIsPlaying: (Boolean) -> Unit,
     onHasStartedPlayback: () -> Unit,
     onUserPauseRequested: (Boolean) -> Unit,
     onIncrementMediaLoadGeneration: () -> Unit,
-    onPlaybackStateChanged: (Int) -> Unit,
+    updatePlaybackState: (Int) -> Unit,
     onBufferingSinceChanged: (Long) -> Unit,
     onBufferingSecondsChanged: (Int) -> Unit,
     onControlsVisible: (Boolean) -> Unit,
@@ -56,8 +56,8 @@ internal fun PlayerAnalyticsEffect(
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val mediaLoadGenerations = mutableMapOf<String, Int>()
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                onIsPlayingChanged(playing)
+            override fun updateIsPlaying(playing: Boolean) {
+                updateIsPlaying(playing)
                 if (playing) {
                     onHasStartedPlayback()
                     onUserPauseRequested(false)
@@ -75,8 +75,8 @@ internal fun PlayerAnalyticsEffect(
                 onLastMediaDataAtChanged(0L)
                 onDownloadRateChanged(0L)
             }
-            override fun onPlaybackStateChanged(state: Int) {
-                onPlaybackStateChanged(state)
+            override fun updatePlaybackState(state: Int) {
+                updatePlaybackState(state)
                 onBufferingSinceChanged(if (state == Player.STATE_BUFFERING) System.currentTimeMillis() else 0L)
                 if (state != Player.STATE_BUFFERING) onBufferingSecondsChanged(0)
                 if (state == Player.STATE_BUFFERING && firstFrameRendered() && videoAspectRatio() != null &&
