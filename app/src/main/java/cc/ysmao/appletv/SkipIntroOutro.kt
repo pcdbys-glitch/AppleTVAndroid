@@ -93,22 +93,21 @@ internal fun SkipIntroOutroPanel(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 390.dp)
-                .heightIn(max = 620.dp),
-            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp),
+            shape = RoundedCornerShape(18.dp),
             color = Color.White,
             shadowElevation = 18.dp
         ) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("片头片尾", color = Color(0xFF202833),
-                        fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("在播放到对应位置时，直接将当前位置设为时间点",
-                        color = Color(0xFF7C8795), fontSize = 12.sp)
+                        color = Color(0xFF7C8795), fontSize = 11.sp)
                 }
 
                 SkipTimeSection(
@@ -133,12 +132,12 @@ internal fun SkipIntroOutroPanel(
                     }
                 )
 
-                HorizontalDivider(color = Color(0xFFEEF0F3))
+                HorizontalDivider(color = Color(0xFFEEF0F3), thickness = 0.7.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("自动跳过片头", color = Color(0xFF27313D),
-                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("播放进入片头区间时自动跳过", color = Color(0xFF8993A0), fontSize = 11.sp)
+                            fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("播放进入片头区间时自动跳过", color = Color(0xFF8993A0), fontSize = 10.sp)
                     }
                     Switch(checked = draft.autoSkipIntro,
                         onCheckedChange = { draft = draft.copy(autoSkipIntro = it) })
@@ -147,7 +146,7 @@ internal fun SkipIntroOutroPanel(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("自动跳过片尾", color = Color(0xFF27313D),
                             fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("跳到片尾结束，交由现有自动连播逻辑处理", color = Color(0xFF8993A0), fontSize = 11.sp)
+                        Text("跳到片尾结束，交由现有自动连播逻辑处理", color = Color(0xFF8993A0), fontSize = 10.sp)
                     }
                     Switch(checked = draft.autoSkipOutro,
                         onCheckedChange = { draft = draft.copy(autoSkipOutro = it) })
@@ -156,13 +155,13 @@ internal fun SkipIntroOutroPanel(
                 if (validationMessage.isNotBlank()) {
                     Text(validationMessage, color = Color(0xFFD04444), fontSize = 12.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         onClear()
                         onDismiss()
                     }) { Text("清除本集", color = Color(0xFF7B8795)) }
                     Spacer(Modifier.weight(1f))
-                    OutlinedButton(onClick = onDismiss) { Text("取消") }
+                    OutlinedButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) { Text("取消", fontSize = 12.sp) }
                     Button(
                         onClick = {
                             val introSet = draft.introEndMs >= 0L
@@ -186,7 +185,7 @@ internal fun SkipIntroOutroPanel(
                                 onDismiss()
                             }
                         }
-                    ) { Text("保存") }
+                    , contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) { Text("保存", fontSize = 12.sp) }
                 }
             }
         }
@@ -203,8 +202,8 @@ private fun SkipTimeSection(
     onStart: () -> Unit,
     onEnd: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = Color(0xFF27313D), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = Color(0xFF27313D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(startLabel, color = Color(0xFF8993A0), fontSize = 11.sp)
@@ -217,11 +216,11 @@ private fun SkipTimeSection(
                     color = Color(0xFF263241), fontWeight = FontWeight.SemiBold)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onStart, modifier = Modifier.weight(1f)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = onStart, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 8.dp)) {
                 Text("设为开始", fontSize = 12.sp)
             }
-            Button(onClick = onEnd, modifier = Modifier.weight(1f)) {
+            Button(onClick = onEnd, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 8.dp)) {
                 Text("设为结束", fontSize = 12.sp)
             }
         }
