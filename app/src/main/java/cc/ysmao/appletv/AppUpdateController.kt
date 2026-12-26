@@ -116,7 +116,7 @@ internal class AppUpdateController(
         }.getOrDefault(Long.MAX_VALUE)
         prefs.getBoolean("force_required", false) && installedVersion < requiredVersion
     }
-    var updateInfo by mutableStateOf<AppUpdateData?>(null) }
+    var updateInfo by mutableStateOf<AppUpdateData?>(null)
     var updateAvailable by mutableStateOf(cachedForceUpdate)
     var showUpdateDialog by mutableStateOf(cachedForceUpdate)
     var updateChecking by mutableStateOf(false)
