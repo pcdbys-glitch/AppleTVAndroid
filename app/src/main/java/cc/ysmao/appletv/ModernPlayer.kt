@@ -1005,4 +1005,5 @@ internal fun ModernPlayer(
     PlayerResumeDialog(showResumeDialog, { showResumeDialog = it }, current, pendingResumePosition, player, progressPrefs) { controlsVisible = it }
     PlayerDownloadDialog(downloadDialog && !offlineOnly, { downloadDialog = it }, episodes, episodeDescending, { episodeDescending = it }, selectedDownloadUrls, { selectedDownloadUrls = it }, onDownload)
     PlayerCastDialog(dlnaDialog, { dlnaDialog = it }, dlnaSearching, { dlnaSearching = it }, dlnaDevices, { dlnaDevices = it }, dlnaMessage, { dlnaMessage = it }, { activeDlnaDevice = it }, player, context, scope)
+    }
 }

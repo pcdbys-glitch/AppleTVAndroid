@@ -265,5 +265,3 @@ internal fun PlayerSettingsPopup(
                                     }
                                 }
                                 }
-                            }
-}

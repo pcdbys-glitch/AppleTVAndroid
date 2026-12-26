@@ -9,10 +9,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
@@ -49,21 +52,22 @@ internal fun PlayerEpisodeSourceControls(
     onSourceSelected: (Int) -> Unit,
     onControlsVisible: (Boolean) -> Unit
 ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
                             if (!embedded && episodes.size > 1) {
                                 IconButton(
-                                    onClick = { if (index > 0) { index -= 1; onControlsVisible(true) } },
+                                    onClick = { if (index > 0) { onEpisodeIndexChange(index - 1); onControlsVisible(true) } },
                                     enabled = index > 0,
                                     modifier = Modifier.size(38.dp)
                                 ) {
-                                    Icon(Icons.Default.SkipPrevious, contentDescription = "上一集",
+                                    Icon(Icons.Default.ChevronLeft, contentDescription = "上一集",
                                         tint = if (index > 0) Color.White else Color(0xFF777777))
                                 }
                                 IconButton(
-                                    onClick = { if (index < episodes.lastIndex) { index += 1; onControlsVisible(true) } },
+                                    onClick = { if (index < episodes.lastIndex) { onEpisodeIndexChange(index + 1); onControlsVisible(true) } },
                                     enabled = index < episodes.lastIndex,
                                     modifier = Modifier.size(38.dp)
                                 ) {
-                                    Icon(Icons.Default.SkipNext, contentDescription = "下一集",
+                                    Icon(Icons.Default.ChevronRight, contentDescription = "下一集",
                                         tint = if (index < episodes.lastIndex) Color.White else Color(0xFF777777))
                                 }
                             }
@@ -251,4 +255,5 @@ internal fun PlayerEpisodeSourceControls(
                                 }
                             }
                         }
+    }
 }
