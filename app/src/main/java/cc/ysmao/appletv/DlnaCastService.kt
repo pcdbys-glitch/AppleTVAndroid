@@ -5,6 +5,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 
 data class CastSession(val device:DlnaDevice,val episodes:List<Pair<String,String>>,val index:Int,val autoNext:Boolean,val ready:String="",val message:String="")
 object CastSessionController {
