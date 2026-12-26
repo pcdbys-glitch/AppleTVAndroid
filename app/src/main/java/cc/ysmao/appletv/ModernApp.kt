@@ -3912,9 +3912,9 @@ private fun ModernPlayer(
                                     modifier = Modifier.size(38.dp)) {
                                     Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
                                 }
-                                if (playerPanel == "more") {
+                                if (playerPanel == "more" || playerPanel == "skip") {
                                 Popup(
-                                    onDismissRequest = { playerPanel = "" },
+                                    onDismissRequest = { playerPanel = ""; skipSettingsVisible = false },
                                     popupPositionProvider = object : androidx.compose.ui.window.PopupPositionProvider {
                                             override fun calculatePosition(
                                                 anchorBounds: androidx.compose.ui.unit.IntRect,
@@ -4083,25 +4083,45 @@ private fun ModernPlayer(
                                             }
                                         )
                                             }
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text("片头片尾", color = Color(0xFFF5F7FA),
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            style = MaterialTheme.typography.bodyMedium)
-                                                        Text(
-                                                            if (skipConfig.introEndMs >= 0L || skipConfig.outroStartMs >= 0L)
-                                                                "已为本集设置跳过时间" else "播放时标记片头和片尾位置",
-                                                            color = Color(0xFFB8C3D0),
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
+                                            if (playerPanel == "more") {
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            Text("片头片尾", color = Color(0xFFF5F7FA),
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                style = MaterialTheme.typography.bodyMedium)
+                                                            Text(
+                                                                if (skipConfig.introEndMs >= 0L || skipConfig.outroStartMs >= 0L)
+                                                                    "已为本集设置跳过时间" else "播放时标记片头和片尾位置",
+                                                                color = Color(0xFFB8C3D0),
+                                                                style = MaterialTheme.typography.labelSmall
+                                                            )
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        playerPanel = "skip"
+                                                        skipSettingsVisible = true
                                                     }
-                                                },
-                                                onClick = {
-                                                    playerPanel = ""
-                                                    skipSettingsVisible = true
-                                                }
-                                            )
+                                                )
+                                            } else if (playerPanel == "skip") {
+                                                SkipIntroOutroPanel(
+                                                    config = skipConfig,
+                                                    currentPositionMs = position,
+                                                    durationMs = duration,
+                                                    onSave = { updated ->
+                                                        skipConfig = updated
+                                                        SkipIntroOutroStore.save(context, skipConfigKey, updated)
+                                                    },
+                                                    onClear = {
+                                                        SkipIntroOutroStore.clear(context, skipConfigKey)
+                                                        skipConfig = SkipIntroOutroConfig()
+                                                    },
+                                                    onDismiss = {
+                                                        skipSettingsVisible = false
+                                                        playerPanel = ""
+                                                    }
+                                                )
+                                            }
                                         }
                                         }
                                     }
@@ -4131,23 +4151,6 @@ private fun ModernPlayer(
                 }
             }
         }
-    }
-
-    if (skipSettingsVisible) {
-        SkipIntroOutroPanel(
-            config = skipConfig,
-            currentPositionMs = position,
-            durationMs = duration,
-            onSave = { updated ->
-                skipConfig = updated
-                SkipIntroOutroStore.save(context, skipConfigKey, updated)
-            },
-            onClear = {
-                SkipIntroOutroStore.clear(context, skipConfigKey)
-                skipConfig = SkipIntroOutroConfig()
-            },
-            onDismiss = { skipSettingsVisible = false }
-        )
     }
 
     if (showResumeDialog && pendingResumePosition > 0L) {
