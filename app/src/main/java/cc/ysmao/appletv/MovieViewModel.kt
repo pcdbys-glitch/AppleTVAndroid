@@ -26,6 +26,7 @@ data class HomeState(
     val splashImageUrl: String? = null,
     val splashDuration: Int = 2200,
     val adConfig: HomePluginConfig? = null,
+    val adConfigLoaded: Boolean = false,
     val searchMovies: List<Movie> = emptyList(),
     val randomMovies: List<Movie> = emptyList(),
     val randomLoading: Boolean = false,
@@ -98,6 +99,7 @@ class MovieViewModel : ViewModel() {
                 _state.value = cached.copy(
                     loading = false,
                     error = null,
+                    adConfigLoaded = cached.adConfig != null || cached.adConfigLoaded,
                     movies = cached.movies.forHomeDisplay(),
                     featuredMovies = cached.featuredMovies.forHomeDisplay(),
                     homeLastSuccessAt = CmsClient.homeCacheUpdatedAt(),
@@ -170,11 +172,13 @@ class MovieViewModel : ViewModel() {
                         splashImageUrl = pluginData.config?.splashImage,
                         splashDuration = (pluginData.config?.splashDuration ?: 2200).coerceIn(1000, 30000),
                         adConfig = pluginData.config,
+                        adConfigLoaded = true,
                         loading = false
                     )
                     _state.value = updated
                     CmsClient.saveHomeCache(updated)
                 } else {
+                    _state.value = _state.value.copy(adConfigLoaded = true)
                     // 兼容：插件尚未安装或接口不可用时，继续使用 AppleCMS 默认 API。
                     viewModelScope.launch {
                         runCatching {

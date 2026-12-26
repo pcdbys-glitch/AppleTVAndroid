@@ -249,7 +249,8 @@ internal fun ModernDetail(
         } else if (permissionGranted == true && !preRollComplete) {
             val cfg = adConfig
             if (cfg == null) {
-                preRollComplete = true
+                if (homeState.adConfigLoaded) preRollComplete = true
+                // Wait for the plugin configuration request before deciding whether pre-roll is disabled.
             } else if (cfg.hasAdExemptions() && !vipStatusLoaded) {
                 // Wait for membership verification before deciding whether to show a paid ad.
             } else {

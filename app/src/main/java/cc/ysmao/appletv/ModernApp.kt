@@ -125,8 +125,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     var splashStartupReady by remember { mutableStateOf(false) }
     var splashVideoFinished by remember { mutableStateOf(false) }
     var splashAdStartedAtMs by remember { mutableLongStateOf(0L) }
-    var popupAdVisible by remember { mutableStateOf(false) }
-    val popupAdPrefs = remember(context) { context.getSharedPreferences("popup_ad_state", Context.MODE_PRIVATE) }
     var permissionMessage by remember { mutableStateOf("") }
     var playbackPermission by remember { mutableStateOf<Boolean?>(null) }
     var permissionCheckFailed by remember { mutableStateOf(false) }
@@ -766,54 +764,33 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
         }
     }
-    // Keep image popups on browsing screens only; never cover detail playback or casting.
+    // Popup policy and frequency control live in AdPopupCoordinator.
     val popupRoute = when {
         movie != null -> ""
         tab == 0 -> "home"
         tab == 1 -> "category"
         else -> ""
     }
-    LaunchedEffect(popupRoute, category?.typeId, state.adConfig?.popupAdEnabled, state.adConfig?.popupAdExpiresAt,
-        state.adConfig?.popupAdImage, state.adConfig?.popupAdPages, state.adConfig?.popupAdDelay,
-        state.adConfig?.popupAdDailyLimit, state.adConfig?.popupAdCooldownHours,
-        state.adConfig?.adVipFree, state.adConfig?.adSvipFree,
-        splashVisible, update.showUpdateDialog, update.forceUpdateRequired, movie?.vodId) {
-        if (popupAdVisible) return@LaunchedEffect
-        val cfg = state.adConfig ?: return@LaunchedEffect
-        if (!(cfg.popupAdEnabled == 1 && (cfg.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.popupAdExpiresAt)) || popupRoute.isBlank() || cfg.popupAdImage.isBlank() ||
-            splashVisible || update.showUpdateDialog || update.forceUpdateRequired) return@LaunchedEffect
-        val pages = cfg.popupAdPages.split(',').map { it.trim().lowercase() }
-        val pageAllowed = "both" in pages || popupRoute in pages
-        if (!pageAllowed) return@LaunchedEffect
-        if (cfg.hasAdExemptions()) {
-            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-            val username = sessionPrefs.getString("username", "").orEmpty()
-            if (cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))) return@LaunchedEffect
-        }
-        val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-        val shownToday = if (popupAdPrefs.getString("count_day", "") == dayKey)
-            popupAdPrefs.getInt("count", 0) else 0
-        val dailyLimit = cfg.popupAdDailyLimit.coerceIn(0, 100)
-        if (dailyLimit > 0 && shownToday >= dailyLimit) return@LaunchedEffect
-        val now = System.currentTimeMillis()
-        val lastShown = popupAdPrefs.getLong("last_shown_at", 0L)
-        val cooldownMs = cfg.popupAdCooldownHours.coerceIn(0, 168) * 60L * 60L * 1000L
-        if (cooldownMs > 0L && lastShown > 0L && now - lastShown < cooldownMs) return@LaunchedEffect
-        delay(cfg.popupAdDelay.coerceIn(0, 60) * 1000L)
-        if (cfg.popupAdEnabled == 1 && (cfg.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.popupAdExpiresAt) && popupRoute.isNotBlank() && movie == null && !splashVisible && !update.showUpdateDialog && !update.forceUpdateRequired) {
-            popupAdVisible = true
-        }
-    }
+    val popupController = rememberAdPopupController(
+        config = state.adConfig,
+        route = popupRoute,
+        categoryId = category?.typeId,
+        movieId = movie?.vodId,
+        context = context,
+        splashVisible = splashVisible,
+        updateDialogVisible = update.showUpdateDialog,
+        forceUpdateRequired = update.forceUpdateRequired
+    )
     val popupConfig = state.adConfig
-    if (popupAdVisible && popupConfig != null && popupConfig.popupAdEnabled == 1 &&
+    if (popupController.visible && popupConfig != null && popupConfig.popupAdEnabled == 1 &&
         (popupConfig.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < popupConfig.popupAdExpiresAt)
     ) {
         AdPopupDialog(
             config = popupConfig,
             context = context,
-            preferences = popupAdPrefs,
+            preferences = popupController.preferences,
             scope = permissionScope,
-            onDismiss = { popupAdVisible = false }
+            onDismiss = popupController.dismiss
         )
     }
     if (splashVisible) {
