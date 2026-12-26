@@ -205,26 +205,31 @@ private fun SkipTimeSection(
     onEnd: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, color = Color(0xFF27313D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(title, color = Color(0xFFF5F7FA), fontWeight = FontWeight.Bold, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(startLabel, color = Color(0xFF8993A0), fontSize = 11.sp)
+                Text(startLabel, color = Color(0xFFB8C3D0), fontSize = 10.sp)
                 Text(if (startMs >= 0L) formatSkipTime(startMs) else "未设置",
-                    color = Color(0xFF263241), fontWeight = FontWeight.SemiBold)
+                    color = Color(0xFFF5F7FA), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(endLabel, color = Color(0xFF8993A0), fontSize = 11.sp)
+                Text(endLabel, color = Color(0xFFB8C3D0), fontSize = 10.sp)
                 Text(if (endMs >= 0L) formatSkipTime(endMs) else "未设置",
-                    color = Color(0xFF263241), fontWeight = FontWeight.SemiBold)
+                    color = Color(0xFFF5F7FA), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = onStart, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 8.dp)) {
-                Text("设为开始", fontSize = 12.sp)
-            }
-            Button(onClick = onEnd, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 8.dp)) {
-                Text("设为结束", fontSize = 12.sp)
-            }
+            OutlinedButton(
+                onClick = onStart, modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 5.dp, horizontal = 6.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE6EBF2)),
+                border = androidx.compose.foundation.BorderStroke(0.7.dp, Color(0xFF566272))
+            ) { Text("设为开始", fontSize = 10.sp) }
+            Button(
+                onClick = onEnd, modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 5.dp, horizontal = 6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)
+            ) { Text("设为结束", fontSize = 10.sp) }
         }
     }
 }
