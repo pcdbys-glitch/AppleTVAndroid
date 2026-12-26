@@ -211,12 +211,38 @@ class Admin extends Controller
             'home_feed_enabled'=>0,'home_feed_image'=>'','home_feed_link'=>'','home_feed_vip_free'=>0,
             'detail_banner_enabled'=>0,'detail_banner_image'=>'','detail_banner_link'=>'','detail_banner_vip_free'=>0
         );
+        $this->restoreAdMedia($cfg);
         $viewCfg = array_merge($defaults,$cfg);
         foreach (array('splash_ad_expires_at','popup_ad_expires_at','preroll_expires_at','pause_ad_expires_at','home_banner_expires_at','home_feed_expires_at','detail_banner_expires_at') as $expiryKey) {
             $expiryValue = max(0, intval($viewCfg[$expiryKey]));
             $viewCfg[$expiryKey . '_input'] = $expiryValue > 0 ? date('Y-m-d\\TH:i', $expiryValue) : '';
         }
         return $this->fetch('admin/ads',array('cfg'=>$viewCfg,'message'=>$message));
+    }
+
+    private function adMediaDirectory()
+    {
+        $root = rtrim(ROOT_PATH, '/\\');
+        $public = $root . DIRECTORY_SEPARATOR . 'public';
+        $doc = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        $base = ($doc && realpath($public) === $doc) || (!is_file($root . '/index.php') && is_file($public . '/index.php')) ? $public : $root;
+        return $base . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'apptv_ads';
+    }
+
+    private function restoreAdMedia($cfg)
+    {
+        $dest = $this->adMediaDirectory();
+        $old = rtrim(ROOT_PATH, '/\\') . '/public/uploads/apptv_ads';
+        if (realpath($dest) === realpath($old)) return;
+        foreach (array('splash_image','splash_video','popup_ad_image','preroll_media_url','pause_ad_media_url','home_banner_image','home_feed_image','detail_banner_image') as $key) {
+            $url = isset($cfg[$key]) ? (string)$cfg[$key] : '';
+            if (!preg_match('~/uploads/apptv_ads/([a-f0-9]{40}\\.(?:jpg|png|webp|gif|mp4|webm))(?:[?#].*)?$~i', $url, $m)) continue;
+            $src = $old . '/' . $m[1];
+            $target = $dest . '/' . $m[1];
+            if (!is_file($src) || is_file($target)) continue;
+            if (!is_dir($dest) && !@mkdir($dest, 0755, true) && !is_dir($dest)) continue;
+            @copy($src, $target);
+        }
     }
 
     public function uploadAdMedia()
@@ -248,7 +274,7 @@ class Admin extends Controller
             }
         }
         if ($ext === null) return $fail('文件格式无效，请上传 JPG、PNG、WebP、GIF、MP4 或 WebM');
-        $dir = ROOT_PATH . 'public' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'apptv_ads';
+        $dir = $this->adMediaDirectory();
         if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) return $fail('无法创建广告上传目录');
         try { $name = bin2hex(random_bytes(20)) . '.' . $ext; }
         catch (\Exception $e) { return $fail('无法生成文件名'); }

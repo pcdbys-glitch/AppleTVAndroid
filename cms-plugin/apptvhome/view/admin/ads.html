@@ -145,12 +145,20 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
    const pick=document.createElement('input');pick.type='file';pick.accept=slots[name];pick.hidden=true;
    const button=document.createElement('button');button.type='button';button.textContent='上传素材';
    const status=document.createElement('span');status.className='ad-upload-status';
-   const preview=document.createElement('img');preview.className='ad-upload-preview';preview.hidden=true;preview.alt='广告素材预览';
-   function show(){const url=target.value.trim();const isImage=slots[name]==='image/*'||(/\\.(jpg|jpeg|png|gif|webp)(\\?|$)/i.test(url));preview.hidden=!url||!isImage;if(!preview.hidden)preview.src=url;else preview.removeAttribute('src');}
-   target.addEventListener('input',show);show();button.onclick=function(){pick.click();};
+   const preview=document.createElement('div');preview.className='ad-upload-preview';preview.hidden=true;
+   function show(){
+     const url=target.value.trim();preview.replaceChildren();preview.hidden=!url;status.textContent='';if(!url)return;
+     const selected=name==='splash_image'||name==='splash_video'?name==='splash_video':name==='preroll_media_url'||name==='pause_ad_media_url'?document.querySelector('select[name="'+(name==='preroll_media_url'?'preroll_media_type':'pause_ad_media_type')+'"]').value==='video':false;
+     const media=document.createElement(selected?'video':'img');media.className='ad-upload-preview';media.style.maxWidth='100%';media.style.maxHeight='160px';
+     if(selected){media.controls=true;media.preload='metadata';}else{media.alt='广告素材预览';}
+     media.onerror=function(){status.textContent='素材加载失败，请检查地址或服务器访问权限';};
+     media.onload=function(){status.textContent='';};media.onloadeddata=function(){status.textContent='';};
+     media.src=url;preview.appendChild(media);
+   }
+   target.addEventListener('input',show);if(name==='preroll_media_url'||name==='pause_ad_media_url')document.querySelector('select[name="'+(name==='preroll_media_url'?'preroll_media_type':'pause_ad_media_type')+'"]').addEventListener('change',show);show();button.onclick=function(){pick.click();};
    pick.onchange=async function(){if(!pick.files.length)return;const data=new FormData();data.append('_csrf',csrf);data.append('slot',name);data.append('media',pick.files[0]);button.disabled=true;status.textContent='上传中…';
      try{const response=await fetch('/addons/apptvhome/admin/uploadAdMedia',{method:'POST',body:data,credentials:'same-origin'});const result=await response.json();if(!response.ok||!result.url)throw new Error(result.error||'上传失败');target.value=result.url;show();status.textContent='上传成功，请点击保存广告配置';}catch(e){status.textContent=e.message||'上传失败';}finally{button.disabled=false;pick.value='';}};
-   wrap.append(button,pick,status);target.insertAdjacentElement('afterend',preview);target.insertAdjacentElement('afterend',wrap);
+   wrap.append(button,pick,status);wrap.insertAdjacentElement('afterend',preview);target.insertAdjacentElement('afterend',wrap);
  });
  const tabs=document.querySelectorAll('[data-ad-tab]');
  const panes=document.querySelectorAll('[data-ad-pane]');
