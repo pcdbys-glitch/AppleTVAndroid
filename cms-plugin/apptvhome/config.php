@@ -257,4 +257,6 @@ return array (
   84 => array('name'=>'mail_brand_name','title'=>'邮件顶部品牌名称','type'=>'text','value'=>'YSMao','tip'=>'显示在邮件最上方，例如 YSMao。'),
   85 => array('name'=>'mail_header_title','title'=>'邮件安全标题','type'=>'text','value'=>'ACCOUNT SECURITY','tip'=>'显示在品牌名称下方，例如 ACCOUNT SECURITY。'),
 
+  86 => array('name'=>'ad_vip_free','title'=>'VIP 免广告','type'=>'number','value'=>0,'tip'=>'1 表示有效 VIP 用户免除全部广告位。'),
+  87 => array('name'=>'ad_svip_free','title'=>'SVIP 免广告','type'=>'number','value'=>1,'tip'=>'1 表示有效 SVIP 用户免除全部广告位。'),
 );
