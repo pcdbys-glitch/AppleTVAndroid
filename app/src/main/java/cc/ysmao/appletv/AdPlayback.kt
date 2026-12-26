@@ -45,16 +45,11 @@ internal fun ModernAdPlayback(
     val context = LocalContext.current
     val statScope = rememberCoroutineScope()
     LaunchedEffect(mediaUrl, statSlot) {
-        if (context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                .getString("username", "").orEmpty().isNotBlank()) {
-            runCatching { CmsClient.api.trackEvent("ad_impression", slot = statSlot) }
-        }
+        trackAdEvent(statScope, context, "ad_impression", statSlot)
     }
     fun openAdLink() {
         if (clickUrl.isNotBlank()) {
-            statScope.launch {
-                runCatching { CmsClient.api.trackEvent("ad_click", slot = statSlot) }
-            }
+            trackAdEvent(statScope, context, "ad_click", statSlot)
             runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

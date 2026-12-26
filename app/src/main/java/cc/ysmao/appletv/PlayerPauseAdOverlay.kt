@@ -32,12 +32,9 @@ internal fun PlayerPauseAdOverlay(
     scope: CoroutineScope,
     onDismiss: () -> Unit
 ) {
-    LaunchedEffect(visible, adConfig?.pauseAdMediaUrl, adConfig?.pauseAdMediaType) {
-        if (visible && adConfig?.pauseAdMediaType != "video" &&
-            context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                .getString("username", "").orEmpty().isNotBlank()) {
-            runCatching { CmsClient.api.trackEvent("ad_impression", slot = "pause") }
-        }
+    val analyticsScope = scope
+    var imageImpressionTracked by androidx.compose.runtime.remember(visible, adConfig?.pauseAdMediaUrl) {
+        androidx.compose.runtime.mutableStateOf(false)
     }
 
     if (visible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true &&
@@ -61,7 +58,7 @@ internal fun PlayerPauseAdOverlay(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                     .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
                     .clickable(enabled = adConfig.pauseAdLink.isNotBlank()) {
-                        scope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "pause") } }
+                        trackAdEvent(analyticsScope, context, "ad_click", "pause")
                         runCatching {
                             context.startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse(adConfig.pauseAdLink))
@@ -69,7 +66,13 @@ internal fun PlayerPauseAdOverlay(
                             )
                         }
                     },
-                contentScale = ContentScale.Fit
+                contentScale = ContentScale.Fit,
+                onSuccess = {
+                    if (!imageImpressionTracked) {
+                        imageImpressionTracked = true
+                        trackAdEvent(analyticsScope, context, "ad_impression", "pause")
+                    }
+                }
             )
             Row(Modifier.align(Alignment.TopEnd).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("广告", color = Color.White, modifier = Modifier

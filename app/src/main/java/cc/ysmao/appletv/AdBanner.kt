@@ -32,16 +32,11 @@ internal fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, mo
         else -> ""
     }
     LaunchedEffect(imageUrl, statSlot) {
-        if (statSlot.isNotBlank() && context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                .getString("username", "").orEmpty().isNotBlank()) {
-            runCatching { CmsClient.api.trackEvent("ad_impression", slot = statSlot) }
-        }
+        trackAdEvent(scope, context, "ad_impression", statSlot)
     }
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
         .then(if (clickUrl.isNotBlank()) Modifier.clickable {
-            if (statSlot.isNotBlank()) scope.launch {
-                runCatching { CmsClient.api.trackEvent("ad_click", slot = statSlot) }
-            }
+            trackAdEvent(scope, context, "ad_click", statSlot)
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } else Modifier)) {
         AsyncImage(

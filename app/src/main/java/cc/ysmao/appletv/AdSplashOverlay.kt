@@ -47,14 +47,7 @@ internal fun AdSplashOverlay(
             (config.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < config.splashAdExpiresAt) &&
             !(config.hasAdExemptions() && (!vipChecked || memberExempt))
 
-        LaunchedEffect(adVisible, config?.splashMediaType) {
-            if (adVisible && config?.splashMediaType != "video" &&
-                context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                    .getString("username", "").orEmpty().isNotBlank()
-            ) {
-                runCatching { CmsClient.api.trackEvent("ad_impression", slot = "splash") }
-            }
-        }
+        var imageImpressionTracked by remember(adVisible, adImage) { mutableStateOf(false) }
 
         if (adVisible && !videoFinished && config != null &&
             config.splashMediaType == "video" && config.splashVideo.isNotBlank()
@@ -75,19 +68,26 @@ internal fun AdSplashOverlay(
                 adImage,
                 "开屏广告",
                 Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) {
+                    trackAdEvent(scope, context, "ad_click", "splash")
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 },
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                onSuccess = {
+                    if (!imageImpressionTracked) {
+                        imageImpressionTracked = true
+                        trackAdEvent(scope, context, "ad_impression", "splash")
+                    }
+                }
             )
         } else if (!fallbackImage.isNullOrBlank()) {
             AsyncImage(
                 fallbackImage,
                 "影视猫开屏图片",
                 Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) {
-                    scope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "splash") } }
+                    trackAdEvent(scope, context, "ad_click", "splash")
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

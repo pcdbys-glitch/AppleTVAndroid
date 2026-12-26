@@ -30,8 +30,14 @@ internal fun feedPositions(count:Int,cfg:HomePluginConfig?,start:Int):List<Int> 
 }
 @Composable internal fun FeedPoster(cfg:HomePluginConfig,height:Int){
  val ctx=LocalContext.current
- Column(Modifier.fillMaxWidth().clickable(enabled=cfg.homeFeedLink.isNotBlank()){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(cfg.homeFeedLink)))}}){
- AsyncImage(model=posterUrl(cfg.homeFeedImage),contentDescription="广告",modifier=Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp)))
+ val scope=rememberCoroutineScope()
+ var impressionTracked by remember(cfg.homeFeedImage){mutableStateOf(false)}
+ Column(Modifier.fillMaxWidth().clickable(enabled=cfg.homeFeedLink.isNotBlank()){
+   trackAdEvent(scope,ctx,"ad_click","home_feed")
+   runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(cfg.homeFeedLink)))}
+ }){
+ AsyncImage(model=posterUrl(cfg.homeFeedImage),contentDescription="广告",modifier=Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp)),
+   onSuccess={if(!impressionTracked){impressionTracked=true;trackAdEvent(scope,ctx,"ad_impression","home_feed")}})
  Text("广告",color=Color.Gray,style=MaterialTheme.typography.labelSmall)
  }
 }

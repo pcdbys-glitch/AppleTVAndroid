@@ -63,10 +63,7 @@ internal fun AdPopupDialog(
                                 preferences.getInt("count", 0) else 0
                             preferences.edit().putString("count_day", dayKey).putInt("count", count + 1)
                                 .putLong("last_shown_at", System.currentTimeMillis()).apply()
-                            if (context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                                    .getString("username", "").orEmpty().isNotBlank()) {
-                                scope.launch { runCatching { CmsClient.api.trackEvent("ad_impression", slot = "popup") } }
-                            }
+                            trackAdEvent(scope, context, "ad_impression", "popup")
                         }
                     },
                     onError = { onDismiss() },
@@ -74,7 +71,7 @@ internal fun AdPopupDialog(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(0.75f)
                         .clickable(enabled = config.popupAdClickUrl.isNotBlank()) {
                             onDismiss()
-                            scope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "popup") } }
+                            trackAdEvent(scope, context, "ad_click", "popup")
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(config.popupAdClickUrl))
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
