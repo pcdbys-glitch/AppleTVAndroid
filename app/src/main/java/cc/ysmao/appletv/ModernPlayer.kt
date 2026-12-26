@@ -506,56 +506,17 @@ internal fun ModernPlayer(
         bufferedPosition = b
         bufferingSeconds = seconds
     }
-    // Skip only when normal playback crosses a configured boundary. Large position jumps
-    // are treated as user seeks, and each marker can fire only once per episode playback.
-    // Each movie owns its own time markers. A movie change cancels this effect and
-    // starts a fresh evaluation loop, so no previous title's marker can leak across.
-    LaunchedEffect(current.movieId, current.movieName, current.url, skipConfigKey, skipConfig,
-        autoSkipEnabled, skipSettingsVisible, showResumeDialog, activeDlnaDevice,
-        manualSelectionRequired, offlineOnly, firstFrameRendered) {
-        var previousPosition = player.currentPosition.coerceAtLeast(0L)
-        var introHandled = false
-        var outroHandled = false
-        var playbackInitialized = false
-        while (true) {
-            delay(350L)
-            val at = player.currentPosition.coerceAtLeast(0L)
-            val delta = at - previousPosition
-            val canEvaluate = autoSkipEnabled && player.isPlaying &&
-                playbackState == Player.STATE_READY && !seekBarDragging && !gestureSeeking &&
-                !skipSettingsVisible && !showResumeDialog && activeDlnaDevice == null &&
-                !manualSelectionRequired && firstFrameRendered &&
-                playerPanel.isBlank() && delta in 1L..5_000L
-            if (canEvaluate) {
-                if (!playbackInitialized) {
-                    playbackInitialized = true
-                    if (!introHandled && skipConfig.introEndMs > 0L &&
-                        at <= 5_000L &&
-                        (duration <= 1L || skipConfig.introEndMs < duration)) {
-                        introHandled = true
-                        player.seekTo(skipConfig.introEndMs)
-                        previousPosition = skipConfig.introEndMs
-                        continue
-                    }
-                }
-                val outroConfigured = skipConfig.outroStartMs > 0L &&
-                    (duration <= 1L || skipConfig.outroStartMs < duration)
-                val crossedOutro = outroConfigured && at >= skipConfig.outroStartMs &&
-                    previousPosition < skipConfig.outroStartMs
-                if (!outroHandled && crossedOutro && at - skipConfig.outroStartMs <= 5_000L) {
-                    outroHandled = true
-                    if (autoNextEnabled && index < episodes.lastIndex) {
-                        onEpisodeSelected(index + 1)
-                    } else if (duration > 1L) {
-                        player.seekTo((duration - 500L).coerceAtLeast(skipConfig.outroStartMs))
-                    }
-                    previousPosition = at
-                    continue
-                }
-            }
-            previousPosition = at
-        }
-    }
+    PlayerSkipIntroOutroEffect(
+        player = player, movieId = current.movieId, movieName = current.movieName,
+        url = current.url, skipConfigKey = skipConfigKey, skipConfig = skipConfig,
+        autoSkipEnabled = autoSkipEnabled, skipSettingsVisible = skipSettingsVisible,
+        showResumeDialog = showResumeDialog, activeDlnaDevice = activeDlnaDevice,
+        manualSelectionRequired = manualSelectionRequired, offlineOnly = offlineOnly,
+        firstFrameRendered = firstFrameRendered, playbackState = playbackState,
+        seekBarDragging = seekBarDragging, gestureSeeking = gestureSeeking,
+        duration = duration, playerPanel = playerPanel, autoNextEnabled = autoNextEnabled,
+        index = index, lastEpisodeIndex = episodes.lastIndex, onEpisodeSelected = onEpisodeSelected
+    )
     LaunchedEffect(controlsVisible, isPlaying, index, playerPanel, playbackState, seekBarDragging) {
         // Never hide the transport controls while the user is actively dragging the seek bar.
         // When dragging ends (or is cancelled), this effect restarts the full hide delay.
