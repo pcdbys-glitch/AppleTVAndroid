@@ -206,7 +206,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(splashVisible, state.adConfig, state.splashImageUrl, splashVipChecked, splashMemberIsVip) {
         val cfg = state.adConfig
         val vipExempt = cfg?.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip)
-        val hasImage = !cfg?.splashAdImage.isNullOrBlank()
+        val hasImage = !cfg?.splashImage.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
@@ -217,12 +217,12 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashAdExpiresAt, state.adConfig?.splashSkipAfter,
-        splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType, state.adConfig?.splashAdImage, state.adConfig?.splashSkipEnabled, splashAdStartedAtMs) {
+        splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType, state.adConfig?.splashImage, state.adConfig?.splashSkipEnabled, splashAdStartedAtMs) {
         val splashAdConfig = state.adConfig
         val splashAdActive = splashAdConfig != null && splashAdConfig.splashAdEnabled == 1 && (splashAdConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashAdConfig.splashAdExpiresAt) &&
             !(splashAdConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
         if (splashVisible && splashAdActive && splashAdConfig != null &&
-            splashAdConfig.splashMediaType != "video" && !splashAdConfig.splashAdImage.isNullOrBlank() && splashAdConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
+            splashAdConfig.splashMediaType != "video" && !splashAdConfig.splashImage.isNullOrBlank() && splashAdConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
             var remaining = (splashAdConfig.splashSkipAfter.coerceIn(0, 30) - ((System.currentTimeMillis() - splashAdStartedAtMs) / 1000L).toInt()).coerceAtLeast(0)
             splashSkipCountdown = remaining
             while (remaining > 0 && splashVisible) {
@@ -357,7 +357,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val cfg = state.adConfig
         if (cfg?.splashVipFree == 1 && !splashVipChecked) return@LaunchedEffect
         val vipExempt = cfg?.splashVipFree == 1 && splashMemberIsVip
-        val hasImage = !cfg?.splashAdImage.isNullOrBlank()
+        val hasImage = !cfg?.splashImage.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
@@ -369,10 +369,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             if (splashVideoFinished) splashVisible = false
         } else {
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
-            val totalDuration = baseDuration
+            val totalDuration = maxOf(baseDuration, cfg.splashSkipAfter.coerceIn(0, 30) * 1000L)
             val elapsed = if (splashAdStartedAtMs > 0L)
                 (System.currentTimeMillis() - splashAdStartedAtMs).coerceAtLeast(0L) else 0L
             delay((totalDuration - elapsed).coerceAtLeast(0L))
+            splashVideoFinished = true
             splashVisible = false
         }
     }
@@ -867,7 +868,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splash = posterUrl(state.splashImageUrl)
             val splashConfig = state.adConfig
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
-            val adImage = posterUrl(splashConfig?.splashAdImage)
+            val adImage = posterUrl(splashConfig?.splashImage)
             val splashAdVisible = splashConfig != null && (if (splashConfig.splashMediaType == "video") splashConfig.splashVideo.isNotBlank() else !adImage.isNullOrBlank()) && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
                 !(splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
             LaunchedEffect(splashAdVisible, splashConfig?.splashMediaType) {
