@@ -98,15 +98,28 @@ internal fun PlayerSkipIntroOutroEffect(
                 previousPosition = at
                 continue
             }
-            val seekChangedPosition = seekEventPending.booleanValue &&
-                kotlin.math.abs(at - seekEventStartPosition.longValue) > 500L
-            seekEventPending.booleanValue = false
-
             val canEvaluate = latestAutoSkipEnabled &&
                 latestPlaybackState == Player.STATE_READY &&
                 !latestSkipSettingsVisible && !latestShowResumeDialog && latestActiveDlnaDevice == null &&
                 !latestManualSelectionRequired && latestFirstFrameRendered &&
                 latestPlayerPanel.isBlank()
+
+            if (!canEvaluate) {
+                // Keep a completed seek pending while a temporary UI panel or first-frame
+                // transition blocks evaluation. Explicitly discard it only when auto-skip
+                // is disabled or playback has moved to a remote/manual-selection session.
+                if (!latestAutoSkipEnabled || latestActiveDlnaDevice != null ||
+                    latestManualSelectionRequired
+                ) {
+                    seekEventPending.booleanValue = false
+                }
+                previousPosition = at
+                continue
+            }
+
+            val seekChangedPosition = seekEventPending.booleanValue &&
+                kotlin.math.abs(at - seekEventStartPosition.longValue) > 500L
+            seekEventPending.booleanValue = false
 
             if (canEvaluate) {
                 val introEnd = skipConfig.introEndMs

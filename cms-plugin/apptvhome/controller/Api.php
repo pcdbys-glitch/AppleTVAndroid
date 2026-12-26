@@ -970,7 +970,9 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'该账号未绑定可用邮箱，暂时无法发送验证码。','retry_after'=>0));
         }
-        $accountKey = 'id:'.intval(isset($user['user_id']) ? $user['user_id'] : 0);
+        $resetUserId = intval(isset($user['user_id']) ? $user['user_id'] : 0);
+        $accountKey = $resetUserId > 0
+            ? 'id:'.$resetUserId : 'email:'.hash('sha256',strtolower($email));
         $dailyLimit = $this->checkPasswordCodeDailyLimit('password_reset',$accountKey,$cfg);
         if ($dailyLimit === 'account') {
             // Keep account-specific limits indistinguishable from the unknown-account response.
