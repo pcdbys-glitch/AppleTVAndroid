@@ -1,0 +1,21 @@
+<div class="ad-pane" data-ad-pane="playback"><section class="panel"><h2>播放前广告</h2><div class="grid">
+<div class="field"><label>启用播放前广告</label><select name="preroll_enabled"><option value="1" {if condition="$cfg.preroll_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.preroll_enabled eq 0"}selected{/if}>关闭</option></select></div>
+<div class="field"><label>素材类型</label><select name="preroll_media_type"><option value="video" {if condition="$cfg.preroll_media_type eq 'video'"}selected{/if}>视频</option><option value="image" {if condition="$cfg.preroll_media_type eq 'image'"}selected{/if}>图片</option></select></div>
+<div class="field"><label>素材地址</label><input name="preroll_media_url" value="{$cfg.preroll_media_url|htmlspecialchars}" placeholder="https://.../ad.mp4"><small>推荐 1280×720（16:9）视频；播放区域为 16:9。建议 MP4（H.264/AAC），图片素材也请按 16:9 制作。</small></div>
+<div class="field"><label>广告时长（秒）</label><input type="number" min="1" max="300" name="preroll_duration" value="{$cfg.preroll_duration|intval}"></div>
+<div class="field"><label>点击跳转链接</label><input name="preroll_click_url" value="{$cfg.preroll_click_url|htmlspecialchars}" placeholder="https://..."></div>
+<div class="field"><label>允许跳过</label><select name="preroll_skip_enabled"><option value="1" {if condition="$cfg.preroll_skip_enabled eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.preroll_skip_enabled eq 0"}selected{/if}>不允许</option></select></div>
+<div class="field"><label>跳过等待（秒）</label><input type="number" min="0" max="120" name="preroll_skip_after" value="{$cfg.preroll_skip_after|intval}"></div>
+<div class="field"><label>播放前广告到期时间</label><input type="datetime-local" name="preroll_expires_at" value="{$cfg.preroll_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
+<div class="field"><label>切换每一集都播放</label><select name="preroll_each_episode"><option value="1" {if condition="$cfg.preroll_each_episode eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.preroll_each_episode eq 0"}selected{/if}>否，仅首次进入播放器</option></select></div>
+</div></section>
+<section class="panel"><h2>暂停广告</h2><div class="grid">
+<div class="field"><label>启用暂停广告</label><select name="pause_ad_enabled"><option value="1" {if condition="$cfg.pause_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.pause_ad_enabled eq 0"}selected{/if}>关闭</option></select></div>
+<div class="field"><label>素材类型</label><select name="pause_ad_media_type"><option value="image" {if condition="$cfg.pause_ad_media_type eq 'image'"}selected{/if}>图片</option><option value="video" {if condition="$cfg.pause_ad_media_type eq 'video'"}selected{/if}>视频</option></select></div>
+<div class="field"><label>素材地址</label><input name="pause_ad_media_url" value="{$cfg.pause_ad_media_url|htmlspecialchars}" placeholder="https://..."><small>推荐 1280×720（16:9）；图片或视频均按播放器画面区域设计。视频建议 MP4（H.264/AAC）。</small></div>
+<div class="field"><label>暂停后延迟（秒）</label><input type="number" min="0" max="600" name="pause_ad_delay" value="{$cfg.pause_ad_delay|intval}"></div>
+<div class="field"><label>点击跳转链接</label><input name="pause_ad_link" value="{$cfg.pause_ad_link|htmlspecialchars}" placeholder="https://..."></div>
+<div class="field"><label>暂停广告到期时间</label><input type="datetime-local" name="pause_ad_expires_at" value="{$cfg.pause_ad_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
+<div class="field"><label>单次播放最多展示次数</label><input type="number" min="0" max="60" name="pause_ad_frequency" value="{$cfg.pause_ad_frequency|intval}"><small>0 表示不限；关闭后本次暂停不再重复展示。</small></div>
+</div></section>
+</div>

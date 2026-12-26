@@ -1,0 +1,23 @@
+<div class="ad-pane active" data-ad-pane="startup">
+<section class="panel"><h2>APP 开屏广告（升级原有开屏图片管理）</h2><div class="grid">
+<div class="field"><label>启用开屏广告</label><select name="splash_ad_enabled"><option value="1" {if condition="$cfg.splash_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.splash_ad_enabled eq 0"}selected{/if}>关闭</option></select><small>关闭时仍可使用 APP 原生启动画面。</small></div>
+<div class="field"><label>素材类型</label><select name="splash_media_type"><option value="image" {if condition="$cfg.splash_media_type eq 'image'"}selected{/if}>图片</option><option value="video" {if condition="$cfg.splash_media_type eq 'video'"}selected{/if}>视频</option></select></div>
+<div class="field"><label>开屏图片地址（兼容原配置）</label><input name="splash_image" value="{$cfg.splash_image|htmlspecialchars}" placeholder="https://.../splash.jpg"><small>推荐 1080×1920（9:16）；全屏铺满，比例不符会裁切边缘，重要文字和 Logo 请放在中间安全区域。</small></div>
+<div class="field"><label>开屏视频地址</label><input name="splash_video" value="{$cfg.splash_video|htmlspecialchars}" placeholder="https://.../splash.mp4"></div>
+<div class="field"><label>展示时长（毫秒）</label><input type="number" min="1000" max="30000" name="splash_duration" value="{$cfg.splash_duration|intval}"></div>
+<div class="field"><label>允许跳过</label><select name="splash_skip_enabled"><option value="1" {if condition="$cfg.splash_skip_enabled eq 1"}selected{/if}>允许</option><option value="0" {if condition="$cfg.splash_skip_enabled eq 0"}selected{/if}>不允许</option></select></div>
+<div class="field"><label>跳过倒计时（秒）</label><input type="number" min="0" max="30" name="splash_skip_after" value="{$cfg.splash_skip_after|intval}"></div>
+<div class="field"><label>点击跳转链接</label><input name="splash_click_url" value="{$cfg.splash_click_url|htmlspecialchars}" placeholder="https://..."></div>
+<div class="field"><label>开屏广告到期时间</label><input type="datetime-local" name="splash_ad_expires_at" value="{$cfg.splash_ad_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
+</div><small>开屏配置仍复用首页配置中的 splash_image / splash_duration；视频地址和跳过/免广告规则由此页统一维护。</small></section>
+<section class="panel"><h2>弹窗图片广告</h2><div class="grid">
+<div class="field"><label>启用弹窗广告</label><select name="popup_ad_enabled"><option value="1" {if condition="$cfg.popup_ad_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.popup_ad_enabled eq 0"}selected{/if}>关闭</option></select><small>默认关闭；开启后按下方规则展示。</small></div>
+<div class="field"><label>展示页面</label><select name="popup_ad_pages"><option value="home" {if condition="$cfg.popup_ad_pages eq 'home'"}selected{/if}>仅首页</option><option value="category" {if condition="$cfg.popup_ad_pages eq 'category'"}selected{/if}>仅分类页</option><option value="both" {if condition="$cfg.popup_ad_pages eq 'both'"}selected{/if}>首页和分类页</option></select><small>详情页、播放器、投屏期间不会弹出。</small></div>
+<div class="field"><label>广告图片地址</label><input name="popup_ad_image" value="{$cfg.popup_ad_image|htmlspecialchars}" placeholder="https://.../popup.jpg"><small>推荐 900×1200（3:4）；弹窗按原比例完整显示，不会主动裁切，屏幕上限宽度约 88%（最大 420dp）、高度 520dp。</small></div>
+<div class="field"><label>点击跳转链接</label><input name="popup_ad_click_url" value="{$cfg.popup_ad_click_url|htmlspecialchars}" placeholder="https://..."></div>
+<div class="field"><label>进入页面后延迟（秒）</label><input type="number" min="0" max="60" name="popup_ad_delay" value="{$cfg.popup_ad_delay|intval}"></div>
+<div class="field"><label>每日最多展示次数</label><input type="number" min="0" max="100" name="popup_ad_daily_limit" value="{$cfg.popup_ad_daily_limit|intval}"><small>0表示不限制。</small></div>
+<div class="field"><label>两次展示最小间隔（小时）</label><input type="number" min="0" max="168" name="popup_ad_cooldown_hours" value="{$cfg.popup_ad_cooldown_hours|intval}"><small>0表示不限制间隔。</small></div>
+<div class="field"><label>弹窗广告到期时间</label><input type="datetime-local" name="popup_ad_expires_at" value="{$cfg.popup_ad_expires_at_input|htmlspecialchars}"><small>留空表示长期有效，到期后自动停止展示。</small></div>
+</div></section>
+</div>
