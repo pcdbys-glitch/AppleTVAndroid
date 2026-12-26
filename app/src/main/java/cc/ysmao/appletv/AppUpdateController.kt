@@ -117,18 +117,18 @@ internal class AppUpdateController(
         prefs.getBoolean("force_required", false) && installedVersion < requiredVersion
     }
     var updateInfo by mutableStateOf<AppUpdateData?>(null) }
-    var updateAvailable by mutableStateOf(cachedForceUpdate) }
-    var showUpdateDialog by mutableStateOf(cachedForceUpdate) }
-    var updateChecking by mutableStateOf(false) }
-    var updateStatus by mutableStateOf("") }
+    var updateAvailable by mutableStateOf(cachedForceUpdate)
+    var showUpdateDialog by mutableStateOf(cachedForceUpdate)
+    var updateChecking by mutableStateOf(false)
+    var updateStatus by mutableStateOf("")
     var downloadId by run {
         mutableStateOf(updatePrefs.getLong("download_id", -1L).takeIf { it >= 0L })
     }
-    var downloadProgress by mutableIntStateOf(0) }
-    var downloadProgressDetail by mutableStateOf("") }
-    var downloadComplete by mutableStateOf(false) }
-    var forceUpdateRequired by mutableStateOf(cachedForceUpdate) }
-    var updateDownloadStarting by mutableStateOf(false) }
+    var downloadProgress by mutableIntStateOf(0)
+    var downloadProgressDetail by mutableStateOf("")
+    var downloadComplete by mutableStateOf(false)
+    var forceUpdateRequired by mutableStateOf(cachedForceUpdate)
+    var updateDownloadStarting by mutableStateOf(false)
     val updateDeviceKey = appUpdateDeviceKey(context)
 
     suspend fun checkAppUpdate(showLatestMessage: Boolean) {
