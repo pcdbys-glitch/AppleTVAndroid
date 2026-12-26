@@ -56,7 +56,7 @@ internal fun PlayerAnalyticsEffect(
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val mediaLoadGenerations = mutableMapOf<String, Int>()
         val listener = object : Player.Listener {
-            override fun updateIsPlaying(playing: Boolean) {
+            override fun onIsPlayingChanged(playing: Boolean) {
                 updateIsPlaying(playing)
                 if (playing) {
                     onHasStartedPlayback()
@@ -75,7 +75,7 @@ internal fun PlayerAnalyticsEffect(
                 onLastMediaDataAtChanged(0L)
                 onDownloadRateChanged(0L)
             }
-            override fun updatePlaybackState(state: Int) {
+            override fun onPlaybackStateChanged(state: Int) {
                 updatePlaybackState(state)
                 onBufferingSinceChanged(if (state == Player.STATE_BUFFERING) System.currentTimeMillis() else 0L)
                 if (state != Player.STATE_BUFFERING) onBufferingSecondsChanged(0)
