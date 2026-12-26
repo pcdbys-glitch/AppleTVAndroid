@@ -182,6 +182,8 @@ data class HomePluginConfig(
     @SerializedName("splash_skip_enabled") val splashSkipEnabled: Int = 1,
     @SerializedName("splash_skip_after") val splashSkipAfter: Int = 5,
     @SerializedName("splash_click_url") val splashClickUrl: String = "",
+    @SerializedName("ad_vip_free") val adVipFree: Int = 0,
+    @SerializedName("ad_svip_free") val adSvipFree: Int = 1,
     @SerializedName("splash_vip_free") val splashVipFree: Int = 0,
     @SerializedName("preroll_enabled") val prerollEnabled: Int = 0,
     @SerializedName("preroll_expires_at") val prerollExpiresAt: Long = 0L,

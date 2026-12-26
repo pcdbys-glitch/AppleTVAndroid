@@ -713,6 +713,8 @@ class Api extends Controller
                     'splash_skip_enabled' => isset($cfg['splash_skip_enabled']) ? intval($cfg['splash_skip_enabled']) : 1,
                     'splash_skip_after' => isset($cfg['splash_skip_after']) ? max(0,min(30,intval($cfg['splash_skip_after']))) : 5,
                     'splash_click_url' => isset($cfg['splash_click_url']) ? (string)$cfg['splash_click_url'] : '',
+                    'ad_vip_free' => isset($cfg['ad_vip_free']) ? intval($cfg['ad_vip_free']) : 0,
+                    'ad_svip_free' => isset($cfg['ad_svip_free']) ? intval($cfg['ad_svip_free']) : 1,
                     'splash_vip_free' => isset($cfg['splash_vip_free']) ? intval($cfg['splash_vip_free']) : 0,
                     'preroll_enabled' => (isset($cfg['preroll_enabled']) ? intval($cfg['preroll_enabled']) : 0) && (empty($cfg['preroll_expires_at']) || intval($cfg['preroll_expires_at']) > time()) ? 1 : 0,
                     'preroll_expires_at' => isset($cfg['preroll_expires_at']) ? max(0,intval($cfg['preroll_expires_at'])) : 0,

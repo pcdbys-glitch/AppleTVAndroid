@@ -111,7 +111,7 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
     var homeIsVip by remember(homeUsername) { mutableStateOf(false) }
     LaunchedEffect(homeUsername) {
         homeIsVip = if (homeUsername.isBlank()) false
-            else StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.let { it.isVip || it.isExperience } == true
+            else StartupDataCache.loadMemberInfo(homeContext, homeUsername)?.let { (it.isExperience && adVipFree == 1 || it.isVip && adSvipFree == 1) } == true
     }
     var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(homeContext)) }
     val homeNotices = remember(notices) { notices.filter { it.homeDisplay == 1 } }
@@ -263,7 +263,7 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
         }
         if (adConfig != null && adConfig.homeBannerEnabled == 1 &&
             (adConfig.homeBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.homeBannerExpiresAt) &&
-            adConfig.homeBannerImage.isNotBlank() && !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
+            adConfig.homeBannerImage.isNotBlank() && !(adConfig.(adVipFree == 1 || adSvipFree == 1) && homeIsVip)) {
             item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f) }
         }
         item {

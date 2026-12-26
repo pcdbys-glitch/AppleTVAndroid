@@ -203,7 +203,7 @@ internal fun ModernDetail(
     var detailIsVip by remember(detailUsername) { mutableStateOf(false) }
     LaunchedEffect(detailUsername) {
         detailIsVip = if (detailUsername.isBlank()) false
-            else StartupDataCache.loadMemberInfo(context, detailUsername)?.let { it.isVip || it.isExperience } == true
+            else StartupDataCache.loadMemberInfo(context, detailUsername)?.let { (it.isExperience && adVipFree == 1 || it.isVip && adSvipFree == 1) } == true
     }
     var lastConfirmedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
     LaunchedEffect(selectedEpisodeIndex, awaitingManualEpisodeSelection) {
@@ -225,12 +225,12 @@ internal fun ModernDetail(
     var memberIsVip by remember(data.vodId) { mutableStateOf(false) }
     var vipStatusLoaded by remember(data.vodId) { mutableStateOf(false) }
     LaunchedEffect(adConfig?.prerollVipFree, adConfig?.splashVipFree, adConfig?.pauseAdVipFree) {
-        val needsVipCheck = adConfig?.prerollVipFree == 1 || adConfig?.splashVipFree == 1 || adConfig?.pauseAdVipFree == 1
+        val needsVipCheck = adConfig?.(adVipFree == 1 || adSvipFree == 1) || adConfig?.(adVipFree == 1 || adSvipFree == 1) || adConfig?.(adVipFree == 1 || adSvipFree == 1)
         vipStatusLoaded = !needsVipCheck
         if (needsVipCheck) {
             val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
             val username = sessionPrefs.getString("username", "").orEmpty()
-            memberIsVip = StartupDataCache.loadMemberInfo(context, username)?.let { it.isVip || it.isExperience } == true
+            memberIsVip = StartupDataCache.loadMemberInfo(context, username)?.let { (it.isExperience && adVipFree == 1 || it.isVip && adSvipFree == 1) } == true
             vipStatusLoaded = true
         }
     }
@@ -250,11 +250,11 @@ internal fun ModernDetail(
             val cfg = adConfig
             if (cfg == null) {
                 preRollComplete = true
-            } else if (cfg.prerollVipFree == 1 && !vipStatusLoaded) {
+            } else if (cfg.(adVipFree == 1 || adSvipFree == 1) && !vipStatusLoaded) {
                 // Wait for membership verification before deciding whether to show a paid ad.
             } else {
                 val needsAd = cfg.prerollEnabled == 1 && (cfg.prerollExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.prerollExpiresAt) && cfg.prerollMediaUrl.isNotBlank() &&
-                    !(cfg.prerollVipFree == 1 && memberIsVip)
+                    !(cfg.(adVipFree == 1 || adSvipFree == 1) && memberIsVip)
                 if (needsAd) preRollStarted = true
                 else { preRollComplete = true; preRollStarted = false }
             }
@@ -395,7 +395,7 @@ internal fun ModernDetail(
 
             if (adConfig != null && adConfig.detailBannerEnabled == 1 &&
                 (adConfig.detailBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.detailBannerExpiresAt) &&
-                adConfig.detailBannerImage.isNotBlank() && !(adConfig.detailBannerVipFree == 1 && detailIsVip)) {
+                adConfig.detailBannerImage.isNotBlank() && !(adConfig.(adVipFree == 1 || adSvipFree == 1) && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
                         "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f)
