@@ -47,7 +47,7 @@ internal fun PlayerControlsVisibilityEffect(
         isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,
         activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
         adConfig?.pauseAdExpiresAt, adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay,
-        adConfig?.pauseAdFrequency, adConfig?.pauseAdMediaUrl, adConfig?.pauseAdVipFree,
+        adConfig?.pauseAdFrequency, adConfig?.pauseAdMediaUrl, adConfig?.adVipFree, adConfig?.adSvipFree,
         pauseAdDismissed, pauseAdShownCount, isVip, offlineOnly
     ) {
         if (isPlaying) {
@@ -63,7 +63,7 @@ internal fun PlayerControlsVisibilityEffect(
                 playbackState != Player.STATE_ENDED && cfg != null && cfg.pauseAdEnabled == 1 &&
                 (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt) &&
                 cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
-                !(cfg.pauseAdVipFree == 1 && isVip) && !pauseAdDismissed && underLimit
+                !(cfg.hasAdExemptions() && isVip) && !pauseAdDismissed && underLimit
             if (eligible) {
                 delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
                 val stillExplicitlyPaused = userPauseRequested && !player.playWhenReady &&
