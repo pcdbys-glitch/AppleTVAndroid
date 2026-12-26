@@ -3394,7 +3394,7 @@ private fun ModernPlayer(
                         color = Color(0xFFD6DCE5), style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.weight(1f)
                     )
-                    if (!embedded && !offlineOnly) {
+                    if (!offlineOnly) {
                         IconButton(onClick = {
                             // Show immediate feedback; permission/network discovery may take several seconds.
                             dlnaDialog = true
