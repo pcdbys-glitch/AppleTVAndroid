@@ -7,7 +7,6 @@ use think\Cache;
 require_once __DIR__ . '/Schema.php';
 require_once __DIR__ . '/UpdateSecurity.php';
 require_once __DIR__ . '/MailTemplate.php';
-require_once __DIR__ . '/AdMediaManager.php';
 require_once __DIR__ . '/AdManager.php';
 
 class Admin extends Controller

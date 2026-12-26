@@ -1,6 +1,8 @@
 <?php
 namespace addons\apptvhome\controller;
 
+require_once __DIR__ . '/AdMediaManager.php';
+
 /**
  * AppleTV advertisement administration and media lifecycle.
  * Kept separate from the general admin controller to isolate ad concerns.
