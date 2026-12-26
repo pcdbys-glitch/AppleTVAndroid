@@ -24,7 +24,7 @@ internal fun Modifier.playerGestureModifier(
     controlsVisible: Boolean,
     boostSpeed: Float,
     speed: Float,
-    temporaryBoost: Boolean,
+    isTemporaryBoost: () -> Boolean,
     duration: Long,
     embedded: Boolean,
     audioManager: AudioManager,
@@ -42,7 +42,7 @@ internal fun Modifier.playerGestureModifier(
     onLastAudibleVolume: (Int) -> Unit
 ): Modifier {
     return this
-        .pointerInput(player, controlsLocked, boostSpeed, speed, controlsVisible, temporaryBoost) {
+        .pointerInput(player, controlsLocked, boostSpeed, speed, controlsVisible) {
             detectTapGestures(
                 onTap = {
                     if (!controlsLocked) onControlsVisible(!controlsVisible)
@@ -69,7 +69,7 @@ internal fun Modifier.playerGestureModifier(
                     try {
                         tryAwaitRelease()
                     } finally {
-                        if (temporaryBoost) {
+                        if (isTemporaryBoost()) {
                             onTemporaryBoost(false)
                             player.setPlaybackSpeed(speed)
                             onGestureHint("")

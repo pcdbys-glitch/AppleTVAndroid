@@ -774,7 +774,7 @@ internal fun ModernPlayer(
                             controlsVisible = controlsVisible,
                             boostSpeed = boostSpeed,
                             speed = speed,
-                            temporaryBoost = temporaryBoost,
+                            isTemporaryBoost = { temporaryBoost },
                             duration = duration,
                             embedded = embedded,
                             audioManager = audioManager,
