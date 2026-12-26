@@ -938,119 +938,32 @@ internal fun ModernPlayer(
             }
         }
 
-        val showNetworkStatus = showNetworkMonitor && !embedded && !offlineOnly &&
-            activeDlnaDevice == null && permissionGranted == true && playbackError.isBlank() &&
-            playbackState != Player.STATE_ENDED && (
-                playbackState == Player.STATE_BUFFERING ||
-                playbackState == Player.STATE_IDLE ||
-                mediaLoadInProgress ||
-                mediaLoadCompleted ||
-                isPlaying ||
-                (hasStartedPlayback && !isPlaying && playbackState == Player.STATE_READY)
-            )
-        if (showNetworkStatus) {
-            val statusLabel = when {
-                playbackState == Player.STATE_BUFFERING && hasStartedPlayback -> "正在缓冲"
-                playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE -> "正在连接"
-                mediaLoadInProgress -> "正在加载"
-                mediaLoadCompleted && !isPlaying -> "正在加载"
-                isPlaying -> "正在播放 · 空闲"
-                else -> "已暂停"
+        PlayerNetworkStatusOverlay(
+            showNetworkMonitor = showNetworkMonitor,
+            embedded = embedded,
+            offlineOnly = offlineOnly,
+            activeDlnaDevice = activeDlnaDevice,
+            permissionGranted = permissionGranted,
+            playbackError = playbackError,
+            playbackState = playbackState,
+            mediaLoadInProgress = mediaLoadInProgress,
+            mediaLoadCompleted = mediaLoadCompleted,
+            isPlaying = isPlaying,
+            hasStartedPlayback = hasStartedPlayback,
+            downloadRateBps = downloadRateBps,
+            lastMediaDataAtMs = lastMediaDataAtMs
+        )
+        PlayerPauseAdOverlay(
+            visible = pauseAdVisible,
+            adConfig = adConfig,
+            context = context,
+            scope = scope,
+            onDismiss = {
+                pauseAdVisible = false
+                pauseAdDismissed = true
+                controlsVisible = true
             }
-            val networkDemandActive = mediaLoadInProgress ||
-                playbackState == Player.STATE_BUFFERING || mediaLoadCompleted
-            val hasFreshSpeedSample = downloadRateBps > 0L && lastMediaDataAtMs > 0L &&
-                System.currentTimeMillis() - lastMediaDataAtMs <= 4_000L
-            val rateLabel = when {
-                !networkDemandActive -> ""
-                !hasFreshSpeedSample -> "测速中"
-                downloadRateBps >= 1024L * 1024L ->
-                    String.format(java.util.Locale.US, "%.1f MB/s", downloadRateBps / (1024.0 * 1024.0))
-                downloadRateBps >= 1024L ->
-                    String.format(java.util.Locale.US, "%.0f KB/s", downloadRateBps / 1024.0)
-                else -> "$downloadRateBps B/s"
-            }
-            if (statusLabel.isNotBlank()) {
-                Row(
-                    Modifier.align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = 78.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xB817202B))
-                        .padding(horizontal = 11.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(
-                        when {
-                            playbackState == Player.STATE_BUFFERING -> Color(0xFFFFC66D)
-                            isPlaying -> Color(0xFF65D6A0)
-                            else -> Color(0xFF9AA8B8)
-                        }
-                    ))
-                    Text(statusLabel, color = Color(0xFFE5EBF2),
-                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    if (rateLabel.isNotBlank()) {
-                        Box(Modifier.width(1.dp).height(12.dp).background(Color(0x557F8B99)))
-                        Text(rateLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    }
-                }
-            }
-        }
-        LaunchedEffect(pauseAdVisible, adConfig?.pauseAdMediaUrl, adConfig?.pauseAdMediaType) {
-            if (pauseAdVisible && adConfig?.pauseAdMediaType != "video" &&
-                context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                    .getString("username", "").orEmpty().isNotBlank()) {
-                runCatching { CmsClient.api.trackEvent("ad_impression", slot = "pause") }
-            }
-        }
-        if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true &&
-            adConfig.pauseAdMediaType == "video") {
-            ModernAdPlayback(
-                mediaType = "video",
-                mediaUrl = adConfig.pauseAdMediaUrl,
-                durationSeconds = 300,
-                skipEnabled = true,
-                skipAfterSeconds = 0,
-                clickUrl = adConfig.pauseAdLink,
-                muted = true,
-                statSlot = "pause",
-                onFinished = {
-                    pauseAdVisible = false
-                    pauseAdDismissed = true
-                    controlsVisible = true
-                }
-            )
-        } else if (pauseAdVisible && adConfig?.pauseAdMediaUrl?.isNotBlank() == true) {
-            Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
-                AsyncImage(
-                    model = posterUrl(adConfig.pauseAdMediaUrl),
-                    contentDescription = "暂停广告",
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                        .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
-                        .clickable(enabled = adConfig.pauseAdLink.isNotBlank()) {
-                            scope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "pause") } }
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adConfig.pauseAdLink))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }
-                        },
-                    contentScale = ContentScale.Fit
-                )
-                Row(Modifier.align(Alignment.TopEnd).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("广告", color = Color.White, modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp)).background(Color(0xAA17191D))
-                        .padding(horizontal = 10.dp, vertical = 6.dp))
-                    IconButton(onClick = {
-                        pauseAdVisible = false
-                        pauseAdDismissed = true
-                        controlsVisible = true
-                    }) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭广告", tint = Color.White)
-                    }
-                }
-            }
-        }
+        )
         if (playbackError.isBlank() && (permissionGranted == true || offlineOnly) &&
             player.playWhenReady && (playbackState == Player.STATE_BUFFERING ||
                 (!firstFrameRendered && firstFrameWaitSinceMs > 0L))) {
