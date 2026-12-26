@@ -2658,11 +2658,14 @@ private fun ModernPlayer(
                 activeDlnaDevice = null
             }
     }
-    LaunchedEffect(activeDlnaDevice, castAutoNextEnabled) {
+    LaunchedEffect(activeDlnaDevice, current.url, castAutoNextEnabled) {
         val device = activeDlnaDevice ?: return@LaunchedEffect
+        val episodeIndex = index
         var observedPlaying = false
         var lastPosition = 0L
         var lastDuration = 0L
+        var completed = false
+        var pollCount = 0
         while (true) {
             val status = runCatching { DlnaRenderer.playbackStatus(device) }.getOrNull()
             if (status != null) {
@@ -2671,20 +2674,21 @@ private fun ModernPlayer(
                 if (status.state == "PLAYING") {
                     observedPlaying = true
                     if (status.positionMs > 0L) lastPosition = status.positionMs
-                } else if (observedPlaying && status.state in setOf("STOPPED", "NO_MEDIA_PRESENT") &&
-                    lastDuration > 0L && lastPosition >= lastDuration - 8_000L) {
-                    observedPlaying = false
-                    lastPosition = 0L
-                    if (castAutoNextEnabled && index < episodes.lastIndex) {
-                        index += 1
-                        onEpisodeSelected(index)
-                    } else if (index >= episodes.lastIndex) {
+                } else if (!completed && pollCount >= 2 && observedPlaying &&
+                    status.state in setOf("STOPPED", "NO_MEDIA_PRESENT") &&
+                    lastDuration > 0L && lastPosition >= (lastDuration - 8_000L).coerceAtLeast(0L)) {
+                    completed = true
+                    if (castAutoNextEnabled && episodeIndex < episodes.lastIndex) {
+                        dlnaMessage = "本集播放完成，正在投屏下一集"
+                        index = episodeIndex + 1
+                    } else if (episodeIndex >= episodes.lastIndex) {
                         dlnaMessage = "已播放至最后一集"
                     } else {
                         dlnaMessage = "本集播放完成，投屏自动连播已关闭"
                     }
                 }
             }
+            pollCount++
             delay(2500L)
         }
     }
@@ -3224,6 +3228,44 @@ private fun ModernPlayer(
                 (frame.getChildAt(0) as? TextureView)?.let(player::clearVideoTextureView)
             }
             )
+        }
+
+        if (activeDlnaDevice != null) {
+            val castDevice = activeDlnaDevice!!
+            Box(
+                Modifier.fillMaxSize().background(Color(0xFF101820)).clickable { },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Icon(Icons.Default.Cast, contentDescription = null,
+                        tint = Color(0xFF8FC5FF), modifier = Modifier.size(36.dp))
+                    Text("正在投屏", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(castDevice.name, color = Color(0xFFCBD5E1), fontSize = 13.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(current.name, color = Color(0xFF94A3B8), fontSize = 12.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (dlnaMessage.isNotBlank()) {
+                        Text(dlnaMessage, color = Color(0xFF94A3B8), fontSize = 11.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
+                    TextButton(onClick = {
+                        val device = activeDlnaDevice
+                        activeDlnaDevice = null
+                        dlnaMessage = ""
+                        if (device != null) scope.launch {
+                            runCatching { DlnaRenderer.stop(device) }
+                        }
+                        player.pause()
+                        controlsVisible = true
+                    }) {
+                        Text("结束投屏", color = Color(0xFF8FC5FF), fontSize = 13.sp)
+                    }
+                }
+            }
         }
 
         val showNetworkStatus = showNetworkMonitor && !embedded && !offlineOnly &&
@@ -4416,7 +4458,7 @@ private fun ModernPlayer(
                             Icon(Icons.Default.Close, contentDescription = "关闭", tint = ModernMuted)
                         }
                     }
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (dlnaSearching) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
@@ -4470,7 +4512,7 @@ private fun ModernPlayer(
                                 }
                             }
                         }
-                    } else if (!dlnaSearching && dlnaMessage.isBlank()) {
+                    } else if (!dlnaSearching) {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                                 .background(Color(0xFFF4F6F8)).padding(vertical = 22.dp, horizontal = 12.dp),
@@ -4479,11 +4521,11 @@ private fun ModernPlayer(
                         ) {
                             Icon(Icons.Default.TvOff, null, tint = Color(0xFF98A3B2), modifier = Modifier.size(34.dp))
                             Text("暂未发现可用设备", color = Color(0xFF344054), fontWeight = FontWeight.SemiBold)
-                            Text("检查电视投屏功能和 Wi-Fi 连接后重试", color = ModernMuted,
+                            Text(dlnaMessage.ifBlank { "检查电视投屏功能和 Wi-Fi 连接后重试" }, color = ModernMuted,
                                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                         }
                     }
-                    if (dlnaMessage.isNotBlank()) {
+                    if (dlnaMessage.isNotBlank() && (dlnaSearching || dlnaDevices.isNotEmpty() || dlnaMessage.contains("失败") || dlnaMessage.contains("暂无投屏权限"))) {
                         Text(dlnaMessage, color = if (dlnaMessage.contains("失败") || dlnaMessage.contains("暂无")) Color(0xFFB54747) else ModernMuted,
                             style = MaterialTheme.typography.bodySmall)
                     }
@@ -4501,7 +4543,7 @@ private fun ModernPlayer(
                                 }
                                 dlnaMessage = ""
                                 runCatching { DlnaRenderer.discover(context) }
-                                    .onSuccess { dlnaDevices = it; if (it.isEmpty()) dlnaMessage = "未发现电视，请检查同一 Wi-Fi。" }
+                                    .onSuccess { dlnaDevices = it; dlnaMessage = if (it.isEmpty()) "未发现电视，请检查同一 Wi-Fi。" else "" }
                                     .onFailure { dlnaMessage = it.message ?: "搜索失败" }
                                 dlnaSearching = false
                             }
