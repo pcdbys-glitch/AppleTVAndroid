@@ -5746,11 +5746,21 @@ private fun ModernDetail(
     var downloadSelection by remember { mutableStateOf(setOf<String>()) }
     var loginPrompt by remember { mutableStateOf(false) }
     val sources = remember(data.vodPlayFrom, data.vodPlayUrl, CmsClient.playerRemarks, offlineEpisode?.url) {
-        offlineEpisode?.let { listOf(PlaySource("离线缓存", listOf(it))) }
+        offlineEpisode?.let { current ->
+            val completed = androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
+            val localEpisodes = OfflineDownloads.entries.filter {
+                it.state == completed && it.movieName.ifBlank { it.name } == current.movieName.ifBlank { current.name } && it.poster == current.poster
+            }.sortedBy { it.episodeNumber ?: Int.MAX_VALUE }.map {
+                PlayEpisode(it.name, it.url, it.movieName, it.poster, it.episodeNumber)
+            }
+            listOf(PlaySource("离线缓存", localEpisodes.ifEmpty { listOf(current) }))
+        }
             ?: parsePlaySources(data, CmsClient.playerRemarks)
     }
     val eps = sources.getOrNull(sourceIndex)?.episodes.orEmpty()
-    var selectedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
+    var selectedEpisodeIndex by remember(data.vodId, offlineEpisode?.url) {
+        mutableIntStateOf(if (offlineEpisode != null) eps.indexOfFirst { it.url == offlineEpisode.url }.coerceAtLeast(0) else 0)
+    }
     var awaitingManualEpisodeSelection by remember(data.vodId) { mutableStateOf(false) }
     LaunchedEffect(sourceIndex, descending, selectedEpisodeIndex, eps.size) {
         if (eps.isNotEmpty()) {
