@@ -850,7 +850,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                          }
                      }) { episode ->
                         offlineEpisode = episode
-                        movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
+                        movie = Movie(vodId = episode.movieId, vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                     }
                     else -> when (profilePage) {
                         "favorites" -> ModernFavoritesPage(favoritesListState, onBack = { profilePage = "main" }) { movie = it }
@@ -869,7 +869,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                          }
                      }) { episode ->
                             offlineEpisode = episode
-                            movie = Movie(vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
+                            movie = Movie(vodId = episode.movieId, vodName = episode.movieName.ifBlank { episode.name }, vodPic = episode.poster)
                         }
                         "announcements" -> ModernAnnouncementsPage(announcementsListState, onBack = { profilePage = "main" })
                         "cache" -> ModernCacheManagementPage(onBack = { profilePage = "main" })
@@ -5406,8 +5406,8 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         if (filteredEntries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
         } else {
-            val expandedGroups = remember { androidx.compose.runtime.mutableStateMapOf<Pair<String, String?>, Boolean>() }
-            val grouped = filteredEntries.groupBy { it.movieName.ifBlank { it.name } to it.poster }
+            val expandedGroups = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+            val grouped = filteredEntries.groupBy { if (it.movieId > 0) "id:${it.movieId}" else "legacy:${it.movieName.ifBlank { it.name }}:${it.poster.orEmpty()}" }
             val visibleEntries = grouped.flatMap { (group, episodes) ->
                 listOf(group to null) + if (expandedGroups[group] == true) episodes.map { group to it } else emptyList()
             }
@@ -5519,7 +5519,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                                 }
                             }
                             if (completed) TextButton(onClick = {
-                                onPlay(PlayEpisode(entry.name, entry.url, entry.movieName, entry.poster, entry.episodeNumber))
+                                onPlay(PlayEpisode(entry.name, entry.url, entry.movieName, entry.poster, entry.episodeNumber, entry.movieId))
                             }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                                 Icon(Icons.Default.PlayCircleFilled, null, modifier = Modifier.size(17.dp), tint = ModernAccent)
                                 Text("离线播放")
@@ -5769,7 +5769,7 @@ private fun ModernDetail(
             val localEpisodes = OfflineDownloads.entries.filter {
                 it.state == completed && it.movieName.ifBlank { it.name } == current.movieName.ifBlank { current.name } && it.poster == current.poster
             }.sortedBy { if (it.episodeNumber > 0) it.episodeNumber else Int.MAX_VALUE }.map {
-                PlayEpisode(it.name, it.url, it.movieName, it.poster, it.episodeNumber)
+                PlayEpisode(it.name, it.url, it.movieName, it.poster, it.episodeNumber, it.movieId)
             }
             listOf(PlaySource("离线缓存", localEpisodes.ifEmpty { listOf(current) }))
         }
