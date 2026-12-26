@@ -145,11 +145,9 @@ internal fun ModernPlayer(
     val episodeListState = rememberLazyListState()
     val episodeCenterOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 130.dp.roundToPx() }
     val episodeListHeight = (episodeRows.size * 46 + 4).coerceAtMost(280).dp
-    LaunchedEffect(embedded) {
-        if (embedded) {
-            playerPanel = ""
-            sourceDialog = false
-        }
+    PlayerEmbeddedEffect(embedded) {
+        playerPanel = ""
+        sourceDialog = false
     }
     LaunchedEffect(playerPanel, index, episodeDescending, episodes, embedded) {
         if (playerPanel == "episodes" && !embedded && episodeRows.isNotEmpty()) {
@@ -538,12 +536,7 @@ internal fun ModernPlayer(
         mediaLoadCompleted = false
         mediaLoadGenerations.clear()
     }
-    LaunchedEffect(mediaLoadCompleted) {
-        if (mediaLoadCompleted) {
-            delay(1_000L)
-            mediaLoadCompleted = false
-        }
-    }
+    PlayerMediaCompletionEffect(mediaLoadCompleted) { mediaLoadCompleted = false }
     PlayerProgressEffect(player, current.url, { playbackState }, { bufferingSinceMs }) { p, d, b, seconds ->
         position = p
         duration = d

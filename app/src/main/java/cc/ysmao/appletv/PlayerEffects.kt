@@ -37,3 +37,20 @@ internal fun PlayerProgressEffect(
         }
     }
 }
+
+@Composable
+internal fun PlayerEmbeddedEffect(embedded: Boolean, closePanels: () -> Unit) {
+    LaunchedEffect(embedded) {
+        if (embedded) closePanels()
+    }
+}
+
+@Composable
+internal fun PlayerMediaCompletionEffect(completed: Boolean, clear: () -> Unit) {
+    LaunchedEffect(completed) {
+        if (completed) {
+            delay(1_000L)
+            clear()
+        }
+    }
+}
