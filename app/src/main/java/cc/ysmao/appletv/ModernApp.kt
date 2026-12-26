@@ -2369,6 +2369,7 @@ private fun ModernPlayer(
     var dlnaDevices by remember { mutableStateOf<List<DlnaDevice>>(emptyList()) }
     var dlnaMessage by remember { mutableStateOf("") }
     var activeDlnaDevice by remember { mutableStateOf<DlnaDevice?>(null) }
+    var dlnaReadyUrl by remember { mutableStateOf("") }
     val playerPrefs = remember(context) { context.getSharedPreferences("player_settings", Context.MODE_PRIVATE) }
     var showNetworkMonitor by remember(playerPrefs) {
         mutableStateOf(playerPrefs.getBoolean("show_network_monitor", true))
@@ -2655,16 +2656,23 @@ private fun ModernPlayer(
 
     LaunchedEffect(activeDlnaDevice, current.url) {
         val device = activeDlnaDevice ?: return@LaunchedEffect
+        val castUrl = current.url
+        dlnaReadyUrl = ""
         dlnaMessage = "正在向 ${device.name} 发送播放指令…"
-        runCatching { DlnaRenderer.play(device, current.url, current.name) }
-            .onSuccess { dlnaMessage = "正在投屏：${device.name} · ${current.name}" }
-            .onFailure {
-                dlnaMessage = it.message ?: "投屏播放失败"
-                activeDlnaDevice = null
-            }
+        val result = runCatching { DlnaRenderer.play(device, castUrl, current.name) }
+        if (activeDlnaDevice != device || current.url != castUrl) return@LaunchedEffect
+        result.onSuccess {
+            dlnaReadyUrl = castUrl
+            dlnaMessage = "正在投屏：${device.name} · ${current.name}"
+        }.onFailure {
+            dlnaMessage = it.message ?: "投屏播放失败"
+            activeDlnaDevice = null
+        }
     }
-    LaunchedEffect(activeDlnaDevice, current.url, castAutoNextEnabled) {
+    LaunchedEffect(activeDlnaDevice, current.url, castAutoNextEnabled, dlnaReadyUrl) {
         val device = activeDlnaDevice ?: return@LaunchedEffect
+        val castUrl = current.url
+        if (dlnaReadyUrl != castUrl) return@LaunchedEffect
         val episodeIndex = index
         var observedPlaying = false
         var lastPosition = 0L
@@ -2673,6 +2681,7 @@ private fun ModernPlayer(
         var pollCount = 0
         while (true) {
             val status = runCatching { DlnaRenderer.playbackStatus(device) }.getOrNull()
+            if (activeDlnaDevice != device || current.url != castUrl || dlnaReadyUrl != castUrl) return@LaunchedEffect
             if (status != null) {
                 if (status.durationMs > 0L) lastDuration = status.durationMs
                 if (status.positionMs > 0L) lastPosition = status.positionMs
@@ -3260,6 +3269,7 @@ private fun ModernPlayer(
                     TextButton(onClick = {
                         val device = activeDlnaDevice
                         activeDlnaDevice = null
+                        dlnaReadyUrl = ""
                         dlnaMessage = ""
                         if (device != null) scope.launch {
                             runCatching { DlnaRenderer.stop(device) }
