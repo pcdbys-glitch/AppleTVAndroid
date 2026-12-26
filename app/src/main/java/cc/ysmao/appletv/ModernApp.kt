@@ -5390,7 +5390,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
         } else {
-            val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+            val expandedGroups = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
             val grouped = entries.groupBy { it.movieName.ifBlank { it.name } }
             val visibleEntries = grouped.flatMap { (movie, episodes) ->
                 listOf(movie to null) + if (expandedGroups[movie] == true) episodes.map { movie to it } else emptyList()
@@ -5520,6 +5520,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                         }
                     }
                 }
+            }
             }
         }
     }
