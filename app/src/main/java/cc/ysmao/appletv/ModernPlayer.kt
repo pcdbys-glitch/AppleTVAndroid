@@ -455,16 +455,7 @@ internal fun ModernPlayer(
             showResumeDialog = false
         }
     }
-    LaunchedEffect(player, current.url) {
-        while (true) {
-            delay(1_000L)
-            val at = player.currentPosition.coerceAtLeast(0L)
-            val total = player.duration
-            if (at > 0L && total > 0L && at < total - 30_000L) {
-                progressPrefs.edit().putLong("progress_" + current.url, at).apply()
-            }
-        }
-    }
+    PlayerHistoryEffect(player, current.url, progressPrefs)
 
     val castSession by CastSessionController.state.collectAsState()
     var lastCastIndex by remember { mutableIntStateOf(index) }
@@ -505,22 +496,10 @@ internal fun ModernPlayer(
             onEpisodeSelected(index)
         }
     }
-    LaunchedEffect(playbackState, index, autoNextEnabled, autoNextCancelled, activeDlnaDevice) {
-        if (activeDlnaDevice == null && playbackState == Player.STATE_ENDED && index < episodes.lastIndex && autoNextEnabled && !autoNextCancelled) {
-            autoNextCountdown = 5
-            repeat(5) {
-                delay(1_000L)
-                if (autoNextCancelled || playbackState != Player.STATE_ENDED) return@LaunchedEffect
-                autoNextCountdown = 4 - it
-            }
-            if (!autoNextCancelled && playbackState == Player.STATE_ENDED && index < episodes.lastIndex) {
-                index += 1
-                onEpisodeSelected(index)
-            }
-        } else {
-            autoNextCountdown = 0
-        }
-    }
+    PlayerAutoNextEffect(playbackState, index, episodes.lastIndex, autoNextEnabled, autoNextCancelled, activeDlnaDevice != null,
+        cancelled = { autoNextCancelled },
+        setCountdown = { autoNextCountdown = it },
+        advance = { index += 1; onEpisodeSelected(index) })
     PlayerSpeedEffect(player, speed, boostSpeed, temporaryBoost)
     LaunchedEffect(current.url) {
         userPauseRequested = false

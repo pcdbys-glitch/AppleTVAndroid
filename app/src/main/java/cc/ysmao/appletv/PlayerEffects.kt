@@ -54,3 +54,44 @@ internal fun PlayerMediaCompletionEffect(completed: Boolean, clear: () -> Unit) 
         }
     }
 }
+
+@Composable
+internal fun PlayerHistoryEffect(player: ExoPlayer, url: String, prefs: android.content.SharedPreferences) {
+    LaunchedEffect(player, url) {
+        while (true) {
+            delay(1_000L)
+            val at = player.currentPosition.coerceAtLeast(0L)
+            val total = player.duration
+            if (at > 0L && total > 0L && at < total - 30_000L) {
+                prefs.edit().putLong("progress_" + url, at).apply()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PlayerAutoNextEffect(
+    playbackState: Int,
+    index: Int,
+    lastIndex: Int,
+    enabled: Boolean,
+    cancelledValue: Boolean,
+    casting: Boolean,
+    cancelled: () -> Boolean,
+    setCountdown: (Int) -> Unit,
+    advance: () -> Unit
+) {
+    LaunchedEffect(playbackState, index, enabled, cancelledValue, casting) {
+        if (!casting && playbackState == Player.STATE_ENDED && index < lastIndex && enabled && !cancelledValue) {
+            setCountdown(5)
+            repeat(5) {
+                delay(1_000L)
+                if (cancelled() || playbackState != Player.STATE_ENDED) return@LaunchedEffect
+                setCountdown(4 - it)
+            }
+            if (!cancelled() && playbackState == Player.STATE_ENDED && index < lastIndex) advance()
+        } else {
+            setCountdown(0)
+        }
+    }
+}

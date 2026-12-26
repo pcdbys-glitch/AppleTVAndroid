@@ -121,9 +121,7 @@ internal class AppUpdateController(
     var showUpdateDialog by mutableStateOf(cachedForceUpdate)
     var updateChecking by mutableStateOf(false)
     var updateStatus by mutableStateOf("")
-    var downloadId by run {
-        mutableStateOf(updatePrefs.getLong("download_id", -1L).takeIf { it >= 0L })
-    }
+    var downloadId by mutableStateOf<Long?>(updatePrefs.getLong("download_id", -1L).takeIf { it >= 0L })
     var downloadProgress by mutableIntStateOf(0)
     var downloadProgressDetail by mutableStateOf("")
     var downloadComplete by mutableStateOf(false)
