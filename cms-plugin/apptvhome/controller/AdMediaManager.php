@@ -1,5 +1,5 @@
 <?php
-namespace addons\\apptvhome\\controller;
+namespace addons\apptvhome\controller;
 
 /** Isolated upload, storage and legacy-media migration for advertisement assets. */
 trait AdMediaManager
