@@ -109,7 +109,7 @@ object OfflineDownloads {
     fun refreshProgress() {
         val target = manager ?: return
         target.currentDownloads.forEach { download -> updateEntry(download, null) }
-        entries.toList().filter { it.url.contains(".m3u8", ignoreCase = true) }.forEach { entry ->
+        entries.toList().filter { it.state == Download.STATE_DOWNLOADING && it.url.contains(".m3u8", ignoreCase = true) }.forEach { entry ->
             ensureHlsSegmentIndex(entry)
             refreshHlsSegmentCount(entry.id)
         }
@@ -288,7 +288,7 @@ object OfflineDownloads {
                 .setCache(downloadsCache)
                 .setUpstreamDataSourceFactory(upstream)
             val downloadManager = DownloadManager(
-                app, database, downloadsCache, downloadCacheFactory, Executors.newCachedThreadPool()
+                app, database, downloadsCache, downloadCacheFactory, Executors.newFixedThreadPool(4)
             )
             val savedParallelCount = prefs.getInt("max_parallel_downloads", 2)
             downloadManager.maxParallelDownloads = if (savedParallelCount <= 0) Int.MAX_VALUE else savedParallelCount.coerceIn(1, 4)
