@@ -517,47 +517,28 @@ internal fun ModernPlayer(
         duration = duration, playerPanel = playerPanel, autoNextEnabled = autoNextEnabled,
         index = index, lastEpisodeIndex = episodes.lastIndex, onEpisodeSelected = onEpisodeSelected
     )
-    LaunchedEffect(controlsVisible, isPlaying, index, playerPanel, playbackState, seekBarDragging) {
-        // Never hide the transport controls while the user is actively dragging the seek bar.
-        // When dragging ends (or is cancelled), this effect restarts the full hide delay.
-        if (controlsVisible && isPlaying && !seekBarDragging && playerPanel.isBlank() &&
-            playbackState != Player.STATE_BUFFERING) {
-            delay(3500)
-            if (!seekBarDragging && playerPanel.isBlank() &&
-                playbackState != Player.STATE_BUFFERING) {
-                controlsVisible = false
-            }
-        }
-    }
-    LaunchedEffect(isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,
-        activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled, adConfig?.pauseAdExpiresAt,
-        adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay, adConfig?.pauseAdFrequency, isVip, offlineOnly) {
-        if (isPlaying) {
-            pauseAdVisible = false
-            pauseAdDismissed = false
-        } else {
-            val cfg = adConfig
-            val frequency = cfg?.pauseAdFrequency ?: 0
-            val underLimit = frequency == 0 || pauseAdShownCount < frequency
-            val explicitlyPaused = userPauseRequested && !player.playWhenReady &&
-                playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
-            val eligible = explicitlyPaused && !offlineOnly && hasStartedPlayback &&
-                playbackState != Player.STATE_ENDED && cfg != null && cfg.pauseAdEnabled == 1 &&
-                (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt) &&
-                cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
-                !(cfg.pauseAdVipFree == 1 && isVip) && !pauseAdDismissed && underLimit
-            if (eligible) {
-                delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
-                val stillExplicitlyPaused = userPauseRequested && !player.playWhenReady &&
-                    playbackState == Player.STATE_READY && playerScreenResumed && activeDlnaDevice == null
-                if (stillExplicitlyPaused && !pauseAdDismissed && cfg != null && cfg.pauseAdEnabled == 1 && (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt)) {
-                    pauseAdVisible = true
-                    pauseAdShownCount += 1
-                    controlsVisible = false
-                }
-            }
-        }
-    }
+    PlayerControlsVisibilityEffect(
+        controlsVisible = controlsVisible,
+        isPlaying = isPlaying,
+        index = index,
+        playerPanel = playerPanel,
+        playbackState = playbackState,
+        seekBarDragging = seekBarDragging,
+        setControlsVisible = { controlsVisible = it },
+        player = player,
+        playerScreenResumed = playerScreenResumed,
+        userPauseRequested = userPauseRequested,
+        activeDlnaDevice = activeDlnaDevice,
+        hasStartedPlayback = hasStartedPlayback,
+        adConfig = adConfig,
+        isVip = isVip,
+        offlineOnly = offlineOnly,
+        pauseAdDismissed = pauseAdDismissed,
+        pauseAdShownCount = pauseAdShownCount,
+        setPauseAdVisible = { pauseAdVisible = it },
+        setPauseAdDismissed = { pauseAdDismissed = it },
+        incrementPauseAdShownCount = { pauseAdShownCount += 1 }
+    )
 
     val lifecycleOwner = LocalLifecycleOwner.current
     PlayerLifecycleEffect(
