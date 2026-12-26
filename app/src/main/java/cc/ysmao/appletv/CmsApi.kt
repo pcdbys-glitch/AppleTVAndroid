@@ -179,7 +179,6 @@ data class HomePluginConfig(
     @SerializedName("splash_ad_expires_at") val splashAdExpiresAt: Long = 0L,
     @SerializedName("splash_media_type") val splashMediaType: String = "image",
     @SerializedName("splash_video") val splashVideo: String = "",
-    @SerializedName("splash_ad_image") val splashAdImage: String = "",
     @SerializedName("splash_skip_enabled") val splashSkipEnabled: Int = 1,
     @SerializedName("splash_skip_after") val splashSkipAfter: Int = 5,
     @SerializedName("splash_click_url") val splashClickUrl: String = "",

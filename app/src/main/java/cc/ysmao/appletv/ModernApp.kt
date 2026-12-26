@@ -369,9 +369,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             if (splashVideoFinished) splashVisible = false
         } else {
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
-            val skipDuration = if (cfg.splashSkipEnabled == 1)
-                cfg.splashSkipAfter.coerceIn(0, 30) * 1000L else 0L
-            val totalDuration = maxOf(baseDuration, skipDuration)
+            val totalDuration = baseDuration
             val elapsed = if (splashAdStartedAtMs > 0L)
                 (System.currentTimeMillis() - splashAdStartedAtMs).coerceAtLeast(0L) else 0L
             delay((totalDuration - elapsed).coerceAtLeast(0L))
@@ -875,7 +873,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     runCatching { CmsClient.api.trackEvent("ad_impression", slot = "splash") }
                 }
             }
-            if (splashAdVisible && splashConfig != null && splashConfig.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
+            if (splashAdVisible && !splashVideoFinished && splashConfig != null && splashConfig.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
                 ModernAdPlayback(
                     mediaType = "video",
                     mediaUrl = splashConfig.splashVideo,
@@ -886,11 +884,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     statSlot = "splash",
                     onFinished = { splashVideoFinished = true }
                 )
-            } else if (splashAdVisible && splashConfig?.splashMediaType == "image" && !adImage.isNullOrBlank()) {
+            } else if (splashAdVisible && !splashVideoFinished && splashConfig?.splashMediaType == "image" && !adImage.isNullOrBlank()) {
                 AsyncImage(adImage, "开屏广告", Modifier.fillMaxSize().clickable(enabled = splashClickUrl.isNotBlank()) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, contentScale = ContentScale.Crop)
             } else if (!splash.isNullOrBlank()) {
                 AsyncImage(splash, "影视猫开屏图片",
-                    Modifier.fillMaxSize().clickable(enabled = splashAdVisible && splashClickUrl.isNotBlank()) {
+                    Modifier.fillMaxSize().clickable(enabled = false) {
                         permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "splash") } }
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl))
@@ -913,7 +911,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
-            if (!splashAdVisible) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
+            if (!splashAdVisible || splashVideoFinished) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AsyncImage(model = R.drawable.ic_launcher_foreground, contentDescription = "影视猫图标",
                     modifier = Modifier.size(88.dp))

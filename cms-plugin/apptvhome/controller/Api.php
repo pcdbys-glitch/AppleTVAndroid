@@ -709,7 +709,6 @@ class Api extends Controller
                     'splash_ad_enabled' => (isset($cfg['splash_ad_enabled']) ? intval($cfg['splash_ad_enabled']) : 0) && (empty($cfg['splash_ad_expires_at']) || intval($cfg['splash_ad_expires_at']) > time()) ? 1 : 0,
                     'splash_ad_expires_at' => isset($cfg['splash_ad_expires_at']) ? max(0,intval($cfg['splash_ad_expires_at'])) : 0,
                     'splash_media_type' => isset($cfg['splash_media_type']) ? (string)$cfg['splash_media_type'] : 'image',
-                    'splash_ad_image' => isset($cfg['splash_ad_image']) ? (string)$cfg['splash_ad_image'] : '',
                     'splash_video' => isset($cfg['splash_video']) ? (string)$cfg['splash_video'] : '',
                     'splash_skip_enabled' => isset($cfg['splash_skip_enabled']) ? intval($cfg['splash_skip_enabled']) : 1,
                     'splash_skip_after' => isset($cfg['splash_skip_after']) ? max(0,min(30,intval($cfg['splash_skip_after']))) : 5,

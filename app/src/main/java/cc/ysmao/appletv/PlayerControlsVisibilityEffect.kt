@@ -47,7 +47,7 @@ internal fun PlayerControlsVisibilityEffect(
         isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,
         activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
         adConfig?.pauseAdExpiresAt, adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay,
-        adConfig?.pauseAdFrequency, adConfig?.pauseAdMediaUrl, adConfig?.pauseAdVipFree, isVip, offlineOnly, pauseAdDismissed, pauseAdShownCount
+        adConfig?.pauseAdFrequency, isVip, offlineOnly
     ) {
         if (isPlaying) {
             setPauseAdVisible(false)
