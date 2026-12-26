@@ -643,37 +643,33 @@ internal fun ModernPlayer(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                playerScreenResumed = true
-                // Resume only when playback was active before the app left the foreground.
-                // Explicit user pauses and the resume-position confirmation remain respected.
-                if (resumeAfterLifecycle) {
-                    resumeAfterLifecycle = false
-                    if (!userPauseRequested && !showResumeDialog &&
-                        activeDlnaDevice == null && !manualSelectionRequired &&
-                        (offlineOnly || permissionGranted == true) &&
-                        player.currentMediaItem != null
-                    ) {
-                        player.playWhenReady = true
-                        player.play()
-                    }
-                }
-            } else if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                playerScreenResumed = false
-                // ON_PAUSE and ON_STOP may both arrive; retain the original play intent.
-                if (!resumeAfterLifecycle && player.playWhenReady &&
-                    !userPauseRequested && !showResumeDialog && activeDlnaDevice == null
+    PlayerLifecycleEffect(
+        lifecycleOwner = lifecycleOwner,
+        player = player,
+        onResume = {
+            playerScreenResumed = true
+            if (resumeAfterLifecycle) {
+                resumeAfterLifecycle = false
+                if (!userPauseRequested && !showResumeDialog &&
+                    activeDlnaDevice == null && !manualSelectionRequired &&
+                    (offlineOnly || permissionGranted == true) &&
+                    player.currentMediaItem != null
                 ) {
-                    resumeAfterLifecycle = true
+                    player.playWhenReady = true
+                    player.play()
                 }
-                if (player.isPlaying || player.playWhenReady) player.pause()
             }
+        },
+        onPause = {
+            playerScreenResumed = false
+            if (!resumeAfterLifecycle && player.playWhenReady &&
+                !userPauseRequested && !showResumeDialog && activeDlnaDevice == null
+            ) {
+                resumeAfterLifecycle = true
+            }
+            if (player.isPlaying || player.playWhenReady) player.pause()
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    )
 
     DisposableEffect(activity, player, current.url) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
