@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -111,7 +112,13 @@ internal fun PlayerCastDialog(
     player: ExoPlayer, context: Context, scope: kotlinx.coroutines.CoroutineScope
 ) {
     if (visible) {
-        Dialog(onDismissRequest = { setVisible(false) }) {
+        Dialog(
+            onDismissRequest = { setVisible(false) },
+            properties = DialogProperties(
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false
+            )
+        ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp),
                 shape = RoundedCornerShape(24.dp),
