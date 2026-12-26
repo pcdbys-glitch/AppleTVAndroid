@@ -179,6 +179,13 @@ class Admin extends Controller
                 'home_feed_image'=>trim((string)$this->request->post('home_feed_image','')),
                 'home_feed_link'=>trim((string)$this->request->post('home_feed_link','')),
                 'home_feed_vip_free'=>intval($this->request->post('home_feed_vip_free',0))===1?1:0,
+                'feed_mode'=>$this->request->post('feed_mode','random')==='fixed'?'fixed':'random',
+                'feed_start'=>max(1,intval($this->request->post('feed_start',8))),
+                'feed_interval'=>max(1,intval($this->request->post('feed_interval',12))),
+                'feed_max'=>max(0,intval($this->request->post('feed_max',2))),
+                'feed_home'=>intval($this->request->post('feed_home',0))===1?1:0,
+                'feed_category'=>intval($this->request->post('feed_category',0))===1?1:0,
+                'feed_search'=>intval($this->request->post('feed_search',0))===1?1:0,
                 'detail_banner_enabled'=>intval($this->request->post('detail_banner_enabled',0))===1?1:0,
                 'detail_banner_image'=>trim((string)$this->request->post('detail_banner_image','')),
                 'detail_banner_link'=>trim((string)$this->request->post('detail_banner_link','')),
@@ -208,7 +215,7 @@ class Admin extends Controller
             'popup_ad_enabled'=>0,'popup_ad_image'=>'','popup_ad_click_url'=>'','popup_ad_pages'=>'both',
             'popup_ad_delay'=>3,'popup_ad_daily_limit'=>2,'popup_ad_cooldown_hours'=>12,'popup_ad_vip_free'=>1,
             'home_banner_enabled'=>0,'home_banner_image'=>'','home_banner_link'=>'','home_banner_vip_free'=>0,
-            'home_feed_enabled'=>0,'home_feed_image'=>'','home_feed_link'=>'','home_feed_vip_free'=>0,
+            'feed_mode'=>'random','feed_start'=>8,'feed_interval'=>12,'feed_max'=>2,'feed_home'=>1,'feed_category'=>1,'feed_search'=>1,'home_feed_enabled'=>0,'home_feed_image'=>'','home_feed_link'=>'','home_feed_vip_free'=>0,
             'detail_banner_enabled'=>0,'detail_banner_image'=>'','detail_banner_link'=>'','detail_banner_vip_free'=>0
         );
         $this->restoreAdMedia($cfg);

@@ -164,6 +164,8 @@ internal fun ModernCategories(
         val activeCategory = childCategories.firstOrNull { it.typeId == activeTypeId }
         val activeName = activeCategory?.typeName ?: "全部"
         val categoryItems = state.categoryMovies[activeTypeId].orEmpty()
+        val feedStart = rememberFeedStart(state.adConfig, "$activeTypeId")
+        val feedPositions = if (feedVisible(state.adConfig) && state.adConfig?.feedCategory == 1) feedPositions(categoryItems.size,state.adConfig,feedStart) else emptyList()
         val isLoading = activeTypeId in state.loadingCategoryIds
         val categoryError = state.categoryErrors[activeTypeId]
         val hasMore = state.categoryHasMore[activeTypeId] == true
@@ -270,7 +272,13 @@ internal fun ModernCategories(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        gridItems(categoryItems, key = { it.vodId }) { ModernPoster(it, 104) { onMovie(it) } }
+                        gridItems(categoryItems.size + feedPositions.size) { index ->
+                            val ad = feedPositions.indexOfFirst { it + feedPositions.indexOf(it) == index }
+                            if (ad >= 0) FeedPoster(state.adConfig!!,104) else {
+                                val movie = categoryItems[index - feedPositions.indices.count { feedPositions[it] + it < index }]
+                                ModernPoster(movie,104) { onMovie(movie) }
+                            }
+                        }
 
                     }
                 }

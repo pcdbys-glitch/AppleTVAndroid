@@ -109,6 +109,8 @@ internal fun ModernSearch(
     onMovie: (Movie) -> Unit
 ) {
     val state by vm.state.collectAsState()
+    val feedStart = rememberFeedStart(state.adConfig, movies.map { it.vodId })
+    val searchFeedPositions = if (feedVisible(state.adConfig) && state.adConfig?.feedSearch == 1) feedPositions(movies.size,state.adConfig,feedStart) else emptyList()
     LaunchedEffect(Unit) { vm.loadRandomDiscover() }
     val context = LocalContext.current
     val historyPrefs = remember(context) { context.getSharedPreferences("search_history", Context.MODE_PRIVATE) }
@@ -244,7 +246,13 @@ internal fun ModernSearch(
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
                     LazyVerticalGrid(state = resultsGridState, columns = GridCells.Fixed(2), contentPadding = PaddingValues(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        gridItems(movies, key = { it.vodId }) { ModernPoster(it, 150) { onMovie(it) } }
+                        gridItems(movies.size + searchFeedPositions.size) { index ->
+                            val ad = searchFeedPositions.indices.any { searchFeedPositions[it] + it == index }
+                            if (ad) FeedPoster(state.adConfig!!,150) else {
+                                val movie = movies[index - searchFeedPositions.indices.count { searchFeedPositions[it] + it < index }]
+                                ModernPoster(movie,150) { onMovie(movie) }
+                            }
+                        }
                     }
                 }
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
