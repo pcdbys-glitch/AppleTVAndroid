@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -166,6 +167,14 @@ internal fun ModernCategories(
         val categoryItems = state.categoryMovies[activeTypeId].orEmpty()
         val feedStart = rememberFeedStart(state.adConfig, "$activeTypeId")
         val feedPositions = if (feedVisible(state.adConfig) && state.adConfig?.feedCategory == 1) feedPositions(categoryItems.size,state.adConfig,feedStart) else emptyList()
+        val gridEntries: List<Movie?> = buildList {
+            categoryItems.forEachIndexed { index, movie ->
+                if (index in feedPositions) add(null)
+                add(movie)
+            }
+        }
+        val trailingCount = if (feedPositions.isNotEmpty()) gridEntries.size % 3 else 0
+        val regularCount = gridEntries.size - trailingCount
         val isLoading = activeTypeId in state.loadingCategoryIds
         val categoryError = state.categoryErrors[activeTypeId]
         val hasMore = state.categoryHasMore[activeTypeId] == true
@@ -272,11 +281,19 @@ internal fun ModernCategories(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        gridItems((0 until (categoryItems.size + feedPositions.size)).toList()) { index ->
-                            val ad = feedPositions.indexOfFirst { it + feedPositions.indexOf(it) == index }
-                            if (ad >= 0) FeedPoster(state.adConfig!!,104) else {
-                                val movie = categoryItems[index - feedPositions.indices.count { feedPositions[it] + it < index }]
-                                ModernPoster(movie,104) { onMovie(movie) }
+                        gridItems(gridEntries.take(regularCount)) { movie ->
+                            if (movie == null) FeedPoster(state.adConfig!!,104)
+                            else ModernPoster(movie,104) { onMovie(movie) }
+                        }
+                        if (trailingCount > 0) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.Top) {
+                                    gridEntries.takeLast(trailingCount).forEach { movie ->
+                                        if (movie == null) FeedPoster(state.adConfig!!,104)
+                                        else ModernPoster(movie,104) { onMovie(movie) }
+                                    }
+                                }
                             }
                         }
 
