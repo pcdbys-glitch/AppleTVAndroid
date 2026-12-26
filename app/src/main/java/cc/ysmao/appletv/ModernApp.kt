@@ -5750,7 +5750,7 @@ private fun ModernDetail(
             val completed = androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
             val localEpisodes = OfflineDownloads.entries.filter {
                 it.state == completed && it.movieName.ifBlank { it.name } == current.movieName.ifBlank { current.name } && it.poster == current.poster
-            }.sortedBy { it.episodeNumber ?: Int.MAX_VALUE }.map {
+            }.sortedBy { if (it.episodeNumber > 0) it.episodeNumber else Int.MAX_VALUE }.map {
                 PlayEpisode(it.name, it.url, it.movieName, it.poster, it.episodeNumber)
             }
             listOf(PlaySource("离线缓存", localEpisodes.ifEmpty { listOf(current) }))
