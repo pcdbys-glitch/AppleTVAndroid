@@ -2417,11 +2417,14 @@ private fun ModernPlayer(
     // During a cross-source mismatch the parent intentionally sets index = -1
     // until the user chooses an episode. Never index the new source with that sentinel.
     val current = episodes.getOrNull(index) ?: episodes.firstOrNull() ?: return
-    val skipConfigKey = remember(current.movieId, current.episodeNumber, current.name) {
-        SkipIntroOutroStore.key(current.movieId, current.episodeNumber, current.name, current.movieName)
+    val skipConfigKey = remember(current.movieId, current.movieName) {
+        SkipIntroOutroStore.key(current.movieId, current.movieName)
     }
     var skipConfig by remember(context, skipConfigKey) {
         mutableStateOf(SkipIntroOutroStore.load(context, skipConfigKey))
+    }
+    var autoSkipEnabled by remember(context) {
+        mutableStateOf(SkipIntroOutroStore.isAutoSkipEnabled(context))
     }
     // Create the secondary player only when the main player genuinely needs help.
     // Keeping an idle second ExoPlayer alive can reserve a decoder and native buffers.
@@ -2746,40 +2749,47 @@ private fun ModernPlayer(
     }
     // Skip only when normal playback crosses a configured boundary. Large position jumps
     // are treated as user seeks, and each marker can fire only once per episode playback.
-    LaunchedEffect(current.url, skipConfig, skipSettingsVisible, showResumeDialog,
-        activeDlnaDevice, manualSelectionRequired) {
+    // Each movie owns its own time markers. A movie change cancels this effect and
+    // starts a fresh evaluation loop, so no previous title's marker can leak across.
+    LaunchedEffect(current.movieId, current.movieName, current.url, skipConfigKey, skipConfig,
+        autoSkipEnabled, skipSettingsVisible, showResumeDialog, activeDlnaDevice,
+        manualSelectionRequired, offlineOnly) {
         var previousPosition = player.currentPosition.coerceAtLeast(0L)
         var introHandled = false
         var outroHandled = false
+        var playbackInitialized = false
         while (true) {
             delay(350L)
             val at = player.currentPosition.coerceAtLeast(0L)
             val delta = at - previousPosition
-            val canEvaluate = player.isPlaying && playbackState == Player.STATE_READY &&
-                !seekBarDragging && !gestureSeeking && !skipSettingsVisible &&
-                !showResumeDialog && activeDlnaDevice == null && !manualSelectionRequired &&
-                playerPanel.isBlank() && delta in 1L..5_000L
+            val canEvaluate = autoSkipEnabled && player.isPlaying &&
+                playbackState == Player.STATE_READY && !seekBarDragging && !gestureSeeking &&
+                !skipSettingsVisible && !showResumeDialog && activeDlnaDevice == null &&
+                !manualSelectionRequired && playerPanel.isBlank() && delta in 1L..5_000L
             if (canEvaluate) {
-                val introConfigured = skipConfig.introEndMs > skipConfig.introStartMs
-                val crossedIntro = at >= skipConfig.introStartMs &&
-                    (previousPosition < skipConfig.introStartMs ||
-                        (skipConfig.introStartMs == 0L && previousPosition == 0L))
-                if (!introHandled && skipConfig.autoSkipIntro && introConfigured && crossedIntro &&
-                    at - skipConfig.introStartMs <= 5_000L) {
-                    introHandled = true
-                    player.seekTo(skipConfig.introEndMs)
-                    previousPosition = skipConfig.introEndMs
-                    continue
+                if (!playbackInitialized) {
+                    playbackInitialized = true
+                    if (!introHandled && skipConfig.introEndMs > 0L &&
+                        at <= 5_000L && previousPosition <= 2_000L &&
+                        (duration <= 1L || skipConfig.introEndMs < duration)) {
+                        introHandled = true
+                        player.seekTo(skipConfig.introEndMs)
+                        previousPosition = skipConfig.introEndMs
+                        continue
+                    }
                 }
-                val outroConfigured = skipConfig.outroStartMs >= 0L &&
-                    skipConfig.outroEndMs > skipConfig.outroStartMs
+                val outroConfigured = skipConfig.outroStartMs > 0L &&
+                    (duration <= 1L || skipConfig.outroStartMs < duration)
                 val crossedOutro = outroConfigured && at >= skipConfig.outroStartMs &&
                     previousPosition < skipConfig.outroStartMs
-                if (!outroHandled && skipConfig.autoSkipOutro && crossedOutro &&
-                    at - skipConfig.outroStartMs <= 5_000L) {
+                if (!outroHandled && crossedOutro && at - skipConfig.outroStartMs <= 5_000L) {
                     outroHandled = true
-                    player.seekTo(skipConfig.outroEndMs)
-                    previousPosition = skipConfig.outroEndMs
+                    if (autoNextEnabled && index < episodes.lastIndex) {
+                        onEpisodeSelected(index + 1)
+                    } else if (duration > 1L) {
+                        player.seekTo((duration - 500L).coerceAtLeast(skipConfig.outroStartMs))
+                    }
+                    previousPosition = at
                     continue
                 }
             }
@@ -4091,8 +4101,8 @@ private fun ModernPlayer(
                                                                 fontWeight = FontWeight.SemiBold,
                                                                 style = MaterialTheme.typography.bodyMedium)
                                                             Text(
-                                                                if (skipConfig.introEndMs >= 0L || skipConfig.outroStartMs >= 0L)
-                                                                    "已为本集设置跳过时间" else "播放时标记片头和片尾位置",
+                                                                if (skipConfig.introEndMs > 0L || skipConfig.outroStartMs > 0L)
+                                                                    "已为本片所有集数设置跳过时间" else "为当前影片设置片头和片尾",
                                                                 color = Color(0xFFB8C3D0),
                                                                 style = MaterialTheme.typography.labelSmall
                                                             )
@@ -4106,11 +4116,16 @@ private fun ModernPlayer(
                                             } else if (playerPanel == "skip") {
                                                 SkipIntroOutroPanel(
                                                     config = skipConfig,
+                                                    autoSkipEnabled = autoSkipEnabled,
                                                     currentPositionMs = position,
                                                     durationMs = duration,
                                                     onSave = { updated ->
                                                         skipConfig = updated
                                                         SkipIntroOutroStore.save(context, skipConfigKey, updated)
+                                                    },
+                                                    onAutoSkipChange = { enabled ->
+                                                        autoSkipEnabled = enabled
+                                                        SkipIntroOutroStore.setAutoSkipEnabled(context, enabled)
                                                     },
                                                     onClear = {
                                                         SkipIntroOutroStore.clear(context, skipConfigKey)
