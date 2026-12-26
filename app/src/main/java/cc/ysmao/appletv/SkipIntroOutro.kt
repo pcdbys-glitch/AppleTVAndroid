@@ -16,6 +16,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import java.net.URLEncoder
 
+private fun formatSkipTime(value: Long): String {
+    val totalSeconds = (value.coerceAtLeast(0L) / 1_000L)
+    return "%02d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
+}
+
 internal data class SkipIntroOutroConfig(
     val introStartMs: Long = 0L,
     val introEndMs: Long = -1L,
@@ -202,12 +207,12 @@ private fun SkipTimeSection(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(startLabel, color = Color(0xFF8993A0), fontSize = 11.sp)
-                Text(if (startMs >= 0L) formatPlaybackTime(startMs) else "未设置",
+                Text(if (startMs >= 0L) formatSkipTime(startMs) else "未设置",
                     color = Color(0xFF263241), fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(endLabel, color = Color(0xFF8993A0), fontSize = 11.sp)
-                Text(if (endMs >= 0L) formatPlaybackTime(endMs) else "未设置",
+                Text(if (endMs >= 0L) formatSkipTime(endMs) else "未设置",
                     color = Color(0xFF263241), fontWeight = FontWeight.SemiBold)
             }
         }
