@@ -804,19 +804,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             popupAdVisible = true
         }
     }
-    LaunchedEffect(popupAdVisible) {
-        if (popupAdVisible) {
-            val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-            val count = if (popupAdPrefs.getString("count_day", "") == dayKey) popupAdPrefs.getInt("count", 0) else 0
-            popupAdPrefs.edit().putString("count_day", dayKey).putInt("count", count + 1).putLong("last_shown_at", System.currentTimeMillis()).apply()
-        }
-        if (popupAdVisible && context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                .getString("username", "").orEmpty().isNotBlank()) {
-            runCatching { CmsClient.api.trackEvent("ad_impression", slot = "popup") }
-        }
-    }
     if (popupAdVisible && state.adConfig?.let { it.popupAdEnabled == 1 && (it.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < it.popupAdExpiresAt) } == true) {
         val cfg = state.adConfig!!
+        var popupImageLoaded by remember { mutableStateOf(false) }
         Dialog(
             onDismissRequest = { popupAdVisible = false },
             properties = androidx.compose.ui.window.DialogProperties(
@@ -834,9 +824,22 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 Box {
                     AsyncImage(
                         model = posterUrl(cfg.popupAdImage),
+                        onSuccess = {
+                            if (!popupImageLoaded) {
+                                popupImageLoaded = true
+                                val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+                                val count = if (popupAdPrefs.getString("count_day", "") == dayKey) popupAdPrefs.getInt("count", 0) else 0
+                                popupAdPrefs.edit().putString("count_day", dayKey).putInt("count", count + 1)
+                                    .putLong("last_shown_at", System.currentTimeMillis()).apply()
+                                if (context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+                                        .getString("username", "").orEmpty().isNotBlank()) {
+                                    permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_impression", slot = "popup") } }
+                                }
+                            }
+                        },
                         onError = { popupAdVisible = false },
                         contentDescription = "广告",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                        modifier = Modifier.fillMaxWidth().aspectRatio(0.75f).heightIn(max = 520.dp)
                             .clickable(enabled = cfg.popupAdClickUrl.isNotBlank()) {
                                 popupAdVisible = false
                                 permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "popup") } }
@@ -905,15 +908,17 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
             }
             if (splashAdVisible && !splashVideoFinished && splashConfig != null && splashConfig.splashMediaType != "video" && splashConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
-                TextButton(
-                    onClick = { splashVideoFinished = true },
-                    enabled = splashSkipCountdown <= 0,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                Box(
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 18.dp)
-                        .clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))
+                        .clip(RoundedCornerShape(16.dp)).background(Color(0x88000000))
+                        .clickable(enabled = splashSkipCountdown <= 0) {
+                            splashVideoFinished = true
+                            splashVisible = false
+                        }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(if (splashSkipCountdown > 0) "跳过 ${splashSkipCountdown}s" else "跳过",
-                        color = Color.White, fontWeight = FontWeight.SemiBold)
+                        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
             if (!splashAdVisible || splashVideoFinished) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
