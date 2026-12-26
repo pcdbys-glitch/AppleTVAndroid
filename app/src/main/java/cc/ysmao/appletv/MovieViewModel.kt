@@ -208,7 +208,7 @@ class MovieViewModel : ViewModel() {
                 _refreshNotices.tryEmit(RefreshNotice("首页已更新", true))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                _state.value = _state.value.copy(loading = false, error = e.message ?: "网络请求失败")
+                _state.value = _state.value.copy(loading = false, adConfigLoaded = true, error = e.message ?: "网络请求失败")
                 _refreshNotices.tryEmit(RefreshNotice(
                     if (cached != null) "首页更新失败，已保留旧缓存" else "首页加载失败，请检查网络",
                     false
