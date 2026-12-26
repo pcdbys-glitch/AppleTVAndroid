@@ -4463,8 +4463,8 @@ private fun ModernPlayer(
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ModernAccent)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text("正在搜索附近设备", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
-                                Text(if (dlnaMessage == "正在检查投屏权限…") "正在检查投屏权限" else "请稍候，正在扫描局域网", color = ModernMuted,
+                                Text(if (dlnaMessage == "正在检查投屏权限…") "正在检查投屏权限" else "正在搜索附近设备", color = Color(0xFF303844), fontWeight = FontWeight.SemiBold)
+                                Text(if (dlnaMessage == "正在检查投屏权限…") "请稍候" else "请稍候，正在扫描局域网", color = ModernMuted,
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -4525,32 +4525,34 @@ private fun ModernPlayer(
                             style = MaterialTheme.typography.bodySmall)
                     }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                dlnaSearching = true
-                                dlnaDevices = emptyList()
-                                dlnaMessage = "正在检查投屏权限…"
-                                val allowed = checkFeaturePermission("cast") == true
-                                if (!allowed) {
-                                    dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
+                    if (!dlnaSearching) {
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    dlnaSearching = true
+                                    dlnaDevices = emptyList()
+                                    dlnaMessage = "正在检查投屏权限…"
+                                    val allowed = checkFeaturePermission("cast") == true
+                                    if (!allowed) {
+                                        dlnaMessage = "当前账号暂无投屏权限，请先登录并检查会员状态。"
+                                        dlnaSearching = false
+                                        return@launch
+                                    }
+                                    dlnaMessage = ""
+                                    runCatching { DlnaRenderer.discover(context) }
+                                        .onSuccess { dlnaDevices = it; dlnaMessage = if (it.isEmpty()) "未发现电视，请检查同一 Wi-Fi。" else "" }
+                                        .onFailure { dlnaMessage = it.message ?: "搜索失败" }
                                     dlnaSearching = false
-                                    return@launch
                                 }
-                                dlnaMessage = ""
-                                runCatching { DlnaRenderer.discover(context) }
-                                    .onSuccess { dlnaDevices = it; dlnaMessage = if (it.isEmpty()) "未发现电视，请检查同一 Wi-Fi。" else "" }
-                                    .onFailure { dlnaMessage = it.message ?: "搜索失败" }
-                                dlnaSearching = false
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        enabled = !dlnaSearching
-                    ) {
-                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text(if (dlnaSearching) "正在搜索…" else "重新搜索设备")
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = !dlnaSearching
+                        ) {
+                            Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text(if (dlnaSearching) "正在搜索…" else "重新搜索设备")
+                        }
                     }
                 }
             }
