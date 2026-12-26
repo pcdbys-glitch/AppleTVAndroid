@@ -14,6 +14,7 @@ import android.view.WindowManager
 import android.view.TextureView
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.*
@@ -2654,56 +2655,33 @@ private fun ModernPlayer(
         }
     }
 
-    LaunchedEffect(activeDlnaDevice, current.url) {
-        val device = activeDlnaDevice ?: return@LaunchedEffect
-        val castUrl = current.url
-        dlnaReadyUrl = ""
-        dlnaMessage = "正在向 ${device.name} 发送播放指令…"
-        val result = runCatching { DlnaRenderer.play(device, castUrl, current.name) }
-        if (activeDlnaDevice != device || current.url != castUrl) return@LaunchedEffect
-        result.onSuccess {
-            dlnaReadyUrl = castUrl
-            dlnaMessage = "正在投屏：${device.name} · ${current.name}"
-        }.onFailure {
-            dlnaMessage = it.message ?: "投屏播放失败"
+    val castSession by CastSessionController.state.collectAsState()
+    var lastCastIndex by remember { mutableIntStateOf(index) }
+    LaunchedEffect(castSession, episodes) {
+        val session = castSession ?: return@LaunchedEffect
+        if (session.episodes.map { it.second } != episodes.map { it.url }) return@LaunchedEffect
+        activeDlnaDevice = session.device
+        dlnaReadyUrl = session.ready
+        dlnaMessage = session.message
+        lastCastIndex = session.index
+        if (session.index in episodes.indices && index != session.index) index = session.index
+        if (session.message.startsWith("投屏失败")) {
             activeDlnaDevice = null
+            controlsLocked = false
+            controlsVisible = true
+            CastSessionController.stop()
         }
     }
-    LaunchedEffect(activeDlnaDevice, current.url, castAutoNextEnabled, dlnaReadyUrl) {
+    LaunchedEffect(activeDlnaDevice, index, castAutoNextEnabled) {
         val device = activeDlnaDevice ?: return@LaunchedEffect
-        val castUrl = current.url
-        if (dlnaReadyUrl != castUrl) return@LaunchedEffect
-        val episodeIndex = index
-        var observedPlaying = false
-        var lastPosition = 0L
-        var lastDuration = 0L
-        var completed = false
-        var pollCount = 0
-        while (true) {
-            val status = runCatching { DlnaRenderer.playbackStatus(device) }.getOrNull()
-            if (activeDlnaDevice != device || current.url != castUrl || dlnaReadyUrl != castUrl) return@LaunchedEffect
-            if (status != null) {
-                if (status.durationMs > 0L) lastDuration = status.durationMs
-                if (status.positionMs > 0L) lastPosition = status.positionMs
-                if (status.state == "PLAYING") {
-                    observedPlaying = true
-                    if (status.positionMs > 0L) lastPosition = status.positionMs
-                } else if (!completed && pollCount >= 2 && observedPlaying &&
-                    status.state in setOf("STOPPED", "NO_MEDIA_PRESENT") &&
-                    lastDuration > 0L && lastPosition >= (lastDuration - 8_000L).coerceAtLeast(0L)) {
-                    completed = true
-                    if (castAutoNextEnabled && episodeIndex < episodes.lastIndex) {
-                        dlnaMessage = "本集播放完成，正在投屏下一集"
-                        index = episodeIndex + 1
-                    } else if (episodeIndex >= episodes.lastIndex) {
-                        dlnaMessage = "已播放至最后一集"
-                    } else {
-                        dlnaMessage = "本集播放完成，投屏自动连播已关闭"
-                    }
-                }
-            }
-            pollCount++
-            delay(2500L)
+        val session = CastSessionController.state.value
+        if (session == null || session.device != device || session.episodes.map { it.second } != episodes.map { it.url }) {
+            lastCastIndex = index
+            CastSessionController.state.value = CastSession(device, episodes.map { it.name to it.url }, index, castAutoNextEnabled)
+            ContextCompat.startForegroundService(context, Intent(context, DlnaCastService::class.java))
+        } else if (index != lastCastIndex || session.autoNext != castAutoNextEnabled) {
+            lastCastIndex = index
+            CastSessionController.state.value = session.copy(index=index, autoNext=castAutoNextEnabled, ready="", message="正在切换投屏集数")
         }
     }
     LaunchedEffect(index) {
@@ -3268,6 +3246,7 @@ private fun ModernPlayer(
                     }
                     TextButton(onClick = {
                         val device = activeDlnaDevice
+                        CastSessionController.stop()
                         activeDlnaDevice = null
                         dlnaReadyUrl = ""
                         dlnaMessage = ""
