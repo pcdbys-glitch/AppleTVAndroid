@@ -682,10 +682,11 @@ internal fun ModernPlayer(
             }
         }
         if (!playerOverlayBlocking && (permissionGranted == true || offlineOnly) && gestureHint.isNotBlank()) {
+            val isBoostHint = gestureHint.contains("倍速播放中")
             Text(gestureHint,
-                Modifier.align(Alignment.TopCenter)
+                Modifier.align(if (isBoostHint) Alignment.Center else Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.displayCutout)
-                    .padding(top = 14.dp)
+                    .then(if (isBoostHint) Modifier else Modifier.padding(top = 14.dp))
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xCC17191D))
                     .padding(horizontal = 18.dp, vertical = 10.dp),
