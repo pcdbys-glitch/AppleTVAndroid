@@ -55,38 +55,70 @@ internal fun PlayerSkipIntroOutroEffect(
         var introHandled = false
         var outroHandled = false
         var playbackInitialized = false
+        var wasSeeking = false
+        var seekStartPosition = previousPosition
+
         while (true) {
-            delay(350L)
+            delay(250L)
             val at = player.currentPosition.coerceAtLeast(0L)
-            val delta = at - previousPosition
             val currentDuration = latestDuration
+            val isSeeking = latestSeekBarDragging || latestGestureSeeking
+
+            // Remember the seek target transition instead of discarding it. Once the user
+            // releases the control, apply the same per-title markers to the resulting position.
+            if (isSeeking) {
+                if (!wasSeeking) seekStartPosition = previousPosition
+                wasSeeking = true
+                previousPosition = at
+                continue
+            }
+            val seekJustEnded = wasSeeking
+            wasSeeking = false
+            val seekChangedPosition = seekJustEnded &&
+                kotlin.math.abs(at - seekStartPosition) > 500L
+
             val canEvaluate = latestAutoSkipEnabled && player.isPlaying &&
-                latestPlaybackState == Player.STATE_READY && !latestSeekBarDragging && !latestGestureSeeking &&
+                latestPlaybackState == Player.STATE_READY &&
                 !latestSkipSettingsVisible && !latestShowResumeDialog && latestActiveDlnaDevice == null &&
                 !latestManualSelectionRequired && latestFirstFrameRendered &&
-                latestPlayerPanel.isBlank() && delta in 1L..5_000L
+                latestPlayerPanel.isBlank()
+
             if (canEvaluate) {
-                if (!playbackInitialized) {
+                val introEnd = skipConfig.introEndMs
+                val introConfigured = introEnd > 0L &&
+                    (currentDuration <= 1L || introEnd < currentDuration)
+
+                // On startup, or after a manual seek back into the intro, move to its end.
+                // Do not use a fixed 5-second startup window: configured intros can be longer.
+                val landedInsideIntro = seekChangedPosition && introConfigured &&
+                    at < introEnd && at >= 0L
+                val startedInsideIntro = !playbackInitialized && introConfigured &&
+                    at < introEnd && at <= 5_000L
+
+                if (!introHandled && (landedInsideIntro || startedInsideIntro)) {
+                    introHandled = true
+                    player.seekTo(introEnd)
+                    previousPosition = introEnd
                     playbackInitialized = true
-                    if (!introHandled && skipConfig.introEndMs > 0L && at <= 5_000L &&
-                        (currentDuration <= 1L || skipConfig.introEndMs < currentDuration)
-                    ) {
-                        introHandled = true
-                        player.seekTo(skipConfig.introEndMs)
-                        previousPosition = skipConfig.introEndMs
-                        continue
-                    }
+                    continue
                 }
-                val outroConfigured = skipConfig.outroStartMs > 0L &&
-                    (currentDuration <= 1L || skipConfig.outroStartMs < currentDuration)
-                val crossedOutro = outroConfigured && at >= skipConfig.outroStartMs &&
-                    previousPosition < skipConfig.outroStartMs
-                if (!outroHandled && crossedOutro && at - skipConfig.outroStartMs <= 5_000L) {
+
+                playbackInitialized = true
+
+                val outroStart = skipConfig.outroStartMs
+                val outroConfigured = outroStart > 0L &&
+                    (currentDuration <= 1L || outroStart < currentDuration)
+                val crossedOutroDuringPlayback = outroConfigured &&
+                    previousPosition < outroStart && at >= outroStart
+                val landedInsideOutro = seekChangedPosition && outroConfigured && at >= outroStart
+
+                // No delta ceiling: high playback speeds can cross the marker between polls.
+                if (!outroHandled && (crossedOutroDuringPlayback || landedInsideOutro)) {
                     outroHandled = true
                     if (latestAutoNextEnabled && latestIndex < latestLastEpisodeIndex) {
                         latestOnEpisodeSelected(latestIndex + 1)
                     } else if (currentDuration > 1L) {
-                        player.seekTo((currentDuration - 500L).coerceAtLeast(skipConfig.outroStartMs))
+                        player.seekTo((currentDuration - 500L).coerceAtLeast(outroStart))
                     }
                     previousPosition = at
                     continue
@@ -95,4 +127,5 @@ internal fun PlayerSkipIntroOutroEffect(
             previousPosition = at
         }
     }
+}
 }
