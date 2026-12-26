@@ -997,9 +997,6 @@ internal fun ModernPlayer(
                                     tint = Color.White
                                 )
                             }
-                        }
-                        }
-                    }
                 }
             }
         }
