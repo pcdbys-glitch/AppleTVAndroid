@@ -272,7 +272,7 @@ internal fun ModernCategories(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        gridItems(categoryItems.size + feedPositions.size) { index ->
+                        gridItems((0 until (categoryItems.size + feedPositions.size)).toList()) { index ->
                             val ad = feedPositions.indexOfFirst { it + feedPositions.indexOf(it) == index }
                             if (ad >= 0) FeedPoster(state.adConfig!!,104) else {
                                 val movie = categoryItems[index - feedPositions.indices.count { feedPositions[it] + it < index }]

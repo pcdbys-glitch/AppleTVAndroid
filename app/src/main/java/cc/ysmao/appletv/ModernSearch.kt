@@ -246,7 +246,7 @@ internal fun ModernSearch(
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
                     LazyVerticalGrid(state = resultsGridState, columns = GridCells.Fixed(2), contentPadding = PaddingValues(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        gridItems(movies.size + searchFeedPositions.size) { index ->
+                        gridItems((0 until (movies.size + searchFeedPositions.size)).toList()) { index ->
                             val ad = searchFeedPositions.indices.any { searchFeedPositions[it] + it == index }
                             if (ad) FeedPoster(state.adConfig!!,150) else {
                                 val movie = movies[index - searchFeedPositions.indices.count { searchFeedPositions[it] + it < index }]
