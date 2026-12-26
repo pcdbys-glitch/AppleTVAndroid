@@ -114,6 +114,10 @@ object DlnaRenderer {
         soap(device, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
     }
 
+    suspend fun stop(device: DlnaDevice) = withContext(Dispatchers.IO) {
+        soap(device, "Stop", "<InstanceID>0</InstanceID>")
+    }
+
     suspend fun playbackStatus(device: DlnaDevice): DlnaPlaybackStatus = withContext(Dispatchers.IO) {
         val transport = soap(device, "GetTransportInfo", "<InstanceID>0</InstanceID>")
         val position = soap(device, "GetPositionInfo", "<InstanceID>0</InstanceID>")
