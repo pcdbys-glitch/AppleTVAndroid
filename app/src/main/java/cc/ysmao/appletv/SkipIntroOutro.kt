@@ -128,8 +128,7 @@ internal fun SkipIntroOutroPanel(
                     endMs = draft.outroEndMs,
                     onStart = { draft = draft.copy(outroStartMs = currentPositionMs); validationMessage = "" },
                     onEnd = {
-                        val end = durationMs.takeIf { it > 1_000L && it < Long.MAX_VALUE } ?: currentPositionMs
-                        draft = draft.copy(outroEndMs = end)
+                        draft = draft.copy(outroEndMs = currentPositionMs)
                         validationMessage = ""
                     }
                 )
@@ -181,7 +180,9 @@ internal fun SkipIntroOutroPanel(
                                 (draft.outroEndMs > durationMs && durationMs > 0L)) {
                                 validationMessage = "设置时间不能超过视频总时长"
                             } else {
-                                onSave(draft)
+                                val normalized = if (draft.outroStartMs >= 0L && draft.outroEndMs < 0L &&
+                                    durationMs > 1_000L) draft.copy(outroEndMs = durationMs) else draft
+                                onSave(normalized)
                                 onDismiss()
                             }
                         }
