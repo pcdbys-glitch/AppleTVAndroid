@@ -2525,7 +2525,8 @@ private fun ModernPlayer(
     // Buffering is a recoverable playback state, not a blocking overlay:
     // keep transport controls available while the center loading hint is shown.
     // End-of-media has its own actionable panel and must not be blocked either.
-    val playerOverlayBlocking = permissionGranted == null && !offlineOnly && !isPlaying
+    val playerOverlayBlocking = activeDlnaDevice != null ||
+        (permissionGranted == null && !offlineOnly && !isPlaying)
     var hasSelectedVideoTrack by remember(current.url) { mutableStateOf(false) }
     var renderedVideoSize by remember(current.url) { mutableStateOf("") }
     var videoAspectRatio by remember(current.url) { mutableStateOf<Float?>(null) }
@@ -2587,6 +2588,10 @@ private fun ModernPlayer(
             player.pause()
             player.playWhenReady = false
             showResumeDialog = false
+            controlsVisible = false
+            controlsLocked = true
+            playerPanel = ""
+            skipSettingsVisible = false
             return@LaunchedEffect
         }
         playbackError = ""
@@ -3260,6 +3265,7 @@ private fun ModernPlayer(
                             runCatching { DlnaRenderer.stop(device) }
                         }
                         player.pause()
+                        controlsLocked = false
                         controlsVisible = true
                     }) {
                         Text("结束投屏", color = Color(0xFF8FC5FF), fontSize = 13.sp)
