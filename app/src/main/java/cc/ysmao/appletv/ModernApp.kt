@@ -777,7 +777,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         state.adConfig?.popupAdDailyLimit, state.adConfig?.popupAdCooldownHours,
         state.adConfig?.popupAdVipFree,
         splashVisible, update.showUpdateDialog, update.forceUpdateRequired, movie?.vodId) {
-        popupAdVisible = false
+        if (popupAdVisible) return@LaunchedEffect
         val cfg = state.adConfig ?: return@LaunchedEffect
         if (!(cfg.popupAdEnabled == 1 && (cfg.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.popupAdExpiresAt)) || popupRoute.isBlank() || cfg.popupAdImage.isBlank() ||
             splashVisible || update.showUpdateDialog || update.forceUpdateRequired) return@LaunchedEffect
@@ -801,11 +801,14 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         delay(cfg.popupAdDelay.coerceIn(0, 60) * 1000L)
         if (cfg.popupAdEnabled == 1 && (cfg.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.popupAdExpiresAt) && popupRoute.isNotBlank() && movie == null && !splashVisible && !update.showUpdateDialog && !update.forceUpdateRequired) {
             popupAdVisible = true
-            popupAdPrefs.edit().putString("count_day", dayKey).putInt("count", shownToday + 1)
-                .putLong("last_shown_at", System.currentTimeMillis()).apply()
         }
     }
-    LaunchedEffect(popupAdVisible, state.adConfig?.popupAdImage) {
+    LaunchedEffect(popupAdVisible) {
+        if (popupAdVisible) {
+            val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+            val count = if (popupAdPrefs.getString("count_day", "") == dayKey) popupAdPrefs.getInt("count", 0) else 0
+            popupAdPrefs.edit().putString("count_day", dayKey).putInt("count", count + 1).putLong("last_shown_at", System.currentTimeMillis()).apply()
+        }
         if (popupAdVisible && context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
                 .getString("username", "").orEmpty().isNotBlank()) {
             runCatching { CmsClient.api.trackEvent("ad_impression", slot = "popup") }
@@ -830,6 +833,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 Box {
                     AsyncImage(
                         model = posterUrl(cfg.popupAdImage),
+                        onError = { popupAdVisible = false },
                         contentDescription = "广告",
                         modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
                             .clickable(enabled = cfg.popupAdClickUrl.isNotBlank()) {

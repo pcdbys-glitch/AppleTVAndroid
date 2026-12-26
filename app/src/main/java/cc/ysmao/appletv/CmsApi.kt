@@ -175,6 +175,7 @@ data class HomePluginConfig(
     @SerializedName("slide_limit") val slideLimit: Int = 8,
     @SerializedName("splash_image") val splashImage: String? = null,
     @SerializedName("splash_duration") val splashDuration: Int = 2200,
+    @SerializedName("splash_ad_image") val splashAdImage: String = "",
     @SerializedName("splash_ad_enabled") val splashAdEnabled: Int = 0,
     @SerializedName("splash_ad_expires_at") val splashAdExpiresAt: Long = 0L,
     @SerializedName("splash_media_type") val splashMediaType: String = "image",
