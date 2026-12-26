@@ -683,14 +683,29 @@ internal fun ModernPlayer(
         }
         if (!playerOverlayBlocking && (permissionGranted == true || offlineOnly) && gestureHint.isNotBlank()) {
             val isBoostHint = gestureHint.contains("倍速播放中")
-            Text(gestureHint,
-                Modifier.align(if (isBoostHint) Alignment.Center else Alignment.TopCenter)
-                    .windowInsetsPadding(WindowInsets.displayCutout)
-                    .then(if (isBoostHint) Modifier else Modifier.padding(top = 14.dp))
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xCC17191D))
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                color = Color.White, fontWeight = FontWeight.SemiBold)
+            if (isBoostHint) {
+                // Use the full player width as the centering reference; asymmetric
+                // display-cutout insets can make a TopCenter child look slightly left-shifted.
+                Box(
+                    Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 14.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Text(gestureHint,
+                        Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xCC17191D))
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                        color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Text(gestureHint,
+                    Modifier.align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(top = 14.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xCC17191D))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
         }
         if (!playerOverlayBlocking && playbackState == Player.STATE_ENDED) {
             Column(Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp))
