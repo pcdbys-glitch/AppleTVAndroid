@@ -242,7 +242,7 @@ internal fun ModernDetail(
             preRollReleasePending = false
         }
     }
-    LaunchedEffect(eps.firstOrNull()?.url, adEpisodeKey, permissionGranted, offlineEpisode?.url, adConfig, memberIsVip, vipStatusLoaded) {
+    LaunchedEffect(eps.firstOrNull()?.url, adEpisodeKey, permissionGranted, offlineEpisode?.url, adConfig, homeState.adConfigLoaded, memberIsVip, vipStatusLoaded) {
         if (offlineEpisode != null) {
             preRollComplete = true
             preRollStarted = false

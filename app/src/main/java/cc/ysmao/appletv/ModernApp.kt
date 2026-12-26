@@ -794,76 +794,21 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         )
     }
     if (splashVisible) {
-        Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
-            val splash = posterUrl(state.splashImageUrl)
-            val splashConfig = state.adConfig
-            val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
-            val adImage = posterUrl(splashConfig?.splashImage)
-            val splashAdVisible = splashConfig != null && (if (splashConfig.splashMediaType == "video") splashConfig.splashVideo.isNotBlank() else !adImage.isNullOrBlank()) && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
-                !(splashConfig.hasAdExemptions() && (!splashVipChecked || splashMemberIsVip))
-            LaunchedEffect(splashAdVisible, splashConfig?.splashMediaType) {
-                if (splashAdVisible && splashConfig?.splashMediaType != "video" &&
-                    context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                        .getString("username", "").orEmpty().isNotBlank()) {
-                    runCatching { CmsClient.api.trackEvent("ad_impression", slot = "splash") }
-                }
+        AdSplashOverlay(
+            config = state.adConfig,
+            splashImageUrl = state.splashImageUrl,
+            splashDuration = state.splashDuration,
+            vipChecked = splashVipChecked,
+            memberExempt = splashMemberIsVip,
+            videoFinished = splashVideoFinished,
+            skipCountdown = splashSkipCountdown,
+            adStartedAtMs = splashAdStartedAtMs,
+            context = context,
+            scope = permissionScope,
+            onFinished = {
+                splashVideoFinished = true
+                splashVisible = false
             }
-            if (splashAdVisible && !splashVideoFinished && splashConfig != null && splashConfig.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
-                ModernAdPlayback(
-                    sessionKey = "splash",
-                    mediaType = "video",
-                    mediaUrl = splashConfig.splashVideo,
-                    durationSeconds = ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
-                    skipEnabled = splashConfig.splashSkipEnabled == 1,
-                    skipAfterSeconds = splashConfig.splashSkipAfter,
-                    clickUrl = splashClickUrl,
-                    statSlot = "splash",
-                    onFinished = {
-                        splashVideoFinished = true
-                        splashVisible = false
-                    }
-                )
-            } else if (splashAdVisible && !splashVideoFinished && splashConfig?.splashMediaType == "image" && !adImage.isNullOrBlank()) {
-                AsyncImage(adImage, "开屏广告", Modifier.fillMaxSize().clickable(enabled = splashClickUrl.isNotBlank()) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, contentScale = ContentScale.Crop)
-            } else if (!splash.isNullOrBlank()) {
-                AsyncImage(splash, "影视猫开屏图片",
-                    Modifier.fillMaxSize().clickable(enabled = false) {
-                        permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "splash") } }
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    }, contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xAA17202B)))))
-            } else {
-                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
-            }
-            if (splashAdVisible && !splashVideoFinished && splashConfig != null && splashConfig.splashMediaType != "video" && splashConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
-                Box(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 18.dp)
-                        .clip(RoundedCornerShape(16.dp)).background(Color(0x88000000))
-                        .clickable(enabled = splashSkipCountdown <= 0) {
-                            splashVideoFinished = true
-                            splashVisible = false
-                        }.padding(horizontal = 12.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (splashSkipCountdown > 0) "跳过 ${splashSkipCountdown}s" else "跳过",
-                        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-            if (!splashAdVisible || splashVideoFinished) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AsyncImage(model = R.drawable.ic_launcher_foreground, contentDescription = "影视猫图标",
-                    modifier = Modifier.size(88.dp))
-                Text("影视猫", color = if (splash.isNullOrBlank()) Color(0xFF20242B) else Color.White,
-                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                Text("好内容，随时看", color = if (splash.isNullOrBlank()) ModernMuted else Color.White)
-                Spacer(Modifier.height(8.dp))
-                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp,
-                    color = if (splash.isNullOrBlank()) ModernAccent else Color.White)
-            }
-        }
-    }
+        )
     }
 }
