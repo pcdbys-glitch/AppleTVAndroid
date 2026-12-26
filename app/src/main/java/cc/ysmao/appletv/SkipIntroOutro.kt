@@ -91,7 +91,7 @@ internal fun SkipIntroOutroPanel(
     var validationMessage by remember { mutableStateOf("") }
     val primary = Color(0xFFF5F7FA)
     val secondary = Color(0xFFB8C3D0)
-    val accent = ModernAccent
+    val accent = Color(0xFF2878D0)
 
     Column(
         Modifier.widthIn(max = 286.dp).heightIn(max = 390.dp)
@@ -228,7 +228,7 @@ private fun SkipTimeSection(
             Button(
                 onClick = onEnd, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(vertical = 5.dp, horizontal = 6.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ModernAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2878D0))
             ) { Text("设为结束", fontSize = 10.sp) }
         }
     }
