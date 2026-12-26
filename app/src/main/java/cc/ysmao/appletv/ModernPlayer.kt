@@ -937,6 +937,7 @@ internal fun ModernPlayer(
                                 onSourceSelected = onSourceSelected,
                                 onControlsVisible = { controlsVisible = it }
                             )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (!embedded) {
                                 PlayerSpeedControl(
