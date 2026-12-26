@@ -217,6 +217,31 @@ class Api extends Controller
         }
     }
 
+    /**
+     * Enforce independent per-account and per-IP daily caps for password-code sends.
+     * A zero setting disables only that dimension; counters are atomic fixed-day buckets.
+     */
+    private function checkPasswordCodeDailyLimit($purpose, $accountKey, $cfg)
+    {
+        $accountLimitKey = $purpose === 'password_change'
+            ? 'password_change_account_daily_limit' : 'password_reset_account_daily_limit';
+        $ipLimitKey = $purpose === 'password_change'
+            ? 'password_change_ip_daily_limit' : 'password_reset_ip_daily_limit';
+        $accountLimit = isset($cfg[$accountLimitKey]) ? max(0,intval($cfg[$accountLimitKey])) : 0;
+        $ipLimit = isset($cfg[$ipLimitKey]) ? max(0,intval($cfg[$ipLimitKey])) : 0;
+        if ($accountLimit > 0 && !$this->consumeRateLimit(
+            'password_code_daily:'.$purpose.':account:'.$accountKey,$accountLimit,86400
+        )) {
+            return 'account';
+        }
+        if ($ipLimit > 0 && !$this->consumeRateLimit(
+            'password_code_daily:'.$purpose.':ip:'.UpdateSecurity::clientIp(),$ipLimit,86400
+        )) {
+            return 'ip';
+        }
+        return '';
+    }
+
     /** Normalize ThinkPHP query results across array and Collection versions. */
     private function rowsToArray($rows)
     {
@@ -898,6 +923,15 @@ class Api extends Controller
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'当前账号未绑定有效邮箱，请先绑定邮箱。'));
         }
+        $userId = intval(isset($check['info']['user_id']) ? $check['info']['user_id'] : 0);
+        $accountKey = $userId > 0 ? 'id:'.$userId : 'email:'.hash('sha256',strtolower($email));
+        $dailyLimit = $this->checkPasswordCodeDailyLimit('password_change',$accountKey,$cfg);
+        if ($dailyLimit === 'account') {
+            return json(array('code'=>0,'msg'=>'该账号今日修改密码验证码申请次数已达上限，请明天再试。'));
+        }
+        if ($dailyLimit === 'ip') {
+            return json(array('code'=>0,'msg'=>'当前网络今日修改密码验证码申请次数已达上限，请明天再试。'));
+        }
         $GLOBALS['user'] = $check['info'];
         return json($this->deliverEmailCode('password_change','password_change',$email,2,$cfg));
     }
@@ -935,6 +969,15 @@ class Api extends Controller
         $email = trim((string)(isset($user['user_email']) ? $user['user_email'] : ''));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return json(array('code'=>0,'msg'=>'该账号未绑定可用邮箱，暂时无法发送验证码。','retry_after'=>0));
+        }
+        $accountKey = 'id:'.intval(isset($user['user_id']) ? $user['user_id'] : 0);
+        $dailyLimit = $this->checkPasswordCodeDailyLimit('password_reset',$accountKey,$cfg);
+        if ($dailyLimit === 'account') {
+            // Keep account-specific limits indistinguishable from the unknown-account response.
+            return json(array('code'=>1,'msg'=>'如果账号存在且已绑定有效邮箱，系统会发送验证码，请留意邮箱。','retry_after'=>0));
+        }
+        if ($dailyLimit === 'ip') {
+            return json(array('code'=>0,'msg'=>'当前网络今日找回密码验证码申请次数已达上限，请明天再试。','retry_after'=>0));
         }
         $GLOBALS['user'] = $user;
         $result = $this->deliverEmailCode('password_reset','password_reset',$email,2,$cfg);

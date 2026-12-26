@@ -1,8 +1,12 @@
 package cc.ysmao.appletv
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableBooleanStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
@@ -51,13 +55,36 @@ internal fun PlayerSkipIntroOutroEffect(
     val latestLastEpisodeIndex by androidx.compose.runtime.rememberUpdatedState(lastEpisodeIndex)
     val latestOnEpisodeSelected by androidx.compose.runtime.rememberUpdatedState(onEpisodeSelected)
 
+    // Media3 reports seek discontinuities directly. Keep the first position of a drag
+    // until the UI releases it, so rapid slider/gesture seeks cannot disappear between polls.
+    val seekEventPending = remember(player) { mutableBooleanStateOf(false) }
+    val seekEventStartPosition = remember(player) { mutableLongStateOf(0L) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+                ) {
+                    if (!seekEventPending.booleanValue) {
+                        seekEventStartPosition.longValue = oldPosition.positionMs
+                    }
+                    seekEventPending.booleanValue = true
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
     LaunchedEffect(player, movieId, movieName, url, skipConfigKey, skipConfig, offlineOnly) {
         var previousPosition = player.currentPosition.coerceAtLeast(0L)
         var introHandled = false
         var outroHandled = false
         var playbackInitialized = false
-        var wasSeeking = false
-        var seekStartPosition = previousPosition
 
         while (true) {
             delay(250L)
@@ -65,20 +92,17 @@ internal fun PlayerSkipIntroOutroEffect(
             val currentDuration = latestDuration
             val isSeeking = latestSeekBarDragging || latestGestureSeeking
 
-            // Remember the seek target transition instead of discarding it. Once the user
-            // releases the control, apply the same per-title markers to the resulting position.
+            // Wait until a slider/gesture drag ends, then consume the recorded Media3 seek.
+            // This also works while paused and does not depend on catching a 250ms polling window.
             if (isSeeking) {
-                if (!wasSeeking) seekStartPosition = previousPosition
-                wasSeeking = true
                 previousPosition = at
                 continue
             }
-            val seekJustEnded = wasSeeking
-            wasSeeking = false
-            val seekChangedPosition = seekJustEnded &&
-                kotlin.math.abs(at - seekStartPosition) > 500L
+            val seekChangedPosition = seekEventPending.booleanValue &&
+                kotlin.math.abs(at - seekEventStartPosition.longValue) > 500L
+            seekEventPending.booleanValue = false
 
-            val canEvaluate = latestAutoSkipEnabled && player.isPlaying &&
+            val canEvaluate = latestAutoSkipEnabled &&
                 latestPlaybackState == Player.STATE_READY &&
                 !latestSkipSettingsVisible && !latestShowResumeDialog && latestActiveDlnaDevice == null &&
                 !latestManualSelectionRequired && latestFirstFrameRendered &&
@@ -93,8 +117,8 @@ internal fun PlayerSkipIntroOutroEffect(
                 // Do not use a fixed 5-second startup window: configured intros can be longer.
                 val landedInsideIntro = seekChangedPosition && introConfigured &&
                     at < introEnd && at >= 0L
-                val startedInsideIntro = !playbackInitialized && introConfigured &&
-                    at < introEnd
+                val startedInsideIntro = player.isPlaying && !playbackInitialized &&
+                    introConfigured && at < introEnd
 
                 if (landedInsideIntro || (!introHandled && startedInsideIntro)) {
                     introHandled = true
@@ -113,7 +137,7 @@ internal fun PlayerSkipIntroOutroEffect(
                     // Rewinding before the outro marker makes it eligible to trigger again.
                     outroHandled = false
                 }
-                val crossedOutroDuringPlayback = outroConfigured &&
+                val crossedOutroDuringPlayback = player.isPlaying && outroConfigured &&
                     previousPosition < outroStart && at >= outroStart
                 val landedInsideOutro = seekChangedPosition && outroConfigured && at >= outroStart
 
