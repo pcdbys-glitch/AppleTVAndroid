@@ -2389,109 +2389,106 @@ private fun ModernPlayer(
     // During a cross-source mismatch the parent intentionally sets index = -1
     // until the user chooses an episode. Never index the new source with that sentinel.
     val current = episodes.getOrNull(index) ?: episodes.firstOrNull() ?: return
-    // A silent secondary ExoPlayer can fill the shared streaming cache ahead of the
-    // main player during sustained stalls. It is deliberately bounded and never
-    // runs for offline playback, paused playback, or DLNA casting.
-    val hlsPreloader: ExoPlayer? = remember(player, current.url, offlineOnly) {
-        if (offlineOnly) null else {
-            val preloadLoadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(6_000, 15_000, 1_500, 3_000)
-                .setTargetBufferBytes(12 * 1024 * 1024)
-                .build()
-            ExoPlayer.Builder(context.applicationContext)
-                .setLoadControl(preloadLoadControl)
-                .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false))
-                .build()
-                .apply { volume = 0f }
+    // Create the secondary player only when the main player genuinely needs help.
+    // Keeping an idle second ExoPlayer alive can reserve a decoder and native buffers.
+    var hlsPreloader by remember(player, current.url, offlineOnly) { mutableStateOf<ExoPlayer?>(null) }
+    DisposableEffect(player, current.url, offlineOnly) {
+        onDispose {
+            hlsPreloader?.release()
+            hlsPreloader = null
         }
     }
-    DisposableEffect(hlsPreloader) {
-        onDispose { hlsPreloader?.release() }
-    }
-    LaunchedEffect(hlsPreloader, player, current.url, offlineOnly, activeDlnaDevice,
+    LaunchedEffect(player, current.url, offlineOnly, activeDlnaDevice,
         permissionGranted, hasStartedPlayback) {
-        val preloader = hlsPreloader ?: return@LaunchedEffect
         if (offlineOnly || activeDlnaDevice != null || permissionGranted != true ||
             !hasStartedPlayback) return@LaunchedEffect
 
+        var preloader: ExoPlayer? = null
         var prepared = false
         var lastSeekAtMs = 0L
         var lastBufferingAtMs = 0L
-        while (true) {
-            val now = System.currentTimeMillis()
-            val mainPosition = player.currentPosition.coerceAtLeast(0L)
-            val mainDuration = player.duration
-            val mainBufferAhead = (player.bufferedPosition - mainPosition).coerceAtLeast(0L)
-            val activelyTryingToPlay = player.playWhenReady
-            val buffering = player.playbackState == Player.STATE_BUFFERING
+        try {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val mainPosition = player.currentPosition.coerceAtLeast(0L)
+                val mainDuration = player.duration
+                val mainBufferAhead = (player.bufferedPosition - mainPosition).coerceAtLeast(0L)
+                val activelyTryingToPlay = player.playWhenReady
+                val buffering = player.playbackState == Player.STATE_BUFFERING
 
-            if (!activelyTryingToPlay) {
-                preloader.pause()
-                lastBufferingAtMs = 0L
-            } else if (buffering) {
-                if (lastBufferingAtMs == 0L) lastBufferingAtMs = now
-            } else {
-                lastBufferingAtMs = 0L
-            }
+                if (buffering) {
+                    if (lastBufferingAtMs == 0L) lastBufferingAtMs = now
+                } else {
+                    lastBufferingAtMs = 0L
+                }
 
-            // The secondary player can own a decoder and buffered samples. Release
-            // those resources as soon as the primary buffer is healthy or playback pauses.
-            if (prepared && (!activelyTryingToPlay || (!buffering && mainBufferAhead >= 15_000L))) {
-                preloader.stop()
-                prepared = false
-                lastSeekAtMs = 0L
-            }
+                val healthy = !activelyTryingToPlay ||
+                    (!buffering && mainBufferAhead >= 15_000L)
+                if (healthy && preloader != null) {
+                    preloader?.release()
+                    preloader = null
+                    hlsPreloader = null
+                    prepared = false
+                    lastSeekAtMs = 0L
+                }
 
-            val sustainedStall = buffering && lastBufferingAtMs > 0L &&
-                now - lastBufferingAtMs >= 1_200L
-            val lowBuffer = player.playbackState == Player.STATE_READY &&
-                mainBufferAhead < 8_000L
-            val shouldPreload = activelyTryingToPlay && (sustainedStall || lowBuffer) &&
-                mainDuration > 0L && mainPosition < mainDuration - 5_000L
+                val sustainedStall = buffering && lastBufferingAtMs > 0L &&
+                    now - lastBufferingAtMs >= 1_200L
+                val lowBuffer = player.playbackState == Player.STATE_READY &&
+                    mainBufferAhead < 8_000L
+                val shouldPreload = activelyTryingToPlay && (sustainedStall || lowBuffer) &&
+                    mainDuration > 0L && mainPosition < mainDuration - 5_000L
 
-            if (shouldPreload) {
-                // Start just beyond the main player's already-buffered edge so the
-                // preloader focuses on later HLS segments instead of duplicating
-                // the segment the main player is currently waiting for.
-                val targetPosition = (mainPosition + mainBufferAhead + 2_000L)
-                    .coerceAtMost((mainDuration - 1L).coerceAtLeast(0L))
-                val cachedAheadTo = preloader.bufferedPosition
-                val needsInitialLoad = !prepared
-                val needsAdvance = prepared &&
-                    cachedAheadTo < mainPosition + 25_000L &&
-                    now - lastSeekAtMs >= 10_000L
-
-                if (needsInitialLoad) {
-                    runCatching {
-                        val item = MediaItem.Builder()
-                            .setUri(current.url)
-                            .setMimeType(MimeTypes.APPLICATION_M3U8)
+                if (shouldPreload) {
+                    if (preloader == null) {
+                        val preloadLoadControl = DefaultLoadControl.Builder()
+                            .setBufferDurationsMs(6_000, 15_000, 1_500, 3_000)
+                            .setTargetBufferBytes(12 * 1024 * 1024)
                             .build()
-                        preloader.setMediaItem(item, targetPosition)
-                        preloader.prepare()
-                        prepared = true
-                        lastSeekAtMs = now
-                        android.util.Log.d(
-                            "YSMaoPlayer",
-                            "HLS preload started targetMs=$targetPosition"
-                        )
-                    }.onFailure {
-                        android.util.Log.w("YSMaoPlayer", "HLS preload start failed: ${it.javaClass.simpleName}")
+                        preloader = ExoPlayer.Builder(context.applicationContext)
+                            .setLoadControl(preloadLoadControl)
+                            .setMediaSourceFactory(OfflineDownloads.mediaSourceFactory(context, false))
+                            .build()
+                            .apply { volume = 0f }
+                        hlsPreloader = preloader
                     }
-                } else if (needsAdvance) {
-                    runCatching {
-                        preloader.seekTo(targetPosition)
-                        lastSeekAtMs = now
-                        android.util.Log.d(
-                            "YSMaoPlayer",
-                            "HLS preload advanced targetMs=$targetPosition cachedAheadTo=$cachedAheadTo"
-                        )
-                    }.onFailure {
-                        android.util.Log.w("YSMaoPlayer", "HLS preload seek failed: ${it.javaClass.simpleName}")
+                    val activePreloader = preloader ?: return@LaunchedEffect
+                    val targetPosition = (mainPosition + mainBufferAhead + 2_000L)
+                        .coerceAtMost((mainDuration - 1L).coerceAtLeast(0L))
+                    val cachedAheadTo = activePreloader.bufferedPosition
+                    val needsInitialLoad = !prepared
+                    val needsAdvance = prepared &&
+                        cachedAheadTo < mainPosition + 25_000L &&
+                        now - lastSeekAtMs >= 10_000L
+
+                    if (needsInitialLoad) {
+                        runCatching {
+                            val item = MediaItem.Builder()
+                                .setUri(current.url)
+                                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                                .build()
+                            activePreloader.setMediaItem(item, targetPosition)
+                            activePreloader.prepare()
+                            prepared = true
+                            lastSeekAtMs = now
+                            android.util.Log.d("YSMaoPlayer", "HLS preload started targetMs=$targetPosition")
+                        }.onFailure {
+                            android.util.Log.w("YSMaoPlayer", "HLS preload start failed: ${it.javaClass.simpleName}")
+                        }
+                    } else if (needsAdvance) {
+                        runCatching {
+                            activePreloader.seekTo(targetPosition)
+                            lastSeekAtMs = now
+                        }.onFailure {
+                            android.util.Log.w("YSMaoPlayer", "HLS preload seek failed: ${it.javaClass.simpleName}")
+                        }
                     }
                 }
+                delay(1_500L)
             }
-            delay(1_500L)
+        } finally {
+            preloader?.release()
+            if (hlsPreloader === preloader) hlsPreloader = null
         }
     }
     // Buffering is a recoverable playback state, not a blocking overlay:
