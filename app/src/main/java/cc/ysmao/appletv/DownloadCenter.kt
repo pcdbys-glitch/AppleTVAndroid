@@ -102,6 +102,14 @@ object OfflineDownloads {
                 entries[index].hlsSegmentsTotal else entries[index].hlsSegmentsCompleted,
             errorMessage = finalException?.message
         )
+        if (download.state == Download.STATE_COMPLETED || download.state == Download.STATE_FAILED ||
+            download.state == Download.STATE_REMOVING) {
+            progressSamples.remove(download.request.id)
+            synchronized(segmentLock) {
+                segmentRefs.remove(download.request.id)
+                segmentScanLastAttempt.remove(download.request.id)
+            }
+        }
     }
 
     // Media3 progress changes do not trigger DownloadManager.Listener callbacks.
@@ -125,8 +133,20 @@ object OfflineDownloads {
             setRequestProperty("Accept", "*/*")
         }
         return try {
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            connection.url.toString() to body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+            // Playlist text is untrusted input. Bound both retained text and line count
+            // so a malformed manifest cannot grow the app heap without limit.
+            val lines = mutableListOf<String>()
+            var totalChars = 0
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                while (lines.size < 30_000) {
+                    val line = reader.readLine() ?: break
+                    totalChars += line.length
+                    if (totalChars > 2 * 1024 * 1024) break
+                    val trimmed = line.trim()
+                    if (trimmed.isNotEmpty()) lines.add(trimmed)
+                }
+            }
+            connection.url.toString() to lines
         } catch (_: Exception) {
             null
         } finally {
@@ -172,6 +192,7 @@ object OfflineDownloads {
         var pendingRangeOffset = -1L
         val previousRangeEnd = mutableMapOf<String, Long>()
         for (line in lines) {
+            if (output.size >= 20_000) break
             if (line.startsWith("#EXT-X-BYTERANGE:", true)) {
                 val parts = line.substringAfter(':').trim().split("@", limit = 2)
                 pendingRangeLength = parts[0].toLongOrNull() ?: -1L
@@ -202,7 +223,10 @@ object OfflineDownloads {
             resolveHlsSegments(entry.url, mutableSetOf(), refs)
             synchronized(segmentLock) {
                 segmentScanRunning.remove(entry.id)
-                if (refs.isNotEmpty()) segmentRefs[entry.id] = refs.toList()
+                val stillDownloading = entries.any {
+                    it.id == entry.id && it.state == Download.STATE_DOWNLOADING
+                }
+                if (refs.isNotEmpty() && stillDownloading) segmentRefs[entry.id] = refs.toList()
             }
             refreshHlsSegmentCount(entry.id)
         }
