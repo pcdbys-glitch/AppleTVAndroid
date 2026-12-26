@@ -163,6 +163,10 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
         onRefresh = { refreshHomeNotices(force = true); vm.loadHome(forceRefresh = true) },
         modifier = Modifier.fillMaxSize()
     ) {
+        val adConfig = state.adConfig
+        val homeFeedStart = rememberFeedStart(adConfig, topCategories.map { it.typeId })
+        val homeFeedVisible = feedVisible(adConfig) && adConfig?.feedHome == 1
+        var homeFeedCount = 0
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -257,7 +261,6 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
                 }
             }
         }
-        val adConfig = state.adConfig
         if (adConfig != null && adConfig.homeBannerEnabled == 1 &&
             (adConfig.homeBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.homeBannerExpiresAt) &&
             adConfig.homeBannerImage.isNotBlank() && !(adConfig.homeBannerVipFree == 1 && homeIsVip)) {
@@ -304,21 +307,20 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
                 items(newestOnly(state.movies).take(24), key = { it.vodId }) { ModernPoster(it) { onMovie(it) } }
             }
         }
-        val homeFeedStart = rememberFeedStart(adConfig, topCategories.map { it.typeId })
-        val homeFeedVisible = feedVisible(adConfig) && adConfig?.feedHome == 1
-        var homeFeedCount = 0
         topCategories.take(8).forEach { cat ->
             val childIds = categories.filter { it.typePid == cat.typeId }.map { it.typeId }.toSet() + cat.typeId
             val cachedGroup = state.categoryMovies[cat.typeId].orEmpty()
             val group = newestOnly(cachedGroup.ifEmpty { state.movies.filter { it.typeId in childIds } })
             if (group.isNotEmpty()) item {
                 ModernSection(cat.typeName, "为你挑选", { onCategory(cat) })
-                val insertFeed = homeFeedVisible && homeFeedCount < (adConfig?.feedMax ?: 0) && group.size > homeFeedStart
-                if (insertFeed) homeFeedCount++                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    val homeMovies = group.take(state.categoryLimit)
-                    items(homeMovies.size + if (insertFeed && homeFeedStart < homeMovies.size) 1 else 0) { index ->
-                        if (insertFeed && index == homeFeedStart) FeedPoster(adConfig!!,150) else {
-                            val movie = homeMovies[index - if (insertFeed && index > homeFeedStart) 1 else 0]
+                val homeMovies = group.take(state.categoryLimit)
+                val insertFeed = homeFeedVisible && homeFeedCount < (adConfig?.feedMax ?: 0) && homeFeedStart + homeFeedCount * (adConfig?.feedInterval ?: 12) < homeMovies.size
+                val insertAt = homeFeedStart + homeFeedCount * (adConfig?.feedInterval ?: 12)
+                if (insertFeed) homeFeedCount++
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(homeMovies.size + if (insertFeed && insertAt < homeMovies.size) 1 else 0) { index ->
+                        if (insertFeed && index == insertAt) FeedPoster(adConfig!!,150) else {
+                            val movie = homeMovies[index - if (insertFeed && index > insertAt) 1 else 0]
                             ModernPoster(movie) { onMovie(movie) }
                         }
                     }
