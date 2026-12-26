@@ -615,7 +615,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     if (info == null) {
                         if (completedAwaitingInfoSince == 0L) completedAwaitingInfoSince = System.currentTimeMillis()
                         if (System.currentTimeMillis() - completedAwaitingInfoSince >= 30_000L) {
-                            updateStatus = "安装包已下载，但暂时无法获取校验信息。请检查网络后重新检查更新。"
+                            manager.remove(id)
+                            updatePrefs.edit().remove("download_id").remove("download_version")
+                                .remove("download_url").remove("download_domain_retry_count").apply()
+                            SecureSessionStore.remove(context, "update_download_token")
+                            downloadId = null
+                            downloadComplete = false
+                            updateStatus = "下载已完成，但暂时无法获取校验信息。请检查网络后重新检查更新。"
                             finished = true
                         } else {
                             updateStatus = "安装包已下载，正在获取校验信息…"
