@@ -6,7 +6,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 
-/** Runs per-title intro/outro markers only during ordinary, uninterrupted playback. */
+/** Applies per-title intro/outro markers during playback, seeking, and high-speed playback. */
 @Composable
 internal fun PlayerSkipIntroOutroEffect(
     player: ExoPlayer,
@@ -93,7 +93,7 @@ internal fun PlayerSkipIntroOutroEffect(
                 val landedInsideIntro = seekChangedPosition && introConfigured &&
                     at < introEnd && at >= 0L
                 val startedInsideIntro = !playbackInitialized && introConfigured &&
-                    at < introEnd && at <= 5_000L
+                    at < introEnd
 
                 if (!introHandled && (landedInsideIntro || startedInsideIntro)) {
                     introHandled = true
