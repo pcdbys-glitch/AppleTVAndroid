@@ -14,7 +14,7 @@ internal fun PlayerSkipIntroOutroEffect(
     movieName: String,
     url: String,
     skipConfigKey: String,
-    skipConfig: PlayerSkipConfig,
+    skipConfig: SkipIntroOutroConfig,
     autoSkipEnabled: Boolean,
     skipSettingsVisible: Boolean,
     showResumeDialog: Boolean,
