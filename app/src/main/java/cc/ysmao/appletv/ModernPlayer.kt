@@ -523,9 +523,7 @@ internal fun ModernPlayer(
             autoNextCountdown = 0
         }
     }
-    LaunchedEffect(speed, boostSpeed, temporaryBoost) {
-        player.setPlaybackSpeed(if (temporaryBoost) boostSpeed else speed)
-    }
+    PlayerSpeedEffect(player, speed, boostSpeed, temporaryBoost)
     LaunchedEffect(current.url) {
         userPauseRequested = false
         // A temporary boost must never leak into the next episode.
@@ -546,15 +544,11 @@ internal fun ModernPlayer(
             mediaLoadCompleted = false
         }
     }
-    LaunchedEffect(player, current.url) {
-        while (true) {
-            position = player.currentPosition.coerceAtLeast(0L)
-            duration = player.duration.takeIf { it > 0L } ?: 1L
-            bufferedPosition = player.bufferedPosition.coerceAtLeast(0L)
-            bufferingSeconds = if (playbackState == Player.STATE_BUFFERING && bufferingSinceMs > 0L)
-                ((System.currentTimeMillis() - bufferingSinceMs) / 1000L).toInt() else 0
-            delay(400)
-        }
+    PlayerProgressEffect(player, current.url, { playbackState }, { bufferingSinceMs }) { p, d, b, seconds ->
+        position = p
+        duration = d
+        bufferedPosition = b
+        bufferingSeconds = seconds
     }
     // Skip only when normal playback crosses a configured boundary. Large position jumps
     // are treated as user seeks, and each marker can fire only once per episode playback.
