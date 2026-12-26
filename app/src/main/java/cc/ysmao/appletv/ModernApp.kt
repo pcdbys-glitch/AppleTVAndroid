@@ -5418,7 +5418,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                     val episodes = grouped[group].orEmpty()
                     val completedCount = episodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
                     Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
-                        .clickable { expandedGroups[group] = expandedGroups[movie] != true }.padding(12.dp),
+                        .clickable { expandedGroups[group] = expandedGroups[group] != true }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (manageMode) Checkbox(checked = episodes.all { it.id in selectedIds }, onCheckedChange = { checked ->
                             val ids = episodes.map { it.id }.toSet()
@@ -5430,7 +5430,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
                             Text(movie, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                             Text("$completedCount / ${episodes.size} 集已下载", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
                         }
-                        Text(if (expandedGroups[movie] == true) "收起" else "展开", color = ModernAccent)
+                        Text(if (expandedGroups[group] == true) "收起" else "展开", color = ModernAccent)
                     }
                 } else {
                 val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
