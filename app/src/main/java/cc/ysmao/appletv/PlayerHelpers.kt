@@ -222,13 +222,20 @@ internal fun ModernAdPlayback(
             }
             if (skipEnabled) {
                 Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))
-                        .clickable(enabled = remaining <= 0 && !completed) { finishAd() }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
+                TextButton(
+                    onClick = { finishAd() },
+                    enabled = remaining <= 0 && !completed,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp),
+                    colors = ButtonDefaults.textButtonColors(
+                        containerColor = Color(0x99000000),
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0x99000000),
+                        disabledContentColor = Color.LightGray
+                    )
                 ) {
-                    Text(if (remaining > 0) "跳过 $remaining 秒" else "跳过", color = Color.White)
+                    Text(if (remaining > 0) "跳过 ${remaining}秒" else "跳过",
+                        style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

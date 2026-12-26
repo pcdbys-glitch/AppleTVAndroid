@@ -839,7 +839,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         },
                         onError = { popupAdVisible = false },
                         contentDescription = "广告",
-                        modifier = Modifier.fillMaxWidth().aspectRatio(0.75f).heightIn(max = 520.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(0.75f)
                             .clickable(enabled = cfg.popupAdClickUrl.isNotBlank()) {
                                 popupAdVisible = false
                                 permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "popup") } }

@@ -31,7 +31,7 @@ internal fun feedPositions(count:Int,cfg:HomePluginConfig?,start:Int):List<Int> 
 @Composable internal fun FeedPoster(cfg:HomePluginConfig,height:Int){
  val ctx=LocalContext.current
  Column(Modifier.fillMaxWidth().clickable(enabled=cfg.homeFeedLink.isNotBlank()){runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(cfg.homeFeedLink)))}}){
- AsyncImage(model=cfg.homeFeedImage,contentDescription="广告",modifier=Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp)))
+ AsyncImage(model=posterUrl(cfg.homeFeedImage),contentDescription="广告",modifier=Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp)))
  Text("广告",color=Color.Gray,style=MaterialTheme.typography.labelSmall)
  }
 }
