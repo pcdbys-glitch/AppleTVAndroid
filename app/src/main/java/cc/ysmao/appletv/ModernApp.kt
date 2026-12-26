@@ -890,7 +890,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     skipAfterSeconds = splashConfig.splashSkipAfter,
                     clickUrl = splashClickUrl,
                     statSlot = "splash",
-                    onFinished = { splashVideoFinished = true }
+                    onFinished = {
+                        splashVideoFinished = true
+                        splashVisible = false
+                    }
                 )
             } else if (splashAdVisible && !splashVideoFinished && splashConfig?.splashMediaType == "image" && !adImage.isNullOrBlank()) {
                 AsyncImage(adImage, "开屏广告", Modifier.fillMaxSize().clickable(enabled = splashClickUrl.isNotBlank()) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, contentScale = ContentScale.Crop)
