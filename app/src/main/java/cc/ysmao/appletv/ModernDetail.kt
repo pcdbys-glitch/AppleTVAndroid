@@ -547,6 +547,7 @@ internal fun ModernDetail(
                 if (player == null && preRollStarted && adConfig != null) {
                     ModernAdPlayback(
                         modifier = playbackSurfaceModifier,
+                        sessionKey = Triple(data.vodId, offlineEpisode?.url, adEpisodeKey),
                         mediaType = adConfig.prerollMediaType,
                         mediaUrl = adConfig.prerollMediaUrl,
                         durationSeconds = adConfig.prerollDuration,

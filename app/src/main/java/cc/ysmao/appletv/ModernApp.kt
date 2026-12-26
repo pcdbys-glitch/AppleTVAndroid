@@ -883,6 +883,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
             if (splashAdVisible && !splashVideoFinished && splashConfig != null && splashConfig.splashMediaType == "video" && splashConfig.splashVideo.isNotBlank()) {
                 ModernAdPlayback(
+                    sessionKey = "splash",
                     mediaType = "video",
                     mediaUrl = splashConfig.splashVideo,
                     durationSeconds = ((state.splashDuration + 999) / 1000).coerceIn(1, 30),

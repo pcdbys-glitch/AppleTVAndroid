@@ -110,6 +110,7 @@ internal fun formatPlaybackTime(value: Long): String {
 @Composable
 internal fun ModernAdPlayback(
     modifier: Modifier = Modifier.fillMaxSize(),
+    sessionKey: Any? = null,
     mediaType: String,
     mediaUrl: String,
     durationSeconds: Int,
@@ -139,13 +140,13 @@ internal fun ModernAdPlayback(
             }
         }
     }
-    val adPlayer = remember(mediaType, mediaUrl) {
+    val adPlayer = remember(sessionKey, mediaType, mediaUrl) {
         if (mediaType == "video" && mediaUrl.isNotBlank()) {
             ExoPlayer.Builder(context.applicationContext).build()
         } else null
     }
-    var remaining by remember(mediaUrl) { mutableIntStateOf(skipAfterSeconds.coerceIn(0, 120)) }
-    var completed by remember(mediaUrl) { mutableStateOf(false) }
+    var remaining by remember(sessionKey, mediaUrl, skipAfterSeconds) { mutableIntStateOf(skipAfterSeconds.coerceIn(0, 120)) }
+    var completed by remember(sessionKey, mediaUrl) { mutableStateOf(false) }
     val latestFinished by rememberUpdatedState(onFinished)
     fun finishAd() {
         if (!completed) {
@@ -169,7 +170,7 @@ internal fun ModernAdPlayback(
             adPlayer?.release()
         }
     }
-    LaunchedEffect(adPlayer, mediaUrl) {
+    LaunchedEffect(adPlayer, sessionKey, mediaUrl) {
         if (mediaUrl.isBlank()) {
             finishAd()
         } else if (adPlayer != null) {
@@ -186,10 +187,13 @@ internal fun ModernAdPlayback(
             finishAd()
         }
     }
-    LaunchedEffect(mediaUrl, skipAfterSeconds) {
-        while (remaining > 0 && !completed) {
-            delay(1000L)
-            remaining -= 1
+    LaunchedEffect(sessionKey, mediaUrl, skipAfterSeconds) {
+        val deadline = android.os.SystemClock.elapsedRealtime() + skipAfterSeconds.coerceIn(0, 120) * 1000L
+        while (!completed) {
+            val left = deadline - android.os.SystemClock.elapsedRealtime()
+            remaining = ((left.coerceAtLeast(0L) + 999L) / 1000L).toInt()
+            if (left <= 0L) break
+            delay(minOf(left, 100L))
         }
     }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
@@ -218,10 +222,11 @@ internal fun ModernAdPlayback(
             }
             if (skipEnabled) {
                 Spacer(Modifier.width(8.dp))
-                TextButton(
-                    onClick = { finishAd() },
-                    enabled = remaining <= 0,
+                Box(
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))
+                        .clickable(enabled = remaining <= 0 && !completed) { finishAd() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(if (remaining > 0) "跳过 $remaining 秒" else "跳过", color = Color.White)
                 }
