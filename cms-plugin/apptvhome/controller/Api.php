@@ -1513,8 +1513,14 @@ class Api extends Controller
         $GLOBALS['user'] = (is_array($login) && intval($login['code']) === 1)
             ? $login['info'] : array('user_id'=>0,'user_name'=>'游客');
         $oldVerify = isset($userCfg['reg_verify']) ? intval($userCfg['reg_verify']) : 0;
+        $oldEmailSms = isset($userCfg['reg_email_sms']) ? intval($userCfg['reg_email_sms']) : 0;
+        $oldPhoneSms = isset($userCfg['reg_phone_sms']) ? intval($userCfg['reg_phone_sms']) : 0;
         try {
+            // Username-only APP registration must not enter the CMS email/phone OTP branch.
+            // These are request-local config overrides; the persisted CMS settings stay unchanged.
             config('maccms.user.reg_verify', 0);
+            config('maccms.user.reg_email_sms', 0);
+            config('maccms.user.reg_phone_sms', 0);
             // Username-only registration does not send an email code.
             $result = $this->userModel()->register($param);
         } catch (\Throwable $e) {
@@ -1522,6 +1528,8 @@ class Api extends Controller
             $result = array('code'=>0,'msg'=>'注册处理异常，请稍后重试。');
         } finally {
             config('maccms.user.reg_verify', $oldVerify);
+            config('maccms.user.reg_email_sms', $oldEmailSms);
+            config('maccms.user.reg_phone_sms', $oldPhoneSms);
         }
         $registrationSucceeded = is_array($result) && isset($result['code']) && intval($result['code']) === 1;
         if ($registrationSucceeded) $this->bindRegistrationReservation($reservationToken,$param['user_name']);
