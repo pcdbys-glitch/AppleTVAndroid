@@ -290,8 +290,10 @@ internal fun ModernCategories(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                                     verticalAlignment = Alignment.Top) {
                                     gridEntries.takeLast(trailingCount).forEach { movie ->
-                                        if (movie == null) FeedPoster(state.adConfig!!,104)
-                                        else ModernPoster(movie,104) { onMovie(movie) }
+                                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                                            if (movie == null) Box(Modifier.width(104.dp)) { FeedPoster(state.adConfig!!,104) }
+                                            else ModernPoster(movie,104) { onMovie(movie) }
+                                        }
                                     }
                                 }
                             }
