@@ -5413,9 +5413,9 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
             }
             LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(visibleEntries, key = { (group, entry) -> entry?.id ?: "group:$group" }) { (group, entry) ->
-                val movie = group.first
                 if (entry == null) {
                     val episodes = grouped[group].orEmpty()
+                    val movie = episodes.first().movieName.ifBlank { episodes.first().name }
                     val completedCount = episodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
                     Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
                         .clickable { expandedGroups[group] = expandedGroups[group] != true }.padding(12.dp),
@@ -5763,11 +5763,15 @@ private fun ModernDetail(
     var showDownloads by remember { mutableStateOf(false) }
     var downloadSelection by remember { mutableStateOf(setOf<String>()) }
     var loginPrompt by remember { mutableStateOf(false) }
-    val sources = remember(data.vodPlayFrom, data.vodPlayUrl, CmsClient.playerRemarks, offlineEpisode?.url) {
+    val sources = remember(data.vodPlayFrom, data.vodPlayUrl, CmsClient.playerRemarks, offlineEpisode?.url, OfflineDownloads.entries.toList()) {
         offlineEpisode?.let { current ->
             val completed = androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
             val localEpisodes = OfflineDownloads.entries.filter {
-                it.state == completed && it.movieName.ifBlank { it.name } == current.movieName.ifBlank { current.name } && it.poster == current.poster
+                it.state == completed && if (current.movieId > 0) {
+                    it.movieId == current.movieId
+                } else {
+                    it.movieId == 0 && it.movieName.ifBlank { it.name } == current.movieName.ifBlank { current.name } && it.poster == current.poster
+                }
             }.sortedBy { if (it.episodeNumber > 0) it.episodeNumber else Int.MAX_VALUE }.map {
                 PlayEpisode(it.name, it.url, it.movieName, it.poster, it.episodeNumber, it.movieId)
             }
