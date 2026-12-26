@@ -937,7 +937,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     }
     if (showUpdateDialog && !splashVisible) {
         val dialogScrollState = rememberScrollState()
-        val dialogMaxHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.82f).coerceAtMost(620.dp)
+        val dialogMaxHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.72f).coerceAtMost(520.dp)
         Dialog(
             onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false },
             properties = androidx.compose.ui.window.DialogProperties(
@@ -946,19 +946,19 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             )
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp)
+                modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp)
                     .heightIn(max = dialogMaxHeight),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = Color.White,
                 shadowElevation = 18.dp
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f).padding(horizontal = 22.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxHeight).padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(dialogScrollState),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(dialogScrollState),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -978,7 +978,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                 )
                             }
                             Box(
-                                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp))
                                     .background(Color(0xFFF0F5FC)),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -986,7 +986,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                     Icons.Default.SystemUpdate,
                                     contentDescription = null,
                                     tint = ModernAccent,
-                                    modifier = Modifier.size(23.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
@@ -1017,9 +1017,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             }
                             if (updateInfo!!.releaseNotes.isNotBlank()) {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                        .background(Color(0xFFF6F8FB)).padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text("本次更新", color = Color(0xFF344256),
                                         fontWeight = FontWeight.SemiBold,
@@ -1035,9 +1034,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         }
                         if (downloadId != null && !downloadComplete) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFFF6F8FB)).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically) {
@@ -1090,8 +1088,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                 (!forceUpdateRequired && !updateAvailable))
                     )
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
-                            .clip(RoundedCornerShape(15.dp))
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(if (actionEnabled) ModernAccent else Color(0xFFB8C2CE))
                             .clickable(enabled = actionEnabled) {
                                 when {
