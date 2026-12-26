@@ -70,7 +70,7 @@ internal fun PlayerEpisodeSourceControls(
                             if (!embedded && episodes.isNotEmpty()) {
                                 Box {
                                     TextButton(
-                                        onClick = { playerPanel = if (playerPanel == "episodes") "" else "episodes" },
+                                        onClick = { onPlayerPanelChange(if (playerPanel == "episodes") "" else "episodes") },
                                         contentPadding = PaddingValues(horizontal = 4.dp)
                                     ) {
                                         Icon(Icons.Default.VideoLibrary, null, tint = Color.White,
