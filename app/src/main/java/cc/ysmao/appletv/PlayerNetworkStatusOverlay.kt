@@ -3,6 +3,7 @@ package cc.ysmao.appletv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 
 @Composable
-internal fun PlayerNetworkStatusOverlay(
+internal fun BoxScope.PlayerNetworkStatusOverlay(
     showNetworkMonitor: Boolean,
     embedded: Boolean,
     offlineOnly: Boolean,
