@@ -184,8 +184,9 @@ internal fun SkipIntroOutroPanel(
                                 onSave(normalized)
                                 onDismiss()
                             }
-                        }
-                    , contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) { Text("保存", fontSize = 12.sp) }
+                        },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                    ) { Text("保存", fontSize = 12.sp) }
                 }
             }
         }
