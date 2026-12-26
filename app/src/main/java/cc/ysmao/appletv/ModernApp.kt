@@ -2753,7 +2753,7 @@ private fun ModernPlayer(
     // starts a fresh evaluation loop, so no previous title's marker can leak across.
     LaunchedEffect(current.movieId, current.movieName, current.url, skipConfigKey, skipConfig,
         autoSkipEnabled, skipSettingsVisible, showResumeDialog, activeDlnaDevice,
-        manualSelectionRequired, offlineOnly) {
+        manualSelectionRequired, offlineOnly, firstFrameRendered) {
         var previousPosition = player.currentPosition.coerceAtLeast(0L)
         var introHandled = false
         var outroHandled = false
@@ -2765,7 +2765,8 @@ private fun ModernPlayer(
             val canEvaluate = autoSkipEnabled && player.isPlaying &&
                 playbackState == Player.STATE_READY && !seekBarDragging && !gestureSeeking &&
                 !skipSettingsVisible && !showResumeDialog && activeDlnaDevice == null &&
-                !manualSelectionRequired && playerPanel.isBlank() && delta in 1L..5_000L
+                !manualSelectionRequired && firstFrameRendered &&
+                playerPanel.isBlank() && delta in 1L..5_000L
             if (canEvaluate) {
                 if (!playbackInitialized) {
                     playbackInitialized = true
