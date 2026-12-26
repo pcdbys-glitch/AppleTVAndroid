@@ -95,7 +95,7 @@ internal fun PlayerSkipIntroOutroEffect(
                 val startedInsideIntro = !playbackInitialized && introConfigured &&
                     at < introEnd
 
-                if (!introHandled && (landedInsideIntro || startedInsideIntro)) {
+                if (landedInsideIntro || (!introHandled && startedInsideIntro)) {
                     introHandled = true
                     player.seekTo(introEnd)
                     previousPosition = introEnd
@@ -108,6 +108,10 @@ internal fun PlayerSkipIntroOutroEffect(
                 val outroStart = skipConfig.outroStartMs
                 val outroConfigured = outroStart > 0L &&
                     (currentDuration <= 1L || outroStart < currentDuration)
+                if (seekChangedPosition && outroConfigured && at < outroStart) {
+                    // Rewinding before the outro marker makes it eligible to trigger again.
+                    outroHandled = false
+                }
                 val crossedOutroDuringPlayback = outroConfigured &&
                     previousPosition < outroStart && at >= outroStart
                 val landedInsideOutro = seekChangedPosition && outroConfigured && at >= outroStart
