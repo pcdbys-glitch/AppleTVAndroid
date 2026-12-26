@@ -167,7 +167,6 @@ internal fun ModernPlayer(
     var mediaLoadCompleted by remember(episodes, index) { mutableStateOf(false) }
     var mediaLoadCompletedAtMs by remember(episodes, index) { mutableLongStateOf(0L) }
     var mediaLoadGeneration by remember(episodes, index) { mutableIntStateOf(0) }
-    val mediaLoadGenerations = remember(episodes, index) { mutableMapOf<String, Int>() }
     var hasStartedPlayback by remember(episodes, index) { mutableStateOf(false) }
     var playerScreenResumed by remember { mutableStateOf(true) }
     var userPauseRequested by remember { mutableStateOf(false) }
@@ -502,7 +501,6 @@ internal fun ModernPlayer(
         downloadRateBps = 0L
         mediaLoadInProgress = false
         mediaLoadCompleted = false
-        mediaLoadGenerations.clear()
     }
     PlayerMediaCompletionEffect(mediaLoadCompleted) { mediaLoadCompleted = false }
     PlayerProgressEffect(player, current.url, { playbackState }, { bufferingSinceMs }) { p, d, b, seconds ->
@@ -574,198 +572,47 @@ internal fun ModernPlayer(
         }
     )
 
-    DisposableEffect(activity, player, current.url) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-                if (playing) {
-                    hasStartedPlayback = true
-                    userPauseRequested = false
-                }
-            }
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int
-            ) {
-                // Invalidate all requests started before this seek so late callbacks
-                // cannot overwrite the new position's loading state.
-                mediaLoadGeneration += 1
-                mediaLoadGenerations.clear()
-                mediaLoadInProgress = false
-                mediaLoadCompleted = false
-                lastMediaDataAtMs = 0L
-                downloadRateBps = 0L
-            }
-            override fun onPlaybackStateChanged(state: Int) {
-                playbackState = state
-                bufferingSinceMs = if (state == Player.STATE_BUFFERING) System.currentTimeMillis() else 0L
-                if (state != Player.STATE_BUFFERING) bufferingSeconds = 0
-                if (state == Player.STATE_BUFFERING && firstFrameRendered && videoAspectRatio != null &&
-                    (permissionGranted == true || offlineOnly)) {
-                    controlsVisible = true
-                }
-                android.util.Log.d("YSMaoPlayer", "state=$state url=${current.url}")
-            }
-            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                hasSelectedVideoTrack = tracks.groups.any { group ->
-                    group.type == C.TRACK_TYPE_VIDEO && group.isSelected
-                }
-                val audioSelected = tracks.groups.any { group ->
-                    group.type == C.TRACK_TYPE_AUDIO && group.isSelected
-                }
-                android.util.Log.d(
-                    "YSMaoPlayer",
-                    "tracksChanged videoSelected=$hasSelectedVideoTrack audioSelected=$audioSelected tracks=$tracks"
-                )
-            }
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                renderedVideoSize = "${videoSize.width}x${videoSize.height}"
-                val rawRatio = if (videoSize.width > 0 && videoSize.height > 0 &&
-                    videoSize.pixelWidthHeightRatio > 0f) {
-                    videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio / videoSize.height.toFloat()
-                } else 0f
-                // Media3 1.5 handles decoder rotation internally on supported Android versions.
-                // Do not invert the ratio using the deprecated unappliedRotationDegrees field.
-                videoAspectRatio = rawRatio.takeIf { it.isFinite() && it > 0f }
-                if (firstFrameRendered && videoAspectRatio != null) controlsVisible = true
-                android.util.Log.d("YSMaoPlayer", "videoSize=$renderedVideoSize aspectRatio=$videoAspectRatio rotation=${videoSize.unappliedRotationDegrees}")
-            }
-            override fun onPlayerError(error: PlaybackException) {
-                playbackError = error.message ?: "视频加载失败，请重试或返回详情页更换线路。"
-                if (!offlineOnly && vodId > 0) {
-                    val sourceName = sourceOptions.getOrNull(selectedSourceIndex)?.name.orEmpty()
-                    scope.launch {
-                        runCatching { CmsClient.api.trackEvent("play_error", vodId, sourceName) }
-                    }
-                }
-                android.util.Log.e("YSMaoPlayer", "playbackError=${error.errorCodeName} message=${error.message} cause=${error.cause?.javaClass?.name}:${error.cause?.message}", error)
-            }
+    PlayerAnalyticsEffect(
+        activity = activity,
+        player = player,
+        url = current.url,
+        progressPrefs = progressPrefs,
+        originalScreenBrightness = originalScreenBrightness,
+        currentSpeed = { speed },
+        isTemporaryBoost = { temporaryBoost },
+        offlineOnly = offlineOnly,
+        vodId = vodId,
+        sourceName = sourceOptions.getOrNull(selectedSourceIndex)?.name.orEmpty(),
+        permissionGranted = permissionGranted,
+        firstFrameRendered = { firstFrameRendered },
+        videoAspectRatio = { videoAspectRatio },
+        mediaLoadGeneration = { mediaLoadGeneration },
+        onIsPlayingChanged = { isPlaying = it },
+        onHasStartedPlayback = { hasStartedPlayback = true },
+        onUserPauseRequested = { userPauseRequested = it },
+        onIncrementMediaLoadGeneration = { mediaLoadGeneration += 1 },
+        onPlaybackStateChanged = { playbackState = it },
+        onBufferingSinceChanged = { bufferingSinceMs = it },
+        onBufferingSecondsChanged = { bufferingSeconds = it },
+        onControlsVisible = { controlsVisible = it },
+        onVideoTrackSelected = { hasSelectedVideoTrack = it },
+        onRenderedVideoSizeChanged = { renderedVideoSize = it },
+        onVideoAspectRatioChanged = { videoAspectRatio = it },
+        onPlaybackError = { playbackError = it },
+        onMediaLoadInProgress = { mediaLoadInProgress = it },
+        onMediaLoadCompleted = { mediaLoadCompleted = it },
+        onMediaLoadCompletedAt = { mediaLoadCompletedAtMs = it },
+        onDownloadRateChanged = { downloadRateBps = it },
+        onLastMediaDataAtChanged = { lastMediaDataAtMs = it },
+        onFirstFrameRendered = { firstFrameRendered = true },
+        onFirstFrameWaitSinceChanged = { firstFrameWaitSinceMs = it },
+        onFirstFrameWaitSecondsChanged = { firstFrameWaitSeconds = it },
+        onTemporaryBoostChanged = { temporaryBoost = it },
+        onGestureHintChanged = { gestureHint = it },
+        onReportPlaybackError = { id, source ->
+            scope.launch { runCatching { CmsClient.api.trackEvent("play_error", id, source) } }
         }
-        val analyticsListener = object : AnalyticsListener {
-            override fun onLoadStarted(
-                eventTime: AnalyticsListener.EventTime,
-                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
-                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
-            ) {
-                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
-                    mediaLoadGenerations[loadEventInfo.uri.toString()] = mediaLoadGeneration
-                    if (mediaLoadGeneration == mediaLoadGenerations[loadEventInfo.uri.toString()]) {
-                        mediaLoadInProgress = true
-                        mediaLoadCompleted = false
-                        mediaLoadCompletedAtMs = 0L
-                        // Keep the most recent successful sample while the next segment is loading.
-                        // The polling loop clears it after 4 seconds if no fresh sample arrives.
-                    }
-                }
-            }
-            override fun onLoadCompleted(
-                eventTime: AnalyticsListener.EventTime,
-                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
-                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
-            ) {
-                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
-                    val requestGeneration = mediaLoadGenerations.remove(loadEventInfo.uri.toString())
-                    if (requestGeneration == mediaLoadGeneration) {
-                        mediaLoadInProgress = false
-                        mediaLoadCompleted = true
-                        mediaLoadCompletedAtMs = System.currentTimeMillis()
-                        // Ignore tiny/instant/cache-like loads; they are not a useful
-                        // representation of network throughput.
-                        val elapsedMs = loadEventInfo.loadDurationMs
-                        val bytes = loadEventInfo.bytesLoaded.coerceAtLeast(0L)
-                        // Ignore tiny or near-instant cache-like samples that create false spikes.
-                        if (elapsedMs >= 150L && bytes >= 32L * 1024L) {
-                            downloadRateBps = bytes * 1_000L / elapsedMs
-                            lastMediaDataAtMs = System.currentTimeMillis()
-                        }
-                    }
-                    android.util.Log.d(
-                        "YSMaoPlayer",
-                        "mediaLoadCompleted host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} acceptedGeneration=${requestGeneration == mediaLoadGeneration}"
-                    )
-                }
-            }
-            override fun onLoadCanceled(
-                eventTime: AnalyticsListener.EventTime,
-                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
-                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
-            ) {
-                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
-                    val requestGeneration = mediaLoadGenerations.remove(loadEventInfo.uri.toString())
-                    if (requestGeneration == mediaLoadGeneration) {
-                        mediaLoadInProgress = false
-                        mediaLoadCompleted = false
-                    }
-                }
-            }
-            override fun onLoadError(
-                eventTime: AnalyticsListener.EventTime,
-                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
-                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData,
-                error: java.io.IOException,
-                wasCanceled: Boolean
-            ) {
-                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
-                    val requestGeneration = mediaLoadGenerations.remove(loadEventInfo.uri.toString())
-                    if (requestGeneration == mediaLoadGeneration) {
-                        mediaLoadInProgress = false
-                        mediaLoadCompleted = false
-                    }
-                    android.util.Log.w(
-                        "YSMaoPlayer",
-                        "hlsSegmentLoadError host=${loadEventInfo.uri.host.orEmpty()} bytes=${loadEventInfo.bytesLoaded} durationMs=${loadEventInfo.loadDurationMs} canceled=$wasCanceled error=${error.javaClass.simpleName}:${error.message}"
-                    )
-                }
-            }
-            override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
-                firstFrameRendered = true
-                firstFrameWaitSinceMs = 0L
-                firstFrameWaitSeconds = 0
-                if (videoAspectRatio != null) controlsVisible = true
-                android.util.Log.d("YSMaoPlayer", "firstFrame renderedAt=$renderTimeMs ratio=$videoAspectRatio")
-            }
-            override fun onVideoDecoderInitialized(
-                eventTime: AnalyticsListener.EventTime,
-                decoderName: String,
-                initializedTimestampMs: Long,
-                initializationDurationMs: Long
-            ) {
-                android.util.Log.d("YSMaoPlayer", "videoDecoder=$decoderName init=${initializationDurationMs}ms")
-            }
-            override fun onAudioDecoderInitialized(
-                eventTime: AnalyticsListener.EventTime,
-                decoderName: String,
-                initializedTimestampMs: Long,
-                initializationDurationMs: Long
-            ) {
-                android.util.Log.d("YSMaoPlayer", "audioDecoder=$decoderName init=${initializationDurationMs}ms")
-            }
-        }
-        player.addListener(listener)
-        player.addAnalyticsListener(analyticsListener)
-        onDispose {
-            player.removeListener(listener)
-            player.removeAnalyticsListener(analyticsListener)
-            val lastPosition = player.currentPosition.coerceAtLeast(0L)
-            val totalDuration = player.duration
-            if (lastPosition > 0L && totalDuration > 0L && lastPosition < totalDuration - 30_000L) {
-                progressPrefs.edit().putLong("progress_" + current.url, lastPosition).apply()
-            }
-            if (temporaryBoost) {
-                temporaryBoost = false
-                runCatching { player.setPlaybackSpeed(speed) }
-            }
-            gestureHint = ""
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            activity?.window?.let { window ->
-                val attrs = window.attributes
-                attrs.screenBrightness = originalScreenBrightness
-                window.attributes = attrs
-            }
-        }
-    }
+    )
 
     Box(modifier.fillMaxSize().background(Color.Black)
                         .playerGestureModifier(
