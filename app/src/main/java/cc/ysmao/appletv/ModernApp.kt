@@ -598,6 +598,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(downloadId, updateInfo) {
         val id = downloadId ?: return@LaunchedEffect
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        var completedAwaitingInfoSince = 0L
         while (true) {
             val cursor = manager.query(DownloadManager.Query().setFilterById(id))
             var finished = false
@@ -612,7 +613,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                     downloadProgress = 100
                     val info = updateInfo
                     if (info == null) {
-                        updateStatus = "安装包已下载，正在读取更新信息…"
+                        if (completedAwaitingInfoSince == 0L) completedAwaitingInfoSince = System.currentTimeMillis()
+                        if (System.currentTimeMillis() - completedAwaitingInfoSince >= 30_000L) {
+                            updateStatus = "安装包已下载，但暂时无法获取校验信息。请检查网络后重新检查更新。"
+                            finished = true
+                        } else {
+                            updateStatus = "安装包已下载，正在获取校验信息…"
+                        }
                     } else {
                         val verificationError = withContext(Dispatchers.IO) {
                             runCatching {
@@ -686,7 +693,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             }
             cursor?.close()
             if (finished) break
-            delay(500)
+            delay(if (downloadProgress >= 100 && !downloadComplete) 1_000L else 500L)
         }
     }
     LaunchedEffect(Unit) {
@@ -923,6 +930,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         )
     }
     if (showUpdateDialog && !splashVisible) {
+        val dialogScrollState = rememberScrollState()
+        val dialogMaxHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.82f).coerceAtMost(620.dp)
         Dialog(
             onDismissRequest = { if (!forceUpdateRequired) showUpdateDialog = false },
             properties = androidx.compose.ui.window.DialogProperties(
@@ -931,117 +940,132 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             )
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp),
-                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp)
+                    .heightIn(max = dialogMaxHeight),
+                shape = RoundedCornerShape(24.dp),
                 color = Color.White,
-                shadowElevation = 24.dp
+                shadowElevation = 18.dp
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f).padding(horizontal = 22.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFFF6F8FB))
-                            .padding(horizontal = 16.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(dialogScrollState),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Box(
-                            Modifier.size(54.dp).clip(RoundedCornerShape(17.dp))
-                                .background(Color(0xFFE8F0FA)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.SystemUpdate,
-                                contentDescription = null,
-                                tint = Color(0xFF4779B8),
-                                modifier = Modifier.size(29.dp)
-                            )
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(
-                                if (forceUpdateRequired) "需要立即更新" else if (updateAvailable) "发现新版本" else "检查更新",
-                                color = Color(0xFF202733),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Text(
-                                if (forceUpdateRequired) "完成更新后即可继续使用"
-                                else "影视猫 · 为你带来更好的观影体验",
-                                color = Color(0xFF7B8796),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                    if (updateInfo != null) {
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFFF5F7FA))
-                                .padding(horizontal = 15.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    if (forceUpdateRequired) "需要更新" else if (updateAvailable) "发现新版本" else "检查更新",
+                                    color = Color(0xFF202733),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                Text(
+                                    if (forceUpdateRequired) "请完成更新后继续使用" else "影视猫 · 版本更新",
+                                    color = Color(0xFF8792A1),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                             Box(
-                                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFFE8F0FF)),
+                                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFFF0F5FC)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Default.SystemUpdate,
                                     contentDescription = null,
-                                    tint = Color(0xFF477BEA),
+                                    tint = ModernAccent,
                                     modifier = Modifier.size(23.dp)
                                 )
                             }
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                        }
+                        if (updateInfo != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("更新版本", color = Color(0xFF8993A2),
-                                    style = MaterialTheme.typography.labelSmall)
-                                Text("v${updateInfo!!.versionName}", color = Color(0xFF303846),
+                                Text(
+                                    "v${updateInfo!!.versionName}",
+                                    color = Color(0xFF202D40),
                                     fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium)
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                                Box(
+                                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFFEAF2FF))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("NEW", color = ModernAccent, fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (forceUpdateRequired) {
+                                    Text("必须更新", color = Color(0xFFB45309),
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
                             }
-                            Box(
-                                Modifier.clip(RoundedCornerShape(7.dp))
-                                    .background(Color(0xFFEAF2FF))
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                            ) {
-                                Text("NEW", color = Color(0xFF477BEA),
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelSmall)
+                            if (updateInfo!!.releaseNotes.isNotBlank()) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFFF6F8FB)).padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("本次更新", color = Color(0xFF344256),
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelLarge)
+                                    Text(
+                                        updateInfo!!.releaseNotes.trim(),
+                                        color = Color(0xFF5D6878),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        lineHeight = 20.sp
+                                    )
+                                }
                             }
                         }
-                        if (forceUpdateRequired) {
-                            Text("为了保证正常使用，请完成本次更新后再继续。", color = Color(0xFFB45309),
-                                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                        }
-                        if (updateInfo!!.releaseNotes.isNotBlank()) {
+                        if (downloadId != null && !downloadComplete) {
                             Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                    .background(Color(0xFFF4F7FB)).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFFF6F8FB)).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                Text("更新内容", color = Color(0xFF263548), fontWeight = FontWeight.SemiBold)
-                                Text(updateInfo!!.releaseNotes.take(1200), color = Color(0xFF566273),
-                                    style = MaterialTheme.typography.bodySmall, maxLines = 9, overflow = TextOverflow.Ellipsis)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text("正在下载更新", color = Color(0xFF344256),
+                                        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                                    Text("$downloadProgress%", color = ModernAccent,
+                                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                }
+                                LinearProgressIndicator(
+                                    progress = downloadProgress / 100f,
+                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
+                                    color = ModernAccent, trackColor = Color(0xFFE2E8F0)
+                                )
+                                if (downloadProgressDetail.isNotBlank()) {
+                                    Text(downloadProgressDetail, color = ModernMuted,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
                             }
                         }
-                    }
-                    if (downloadId != null && !downloadComplete) {
-                        LinearProgressIndicator(progress = downloadProgress / 100f,
-                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)),
-                            color = ModernAccent, trackColor = Color(0xFFE7EDF5))
-                        Text("下载进度：$downloadProgress% · $downloadProgressDetail",
-                            color = ModernMuted, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                    }
-                    if (updateStatus.isNotBlank()) {
-                        Text(updateStatus, color = ModernMuted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        if (updateStatus.isNotBlank()) {
+                            Text(updateStatus, color = ModernMuted,
+                                style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp)
+                        }
+                        if (forceUpdateRequired && updateInfo != null) {
+                            Text("为了保证正常使用，请完成本次更新。", color = Color(0xFFB45309),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (forceUpdateRequired && updateInfo == null) {
+                            Text(
+                                "当前版本必须更新。请保持网络连接并重新检查更新配置。",
+                                color = Color(0xFF9A6A2B), style = MaterialTheme.typography.bodySmall,
+                                lineHeight = 19.sp
+                            )
+                        }
                     }
                     val downloadUnavailable = forceUpdateRequired && updateInfo?.downloadEnabled != true
                     val actionLabel = when {
@@ -1049,14 +1073,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         updateDownloadStarting -> "正在准备下载…"
                         downloadId != null -> "正在下载…"
                         updateChecking -> "正在检查…"
-                        downloadUnavailable -> "重新检查下载配置"
-                        updateAvailable -> if (updateStatus.contains("失败") || updateStatus.contains("校验")) "重新下载" else "立即下载"
+                        downloadUnavailable -> "重新检查"
+                        updateAvailable -> if (updateStatus.contains("失败") || updateStatus.contains("校验")) "重新下载" else "立即更新"
                         else -> "知道了"
                     }
-                    // Keep the DownloadManager ID after verification so the installer can
-                    // retrieve the completed APK. A retained ID must not disable installation.
-                    // A verified APK must always be installable, even if a stale checking/
-                    // download-starting flag remains set from the preceding async operation.
                     val actionEnabled = downloadComplete || (
                         !updateDownloadStarting && downloadId == null && !updateChecking &&
                             ((updateAvailable && updateInfo?.downloadEnabled == true) ||
@@ -1064,13 +1084,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                                 (!forceUpdateRequired && !updateAvailable))
                     )
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(56.dp)
-                            .shadow(12.dp, RoundedCornerShape(18.dp))
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(
-                                if (actionEnabled) Brush.linearGradient(listOf(Color(0xFF2878D0), Color(0xFF36A8E8)))
-                                else Brush.linearGradient(listOf(Color(0xFF9AA8B8), Color(0xFF9AA8B8)))
-                            )
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(if (actionEnabled) ModernAccent else Color(0xFFB8C2CE))
                             .clickable(enabled = actionEnabled) {
                                 when {
                                     downloadComplete -> installDownloadedApk()
@@ -1082,15 +1098,20 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(actionLabel, color = Color.White, fontWeight = FontWeight.Bold,
+                        Text(actionLabel, color = Color.White, fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleMedium)
                     }
                     if (!forceUpdateRequired && (updateInfo != null || updateChecking)) {
-                        TextButton(onClick = { showUpdateDialog = false }) { Text("稍后再说", color = ModernMuted) }
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            TextButton(onClick = { showUpdateDialog = false }, contentPadding = PaddingValues(vertical = 0.dp)) {
+                                Text("稍后再说", color = ModernMuted)
+                            }
+                        }
                     } else if (forceUpdateRequired) {
                         Text(
-                            if (downloadUnavailable) "当前版本必须更新。后台暂未开放安装包下载，请通过下载页或重新检查获取更新。"
-                            else "当前版本必须更新，完成安装前无法关闭此窗口。",
+                            if (downloadUnavailable) "后台暂未开放安装包下载，请稍后重新检查。"
+                            else "强制更新完成前无法关闭此窗口。",
+                            modifier = Modifier.fillMaxWidth(),
                             color = ModernMuted, style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center
                         )
