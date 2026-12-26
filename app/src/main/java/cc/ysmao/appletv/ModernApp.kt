@@ -2392,12 +2392,6 @@ private fun ModernPlayer(
     // Create the secondary player only when the main player genuinely needs help.
     // Keeping an idle second ExoPlayer alive can reserve a decoder and native buffers.
     var hlsPreloader by remember(player, current.url, offlineOnly) { mutableStateOf<ExoPlayer?>(null) }
-    DisposableEffect(player, current.url, offlineOnly) {
-        onDispose {
-            hlsPreloader?.release()
-            hlsPreloader = null
-        }
-    }
     LaunchedEffect(player, current.url, offlineOnly, activeDlnaDevice,
         permissionGranted, hasStartedPlayback) {
         if (offlineOnly || activeDlnaDevice != null || permissionGranted != true ||
