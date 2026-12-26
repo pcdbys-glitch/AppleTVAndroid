@@ -24,7 +24,8 @@ internal fun PlayerPauseAdCoordinator(
     pauseAdShownCount: Int,
     setPauseAdVisible: (Boolean) -> Unit,
     setPauseAdDismissed: (Boolean) -> Unit,
-    incrementPauseAdShownCount: () -> Unit
+    incrementPauseAdShownCount: () -> Unit,
+    setControlsVisible: (Boolean) -> Unit
 ) {
     LaunchedEffect(
         isPlaying, player.playWhenReady, playbackState, playerScreenResumed, userPauseRequested,

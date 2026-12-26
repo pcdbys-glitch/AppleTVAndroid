@@ -59,6 +59,7 @@ internal fun PlayerControlsVisibilityEffect(
         pauseAdShownCount = pauseAdShownCount,
         setPauseAdVisible = setPauseAdVisible,
         setPauseAdDismissed = setPauseAdDismissed,
-        incrementPauseAdShownCount = incrementPauseAdShownCount
+        incrementPauseAdShownCount = incrementPauseAdShownCount,
+        setControlsVisible = setControlsVisible
     )
 }
