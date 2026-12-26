@@ -1006,4 +1006,6 @@ internal fun ModernPlayer(
     PlayerDownloadDialog(downloadDialog && !offlineOnly, { downloadDialog = it }, episodes, episodeDescending, { episodeDescending = it }, selectedDownloadUrls, { selectedDownloadUrls = it }, onDownload)
     PlayerCastDialog(dlnaDialog, { dlnaDialog = it }, dlnaSearching, { dlnaSearching = it }, dlnaDevices, { dlnaDevices = it }, dlnaMessage, { dlnaMessage = it }, { activeDlnaDevice = it }, player, context, scope)
     }
+    }
+    }
 }

@@ -255,5 +255,4 @@ internal fun PlayerEpisodeSourceControls(
                                 }
                             }
                         }
-    }
 }
