@@ -4108,7 +4108,6 @@ private fun ModernPlayer(
                                 }
                                 }
                             }
-                            }
                             if (!embedded) {
                                 IconButton(onClick = onToggleOrientation, modifier = Modifier.size(38.dp)) {
                                     Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
