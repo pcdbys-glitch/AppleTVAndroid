@@ -21,7 +21,7 @@ internal fun PlayerSpeedControl(
     playerPrefs: SharedPreferences
 ) {
                             Box {
-                                TextButton(onClick = { playerPanel = if (playerPanel == "speed") "" else "speed" },
+                                TextButton(onClick = { onPlayerPanelChange(if (playerPanel == "speed") "" else "speed") },
                                     contentPadding = PaddingValues(horizontal = 4.dp)) {
                                     Text(if (temporaryBoost) "${boostSpeed}x" else "${speed}x",
                                         color = if (temporaryBoost) ModernAccent else Color.White, fontWeight = FontWeight.SemiBold)
