@@ -33,7 +33,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 .field input,.field select{display:block;width:100%;max-width:100%;min-height:42px;padding:8px 11px;border:1px solid #dfe6ef!important;border-radius:9px!important;background:#fff!important;color:#26364d!important;font:inherit!important;outline:none}
 .field input:focus,.field select:focus{border-color:#8db5ee!important;box-shadow:0 0 0 3px rgba(52,120,223,.10)!important}
 .field small{display:block;margin-top:6px;font-size:12px;line-height:1.5}
-.panel>small{display:block;margin-top:14px;padding:10px 12px;border-radius:9px;background:#f6f8fb;font-size:12px;line-height:1.55}
+.ad-upload{display:flex;align-items:center;gap:8px;margin-top:8px}.ad-upload button{border:1px solid #dfe6ef;border-radius:8px;background:#fff;padding:6px 12px;cursor:pointer}.ad-upload-status{font-size:12px;color:var(--adm-muted)}.ad-upload-preview{display:block;max-width:100%;max-height:160px;margin-top:8px;border-radius:8px}.panel>small{display:block;margin-top:14px;padding:10px 12px;border-radius:9px;background:#f6f8fb;font-size:12px;line-height:1.55}
 .notice{margin:14px 0 0;padding:12px 15px;border:1px solid #dcefe6;border-radius:11px;background:#f0faf5;color:#187653}
 .savebar{position:fixed!important;z-index:120;left:238px;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 30px!important;background:rgba(255,255,255,.96);border-top:1px solid var(--adm-line);box-shadow:0 -6px 24px rgba(24,48,80,.05);backdrop-filter:blur(12px)}
 .savebar span{font-size:12px}.savebar button{min-height:43px!important;padding:10px 24px!important;border:0!important;border-radius:10px!important;background:var(--adm-blue)!important;color:#fff!important;font-size:13px!important;font-weight:750!important;cursor:pointer}
@@ -137,6 +137,21 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 </form></main>
 <script>
 (function(){
+ const csrf=document.querySelector('input[name="_csrf"]').value;
+ const slots={splash_image:'image/*',splash_video:'video/mp4,video/webm',popup_ad_image:'image/*',preroll_media_url:'image/*,video/mp4,video/webm',pause_ad_media_url:'image/*,video/mp4,video/webm',home_banner_image:'image/*',home_feed_image:'image/*',detail_banner_image:'image/*'};
+ Object.keys(slots).forEach(function(name){
+   const target=document.querySelector('input[name="'+name+'"]');
+   const wrap=document.createElement('div');wrap.className='ad-upload';
+   const pick=document.createElement('input');pick.type='file';pick.accept=slots[name];pick.hidden=true;
+   const button=document.createElement('button');button.type='button';button.textContent='上传素材';
+   const status=document.createElement('span');status.className='ad-upload-status';
+   const preview=document.createElement('img');preview.className='ad-upload-preview';preview.hidden=true;preview.alt='广告素材预览';
+   function show(){const url=target.value.trim();const isImage=slots[name]==='image/*'||(/\\.(jpg|jpeg|png|gif|webp)(\\?|$)/i.test(url));preview.hidden=!url||!isImage;if(!preview.hidden)preview.src=url;else preview.removeAttribute('src');}
+   target.addEventListener('input',show);show();button.onclick=function(){pick.click();};
+   pick.onchange=async function(){if(!pick.files.length)return;const data=new FormData();data.append('_csrf',csrf);data.append('slot',name);data.append('media',pick.files[0]);button.disabled=true;status.textContent='上传中…';
+     try{const response=await fetch('/addons/apptvhome/admin/uploadAdMedia',{method:'POST',body:data,credentials:'same-origin'});const result=await response.json();if(!response.ok||!result.url)throw new Error(result.error||'上传失败');target.value=result.url;show();status.textContent='上传成功，请点击保存广告配置';}catch(e){status.textContent=e.message||'上传失败';}finally{button.disabled=false;pick.value='';}};
+   wrap.append(button,pick,status);target.insertAdjacentElement('afterend',preview);target.insertAdjacentElement('afterend',wrap);
+ });
  const tabs=document.querySelectorAll('[data-ad-tab]');
  const panes=document.querySelectorAll('[data-ad-pane]');
  tabs.forEach(function(tab){tab.addEventListener('click',function(){
