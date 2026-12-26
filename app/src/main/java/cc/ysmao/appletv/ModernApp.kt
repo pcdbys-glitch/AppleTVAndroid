@@ -4118,7 +4118,7 @@ private fun ModernPlayer(
                                                     },
                                                     onDismiss = {
                                                         skipSettingsVisible = false
-                                                        playerPanel = ""
+                                                        playerPanel = "more"
                                                     }
                                                 )
                                             }
