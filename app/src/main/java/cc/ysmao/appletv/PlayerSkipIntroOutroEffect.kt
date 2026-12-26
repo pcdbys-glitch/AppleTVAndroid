@@ -112,8 +112,10 @@ internal fun PlayerSkipIntroOutroEffect(
                     latestManualSelectionRequired
                 ) {
                     seekEventPending.booleanValue = false
+                    previousPosition = at
                 }
-                previousPosition = at
+                // While a temporary UI/lifecycle gate is active, preserve the last
+                // evaluated position so an outro crossed underneath it is handled on return.
                 continue
             }
 
