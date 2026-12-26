@@ -139,7 +139,7 @@ class Admin extends Controller
                 'home_feed_expires_at'=>$readExpiry('home_feed_expires_at'),
                 'detail_banner_expires_at'=>$readExpiry('detail_banner_expires_at'),
                 'splash_ad_enabled'=>intval($this->request->post('splash_ad_enabled',0))===1?1:0,
-                'splash_media_type'=>in_array($this->request->post('splash_media_type','image'),$types,true)?$this->request->post('splash_media_type','image'):'image',
+                'splash_ad_image'=>(string)$this->request->post('splash_ad_image',''),'splash_media_type'=>in_array($this->request->post('splash_media_type','image'),$types,true)?$this->request->post('splash_media_type','image'):'image',
                 'splash_image'=>trim((string)$this->request->post('splash_image',isset($cfg['splash_image'])?$cfg['splash_image']:'')),
                 'splash_video'=>trim((string)$this->request->post('splash_video','')),
                 'splash_duration'=>max(1000,min(30000,intval($this->request->post('splash_duration',2200)))),
@@ -206,7 +206,7 @@ class Admin extends Controller
         $defaults=array(
             'splash_ad_expires_at'=>0,'popup_ad_expires_at'=>0,'preroll_expires_at'=>0,
             'pause_ad_expires_at'=>0,'home_banner_expires_at'=>0,'home_feed_expires_at'=>0,'detail_banner_expires_at'=>0,
-            'splash_ad_enabled'=>0,'splash_media_type'=>'image','splash_image'=>'','splash_video'=>'','splash_duration'=>2200,
+            'splash_ad_enabled'=>0,'splash_ad_image'=>'','splash_media_type'=>'image','splash_image'=>'','splash_video'=>'','splash_duration'=>2200,
             'splash_skip_enabled'=>1,'splash_skip_after'=>5,'splash_click_url'=>'','splash_vip_free'=>0,
             'preroll_enabled'=>0,'preroll_media_type'=>'video','preroll_media_url'=>'','preroll_click_url'=>'','preroll_duration'=>15,
             'preroll_skip_enabled'=>1,'preroll_skip_after'=>5,'preroll_vip_free'=>0,'preroll_each_episode'=>0,

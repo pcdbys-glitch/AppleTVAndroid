@@ -206,7 +206,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(splashVisible, state.adConfig, state.splashImageUrl, splashVipChecked, splashMemberIsVip) {
         val cfg = state.adConfig
         val vipExempt = cfg?.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip)
-        val hasImage = !state.splashImageUrl.isNullOrBlank()
+        val hasImage = !cfg?.splashAdImage.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
@@ -217,13 +217,13 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         }
     }
     LaunchedEffect(splashVisible, state.adConfig?.splashAdEnabled, state.adConfig?.splashAdExpiresAt, state.adConfig?.splashSkipAfter,
-        splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType) {
+        splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType, state.adConfig?.splashAdImage, state.adConfig?.splashSkipEnabled, splashAdStartedAtMs) {
         val splashAdConfig = state.adConfig
         val splashAdActive = splashAdConfig != null && splashAdConfig.splashAdEnabled == 1 && (splashAdConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashAdConfig.splashAdExpiresAt) &&
             !(splashAdConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
         if (splashVisible && splashAdActive && splashAdConfig != null &&
-            splashAdConfig.splashMediaType != "video" && splashAdConfig.splashSkipEnabled == 1) {
-            var remaining = splashAdConfig.splashSkipAfter.coerceIn(0, 30)
+            splashAdConfig.splashMediaType != "video" && !splashAdConfig.splashAdImage.isNullOrBlank() && splashAdConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
+            var remaining = (splashAdConfig.splashSkipAfter.coerceIn(0, 30) - ((System.currentTimeMillis() - splashAdStartedAtMs) / 1000L).toInt()).coerceAtLeast(0)
             splashSkipCountdown = remaining
             while (remaining > 0 && splashVisible) {
                 delay(1000)
@@ -357,18 +357,20 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val cfg = state.adConfig
         if (cfg?.splashVipFree == 1 && !splashVipChecked) return@LaunchedEffect
         val vipExempt = cfg?.splashVipFree == 1 && splashMemberIsVip
-        val hasImage = !state.splashImageUrl.isNullOrBlank()
+        val hasImage = !cfg?.splashAdImage.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
         if (cfg == null || !activeAd) {
+            splashVisible = false
+        } else if (splashVideoFinished) {
             splashVisible = false
         } else if (cfg.splashMediaType == "video") {
             if (splashVideoFinished) splashVisible = false
         } else {
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
             val skipDuration = if (cfg.splashSkipEnabled == 1)
-                (cfg.splashSkipAfter.coerceIn(0, 30) + 2) * 1000L else 0L
+                cfg.splashSkipAfter.coerceIn(0, 30) * 1000L else 0L
             val totalDuration = maxOf(baseDuration, skipDuration)
             val elapsed = if (splashAdStartedAtMs > 0L)
                 (System.currentTimeMillis() - splashAdStartedAtMs).coerceAtLeast(0L) else 0L
@@ -863,7 +865,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splash = posterUrl(state.splashImageUrl)
             val splashConfig = state.adConfig
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
-            val splashAdVisible = splashConfig != null && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
+            val adImage = posterUrl(splashConfig?.splashAdImage)
+            val splashAdVisible = splashConfig != null && (if (splashConfig.splashMediaType == "video") splashConfig.splashVideo.isNotBlank() else !adImage.isNullOrBlank()) && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
                 !(splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))
             LaunchedEffect(splashAdVisible, splashConfig?.splashMediaType) {
                 if (splashAdVisible && splashConfig?.splashMediaType != "video" &&
@@ -876,18 +879,16 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                 ModernAdPlayback(
                     mediaType = "video",
                     mediaUrl = splashConfig.splashVideo,
-                    durationSeconds = maxOf(
-                        ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
-                        if (splashConfig.splashSkipEnabled == 1) splashConfig.splashSkipAfter.coerceIn(0, 30) + 2 else 1
-                    ).coerceIn(1, 32),
+                    durationSeconds = ((state.splashDuration + 999) / 1000).coerceIn(1, 30),
                     skipEnabled = splashConfig.splashSkipEnabled == 1,
                     skipAfterSeconds = splashConfig.splashSkipAfter,
                     clickUrl = splashClickUrl,
                     statSlot = "splash",
                     onFinished = { splashVideoFinished = true }
                 )
-            } else if (!splash.isNullOrBlank() && !(splashConfig != null && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
-                splashConfig.splashVipFree == 1 && (!splashVipChecked || splashMemberIsVip))) {
+            } else if (splashAdVisible && splashConfig?.splashMediaType == "image" && !adImage.isNullOrBlank()) {
+                AsyncImage(adImage, "开屏广告", Modifier.fillMaxSize().clickable(enabled = splashClickUrl.isNotBlank()) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(splashClickUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, contentScale = ContentScale.Crop)
+            } else if (!splash.isNullOrBlank()) {
                 AsyncImage(splash, "影视猫开屏图片",
                     Modifier.fillMaxSize().clickable(enabled = splashAdVisible && splashClickUrl.isNotBlank()) {
                         permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "splash") } }
@@ -900,10 +901,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color.White, Color(0xFFEAFBFC)))))
             }
-            if (splashAdVisible && splashConfig != null && splashConfig.splashMediaType != "video" && splashConfig.splashSkipEnabled == 1) {
+            if (splashAdVisible && !splashVideoFinished && splashConfig != null && splashConfig.splashMediaType != "video" && splashConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
                 TextButton(
-                    onClick = { splashVisible = false },
+                    onClick = { splashVideoFinished = true },
                     enabled = splashSkipCountdown <= 0,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 18.dp)
                         .clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))
                 ) {
@@ -911,7 +913,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
                         color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
+            if (!splashAdVisible) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AsyncImage(model = R.drawable.ic_launcher_foreground, contentDescription = "影视猫图标",
                     modifier = Modifier.size(88.dp))
