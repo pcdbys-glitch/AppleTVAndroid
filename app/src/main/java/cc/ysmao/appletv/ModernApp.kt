@@ -5389,8 +5389,33 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         Spacer(Modifier.height(12.dp))
         if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
-        } else LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(entries, key = { it.id }) { entry ->
+        } else {
+            val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+            val grouped = entries.groupBy { it.movieName.ifBlank { it.name } }
+            val visibleEntries = grouped.flatMap { (movie, episodes) ->
+                listOf(movie to null) + if (expandedGroups[movie] == true) episodes.map { movie to it } else emptyList()
+            }
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(visibleEntries, key = { (movie, entry) -> entry?.id ?: "group:$movie" }) { (movie, entry) ->
+                if (entry == null) {
+                    val episodes = grouped[movie].orEmpty()
+                    val completedCount = episodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
+                    Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
+                        .clickable { expandedGroups[movie] = expandedGroups[movie] != true }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (manageMode) Checkbox(checked = episodes.all { it.id in selectedIds }, onCheckedChange = { checked ->
+                            val ids = episodes.map { it.id }.toSet()
+                            selectedIds = if (checked) selectedIds + ids else selectedIds - ids
+                        })
+                        AsyncImage(posterUrl(episodes.first().poster), movie, Modifier.size(64.dp, 88.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(movie, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            Text("$completedCount / ${episodes.size} 集已下载", color = ModernMuted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(if (expandedGroups[movie] == true) "收起" else "展开", color = ModernAccent)
+                    }
+                } else {
                 val completed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
                 val failed = entry.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED
                 val percentKnown = entry.percent >= 0f && entry.percent.isFinite()
