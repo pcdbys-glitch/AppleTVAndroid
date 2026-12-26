@@ -41,7 +41,8 @@ data class DownloadEntry(
     val speedBytesPerSecond: Long = 0L,
     val hlsSegmentsCompleted: Int = 0,
     val hlsSegmentsTotal: Int = 0,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val movieId: Int = 0
 )
 
 object OfflineDownloads {
@@ -313,7 +314,7 @@ object OfflineDownloads {
                         item.optString("poster").takeIf { it.isNotBlank() },
                         item.optInt("episodeNumber", 0),
                         download.state, download.percentDownloaded, download.bytesDownloaded,
-                        download.contentLength, 0L, 0, 0, null
+                        download.contentLength, 0L, 0, 0, null, item.optInt("movieId", 0)
                     ))
                 }
                 persist(app)
@@ -417,7 +418,7 @@ object OfflineDownloads {
             .setMimeType(if (episode.url.contains(".m3u8", true)) MimeTypes.APPLICATION_M3U8 else null)
             .build()
         val target = manager ?: return false
-        val entry = DownloadEntry(id, episode.name, episode.url, episode.movieName, episode.poster, episode.episodeNumber)
+        val entry = DownloadEntry(id, episode.name, episode.url, episode.movieName, episode.poster, episode.episodeNumber, movieId = episode.movieId)
         entries.add(entry)
         persist(context)
         val added = runCatching {
@@ -553,7 +554,7 @@ object OfflineDownloads {
         val array = JSONArray()
         entries.forEach {
             array.put(JSONObject().put("id", it.id).put("name", it.name).put("url", it.url)
-                .put("movieName", it.movieName).put("poster", it.poster).put("episodeNumber", it.episodeNumber))
+                .put("movieName", it.movieName).put("poster", it.poster).put("episodeNumber", it.episodeNumber).put("movieId", it.movieId))
         }
         context.applicationContext.getSharedPreferences("offline_downloads", Context.MODE_PRIVATE)
             .edit().putString("entries", array.toString()).apply()
