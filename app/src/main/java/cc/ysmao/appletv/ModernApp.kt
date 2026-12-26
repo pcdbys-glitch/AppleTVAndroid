@@ -4271,9 +4271,8 @@ private fun ModernPlayer(
                 shadowElevation = 18.dp
             ) {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = 560.dp)
-                        .verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    Modifier.fillMaxWidth().heightIn(max = 500.dp).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -4286,10 +4285,11 @@ private fun ModernPlayer(
                             Icon(Icons.Default.Close, contentDescription = "关闭", tint = ModernMuted)
                         }
                     }
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (dlnaSearching) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFFF4F6F8)).padding(16.dp),
+                                .padding(vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ModernAccent)
@@ -4306,7 +4306,7 @@ private fun ModernPlayer(
                             dlnaDevices.forEach { device ->
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                                        .background(Color(0xFFF4F6F8)).clickable {
+                                        .clickable {
                                             dlnaMessage = "正在连接：${device.name}"
                                             scope.launch {
                                                 if (checkFeaturePermission("cast") != true) {
@@ -4318,12 +4318,12 @@ private fun ModernPlayer(
                                                 player.playWhenReady = false
                                                 activeDlnaDevice = device
                                             }
-                                        }.padding(14.dp),
+                                        }.padding(vertical = 10.dp, horizontal = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
-                                        Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
-                                            .background(Color(0xFFE7F0FC)),
+                                        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFFF2F4F7)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Default.Tv, null, tint = ModernAccent, modifier = Modifier.size(23.dp))
@@ -4342,7 +4342,7 @@ private fun ModernPlayer(
                     } else if (!dlnaSearching && dlnaMessage.isBlank()) {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFFF4F6F8)).padding(vertical = 24.dp, horizontal = 18.dp),
+                                .background(Color(0xFFF4F6F8)).padding(vertical = 22.dp, horizontal = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -4355,6 +4355,7 @@ private fun ModernPlayer(
                     if (dlnaMessage.isNotBlank()) {
                         Text(dlnaMessage, color = if (dlnaMessage.contains("失败") || dlnaMessage.contains("暂无")) Color(0xFFB54747) else ModernMuted,
                             style = MaterialTheme.typography.bodySmall)
+                    }
                     }
                     OutlinedButton(
                         onClick = {
@@ -4375,7 +4376,7 @@ private fun ModernPlayer(
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         enabled = !dlnaSearching
                     ) {
                         Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
