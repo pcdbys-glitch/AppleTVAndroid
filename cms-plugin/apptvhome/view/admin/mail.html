@@ -19,13 +19,13 @@ button{min-height:40px;padding:9px 18px;border:0;border-radius:9px;background:#3
 <label>邮件安全标题</label><input name="mail_header_title" maxlength="60" value="{$cfg.mail_header_title|htmlspecialchars}" placeholder="ACCOUNT SECURITY">
 <label>邮箱验证码发送间隔（秒）</label><input type="number" name="email_send_interval" min="0" max="3600" value="{$cfg.email_send_interval|intval}">
 <p class="muted">注册、绑定、修改密码和找回密码共用此间隔，并按同一个邮箱统一限制；默认60秒。设置0表示关闭插件额外限制，AppleCMS原生限制仍然生效。</p>
-<div class="panel"><h3>验证码每日申请上限</h3>
+</div><div class="panel"><h3>验证码每日申请上限</h3>
 <div class="row">
-<div><label>修改密码：账号每日上限</label><input type="number" name="password_change_account_daily_limit" min="0" max="10000" value="{$cfg.password_change_account_daily_limit|intval}"><p class="muted">按账号统计每天成功申请次数；0 表示不限制。</p></div>
+<div><label>修改密码：账号每日上限</label><input type="number" name="password_change_account_daily_limit" min="0" max="10000" value="{$cfg.password_change_account_daily_limit|intval}"><p class="muted">按账号统计每天申请次数；0 表示不限制。</p></div>
 <div><label>修改密码：IP 每日上限</label><input type="number" name="password_change_ip_daily_limit" min="0" max="10000" value="{$cfg.password_change_ip_daily_limit|intval}"><p class="muted">按来源 IP 统计每天申请次数；0 表示不限制。</p></div>
 <div><label>找回密码：账号每日上限</label><input type="number" name="password_reset_account_daily_limit" min="0" max="10000" value="{$cfg.password_reset_account_daily_limit|intval}"><p class="muted">按账号统计每天申请次数；超限时保持账号存在性提示一致。</p></div>
 <div><label>找回密码：IP 每日上限</label><input type="number" name="password_reset_ip_daily_limit" min="0" max="10000" value="{$cfg.password_reset_ip_daily_limit|intval}"><p class="muted">按来源 IP 统计每天申请次数；0 表示不限制。</p></div>
-</div></div>
+</div>
 <div class="panel"><h3>密码验证方式</h3>
 <label>修改密码验证方式</label><select name="password_change_verify_mode"><option value="old" {if condition="$cfg.password_change_verify_mode eq 'old'"}selected{/if}>当前密码验证</option><option value="email" {if condition="$cfg.password_change_verify_mode eq 'email'"}selected{/if}>绑定邮箱验证码验证</option></select>
 <label>APP 找回密码</label><select name="password_reset_enabled"><option value="1" {if condition="$cfg.password_reset_enabled eq 1"}selected{/if}>开启</option><option value="0" {if condition="$cfg.password_reset_enabled eq 0"}selected{/if}>关闭</option></select><div class="actions"><button type="submit">保存设置</button></div></div></form>
