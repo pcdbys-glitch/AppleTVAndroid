@@ -5300,6 +5300,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
     val entries = OfflineDownloads.entries
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var manageMode by remember { mutableStateOf(false) }
+    var downloadFilter by remember { mutableIntStateOf(0) }
     var confirmDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
     var storageBytes by remember { mutableStateOf(OfflineDownloads.storageBytes()) }
     var downloadsPaused by remember { mutableStateOf(OfflineDownloads.isPausedByUser) }
@@ -5387,21 +5388,37 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
             }
         }
         Spacer(Modifier.height(12.dp))
-        if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("全部", "下载中", "已完成", "失败").forEachIndexed { index, label ->
+                TextButton(onClick = { downloadFilter = index }) {
+                    Text(label, color = if (downloadFilter == index) ModernAccent else ModernMuted)
+                }
+            }
+        }
+        val filteredEntries = entries.filter {
+            when (downloadFilter) {
+                1 -> it.state != androidx.media3.exoplayer.offline.Download.STATE_COMPLETED && it.state != androidx.media3.exoplayer.offline.Download.STATE_FAILED
+                2 -> it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
+                3 -> it.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED
+                else -> true
+            }
+        }
+        if (filteredEntries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("暂无下载任务", color = ModernMuted)
         } else {
-            val expandedGroups = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
-            val grouped = entries.groupBy { it.movieName.ifBlank { it.name } }
-            val visibleEntries = grouped.flatMap { (movie, episodes) ->
-                listOf(movie to null) + if (expandedGroups[movie] == true) episodes.map { movie to it } else emptyList()
+            val expandedGroups = remember { androidx.compose.runtime.mutableStateMapOf<Pair<String, String?>, Boolean>() }
+            val grouped = filteredEntries.groupBy { it.movieName.ifBlank { it.name } to it.poster }
+            val visibleEntries = grouped.flatMap { (group, episodes) ->
+                listOf(group to null) + if (expandedGroups[group] == true) episodes.map { group to it } else emptyList()
             }
             LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(visibleEntries, key = { (movie, entry) -> entry?.id ?: "group:$movie" }) { (movie, entry) ->
+            items(visibleEntries, key = { (group, entry) -> entry?.id ?: "group:$group" }) { (group, entry) ->
+                val movie = group.first
                 if (entry == null) {
-                    val episodes = grouped[movie].orEmpty()
+                    val episodes = grouped[group].orEmpty()
                     val completedCount = episodes.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }
                     Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
-                        .clickable { expandedGroups[movie] = expandedGroups[movie] != true }.padding(12.dp),
+                        .clickable { expandedGroups[group] = expandedGroups[movie] != true }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (manageMode) Checkbox(checked = episodes.all { it.id in selectedIds }, onCheckedChange = { checked ->
                             val ids = episodes.map { it.id }.toSet()
@@ -5523,6 +5540,7 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
             }
             }
         }
+    }
     }
     val deleteIds = confirmDeleteIds
     if (deleteIds != null) {
