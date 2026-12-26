@@ -457,35 +457,19 @@ internal fun ModernPlayer(
     }
     PlayerHistoryEffect(player, current.url, progressPrefs)
 
-    val castSession by CastSessionController.state.collectAsState()
-    var lastCastIndex by remember { mutableIntStateOf(index) }
-    LaunchedEffect(castSession, episodes) {
-        val session = castSession ?: return@LaunchedEffect
-        if (session.episodes.map { it.second } != episodes.map { it.url }) return@LaunchedEffect
-        activeDlnaDevice = session.device
-        dlnaReadyUrl = session.ready
-        dlnaMessage = session.message
-        lastCastIndex = session.index
-        if (session.index in episodes.indices && index != session.index) index = session.index
-        if (session.message.startsWith("投屏失败")) {
-            activeDlnaDevice = null
-            controlsLocked = false
-            controlsVisible = true
-            CastSessionController.stop()
-        }
-    }
-    LaunchedEffect(activeDlnaDevice, index, castAutoNextEnabled) {
-        val device = activeDlnaDevice ?: return@LaunchedEffect
-        val session = CastSessionController.state.value
-        if (session == null || session.device != device || session.episodes.map { it.second } != episodes.map { it.url }) {
-            lastCastIndex = index
-            CastSessionController.state.value = CastSession(device, episodes.map { it.name to it.url }, index, castAutoNextEnabled)
-            ContextCompat.startForegroundService(context, Intent(context, DlnaCastService::class.java))
-        } else if (index != lastCastIndex || session.autoNext != castAutoNextEnabled) {
-            lastCastIndex = index
-            CastSessionController.state.value = session.copy(index=index, autoNext=castAutoNextEnabled, ready="", message="正在切换投屏集数")
-        }
-    }
+    PlayerCastSessionEffect(
+        episodes = episodes,
+        index = index,
+        setIndex = { index = it },
+        activeDevice = activeDlnaDevice,
+        setActiveDevice = { activeDlnaDevice = it },
+        castAutoNextEnabled = castAutoNextEnabled,
+        setReadyUrl = { dlnaReadyUrl = it },
+        setMessage = { dlnaMessage = it },
+        setControlsLocked = { controlsLocked = it },
+        setControlsVisible = { controlsVisible = it },
+        context = context
+    )
     LaunchedEffect(index) {
         autoNextCancelled = false
         autoNextCountdown = 0
