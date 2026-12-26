@@ -2418,7 +2418,7 @@ private fun ModernPlayer(
     // until the user chooses an episode. Never index the new source with that sentinel.
     val current = episodes.getOrNull(index) ?: episodes.firstOrNull() ?: return
     val skipConfigKey = remember(current.movieId, current.episodeNumber, current.name) {
-        SkipIntroOutroStore.key(current.movieId, current.episodeNumber, current.name)
+        SkipIntroOutroStore.key(current.movieId, current.episodeNumber, current.name, current.movieName)
     }
     var skipConfig by remember(context, skipConfigKey) {
         mutableStateOf(SkipIntroOutroStore.load(context, skipConfigKey))
