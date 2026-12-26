@@ -99,7 +99,7 @@ class MovieViewModel : ViewModel() {
                 _state.value = cached.copy(
                     loading = false,
                     error = null,
-                    adConfigLoaded = cached.adConfig != null || cached.adConfigLoaded,
+                    adConfigLoaded = cached.adConfig != null || cached.adConfigLoaded || CmsClient.isHomeCacheFresh(),
                     movies = cached.movies.forHomeDisplay(),
                     featuredMovies = cached.featuredMovies.forHomeDisplay(),
                     homeLastSuccessAt = CmsClient.homeCacheUpdatedAt(),

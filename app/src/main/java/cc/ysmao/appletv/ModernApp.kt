@@ -812,3 +812,4 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         )
     }
 }
+}
