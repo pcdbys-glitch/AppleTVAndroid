@@ -939,48 +939,51 @@ internal fun ModernPlayer(
                             )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (!embedded) {
-                            PlayerSpeedControl(
-                                playerPanel = playerPanel,
-                                onPlayerPanelChange = { playerPanel = it },
-                                temporaryBoost = temporaryBoost,
-                                speed = speed,
-                                onSpeedChange = { speed = it },
-                                boostSpeed = boostSpeed,
-                                onBoostSpeedChange = { boostSpeed = it },
-                                playerPrefs = playerPrefs
-                            )
-                            Box {
-                                IconButton(onClick = { playerPanel = if (playerPanel == "more") "" else "more" },
-                                    modifier = Modifier.size(38.dp)) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
+                                PlayerSpeedControl(
+                                    playerPanel = playerPanel,
+                                    onPlayerPanelChange = { playerPanel = it },
+                                    temporaryBoost = temporaryBoost,
+                                    speed = speed,
+                                    onSpeedChange = { speed = it },
+                                    boostSpeed = boostSpeed,
+                                    onBoostSpeedChange = { boostSpeed = it },
+                                    playerPrefs = playerPrefs
+                                )
+                                Box {
+                                    IconButton(
+                                        onClick = { playerPanel = if (playerPanel == "more") "" else "more" },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "更多设置", tint = Color.White)
+                                    }
+                                    PlayerSettingsPopup(
+                                        playerPanel = playerPanel,
+                                        onPlayerPanelChange = { playerPanel = it },
+                                        playerPrefs = playerPrefs,
+                                        autoNextEnabled = autoNextEnabled,
+                                        onAutoNextEnabledChange = { autoNextEnabled = it },
+                                        onAutoNextCancelled = { autoNextCancelled = true },
+                                        onAutoNextCountdownReset = { autoNextCountdown = 0 },
+                                        castAutoNextEnabled = castAutoNextEnabled,
+                                        onCastAutoNextEnabledChange = { castAutoNextEnabled = it },
+                                        showNetworkMonitor = showNetworkMonitor,
+                                        onShowNetworkMonitorChange = { showNetworkMonitor = it },
+                                        skipConfig = skipConfig,
+                                        skipConfigKey = skipConfigKey,
+                                        onSkipConfigChange = { skipConfig = it },
+                                        autoSkipEnabled = autoSkipEnabled,
+                                        onAutoSkipEnabledChange = { autoSkipEnabled = it },
+                                        context = context,
+                                        position = position,
+                                        duration = duration,
+                                        onSkipSettingsDismiss = { skipSettingsVisible = false }
+                                    )
                                 }
-                                PlayerSettingsPopup(
-                                playerPanel = playerPanel,
-                                onPlayerPanelChange = { playerPanel = it },
-                                playerPrefs = playerPrefs,
-                                autoNextEnabled = autoNextEnabled,
-                                onAutoNextEnabledChange = { autoNextEnabled = it },
-                                onAutoNextCancelled = { autoNextCancelled = true },
-                                onAutoNextCountdownReset = { autoNextCountdown = 0 },
-                                castAutoNextEnabled = castAutoNextEnabled,
-                                onCastAutoNextEnabledChange = { castAutoNextEnabled = it },
-                                showNetworkMonitor = showNetworkMonitor,
-                                onShowNetworkMonitorChange = { showNetworkMonitor = it },
-                                skipConfig = skipConfig,
-                                skipConfigKey = skipConfigKey,
-                                onSkipConfigChange = { skipConfig = it },
-                                autoSkipEnabled = autoSkipEnabled,
-                                onAutoSkipEnabledChange = { autoSkipEnabled = it },
-                                context = context,
-                                position = position,
-                                duration = duration,
-                                onSkipSettingsDismiss = { skipSettingsVisible = false }
-                            )
-                            if (!embedded) {
                                 IconButton(onClick = onToggleOrientation, modifier = Modifier.size(38.dp)) {
                                     Icon(Icons.Default.ScreenRotation, contentDescription = "切换横竖屏", tint = Color.White)
                                 }
                             }
+                            // Fullscreen is a primary playback control and must remain available in embedded mode.
                             IconButton(
                                 onClick = {
                                     val ratio = videoAspectRatio ?: return@IconButton
@@ -994,6 +997,7 @@ internal fun ModernPlayer(
                                     tint = Color.White
                                 )
                             }
+                        }
                         }
                     }
                 }
