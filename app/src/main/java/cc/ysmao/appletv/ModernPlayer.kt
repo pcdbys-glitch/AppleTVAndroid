@@ -239,11 +239,16 @@ internal fun ModernPlayer(
     var autoSkipEnabled by remember(context) {
         mutableStateOf(SkipIntroOutroStore.isAutoSkipEnabled(context))
     }
-    // Create the secondary player only when the main player genuinely needs help.
-    // Keeping an idle second ExoPlayer alive can reserve a decoder and native buffers.
-    var hlsPreloader by remember(player, current.url, offlineOnly) { mutableStateOf<ExoPlayer?>(null) }
-    LaunchedEffect(player, current.url, offlineOnly, activeDlnaDevice,
-        permissionGranted, hasStartedPlayback) {
+    PlayerHlsPreloadEffect(
+        context = context,
+        player = player,
+        url = current.url,
+        offlineOnly = offlineOnly,
+        activeDlnaDevice = activeDlnaDevice,
+        permissionGranted = permissionGranted,
+        hasStartedPlayback = hasStartedPlayback
+    )
+
         if (offlineOnly || activeDlnaDevice != null || permissionGranted != true ||
             !hasStartedPlayback) return@LaunchedEffect
 
@@ -886,42 +891,11 @@ internal fun ModernPlayer(
                             )
                         }
                     ) {
-        // AndroidView.factory is not rerun when the captured player changes.
-        // Key the View by the ExoPlayer instance so a new movie gets a fresh TextureView.
-        androidx.compose.runtime.key(player) {
-            AndroidView(
-            factory = { ctx ->
-                val textureView = TextureView(ctx).apply { alpha = 0f }
-                AspectRatioFrameLayout(ctx).apply {
-                    setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
-                    setAspectRatio(0f)
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    addView(textureView, android.widget.FrameLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                    ))
-                    // Let Media3 own TextureView.SurfaceTextureListener. A second
-                    // listener replaces Media3's listener and can break surface lifecycle.
-                    player.setVideoTextureView(textureView)
-                    android.util.Log.d("YSMaoPlayer", "TextureView attached inside FIT frame")
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-            update = { frame ->
-                val ratio = videoAspectRatio
-                frame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
-                if (ratio != null && ratio.isFinite() && ratio > 0f) {
-                    frame.setAspectRatio(ratio)
-                }
-                // Keep the TextureView attached so Media3 retains surface ownership,
-                // but reveal pixels only after this episode has a valid ratio and frame.
-                frame.getChildAt(0)?.alpha = if (firstFrameRendered && ratio != null && ratio > 0f) 1f else 0f
-            },
-            onRelease = { frame ->
-                (frame.getChildAt(0) as? TextureView)?.let(player::clearVideoTextureView)
-            }
-            )
-        }
+        PlayerVideoSurface(
+            player = player,
+            videoAspectRatio = videoAspectRatio,
+            firstFrameRendered = firstFrameRendered
+        )
 
         if (activeDlnaDevice != null) {
             val castDevice = activeDlnaDevice!!
