@@ -5318,12 +5318,12 @@ private fun ModernDownloads(listState: androidx.compose.foundation.lazy.LazyList
         var refreshCount = 0
         while (true) {
             OfflineDownloads.refreshProgress()
-            if (refreshCount % 5 == 0) storageBytes = OfflineDownloads.storageBytes()
+            if (refreshCount % 10 == 0) storageBytes = withContext(Dispatchers.IO) { OfflineDownloads.storageBytes() }
             refreshCount++
             delay(1000)
         }
     }
-    LaunchedEffect(entries.map { it.id to it.state }) { storageBytes = OfflineDownloads.storageBytes() }
+    LaunchedEffect(entries.map { it.id to it.state }) { storageBytes = withContext(Dispatchers.IO) { OfflineDownloads.storageBytes() } }
     Column(Modifier.fillMaxSize().background(ModernBg).padding(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { if (selectedMovieKey != null) { selectedMovieKey = null; manageMode = false; selectedIds = emptySet() } else onBack() }) { Icon(Icons.Default.ArrowBack, "返回") }
