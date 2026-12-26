@@ -2395,7 +2395,8 @@ private fun ModernPlayer(
     val hlsPreloader: ExoPlayer? = remember(player, current.url, offlineOnly) {
         if (offlineOnly) null else {
             val preloadLoadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(8_000, 30_000, 1_500, 3_000)
+                .setBufferDurationsMs(6_000, 15_000, 1_500, 3_000)
+                .setTargetBufferBytes(12 * 1024 * 1024)
                 .build()
             ExoPlayer.Builder(context.applicationContext)
                 .setLoadControl(preloadLoadControl)
@@ -2431,6 +2432,14 @@ private fun ModernPlayer(
                 if (lastBufferingAtMs == 0L) lastBufferingAtMs = now
             } else {
                 lastBufferingAtMs = 0L
+            }
+
+            // The secondary player can own a decoder and buffered samples. Release
+            // those resources as soon as the primary buffer is healthy or playback pauses.
+            if (prepared && (!activelyTryingToPlay || (!buffering && mainBufferAhead >= 15_000L))) {
+                preloader.stop()
+                prepared = false
+                lastSeekAtMs = 0L
             }
 
             val sustainedStall = buffering && lastBufferingAtMs > 0L &&
@@ -5901,7 +5910,8 @@ private fun ModernDetail(
             val renderersFactory = DefaultRenderersFactory(context.applicationContext)
                 .setEnableDecoderFallback(true)
             val loadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30_000, 90_000, 3_000, 6_000)
+                .setBufferDurationsMs(25_000, 60_000, 3_000, 6_000)
+                .setTargetBufferBytes(64 * 1024 * 1024)
                 .build()
             ExoPlayer.Builder(context.applicationContext, renderersFactory)
                 .setLoadControl(loadControl)
