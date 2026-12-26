@@ -28,7 +28,7 @@ internal data class SkipIntroOutroConfig(
 internal object SkipIntroOutroStore {
     private const val PREFS = "skip_intro_outro"
 
-    fun key(movieId: Int, episodeNumber: Int, episodeName: String): String {
+    fun key(movieId: Int, episodeNumber: Int, episodeName: String, movieName: String): String {
         val episode = when {
             episodeNumber > 0 -> "ep_$episodeNumber"
             episodeName.isNotBlank() -> "name_" + URLEncoder.encode(
@@ -36,7 +36,10 @@ internal object SkipIntroOutroStore {
             ).take(120)
             else -> "unknown"
         }
-        return "movie_${movieId.takeIf { it > 0 } ?: 0}_$episode"
+        val movie = movieId.takeIf { it > 0 }?.toString() ?: "title_" + URLEncoder.encode(
+            movieName.trim().lowercase(java.util.Locale.ROOT), "UTF-8"
+        ).take(100)
+        return "movie_${movie}_$episode"
     }
 
     fun load(context: Context, key: String): SkipIntroOutroConfig {
@@ -83,9 +86,6 @@ internal fun SkipIntroOutroPanel(
     var draft by remember(config) { mutableStateOf(config) }
     var validationMessage by remember { mutableStateOf("") }
 
-    fun validTime(value: Long): String =
-        if (value >= 0L) formatPlaybackTime(value) else "未设置"
-
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().widthIn(max = 390.dp)
@@ -123,7 +123,7 @@ internal fun SkipIntroOutroPanel(
                     endMs = draft.outroEndMs,
                     onStart = { draft = draft.copy(outroStartMs = currentPositionMs); validationMessage = "" },
                     onEnd = {
-                        val end = durationMs.takeIf { it > 0L && it < Long.MAX_VALUE } ?: currentPositionMs
+                        val end = durationMs.takeIf { it > 1_000L && it < Long.MAX_VALUE } ?: currentPositionMs
                         draft = draft.copy(outroEndMs = end)
                         validationMessage = ""
                     }
