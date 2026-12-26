@@ -2322,6 +2322,7 @@ private fun ModernPlayer(
     var index by remember(episodes, selectedIndex) { mutableIntStateOf(selectedIndex.coerceIn(0, episodes.lastIndex)) }
     var skipInitialEpisodeCallback by remember(episodes, selectedIndex) { mutableStateOf(true) }
     var playerPanel by remember { mutableStateOf("") }
+    var skipSettingsVisible by remember { mutableStateOf(false) }
     var sourceDialog by remember { mutableStateOf(false) }
     var episodeDescending by remember { mutableStateOf(false) }
     val episodeRows = remember(episodes, episodeDescending) {
@@ -2416,6 +2417,12 @@ private fun ModernPlayer(
     // During a cross-source mismatch the parent intentionally sets index = -1
     // until the user chooses an episode. Never index the new source with that sentinel.
     val current = episodes.getOrNull(index) ?: episodes.firstOrNull() ?: return
+    val skipConfigKey = remember(current.movieId, current.episodeNumber, current.name) {
+        SkipIntroOutroStore.key(current.movieId, current.episodeNumber, current.name)
+    }
+    var skipConfig by remember(context, skipConfigKey) {
+        mutableStateOf(SkipIntroOutroStore.load(context, skipConfigKey))
+    }
     // Create the secondary player only when the main player genuinely needs help.
     // Keeping an idle second ExoPlayer alive can reserve a decoder and native buffers.
     var hlsPreloader by remember(player, current.url, offlineOnly) { mutableStateOf<ExoPlayer?>(null) }
@@ -2735,6 +2742,48 @@ private fun ModernPlayer(
             bufferingSeconds = if (playbackState == Player.STATE_BUFFERING && bufferingSinceMs > 0L)
                 ((System.currentTimeMillis() - bufferingSinceMs) / 1000L).toInt() else 0
             delay(400)
+        }
+    }
+    // Skip only when normal playback crosses a configured boundary. Large position jumps
+    // are treated as user seeks, and each marker can fire only once per episode playback.
+    LaunchedEffect(current.url, skipConfig, skipSettingsVisible, showResumeDialog,
+        activeDlnaDevice, manualSelectionRequired) {
+        var previousPosition = player.currentPosition.coerceAtLeast(0L)
+        var introHandled = false
+        var outroHandled = false
+        while (true) {
+            delay(350L)
+            val at = player.currentPosition.coerceAtLeast(0L)
+            val delta = at - previousPosition
+            val canEvaluate = player.isPlaying && playbackState == Player.STATE_READY &&
+                !seekBarDragging && !gestureSeeking && !skipSettingsVisible &&
+                !showResumeDialog && activeDlnaDevice == null && !manualSelectionRequired &&
+                playerPanel.isBlank() && delta in 1L..5_000L
+            if (canEvaluate) {
+                val introConfigured = skipConfig.introEndMs > skipConfig.introStartMs
+                val crossedIntro = at >= skipConfig.introStartMs &&
+                    (previousPosition < skipConfig.introStartMs ||
+                        (skipConfig.introStartMs == 0L && previousPosition == 0L))
+                if (!introHandled && skipConfig.autoSkipIntro && introConfigured && crossedIntro &&
+                    at - skipConfig.introStartMs <= 5_000L) {
+                    introHandled = true
+                    player.seekTo(skipConfig.introEndMs)
+                    previousPosition = skipConfig.introEndMs
+                    continue
+                }
+                val outroConfigured = skipConfig.outroStartMs >= 0L &&
+                    skipConfig.outroEndMs > skipConfig.outroStartMs
+                val crossedOutro = outroConfigured && at >= skipConfig.outroStartMs &&
+                    previousPosition < skipConfig.outroStartMs
+                if (!outroHandled && skipConfig.autoSkipOutro && crossedOutro &&
+                    at - skipConfig.outroStartMs <= 5_000L) {
+                    outroHandled = true
+                    player.seekTo(skipConfig.outroEndMs)
+                    previousPosition = skipConfig.outroEndMs
+                    continue
+                }
+            }
+            previousPosition = at
         }
     }
     LaunchedEffect(controlsVisible, isPlaying, index, playerPanel, playbackState, seekBarDragging) {
@@ -4034,6 +4083,26 @@ private fun ModernPlayer(
                                             }
                                         )
                                             }
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text("片头片尾", color = Color(0xFFF5F7FA),
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            style = MaterialTheme.typography.bodyMedium)
+                                                        Text(
+                                                            if (skipConfig.introEndMs >= 0L || skipConfig.outroStartMs >= 0L)
+                                                                "已为本集设置跳过时间" else "播放时标记片头和片尾位置",
+                                                            color = Color(0xFFB8C3D0),
+                                                            style = MaterialTheme.typography.labelSmall
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    playerPanel = ""
+                                                    skipSettingsVisible = true
+                                                }
+                                            )
+                                        }
                                         }
                                     }
                                 }
@@ -4063,6 +4132,23 @@ private fun ModernPlayer(
                 }
             }
         }
+    }
+
+    if (skipSettingsVisible) {
+        SkipIntroOutroPanel(
+            config = skipConfig,
+            currentPositionMs = position,
+            durationMs = duration,
+            onSave = { updated ->
+                skipConfig = updated
+                SkipIntroOutroStore.save(context, skipConfigKey, updated)
+            },
+            onClear = {
+                SkipIntroOutroStore.clear(context, skipConfigKey)
+                skipConfig = SkipIntroOutroConfig()
+            },
+            onDismiss = { skipSettingsVisible = false }
+        )
     }
 
     if (showResumeDialog && pendingResumePosition > 0L) {
