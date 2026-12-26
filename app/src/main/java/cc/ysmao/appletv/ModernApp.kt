@@ -349,9 +349,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         if (elapsed < minDuration) delay(minDuration - elapsed)
         splashStartupReady = true
     }
-    LaunchedEffect(splashVisible, splashStartupReady, state.adConfig, state.splashImageUrl,
-        state.splashDuration, splashVipChecked, splashMemberIsVip, splashVideoFinished, splashAdStartedAtMs) {
-        if (!splashVisible || !splashStartupReady) return@LaunchedEffect
+    LaunchedEffect(splashVisible, splashStartupReady, state.adConfig, state.adConfigLoaded,
+        state.splashImageUrl, state.splashDuration, splashVipChecked, splashMemberIsVip,
+        splashVideoFinished, splashAdStartedAtMs) {
+        if (!splashVisible || !splashStartupReady || !state.adConfigLoaded) return@LaunchedEffect
         val cfg = state.adConfig
         if (cfg?.hasAdExemptions() == true && !splashVipChecked) return@LaunchedEffect
         val vipExempt = cfg?.hasAdExemptions() == true && splashMemberIsVip
