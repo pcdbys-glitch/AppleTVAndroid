@@ -44,8 +44,12 @@ internal fun ModernAdPlayback(
 ) {
     val context = LocalContext.current
     val statScope = rememberCoroutineScope()
-    LaunchedEffect(mediaUrl, statSlot) {
-        trackAdEvent(statScope, context, "ad_impression", statSlot)
+    var impressionTracked by remember(sessionKey, mediaUrl, statSlot) { mutableStateOf(false) }
+    fun trackImpression() {
+        if (!impressionTracked) {
+            impressionTracked = true
+            trackAdEvent(statScope, context, "ad_impression", statSlot)
+        }
     }
     fun openAdLink() {
         if (clickUrl.isNotBlank()) {
@@ -74,6 +78,9 @@ internal fun ModernAdPlayback(
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) finishAd()
+            }
+            override fun onRenderedFirstFrame() {
+                trackImpression()
             }
             override fun onPlayerError(error: PlaybackException) {
                 // Fail open: a broken ad must never block the actual video.
@@ -123,6 +130,7 @@ internal fun ModernAdPlayback(
             AsyncImage(model = mediaUrl, contentDescription = "广告",
                 modifier = Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) { openAdLink() },
                 contentScale = ContentScale.Fit,
+                onSuccess = { trackImpression() },
                 onError = { finishAd() })
         } else {
             Text("广告暂不可用", color = Color.White)

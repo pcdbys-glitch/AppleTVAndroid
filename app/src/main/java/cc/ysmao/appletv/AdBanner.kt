@@ -31,9 +31,7 @@ internal fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, mo
         "详情页横幅广告" -> "detail_banner"
         else -> ""
     }
-    LaunchedEffect(imageUrl, statSlot) {
-        trackAdEvent(scope, context, "ad_impression", statSlot)
-    }
+    var impressionTracked by remember(imageUrl, statSlot) { mutableStateOf(false) }
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
         .then(if (clickUrl.isNotBlank()) Modifier.clickable {
             trackAdEvent(scope, context, "ad_click", statSlot)
@@ -44,7 +42,13 @@ internal fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, mo
             contentDescription = label,
             modifier = (if (heightDp != null) Modifier.fillMaxWidth().height(heightDp.dp)
                 else Modifier.fillMaxWidth().aspectRatio(aspectRatio)).clip(RoundedCornerShape(14.dp)),
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Crop,
+            onSuccess = {
+                if (!impressionTracked) {
+                    impressionTracked = true
+                    trackAdEvent(scope, context, "ad_impression", statSlot)
+                }
+            }
         )
         Text("广告", color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
             .clip(RoundedCornerShape(6.dp)).background(Color(0xAA111820))
