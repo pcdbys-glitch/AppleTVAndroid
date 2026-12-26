@@ -201,9 +201,9 @@ internal fun ModernDetail(
     val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
     var detailIsVip by remember(detailUsername) { mutableStateOf(false) }
-    LaunchedEffect(detailUsername) {
-        detailIsVip = if (detailUsername.isBlank()) false
-            else StartupDataCache.loadMemberInfo(context, detailUsername)?.let { (it.isExperience && adVipFree == 1 || it.isVip && adSvipFree == 1) } == true
+    LaunchedEffect(detailUsername, adConfig) {
+        detailIsVip = if (detailUsername.isBlank() || adConfig == null) false
+            else adConfig.isAdExempt(StartupDataCache.loadMemberInfo(context, detailUsername))
     }
     var lastConfirmedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
     LaunchedEffect(selectedEpisodeIndex, awaitingManualEpisodeSelection) {
@@ -224,13 +224,13 @@ internal fun ModernDetail(
     var preRollReleasePending by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
     var memberIsVip by remember(data.vodId) { mutableStateOf(false) }
     var vipStatusLoaded by remember(data.vodId) { mutableStateOf(false) }
-    LaunchedEffect(adConfig?.prerollVipFree, adConfig?.splashVipFree, adConfig?.pauseAdVipFree) {
-        val needsVipCheck = adConfig?.(adVipFree == 1 || adSvipFree == 1) || adConfig?.(adVipFree == 1 || adSvipFree == 1) || adConfig?.(adVipFree == 1 || adSvipFree == 1)
-        vipStatusLoaded = !needsVipCheck
-        if (needsVipCheck) {
-            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-            val username = sessionPrefs.getString("username", "").orEmpty()
-            memberIsVip = StartupDataCache.loadMemberInfo(context, username)?.let { (it.isExperience && adVipFree == 1 || it.isVip && adSvipFree == 1) } == true
+    LaunchedEffect(adConfig) {
+        val cfg = adConfig
+        memberIsVip = false
+        vipStatusLoaded = cfg == null || !cfg.hasAdExemptions()
+        if (cfg != null && cfg.hasAdExemptions()) {
+            val username = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).getString("username", "").orEmpty()
+            memberIsVip = cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))
             vipStatusLoaded = true
         }
     }
@@ -250,11 +250,11 @@ internal fun ModernDetail(
             val cfg = adConfig
             if (cfg == null) {
                 preRollComplete = true
-            } else if (cfg.(adVipFree == 1 || adSvipFree == 1) && !vipStatusLoaded) {
+            } else if (cfg.hasAdExemptions() && !vipStatusLoaded) {
                 // Wait for membership verification before deciding whether to show a paid ad.
             } else {
                 val needsAd = cfg.prerollEnabled == 1 && (cfg.prerollExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.prerollExpiresAt) && cfg.prerollMediaUrl.isNotBlank() &&
-                    !(cfg.(adVipFree == 1 || adSvipFree == 1) && memberIsVip)
+                    !(cfg.hasAdExemptions() && memberIsVip)
                 if (needsAd) preRollStarted = true
                 else { preRollComplete = true; preRollStarted = false }
             }
@@ -395,7 +395,7 @@ internal fun ModernDetail(
 
             if (adConfig != null && adConfig.detailBannerEnabled == 1 &&
                 (adConfig.detailBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.detailBannerExpiresAt) &&
-                adConfig.detailBannerImage.isNotBlank() && !(adConfig.(adVipFree == 1 || adSvipFree == 1) && detailIsVip)) {
+                adConfig.detailBannerImage.isNotBlank() && !(adConfig.hasAdExemptions() && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
                         "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f)

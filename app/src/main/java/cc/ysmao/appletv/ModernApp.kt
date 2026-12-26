@@ -193,19 +193,19 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         // The dialog itself is withheld until the splash screen closes.
         update.checkAppUpdate(false)
     }
-    LaunchedEffect(state.adConfig?.splashVipFree) {
-        val checkVip = state.adConfig?.(adVipFree == 1 || adSvipFree == 1)
-        splashVipChecked = !checkVip
-        if (checkVip) {
-            val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-            val username = sessionPrefs.getString("username", "").orEmpty()
-            splashMemberIsVip = StartupDataCache.loadMemberInfo(context, username)?.let { (it.isExperience && adVipFree == 1 || it.isVip && adSvipFree == 1) } == true
+    LaunchedEffect(state.adConfig) {
+        val cfg = state.adConfig
+        splashVipChecked = false
+        splashMemberIsVip = false
+        if (cfg != null && cfg.hasAdExemptions()) {
+            val username = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).getString("username", "").orEmpty()
+            splashMemberIsVip = cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))
         }
         splashVipChecked = true
     }
     LaunchedEffect(splashVisible, state.adConfig, state.splashImageUrl, splashVipChecked, splashMemberIsVip) {
         val cfg = state.adConfig
-        val vipExempt = cfg?.(adVipFree == 1 || adSvipFree == 1) && (!splashVipChecked || splashMemberIsVip)
+        val vipExempt = cfg?.hasAdExemptions() == true && (!splashVipChecked || splashMemberIsVip)
         val hasImage = !cfg?.splashImage.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
@@ -220,7 +220,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         splashVipChecked, splashMemberIsVip, state.adConfig?.splashMediaType, state.adConfig?.splashImage, state.adConfig?.splashSkipEnabled, splashAdStartedAtMs) {
         val splashAdConfig = state.adConfig
         val splashAdActive = splashAdConfig != null && splashAdConfig.splashAdEnabled == 1 && (splashAdConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashAdConfig.splashAdExpiresAt) &&
-            !(splashAdConfig.(adVipFree == 1 || adSvipFree == 1) && (!splashVipChecked || splashMemberIsVip))
+            !(splashAdConfig.hasAdExemptions() && (!splashVipChecked || splashMemberIsVip))
         if (splashVisible && splashAdActive && splashAdConfig != null &&
             splashAdConfig.splashMediaType != "video" && !splashAdConfig.splashImage.isNullOrBlank() && splashAdConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
             var remaining = (splashAdConfig.splashSkipAfter.coerceIn(0, 30) - ((System.currentTimeMillis() - splashAdStartedAtMs) / 1000L).toInt()).coerceAtLeast(0)
@@ -355,8 +355,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         state.splashDuration, splashVipChecked, splashMemberIsVip, splashVideoFinished, splashAdStartedAtMs) {
         if (!splashVisible || !splashStartupReady) return@LaunchedEffect
         val cfg = state.adConfig
-        if (cfg?.(adVipFree == 1 || adSvipFree == 1) && !splashVipChecked) return@LaunchedEffect
-        val vipExempt = cfg?.(adVipFree == 1 || adSvipFree == 1) && splashMemberIsVip
+        if (cfg?.hasAdExemptions() == true && !splashVipChecked) return@LaunchedEffect
+        val vipExempt = cfg?.hasAdExemptions() == true && splashMemberIsVip
         val hasImage = !cfg?.splashImage.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
@@ -776,7 +776,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     LaunchedEffect(popupRoute, category?.typeId, state.adConfig?.popupAdEnabled, state.adConfig?.popupAdExpiresAt,
         state.adConfig?.popupAdImage, state.adConfig?.popupAdPages, state.adConfig?.popupAdDelay,
         state.adConfig?.popupAdDailyLimit, state.adConfig?.popupAdCooldownHours,
-        state.adConfig?.popupAdVipFree,
+        state.adConfig?.adVipFree, state.adConfig?.adSvipFree,
         splashVisible, update.showUpdateDialog, update.forceUpdateRequired, movie?.vodId) {
         if (popupAdVisible) return@LaunchedEffect
         val cfg = state.adConfig ?: return@LaunchedEffect
@@ -785,10 +785,10 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val pages = cfg.popupAdPages.split(',').map { it.trim().lowercase() }
         val pageAllowed = "both" in pages || popupRoute in pages
         if (!pageAllowed) return@LaunchedEffect
-        if (cfg.(adVipFree == 1 || adSvipFree == 1)) {
+        if (cfg.hasAdExemptions()) {
             val sessionPrefs = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
             val username = sessionPrefs.getString("username", "").orEmpty()
-            if (StartupDataCache.loadMemberInfo(context, username)?.let { (it.isExperience && adVipFree == 1 || it.isVip && adSvipFree == 1) } == true) return@LaunchedEffect
+            if (cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))) return@LaunchedEffect
         }
         val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
         val shownToday = if (popupAdPrefs.getString("count_day", "") == dayKey)
@@ -873,7 +873,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             val splashClickUrl = splashConfig?.splashClickUrl.orEmpty()
             val adImage = posterUrl(splashConfig?.splashImage)
             val splashAdVisible = splashConfig != null && (if (splashConfig.splashMediaType == "video") splashConfig.splashVideo.isNotBlank() else !adImage.isNullOrBlank()) && splashConfig.splashAdEnabled == 1 && (splashConfig.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < splashConfig.splashAdExpiresAt) &&
-                !(splashConfig.(adVipFree == 1 || adSvipFree == 1) && (!splashVipChecked || splashMemberIsVip))
+                !(splashConfig.hasAdExemptions() && (!splashVipChecked || splashMemberIsVip))
             LaunchedEffect(splashAdVisible, splashConfig?.splashMediaType) {
                 if (splashAdVisible && splashConfig?.splashMediaType != "video" &&
                     context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
