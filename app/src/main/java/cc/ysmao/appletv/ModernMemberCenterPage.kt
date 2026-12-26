@@ -98,12 +98,12 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 
-private val ModernBg = Color(0xFFF6F7F9)
-private val ModernAccent = Color(0xFF2878D0)
-private val ModernMuted = Color(0xFF687383)
+private val MemberModernBg = Color(0xFFF6F7F9)
+private val MemberModernAccent = Color(0xFF2878D0)
+private val MemberModernMuted = Color(0xFF687383)
 
 @Composable
-private fun formatEpochDate(epochSeconds: Long): String =
+private fun MemberFormatEpochDate(epochSeconds: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
         .format(java.util.Date(epochSeconds * 1000L))
 
@@ -150,7 +150,7 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
         memberLoading = false
     }
     Column(
-        Modifier.fillMaxSize().background(ModernBg).verticalScroll(scrollState).padding(horizontal = 18.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().background(MemberModernBg).verticalScroll(scrollState).padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -237,15 +237,15 @@ internal fun ModernMemberCenterPage(scrollState: androidx.compose.foundation.Scr
             }, modifier = Modifier.fillMaxWidth().height(48.dp), enabled = !redeemLoading, shape = RoundedCornerShape(12.dp)) {
                 if (redeemLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("立即兑换")
             }
-            if (redeemMessage.isNotBlank()) Text(redeemMessage, color = ModernAccent, style = MaterialTheme.typography.bodySmall)
+            if (redeemMessage.isNotBlank()) Text(redeemMessage, color = MemberModernAccent, style = MaterialTheme.typography.bodySmall)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("兑换记录", color = Color(0xFF202B39), fontWeight = FontWeight.Bold)
-            if (records.isEmpty()) Text(if (memberLoading) "正在读取" else "暂无兑换记录", color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+            if (records.isEmpty()) Text(if (memberLoading) "正在读取" else "暂无兑换记录", color = MemberModernMuted, style = MaterialTheme.typography.bodySmall)
             records.take(8).forEach { record ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text((if (record.cardType == "experience") "VIP 体验卡" else "SVIP 卡") + " · " + record.days + " 天", color = Color(0xFF34465C), style = MaterialTheme.typography.bodySmall)
-                    Text(formatEpochDate(record.createdAt), color = ModernMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(MemberFormatEpochDate(record.createdAt), color = MemberModernMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
