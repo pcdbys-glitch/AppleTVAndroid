@@ -2771,7 +2771,7 @@ private fun ModernPlayer(
                 if (!playbackInitialized) {
                     playbackInitialized = true
                     if (!introHandled && skipConfig.introEndMs > 0L &&
-                        at <= 5_000L && previousPosition <= 2_000L &&
+                        at <= 5_000L &&
                         (duration <= 1L || skipConfig.introEndMs < duration)) {
                         introHandled = true
                         player.seekTo(skipConfig.introEndMs)
