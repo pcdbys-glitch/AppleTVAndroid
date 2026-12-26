@@ -11,7 +11,7 @@ class YSMaoApplication : Application(), ImageLoaderFactory {
         return ImageLoader.Builder(this)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizeBytes(32L * 1024L * 1024L)
+                    .maxSizeBytes(32 * 1024 * 1024)
                     .build()
             }
             .diskCache {
