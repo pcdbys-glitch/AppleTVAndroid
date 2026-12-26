@@ -42,7 +42,7 @@ internal fun PlayerSettingsPopup(
 ) {
                             if (playerPanel == "more" || playerPanel == "skip") {
                                 Popup(
-                                    onDismissRequest = { playerPanel = ""; onSkipSettingsDismiss() },
+                                    onDismissRequest = { onPlayerPanelChange(""); onSkipSettingsDismiss() },
                                     popupPositionProvider = object : androidx.compose.ui.window.PopupPositionProvider {
                                             override fun calculatePosition(
                                                 anchorBounds: androidx.compose.ui.unit.IntRect,
@@ -115,9 +115,13 @@ internal fun PlayerSettingsPopup(
                                                 }
                                             },
                                             onClick = {
-                                                onAutoNextEnabledChange(!autoNextEnabled)
-                                                playerPrefs.edit().putBoolean("auto_next", autoNextEnabled).apply()
-                                                if (!autoNextEnabled) { autoNextCancelled = true; autoNextCountdown = 0 }
+                                                val enabled = !autoNextEnabled
+                                                onAutoNextEnabledChange(enabled)
+                                                playerPrefs.edit().putBoolean("auto_next", enabled).apply()
+                                                if (!enabled) {
+                                                    onAutoNextCancelled()
+                                                    onAutoNextCountdownReset()
+                                                }
                                             }
                                         )
                                         DropdownMenuItem(
@@ -161,8 +165,9 @@ internal fun PlayerSettingsPopup(
                                                 }
                                             },
                                             onClick = {
-                                                onCastAutoNextEnabledChange(!castAutoNextEnabled)
-                                                playerPrefs.edit().putBoolean("cast_auto_next", castAutoNextEnabled).apply()
+                                                val enabled = !castAutoNextEnabled
+                                                onCastAutoNextEnabledChange(enabled)
+                                                playerPrefs.edit().putBoolean("cast_auto_next", enabled).apply()
                                             }
                                         )
                                         DropdownMenuItem(
@@ -206,8 +211,9 @@ internal fun PlayerSettingsPopup(
                                                 }
                                             },
                                             onClick = {
-                                                onShowNetworkMonitorChange(!showNetworkMonitor)
-                                                playerPrefs.edit().putBoolean("show_network_monitor", showNetworkMonitor).apply()
+                                                val enabled = !showNetworkMonitor
+                                                onShowNetworkMonitorChange(enabled)
+                                                playerPrefs.edit().putBoolean("show_network_monitor", enabled).apply()
                                             }
                                         )
                                             }
@@ -228,7 +234,6 @@ internal fun PlayerSettingsPopup(
                                                     },
                                                     onClick = {
                                                         onPlayerPanelChange("skip")
-                                                        onPlayerPanelChange("skip")
                                                     }
                                                 )
                                             } else if (playerPanel == "skip") {
@@ -247,7 +252,7 @@ internal fun PlayerSettingsPopup(
                                                     },
                                                     onClear = {
                                                         SkipIntroOutroStore.clear(context, skipConfigKey)
-                                                        skipConfig = SkipIntroOutroConfig()
+                                                        onSkipConfigChange(SkipIntroOutroConfig())
                                                     },
                                                     onDismiss = {
                                                         onSkipSettingsDismiss()
