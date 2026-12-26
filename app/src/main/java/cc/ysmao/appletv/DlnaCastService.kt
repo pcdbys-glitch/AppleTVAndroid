@@ -24,6 +24,7 @@ class DlnaCastService:Service(){
  }
  private fun notification(msg:String)=NotificationCompat.Builder(this,"cast").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("影视猫 · 投屏中").setContentText(msg).setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)).addAction(android.R.drawable.ic_media_pause,"结束投屏",PendingIntent.getService(this,1,Intent(this,DlnaCastService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)).build()
  private suspend fun monitor(s:CastSession){
+  if(s.message.startsWith("投屏失败"))return
   val ep=s.episodes.getOrNull(s.index)?:return
   if(s.ready!=ep.second){
    val result=runCatching{DlnaRenderer.play(s.device,ep.second,ep.first)}
