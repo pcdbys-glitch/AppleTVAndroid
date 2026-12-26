@@ -95,16 +95,16 @@ trait AdManager
             'pause_ad_expires_at'=>0,'home_banner_expires_at'=>0,'home_feed_expires_at'=>0,'detail_banner_expires_at'=>0,
             'splash_ad_enabled'=>0,'splash_media_type'=>'image','splash_image'=>'','splash_video'=>'','splash_duration'=>2200,
             'ad_vip_free'=>0,'ad_svip_free'=>1,
-            'splash_skip_enabled'=>1,'splash_skip_after'=>5,'splash_click_url'=>'','splash_vip_free'=>0,
+            'splash_skip_enabled'=>1,'splash_skip_after'=>5,'splash_click_url'=>'',
             'preroll_enabled'=>0,'preroll_media_type'=>'video','preroll_media_url'=>'','preroll_click_url'=>'','preroll_duration'=>15,
-            'preroll_skip_enabled'=>1,'preroll_skip_after'=>5,'preroll_vip_free'=>0,'preroll_each_episode'=>0,
+            'preroll_skip_enabled'=>1,'preroll_skip_after'=>5,'preroll_each_episode'=>0,
             'pause_ad_enabled'=>0,'pause_ad_media_type'=>'image','pause_ad_media_url'=>'','pause_ad_delay'=>5,
-            'pause_ad_link'=>'','pause_ad_vip_free'=>0,'pause_ad_frequency'=>1,
+            'pause_ad_link'=>'','pause_ad_frequency'=>1,
             'popup_ad_enabled'=>0,'popup_ad_image'=>'','popup_ad_click_url'=>'','popup_ad_pages'=>'both',
-            'popup_ad_delay'=>3,'popup_ad_daily_limit'=>2,'popup_ad_cooldown_hours'=>12,'popup_ad_vip_free'=>1,
-            'home_banner_enabled'=>0,'home_banner_image'=>'','home_banner_link'=>'','home_banner_vip_free'=>0,
-            'feed_mode'=>'random','feed_start'=>8,'feed_interval'=>12,'feed_max'=>2,'feed_home'=>1,'feed_category'=>1,'feed_search'=>1,'home_feed_enabled'=>0,'home_feed_image'=>'','home_feed_link'=>'','home_feed_vip_free'=>0,
-            'detail_banner_enabled'=>0,'detail_banner_image'=>'','detail_banner_link'=>'','detail_banner_vip_free'=>0
+            'popup_ad_delay'=>3,'popup_ad_daily_limit'=>2,'popup_ad_cooldown_hours'=>12,
+            'home_banner_enabled'=>0,'home_banner_image'=>'','home_banner_link'=>'',
+            'feed_mode'=>'random','feed_start'=>8,'feed_interval'=>12,'feed_max'=>2,'feed_home'=>1,'feed_category'=>1,'feed_search'=>1,'home_feed_enabled'=>0,'home_feed_image'=>'','home_feed_link'=>'',
+            'detail_banner_enabled'=>0,'detail_banner_image'=>'','detail_banner_link'=>'',
         );
         $this->restoreAdMedia($cfg);
         $viewCfg = array_merge($defaults,$cfg);
