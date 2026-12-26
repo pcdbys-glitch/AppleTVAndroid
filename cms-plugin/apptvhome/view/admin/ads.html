@@ -53,7 +53,7 @@ form{margin:0}.ad-workspace{display:grid;grid-template-columns:205px minmax(0,1f
 <main class="wrap"><h1>广告管理</h1><div class="muted">统一管理开屏、播放前、暂停、弹窗、首页横幅、全站信息流和详情页横幅广告。原有开屏图片字段继续沿用，不会创建第二套开屏配置。</div>
 {if condition="$message neq ''"}<div class="notice" style="margin-top:15px">{$message|htmlspecialchars}</div>{/if}
 <div class="ad-summary">
-<div><b>7 类</b><span>现有广告场景</span></div><div><b>独立开关</b><span>各广告位互不影响</span></div><div><b>支持 VIP / SVIP / SVIP 免广告规则</b><span>按广告位单独设置</span></div><div><b>统一保存</b><span>配置集中管理</span></div>
+<div><b>7 类</b><span>现有广告场景</span></div><div><b>独立开关</b><span>各广告位互不影响</span></div><div><b>VIP、SVIP 统一免广告规则</b><span>由统一会员权限控制</span></div><div><b>统一保存</b><span>配置集中管理</span></div>
 </div>
 <form method="post"><input type="hidden" name="_csrf" value="{$admin_csrf|htmlspecialchars}">
 <section class="panel"><h2>统一会员广告权限</h2><div class="grid"><div class="field"><label>VIP 免广告</label><select name="ad_vip_free"><option value="1" {if condition="$cfg.ad_vip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.ad_vip_free eq 0"}selected{/if}>否</option></select></div><div class="field"><label>SVIP 免广告</label><select name="ad_svip_free"><option value="1" {if condition="$cfg.ad_svip_free eq 1"}selected{/if}>是</option><option value="0" {if condition="$cfg.ad_svip_free eq 0"}selected{/if}>否</option></select></div></div></section>

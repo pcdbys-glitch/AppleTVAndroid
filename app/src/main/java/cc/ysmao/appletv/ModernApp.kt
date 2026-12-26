@@ -804,67 +804,17 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             popupAdVisible = true
         }
     }
-    if (popupAdVisible && state.adConfig?.let { it.popupAdEnabled == 1 && (it.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < it.popupAdExpiresAt) } == true) {
-        val cfg = state.adConfig!!
-        var popupImageLoaded by remember { mutableStateOf(false) }
-        Dialog(
-            onDismissRequest = { popupAdVisible = false },
-            properties = androidx.compose.ui.window.DialogProperties(
-                dismissOnBackPress = true,
-                dismissOnClickOutside = true,
-                usePlatformDefaultWidth = false
-            )
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(0.88f).widthIn(max = 420.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = Color.Transparent,
-                shadowElevation = 22.dp
-            ) {
-                Box {
-                    AsyncImage(
-                        model = posterUrl(cfg.popupAdImage),
-                        onSuccess = {
-                            if (!popupImageLoaded) {
-                                popupImageLoaded = true
-                                val dayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-                                val count = if (popupAdPrefs.getString("count_day", "") == dayKey) popupAdPrefs.getInt("count", 0) else 0
-                                popupAdPrefs.edit().putString("count_day", dayKey).putInt("count", count + 1)
-                                    .putLong("last_shown_at", System.currentTimeMillis()).apply()
-                                if (context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                                        .getString("username", "").orEmpty().isNotBlank()) {
-                                    permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_impression", slot = "popup") } }
-                                }
-                            }
-                        },
-                        onError = { popupAdVisible = false },
-                        contentDescription = "广告",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(0.75f)
-                            .clickable(enabled = cfg.popupAdClickUrl.isNotBlank()) {
-                                popupAdVisible = false
-                                permissionScope.launch { runCatching { CmsClient.api.trackEvent("ad_click", slot = "popup") } }
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cfg.popupAdClickUrl))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                }
-                            },
-                        contentScale = ContentScale.Fit
-                    )
-                    Text("广告", color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
-                            .clip(RoundedCornerShape(7.dp)).background(Color(0xAA111820))
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                    IconButton(
-                        onClick = { popupAdVisible = false },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                            .size(36.dp).clip(RoundedCornerShape(50)).background(Color(0xCC111820))
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭广告", tint = Color.White)
-                    }
-                }
-            }
-        }
+    val popupConfig = state.adConfig
+    if (popupAdVisible && popupConfig != null && popupConfig.popupAdEnabled == 1 &&
+        (popupConfig.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < popupConfig.popupAdExpiresAt)
+    ) {
+        AdPopupDialog(
+            config = popupConfig,
+            context = context,
+            preferences = popupAdPrefs,
+            scope = permissionScope,
+            onDismiss = { popupAdVisible = false }
+        )
     }
     if (splashVisible) {
         Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
