@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,7 +28,7 @@ internal fun PlayerCastStatusOverlay(
 ) {
     if (device == null) return
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF101820)).clickable { },
+        Modifier.fillMaxSize().zIndex(100f).background(Color(0xFF101820)).clickable { },
         contentAlignment = Alignment.Center
     ) {
         Column(
