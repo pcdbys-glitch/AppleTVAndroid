@@ -109,10 +109,13 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
     val homeSessionPrefs = remember(homeContext) { homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val homeUsername = homeSessionPrefs.getString("username", "").orEmpty()
     var homeIsVip by remember(homeUsername) { mutableStateOf(false) }
+    var homeVipChecked by remember(homeUsername) { mutableStateOf(false) }
     LaunchedEffect(homeUsername, state.adConfig) {
         val cfg = state.adConfig
+        homeVipChecked = false
         homeIsVip = if (homeUsername.isBlank() || cfg == null) false
             else cfg.isAdExempt(StartupDataCache.loadMemberInfo(homeContext, homeUsername))
+        homeVipChecked = true
     }
     var notices by remember { mutableStateOf(StartupDataCache.cachedAnnouncements(homeContext)) }
     val homeNotices = remember(notices) { notices.filter { it.homeDisplay == 1 } }
@@ -264,7 +267,8 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
         }
         if (adConfig != null && adConfig.homeBannerEnabled == 1 &&
             (adConfig.homeBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.homeBannerExpiresAt) &&
-            adConfig.homeBannerImage.isNotBlank() && !(adConfig.hasAdExemptions() && homeIsVip)) {
+            adConfig.homeBannerImage.isNotBlank() &&
+                (!adConfig.hasAdExemptions() || homeVipChecked) && !(adConfig.hasAdExemptions() && homeIsVip)) {
             item { ModernImageAd(adConfig.homeBannerImage, adConfig.homeBannerLink, "首页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f) }
         }
         item {
