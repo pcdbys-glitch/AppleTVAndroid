@@ -1,7 +1,6 @@
 package cc.ysmao.appletv
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -23,16 +22,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Isolated popup-ad presentation. Scheduling and eligibility are owned by the ad coordinator. */
 @Composable
 internal fun AdPopupDialog(
     config: HomePluginConfig,
     context: Context,
-    preferences: SharedPreferences,
     scope: CoroutineScope,
     onDismiss: () -> Unit
 ) {
@@ -57,11 +52,6 @@ internal fun AdPopupDialog(
                     onSuccess = {
                         if (!imageLoaded) {
                             imageLoaded = true
-                            val dayKey = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-                            val count = if (preferences.getString("count_day", "") == dayKey)
-                                preferences.getInt("count", 0) else 0
-                            preferences.edit().putString("count_day", dayKey).putInt("count", count + 1)
-                                .putLong("last_shown_at", System.currentTimeMillis()).apply()
                             trackAdEvent(scope, context, "ad_impression", "popup")
                         }
                     },
