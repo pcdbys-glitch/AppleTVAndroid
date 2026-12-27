@@ -25,8 +25,14 @@ internal fun feedPositions(count:Int,cfg:HomePluginConfig?,start:Int):List<Int> 
  val prefs=remember(ctx){ctx.getSharedPreferences("cms_session",android.content.Context.MODE_PRIVATE)}
  val user=prefs.getString("username","").orEmpty()
  var vip by remember(user){mutableStateOf(false)}
- LaunchedEffect(user,cfg){vip=if(user.isBlank()||cfg==null)false else cfg.isAdExempt(StartupDataCache.loadMemberInfo(ctx,user))}
- return cfg!=null&&cfg.homeFeedEnabled==1&&cfg.homeFeedImage.isNotBlank()&&(cfg.homeFeedExpiresAt<=0L||System.currentTimeMillis()/1000L<cfg.homeFeedExpiresAt)&&!(cfg.hasAdExemptions()&&vip)
+ var memberChecked by remember(user){mutableStateOf(false)}
+ LaunchedEffect(user,cfg){
+   memberChecked=false
+   vip=if(user.isBlank()||cfg==null)false else cfg.isAdExempt(StartupDataCache.loadMemberInfo(ctx,user))
+   memberChecked=true
+ }
+ return cfg!=null&&cfg.homeFeedEnabled==1&&cfg.homeFeedImage.isNotBlank()&&(cfg.homeFeedExpiresAt<=0L||System.currentTimeMillis()/1000L<cfg.homeFeedExpiresAt)&&
+   (!cfg.hasAdExemptions()||memberChecked)&&!(cfg.hasAdExemptions()&&vip)
 }
 @Composable internal fun FeedPoster(cfg:HomePluginConfig,height:Int){
  val ctx=LocalContext.current
