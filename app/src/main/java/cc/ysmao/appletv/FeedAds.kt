@@ -37,7 +37,7 @@ internal fun feedPositions(count:Int,cfg:HomePluginConfig?,start:Int):List<Int> 
 @Composable internal fun FeedPoster(cfg:HomePluginConfig,height:Int,statSlot:String="home_feed"){
  val ctx=LocalContext.current
  val scope=rememberCoroutineScope()
- var impressionTracked by remember(cfg.homeFeedImage){mutableStateOf(false)}
+ var impressionTracked by remember(cfg.homeFeedImage,statSlot){mutableStateOf(false)}
  Column(Modifier.fillMaxWidth().clickable(enabled=cfg.homeFeedLink.isNotBlank()){
    trackAdEvent(scope,ctx,"ad_click",statSlot)
    runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(cfg.homeFeedLink)))}
