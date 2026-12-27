@@ -77,7 +77,20 @@ internal fun rememberAdPopupController(
             currentConfig.popupAdImage.isNotBlank() && pageStillEligible && memberStillEligible &&
             route.isNotBlank() && movieId == null && !splashVisible &&
             !updateDialogVisible && !forceUpdateRequired
-        if (stillEligible) visible = true
+        if (stillEligible) {
+            // Reserve the frequency slot as soon as the popup is presented, not only
+            // after the image finishes loading. This prevents returning home from
+            // reopening the same popup when it was dismissed during image loading.
+            val displayDay = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+            val displayCount = if (preferences.getString("count_day", "") == displayDay)
+                preferences.getInt("count", 0) else 0
+            preferences.edit()
+                .putString("count_day", displayDay)
+                .putInt("count", displayCount + 1)
+                .putLong("last_shown_at", System.currentTimeMillis())
+                .apply()
+            visible = true
+        }
     }
     return AdPopupController(visible, preferences) { visible = false }
 }
