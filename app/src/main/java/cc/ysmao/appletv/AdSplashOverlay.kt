@@ -81,7 +81,8 @@ internal fun AdSplashOverlay(
                         imageImpressionTracked = true
                         trackAdEvent(scope, context, "ad_impression", "splash")
                     }
-                }
+                },
+                onError = { onFinished() }
             )
         } else if (!fallbackImage.isNullOrBlank()) {
             AsyncImage(
