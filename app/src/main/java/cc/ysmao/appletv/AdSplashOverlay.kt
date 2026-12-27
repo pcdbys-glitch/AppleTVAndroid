@@ -34,7 +34,8 @@ internal fun AdSplashOverlay(
     adStartedAtMs: Long,
     context: Context,
     scope: CoroutineScope,
-    onFinished: () -> Unit
+    onFinished: () -> Unit,
+    onImageLoaded: () -> Unit = {}
 ) {
     Box(Modifier.fillMaxSize().background(Color(0xFFF6F7F9))) {
         val fallbackImage = posterUrl(splashImageUrl)
@@ -75,6 +76,7 @@ internal fun AdSplashOverlay(
                 },
                 contentScale = ContentScale.Crop,
                 onSuccess = {
+                    onImageLoaded()
                     if (!imageImpressionTracked) {
                         imageImpressionTracked = true
                         trackAdEvent(scope, context, "ad_impression", "splash")
@@ -85,13 +87,7 @@ internal fun AdSplashOverlay(
             AsyncImage(
                 fallbackImage,
                 "影视猫开屏图片",
-                Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) {
-                    trackAdEvent(scope, context, "ad_click", "splash")
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clickUrl))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                },
+                Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
             Box(Modifier.fillMaxSize().background(
