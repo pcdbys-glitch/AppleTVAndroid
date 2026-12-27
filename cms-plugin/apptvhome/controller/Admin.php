@@ -1303,7 +1303,7 @@ class Admin extends Controller
                 $adItem['ctr'] = $adItem['impressions'] > 0 ? round($adItem['clicks'] * 100 / $adItem['impressions'],2) : 0;
             }
             unset($adItem);
-            $slotLabels = array('splash'=>'启动页广告','popup'=>'弹窗广告','preroll'=>'前贴片广告','pause'=>'暂停广告','home_banner'=>'首页横幅广告','home_feed'=>'首页信息流广告','detail_banner'=>'详情页横幅广告');
+            $slotLabels = array('splash'=>'启动页广告','popup'=>'弹窗广告','preroll'=>'前贴片广告','pause'=>'暂停广告','home_banner'=>'首页横幅广告','home_feed'=>'首页信息流广告','category_feed'=>'分类信息流广告','search_feed'=>'搜索信息流广告','detail_banner'=>'详情页横幅广告');
             foreach ($adSummary as &$adItem) {
                 $adItem['slot_label'] = isset($slotLabels[$adItem['slot']]) ? $slotLabels[$adItem['slot']] : $adItem['slot'];
             }
