@@ -20,15 +20,9 @@ import coil.compose.AsyncImage
 
 /** Shared image-ad presentation and impression/click tracking for page banners. */
 @Composable
-internal fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, modifier: Modifier = Modifier, aspectRatio: Float = 3.25f, heightDp: Float? = null) {
+internal fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, modifier: Modifier = Modifier, aspectRatio: Float = 3.25f, heightDp: Float? = null, statSlot: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val statSlot = when (label) {
-        "首页横幅广告" -> "home_banner"
-        "首页信息流广告" -> "home_feed"
-        "详情页横幅广告" -> "detail_banner"
-        else -> ""
-    }
     var impressionTracked by remember(imageUrl, statSlot) { mutableStateOf(false) }
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ModernCard)
         .then(if (clickUrl.isNotBlank()) Modifier.clickable {
