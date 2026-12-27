@@ -111,7 +111,12 @@ class MovieViewModel : ViewModel() {
                 )
                 // A recent successful snapshot is shown immediately without another
                 // request. Once stale, keep rendering it while the background refresh runs.
-                if (!forceRefresh && CmsClient.isHomeCacheFresh()) return@launch
+                if (!forceRefresh && CmsClient.isHomeCacheFresh()) {
+                    // Keep the cached homepage instant, but refresh plugin-controlled ad
+                    // settings independently so admin changes are not hidden for 30 minutes.
+                    viewModelScope.launch { refreshPluginConfigInBackground() }
+                    return@launch
+                }
             } else {
                 _state.value = _state.value.copy(
                     loading = true,
@@ -262,6 +267,25 @@ class MovieViewModel : ViewModel() {
                 ))
             }
         }
+    }
+
+    private suspend fun refreshPluginConfigInBackground() {
+        val pluginData = runCatching {
+            requestWithRetry { CmsClient.api.homePlugin() }
+        }.getOrNull()?.takeIf { it.code == 1 } ?: return
+        CmsClient.playerRemarks = pluginData.playerRemarks
+        _state.update { current ->
+            current.copy(
+                categories = pluginData.allCategories.ifEmpty { current.categories },
+                featuredMovies = pluginData.featured.forHomeDisplay().ifEmpty { current.featuredMovies },
+                categoryLimit = (pluginData.config?.categoryLimit ?: current.categoryLimit).coerceIn(1, 50),
+                splashImageUrl = pluginData.config?.splashImage,
+                splashDuration = (pluginData.config?.splashDuration ?: current.splashDuration).coerceIn(1000, 30000),
+                adConfig = pluginData.config,
+                adConfigLoaded = true
+            )
+        }
+        CmsClient.saveHomeCache(_state.value)
     }
 
     /**
