@@ -25,6 +25,7 @@ internal fun PlayerCastSessionEffect(
     activeDevice: DlnaDevice?,
     setActiveDevice: (DlnaDevice?) -> Unit,
     castAutoNextEnabled: Boolean,
+    manualSelectionRequired: Boolean,
     setReadyUrl: (String) -> Unit,
     setMessage: (String) -> Unit,
     setControlsLocked: (Boolean) -> Unit,
@@ -44,9 +45,15 @@ internal fun PlayerCastSessionEffect(
             setControlsVisible(true)
             return@LaunchedEffect
         }
+        setActiveDevice(session.device)
+        if (manualSelectionRequired) {
+            setReadyUrl(session.ready)
+            setMessage("请选择要投屏的集数")
+            return@LaunchedEffect
+        }
         if (session.episodes.map { it.second } != episodes.map { it.url }) return@LaunchedEffect
 
-        setActiveDevice(session.device)
+
         setReadyUrl(session.ready)
         setMessage(session.message)
         lastCastIndex = session.index
@@ -62,7 +69,8 @@ internal fun PlayerCastSessionEffect(
         }
     }
 
-    LaunchedEffect(activeDevice, episodes, index, castAutoNextEnabled) {
+    LaunchedEffect(activeDevice, episodes, index, castAutoNextEnabled, manualSelectionRequired) {
+        if (manualSelectionRequired) return@LaunchedEffect
         val device = activeDevice ?: return@LaunchedEffect
         val session = CastSessionController.state.value
         val episodeUrls = episodes.map { it.url }
