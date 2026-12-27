@@ -921,7 +921,7 @@ internal fun ModernPlayer(
                             IconButton(
                                 onClick = {
                                     if (player.isPlaying) { userPauseRequested = true; player.pause() }
-                                    else { userPauseRequested = false; player.play() }
+                                    else { userPauseRequested = false; preRollGate.requestPlayback() }
                                 },
                                 modifier = Modifier.size(if (embedded) 34.dp else 40.dp)
                             ) {
