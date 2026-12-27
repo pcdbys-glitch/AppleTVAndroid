@@ -792,7 +792,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         AdPopupDialog(
             config = popupConfig,
             context = context,
-            preferences = popupController.preferences,
             scope = permissionScope,
             onDismiss = popupController.dismiss
         )
