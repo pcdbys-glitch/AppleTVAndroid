@@ -135,7 +135,7 @@ internal fun AdSplashOverlay(
                 CircularProgressIndicator(
                     Modifier.size(22.dp),
                     strokeWidth = 2.dp,
-                    color = if (fallbackImage.isNullOrBlank()) ModernAccent else Color.White
+                    color = ModernAccent
                 )
             }
         }
