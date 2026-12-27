@@ -30,6 +30,7 @@ internal fun rememberAdPopupController(
         context.getSharedPreferences("popup_ad_state", Context.MODE_PRIVATE)
     }
     var visible by remember { mutableStateOf(false) }
+    var shownThisSession by remember { mutableStateOf(false) }
     LaunchedEffect(
         route, categoryId, movieId,
         config?.popupAdEnabled, config?.popupAdExpiresAt, config?.popupAdImage,
@@ -37,7 +38,7 @@ internal fun rememberAdPopupController(
         config?.popupAdCooldownHours, config?.adVipFree, config?.adSvipFree,
         splashVisible, updateDialogVisible, forceUpdateRequired
     ) {
-        if (visible) return@LaunchedEffect
+        if (visible || shownThisSession) return@LaunchedEffect
         val cfg = config ?: return@LaunchedEffect
         val nowSeconds = System.currentTimeMillis() / 1000L
         if (cfg.popupAdEnabled != 1 || (cfg.popupAdExpiresAt > 0L && nowSeconds >= cfg.popupAdExpiresAt) ||
@@ -89,6 +90,7 @@ internal fun rememberAdPopupController(
                 .putInt("count", displayCount + 1)
                 .putLong("last_shown_at", System.currentTimeMillis())
                 .apply()
+            shownThisSession = true
             visible = true
         }
     }
