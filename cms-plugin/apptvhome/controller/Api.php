@@ -1423,7 +1423,7 @@ class Api extends Controller
         $slot = trim((string)$this->request->post('slot',''));
         if ((in_array($event,array('play_start','play_error'),true) && $vodId < 1) ||
             (($event === 'ad_impression' || $event === 'ad_click') &&
-             !in_array($slot,array('splash','popup','preroll','pause','home_banner','home_feed','detail_banner'),true))) {
+             !in_array($slot,array('splash','popup','preroll','pause','home_banner','home_feed','category_feed','search_feed','detail_banner'),true))) {
             return json(array('code'=>0,'msg'=>'统计参数不完整。'));
         }
         $now = time();
