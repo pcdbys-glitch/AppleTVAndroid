@@ -67,7 +67,7 @@ internal fun AdSplashOverlay(
         } else if (adVisible && !videoFinished && config?.splashMediaType == "image" && !adImage.isNullOrBlank()) {
             AsyncImage(
                 adImage,
-                "开屏广告",
+                "启动图片",
                 Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) {
                     trackAdEvent(scope, context, "ad_click", "splash")
                     runCatching {
@@ -113,7 +113,7 @@ internal fun AdSplashOverlay(
             ) {
                 Text(
                     if (skipCountdown > 0) "跳过 ${skipCountdown}s" else "跳过",
-                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium
+                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                 )
             }
         }
