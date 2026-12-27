@@ -282,7 +282,7 @@ internal fun ModernCategories(
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         gridItems(gridEntries.take(regularCount)) { movie ->
-                            if (movie == null) FeedPoster(state.adConfig!!,104)
+                            if (movie == null) FeedPoster(state.adConfig!!,104,"category_feed")
                             else ModernPoster(movie,104) { onMovie(movie) }
                         }
                         if (trailingCount > 0) {
