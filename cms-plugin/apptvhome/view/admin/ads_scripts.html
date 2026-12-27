@@ -14,7 +14,8 @@
    const preview=document.createElement('div');preview.className='ad-upload-preview';preview.hidden=true;
    function show(){
      const url=target.value.trim();preview.replaceChildren();preview.hidden=!url;status.textContent='';if(!url)return;
-     const selected=name==='splash_image'||name==='splash_video'?name==='splash_video':name==='preroll_media_url'||name==='pause_ad_media_url'?document.querySelector('select[name="'+(name==='preroll_media_url'?'preroll_media_type':'pause_ad_media_type')+'"]').value==='video':false;
+     const typeSelect=(name==='preroll_media_url'||name==='pause_ad_media_url')?document.querySelector('select[name="'+(name==='preroll_media_url'?'preroll_media_type':'pause_ad_media_type')+'"]'):null;
+     const selected=name==='splash_video'||((name==='preroll_media_url'||name==='pause_ad_media_url')&&typeSelect&&typeSelect.value==='video');
      const media=document.createElement(selected?'video':'img');media.className='ad-upload-preview';media.style.maxWidth='100%';media.style.maxHeight='160px';
      if(selected){media.controls=true;media.preload='metadata';}else{media.alt='广告素材预览';}
      media.onerror=function(){status.textContent='素材加载失败，请检查地址或服务器访问权限';};
