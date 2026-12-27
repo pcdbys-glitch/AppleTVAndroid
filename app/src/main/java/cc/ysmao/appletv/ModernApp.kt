@@ -223,7 +223,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             !(splashAdConfig.hasAdExemptions() && (!splashVipChecked || splashMemberIsVip))
         if (splashVisible && splashAdActive && splashAdConfig != null &&
             splashAdConfig.splashMediaType != "video" && !splashAdConfig.splashImage.isNullOrBlank() && splashAdConfig.splashSkipEnabled == 1 && splashAdStartedAtMs > 0L) {
-            var remaining = (splashAdConfig.splashSkipAfter.coerceIn(0, 30) - ((System.currentTimeMillis() - splashAdStartedAtMs) / 1000L).toInt()).coerceAtLeast(0)
+            var remaining = (splashAdConfig.splashSkipAfter.coerceIn(0, 120) - ((System.currentTimeMillis() - splashAdStartedAtMs) / 1000L).toInt()).coerceAtLeast(0)
             splashSkipCountdown = remaining
             while (remaining > 0 && splashVisible) {
                 delay(1000)
@@ -372,7 +372,7 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             // Image splash timing starts only after Coil confirms the ad image loaded.
             if (splashAdStartedAtMs <= 0L) return@LaunchedEffect
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
-            val totalDuration = maxOf(baseDuration, cfg.splashSkipAfter.coerceIn(0, 30) * 1000L)
+            val totalDuration = maxOf(baseDuration, cfg.splashSkipAfter.coerceIn(0, 120) * 1000L)
             val elapsed = (System.currentTimeMillis() - splashAdStartedAtMs).coerceAtLeast(0L)
             delay((totalDuration - elapsed).coerceAtLeast(0L))
             splashVideoFinished = true
