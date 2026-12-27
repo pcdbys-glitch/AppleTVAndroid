@@ -89,7 +89,9 @@ trait AdManager
             }
             unset($item);
             if(function_exists('set_addon_fullconfig') && set_addon_fullconfig('apptvhome',$schema)) {
-                $cfg=array_merge($cfg,$values); $message='广告配置已保存；APP 下次拉取配置时生效。';
+                $cfg=array_merge($cfg,$values);
+                $this->cleanupUnusedAdMedia($cfg);
+                $message='广告配置已保存；未被广告位引用的旧素材已清理，APP 下次拉取配置时生效。';
             } else $message='保存失败，请检查 addons 目录写入权限。';
         }
         $defaults=array(
