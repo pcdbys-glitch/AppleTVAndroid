@@ -130,7 +130,7 @@ internal fun ModernDetail(
     var sourceIndex by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableIntStateOf(0) }
     var descending by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
     var expanded by remember(data.vodPlayFrom, data.vodPlayUrl) { mutableStateOf(false) }
-    var showMovieInfo by remember(data.vodId) { mutableStateOf(false) }
+    var showMovieInfo by remember(data.vodId, adConfig) { mutableStateOf(false) }
     var showSourceMismatch by remember { mutableStateOf(false) }
     var sourceMismatchMessage by remember { mutableStateOf("") }
     var showDownloads by remember { mutableStateOf(false) }
@@ -200,7 +200,7 @@ internal fun ModernDetail(
     val adConfig = homeState.adConfig
     val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
-    var detailIsVip by remember(detailUsername) { mutableStateOf(false) }
+    var detailIsVip by remember(detailUsername, adConfig) { mutableStateOf(false) }
     var detailVipChecked by remember(detailUsername) { mutableStateOf(false) }
     LaunchedEffect(detailUsername, adConfig) {
         detailVipChecked = false
