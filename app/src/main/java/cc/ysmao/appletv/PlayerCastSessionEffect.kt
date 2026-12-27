@@ -35,7 +35,15 @@ internal fun PlayerCastSessionEffect(
     var lastCastIndex by remember { mutableIntStateOf(index) }
 
     LaunchedEffect(castSession, episodes) {
-        val session = castSession ?: return@LaunchedEffect
+        val session = castSession
+        if (session == null) {
+            setActiveDevice(null)
+            setReadyUrl("")
+            setMessage("")
+            setControlsLocked(false)
+            setControlsVisible(true)
+            return@LaunchedEffect
+        }
         if (session.episodes.map { it.second } != episodes.map { it.url }) return@LaunchedEffect
 
         setActiveDevice(session.device)
@@ -63,7 +71,9 @@ internal fun PlayerCastSessionEffect(
         ) {
             lastCastIndex = index
             CastSessionController.state.value = CastSession(
-                device, episodes.map { it.name to it.url }, index, castAutoNextEnabled
+                device, episodes.map { it.name to it.url }, index, castAutoNextEnabled,
+                movieName = episodes.firstOrNull()?.movieName?.takeIf { it.isNotBlank() }
+                    ?: episodes.firstOrNull()?.name.orEmpty()
             )
             ContextCompat.startForegroundService(
                 context, Intent(context, DlnaCastService::class.java)
@@ -71,6 +81,9 @@ internal fun PlayerCastSessionEffect(
         } else if (index != lastCastIndex) {
             lastCastIndex = index
             CastSessionController.state.value = session.copy(
+                episodes = episodes.map { it.name to it.url },
+                movieName = episodes.firstOrNull()?.movieName?.takeIf { it.isNotBlank() }
+                    ?: session.movieName,
                 index = index,
                 autoNext = castAutoNextEnabled,
                 ready = "",
