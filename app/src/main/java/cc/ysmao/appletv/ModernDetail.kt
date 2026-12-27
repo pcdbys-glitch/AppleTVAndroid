@@ -201,7 +201,7 @@ internal fun ModernDetail(
     val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
     var detailIsVip by remember(detailUsername, adConfig) { mutableStateOf(false) }
-    var detailVipChecked by remember(detailUsername) { mutableStateOf(false) }
+    var detailVipChecked by remember(detailUsername, adConfig) { mutableStateOf(false) }
     LaunchedEffect(detailUsername, adConfig) {
         detailVipChecked = false
         detailIsVip = if (detailUsername.isBlank() || adConfig == null) false
@@ -225,8 +225,8 @@ internal fun ModernDetail(
     }
     var preRollStarted by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
     var preRollReleasePending by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
-    var memberIsVip by remember(data.vodId) { mutableStateOf(false) }
-    var vipStatusLoaded by remember(data.vodId) { mutableStateOf(false) }
+    var memberIsVip by remember(data.vodId, adConfig) { mutableStateOf(false) }
+    var vipStatusLoaded by remember(data.vodId, adConfig) { mutableStateOf(false) }
     LaunchedEffect(adConfig) {
         val cfg = adConfig
         memberIsVip = false
