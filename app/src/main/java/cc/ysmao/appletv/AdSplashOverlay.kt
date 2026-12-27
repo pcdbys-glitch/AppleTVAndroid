@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -105,14 +106,19 @@ internal fun AdSplashOverlay(
             config.splashMediaType != "video" && config.splashSkipEnabled == 1 && adStartedAtMs > 0L
         ) {
             Box(
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 18.dp)
-                    .clip(RoundedCornerShape(16.dp)).background(Color(0x88000000))
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .zIndex(10f)
+                    .padding(top = 12.dp, end = 16.dp)
+                    .sizeIn(minWidth = 64.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0x88000000))
                     .clickable(enabled = skipCountdown <= 0, onClick = onFinished)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    if (skipCountdown > 0) "跳过 ${skipCountdown}s" else "跳过",
+                    if (skipCountdown > 0) "${skipCountdown}秒后可跳过" else "跳过",
                     color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                 )
             }
