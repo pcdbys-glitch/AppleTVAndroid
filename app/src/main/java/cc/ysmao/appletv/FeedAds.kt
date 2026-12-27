@@ -38,12 +38,14 @@ internal fun feedPositions(count:Int,cfg:HomePluginConfig?,start:Int):List<Int> 
  val ctx=LocalContext.current
  val scope=rememberCoroutineScope()
  var impressionTracked by remember(cfg.homeFeedImage,statSlot){mutableStateOf(false)}
- Column(Modifier.fillMaxWidth().clickable(enabled=cfg.homeFeedLink.isNotBlank()){
-   trackAdEvent(scope,ctx,"ad_click",statSlot)
-   runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(cfg.homeFeedLink)))}
- }){
- AsyncImage(model=posterUrl(cfg.homeFeedImage),contentDescription="广告",modifier=Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp)),
-   onSuccess={if(!impressionTracked){impressionTracked=true;trackAdEvent(scope,ctx,"ad_impression",statSlot)}})
- Text("广告",color=Color.Gray,style=MaterialTheme.typography.labelSmall)
+ Box(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp))
+   .clickable(enabled=cfg.homeFeedLink.isNotBlank()){
+     trackAdEvent(scope,ctx,"ad_click",statSlot)
+     runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(cfg.homeFeedLink)))}
+   }){
+   AsyncImage(model=posterUrl(cfg.homeFeedImage),contentDescription=null,
+     modifier=Modifier.fillMaxSize(),
+     contentScale=androidx.compose.ui.layout.ContentScale.Crop,
+     onSuccess={if(!impressionTracked){impressionTracked=true;trackAdEvent(scope,ctx,"ad_impression",statSlot)}})
  }
 }
