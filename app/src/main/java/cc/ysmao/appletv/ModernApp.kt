@@ -208,9 +208,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
-        if (activeAd) {
-            if (splashAdStartedAtMs == 0L) splashAdStartedAtMs = System.currentTimeMillis()
-        } else {
+        if (!activeAd) {
+            splashAdStartedAtMs = 0L
+        } else if (cfg?.splashMediaType == "video") {
             splashAdStartedAtMs = 0L
         }
     }
@@ -367,10 +367,11 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         } else if (cfg.splashMediaType == "video") {
             if (splashVideoFinished) splashVisible = false
         } else {
+            // Image splash timing starts only after Coil confirms the ad image loaded.
+            if (splashAdStartedAtMs <= 0L) return@LaunchedEffect
             val baseDuration = state.splashDuration.coerceIn(1000, 30000).toLong()
             val totalDuration = maxOf(baseDuration, cfg.splashSkipAfter.coerceIn(0, 30) * 1000L)
-            val elapsed = if (splashAdStartedAtMs > 0L)
-                (System.currentTimeMillis() - splashAdStartedAtMs).coerceAtLeast(0L) else 0L
+            val elapsed = (System.currentTimeMillis() - splashAdStartedAtMs).coerceAtLeast(0L)
             delay((totalDuration - elapsed).coerceAtLeast(0L))
             splashVideoFinished = true
             splashVisible = false
@@ -809,6 +810,9 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
             onFinished = {
                 splashVideoFinished = true
                 splashVisible = false
+            },
+            onImageLoaded = {
+                if (splashAdStartedAtMs == 0L) splashAdStartedAtMs = System.currentTimeMillis()
             }
         )
     }
