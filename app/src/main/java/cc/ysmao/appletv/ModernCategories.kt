@@ -291,7 +291,7 @@ internal fun ModernCategories(
                                     verticalAlignment = Alignment.Top) {
                                     gridEntries.takeLast(trailingCount).forEach { movie ->
                                         Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                                            if (movie == null) Box(Modifier.width(104.dp)) { FeedPoster(state.adConfig!!,104,"category_feed") }
+                                            if (movie == null) Box(Modifier.fillMaxWidth()) { FeedPoster(state.adConfig!!,104,"category_feed") }
                                             else ModernPoster(movie,104) { onMovie(movie) }
                                         }
                                     }
