@@ -29,6 +29,36 @@ trait AdMediaManager
         }
     }
 
+    /**
+     * Remove only unreferenced files managed by this plugin.
+     * Called after a successful config save; never scans other upload folders.
+     */
+    private function cleanupUnusedAdMedia($cfg)
+    {
+        if (!is_array($cfg)) return;
+        $referenced = array();
+        foreach (array('splash_image','splash_video','popup_ad_image','preroll_media_url','pause_ad_media_url','home_banner_image','home_feed_image','detail_banner_image') as $key) {
+            $url = isset($cfg[$key]) ? trim((string)$cfg[$key]) : '';
+            if ($url === '') continue;
+            $path = parse_url($url, PHP_URL_PATH);
+            if (!is_string($path) || !preg_match('~/uploads/apptv_ads/([a-f0-9]{40}\\.(?:jpg|png|webp|gif|mp4|webm))$~i', $path, $m)) continue;
+            $referenced[strtolower($m[1])] = true;
+        }
+
+        $dir = $this->adMediaDirectory();
+        if (!is_dir($dir) || is_link($dir)) return;
+        $realDir = realpath($dir);
+        if ($realDir === false) return;
+        $items = @scandir($realDir);
+        if (!is_array($items)) return;
+        foreach ($items as $name) {
+            if (!preg_match('/^[a-f0-9]{40}\\.(?:jpg|png|webp|gif|mp4|webm)$/i', $name)) continue;
+            if (isset($referenced[strtolower($name)])) continue;
+            $file = $realDir . DIRECTORY_SEPARATOR . $name;
+            if (is_file($file) && !is_link($file)) @unlink($file);
+        }
+    }
+
     public function uploadAdMedia()
     {
         $fail = function($message) { return json(array('error'=>$message), 400); };
