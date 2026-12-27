@@ -235,7 +235,7 @@ internal fun ModernDetail(
             preRollReleasePending = false
         }
     }
-    LaunchedEffect(eps.firstOrNull()?.url, adEpisodeKey, permissionGranted, offlineEpisode?.url, adConfig, homeState.adConfigLoaded, memberIsVip, vipStatusLoaded) {
+    LaunchedEffect(eps.firstOrNull()?.url, adEpisodeKey, permissionGranted, offlineEpisode?.url, adConfig, homeState.adConfigLoaded, detailIsVip, detailVipChecked) {
         if (offlineEpisode != null) {
             preRollComplete = true
             preRollStarted = false
@@ -559,7 +559,7 @@ internal fun ModernDetail(
                     modifier = playbackSurfaceModifier,
                     episodes = eps, vodId = data.vodId, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, permissionGranted = if (offlineEpisode != null) true else permissionGranted,
-                    adConfig = adConfig, isVip = memberIsVip || (adConfig?.hasAdExemptions() == true && !vipStatusLoaded),
+                    adConfig = adConfig, isVip = detailIsVip || (adConfig?.hasAdExemptions() == true && !detailVipChecked),
                     onEpisodeSelected = {
                         selectedEpisodeIndex = it
                         awaitingManualEpisodeSelection = false
