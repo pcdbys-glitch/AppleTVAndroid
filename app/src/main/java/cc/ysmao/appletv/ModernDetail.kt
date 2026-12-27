@@ -395,7 +395,7 @@ internal fun ModernDetail(
                 (!adConfig.hasAdExemptions() || detailVipChecked) && !(adConfig.hasAdExemptions() && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
-                        "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f)
+                        "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f, statSlot = "detail_banner")
                 }
             }
             if (sources.isNotEmpty()) {
