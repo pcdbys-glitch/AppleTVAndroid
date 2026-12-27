@@ -114,7 +114,7 @@ internal fun PlayerResumeDialog(
             onDismissRequest = {
                 player.seekTo(0L)
                 prefs.edit().remove("progress_" + episode.url).apply()
-                (onPlaybackRequested ?: { { player.play() } })()
+                onPlaybackRequested?.invoke() ?: player.play()
                 setVisible(false)
                 setControls(true)
             }
@@ -199,7 +199,7 @@ internal fun PlayerResumeDialog(
                             onClick = {
                                 player.seekTo(0L)
                                 prefs.edit().remove("progress_" + episode.url).apply()
-                                (onPlaybackRequested ?: { { player.play() } })()
+                                onPlaybackRequested?.invoke() ?: player.play()
                                 setVisible(false)
                                 setControls(true)
                             },
@@ -213,7 +213,7 @@ internal fun PlayerResumeDialog(
                         Button(
                             onClick = {
                                 player.seekTo(resumePosition)
-                                (onPlaybackRequested ?: { { player.play() } })()
+                                onPlaybackRequested?.invoke() ?: player.play()
                                 setVisible(false)
                                 setControls(true)
                             },
