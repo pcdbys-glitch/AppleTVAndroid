@@ -67,6 +67,7 @@ internal fun PlayerPauseAdOverlay(
                         }
                     },
                 contentScale = ContentScale.Fit,
+                onError = { onDismiss() },
                 onSuccess = {
                     if (!imageImpressionTracked) {
                         imageImpressionTracked = true
