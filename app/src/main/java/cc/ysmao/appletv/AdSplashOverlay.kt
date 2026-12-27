@@ -42,6 +42,7 @@ internal fun AdSplashOverlay(
         val clickUrl = config?.splashClickUrl.orEmpty()
         val adImage = posterUrl(config?.splashImage)
         val adVisible = config != null &&
+            config.splashMediaType in setOf("image", "video") &&
             (if (config.splashMediaType == "video") config.splashVideo.isNotBlank() else !adImage.isNullOrBlank()) &&
             config.splashAdEnabled == 1 &&
             (config.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < config.splashAdExpiresAt) &&
