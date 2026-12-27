@@ -108,7 +108,7 @@ internal fun ModernHome(vm: MovieViewModel, listState: androidx.compose.foundati
     val homeContext = LocalContext.current
     val homeSessionPrefs = remember(homeContext) { homeContext.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val homeUsername = homeSessionPrefs.getString("username", "").orEmpty()
-    var homeIsVip by remember(homeUsername) { mutableStateOf(false) }
+    var homeIsVip by remember(homeUsername, state.adConfig) { mutableStateOf(false) }
     var homeVipChecked by remember(homeUsername) { mutableStateOf(false) }
     LaunchedEffect(homeUsername, state.adConfig) {
         val cfg = state.adConfig
