@@ -248,7 +248,7 @@ internal fun ModernSearch(
                         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         gridItems((0 until (movies.size + searchFeedPositions.size)).toList()) { index ->
                             val ad = searchFeedPositions.indices.any { searchFeedPositions[it] + it == index }
-                            if (ad) FeedPoster(state.adConfig!!,150) else {
+                            if (ad) FeedPoster(state.adConfig!!,150,"search_feed") else {
                                 val movie = movies[index - searchFeedPositions.indices.count { searchFeedPositions[it] + it < index }]
                                 ModernPoster(movie,150) { onMovie(movie) }
                             }
