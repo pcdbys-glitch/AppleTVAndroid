@@ -105,14 +105,16 @@ import kotlin.math.roundToInt
 internal fun PlayerResumeDialog(
     visible: Boolean, setVisible: (Boolean) -> Unit,
     episode: PlayEpisode, resumePosition: Long, player: ExoPlayer,
-    prefs: android.content.SharedPreferences, setControls: (Boolean) -> Unit
+    prefs: android.content.SharedPreferences,
+    setControls: (Boolean) -> Unit,
+    onPlaybackRequested: (() -> Unit)? = null
 ) {
     if (visible && resumePosition > 0L) {
         Dialog(
             onDismissRequest = {
                 player.seekTo(0L)
                 prefs.edit().remove("progress_" + episode.url).apply()
-                player.play()
+                (onPlaybackRequested ?: { { player.play() } })()
                 setVisible(false)
                 setControls(true)
             }
@@ -197,7 +199,7 @@ internal fun PlayerResumeDialog(
                             onClick = {
                                 player.seekTo(0L)
                                 prefs.edit().remove("progress_" + episode.url).apply()
-                                player.play()
+                                (onPlaybackRequested ?: { { player.play() } })()
                                 setVisible(false)
                                 setControls(true)
                             },
@@ -211,7 +213,7 @@ internal fun PlayerResumeDialog(
                         Button(
                             onClick = {
                                 player.seekTo(resumePosition)
-                                player.play()
+                                (onPlaybackRequested ?: { { player.play() } })()
                                 setVisible(false)
                                 setControls(true)
                             },
