@@ -30,8 +30,12 @@ internal fun rememberAdPopupController(
         context.getSharedPreferences("popup_ad_state", Context.MODE_PRIVATE)
     }
     var visible by remember { mutableStateOf(false) }
+    val username = remember(context) {
+        context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            .getString("username", "").orEmpty()
+    }
     LaunchedEffect(
-        route, categoryId, movieId,
+        route, categoryId, movieId, username,
         config?.popupAdEnabled, config?.popupAdExpiresAt, config?.popupAdImage,
         config?.popupAdPages, config?.popupAdDelay, config?.popupAdDailyLimit,
         config?.popupAdCooldownHours, config?.adVipFree, config?.adSvipFree,
@@ -48,11 +52,8 @@ internal fun rememberAdPopupController(
         val pages = cfg.popupAdPages.split(',').map { it.trim().lowercase() }
         if ("both" !in pages && route !in pages) return@LaunchedEffect
 
-        if (cfg.hasAdExemptions()) {
-            val username = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-                .getString("username", "").orEmpty()
-            if (cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))) return@LaunchedEffect
-        }
+        if (cfg.hasAdExemptions() &&
+            cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))) return@LaunchedEffect
 
         val dayKey = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
         val shownToday = if (preferences.getString("count_day", "") == dayKey)
@@ -66,8 +67,14 @@ internal fun rememberAdPopupController(
             return@LaunchedEffect
 
         delay(cfg.popupAdDelay.coerceIn(0, 60) * 1000L)
-        val stillEligible = config?.popupAdEnabled == 1 &&
-            (config.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < config.popupAdExpiresAt) &&
+        val currentConfig = config
+        val currentPages = currentConfig?.popupAdPages.orEmpty().split(',').map { it.trim().lowercase() }
+        val pageStillEligible = "both" in currentPages || route in currentPages
+        val memberStillEligible = currentConfig == null || !currentConfig.hasAdExemptions() ||
+            !currentConfig.isAdExempt(StartupDataCache.loadMemberInfo(context, username))
+        val stillEligible = currentConfig?.popupAdEnabled == 1 &&
+            (currentConfig.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < currentConfig.popupAdExpiresAt) &&
+            currentConfig.popupAdImage.isNotBlank() && pageStillEligible && memberStillEligible &&
             route.isNotBlank() && movieId == null && !splashVisible &&
             !updateDialogVisible && !forceUpdateRequired
         if (stillEligible) visible = true
