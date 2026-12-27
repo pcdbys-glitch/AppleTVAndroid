@@ -62,7 +62,7 @@ internal fun PlayerCastSessionEffect(
         }
     }
 
-    LaunchedEffect(activeDevice, index, castAutoNextEnabled) {
+    LaunchedEffect(activeDevice, episodes, index, castAutoNextEnabled) {
         val device = activeDevice ?: return@LaunchedEffect
         val session = CastSessionController.state.value
         val episodeUrls = episodes.map { it.url }
