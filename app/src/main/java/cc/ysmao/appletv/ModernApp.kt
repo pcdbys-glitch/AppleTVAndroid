@@ -207,6 +207,8 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
         val hasImage = !cfg?.splashImage.isNullOrBlank()
         val hasVideo = cfg != null && cfg.splashMediaType == "video" && cfg.splashVideo.isNotBlank()
         val activeAd = splashVisible && cfg != null && cfg.splashAdEnabled == 1 && (cfg.splashAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.splashAdExpiresAt) && !vipExempt &&
+            cfg.splashMediaType in setOf("image", "video") &&
+            cfg.splashMediaType in setOf("image", "video") &&
             (if (cfg.splashMediaType == "video") hasVideo else hasImage)
         if (!activeAd) {
             splashAdStartedAtMs = 0L
