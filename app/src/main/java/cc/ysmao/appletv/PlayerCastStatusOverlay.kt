@@ -5,9 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +29,7 @@ internal fun PlayerCastStatusOverlay(
 ) {
     if (device == null) return
     Box(
-        Modifier.fillMaxSize().zIndex(100f).background(Color(0xFF101820)).clickable { },
+        Modifier.fillMaxSize().zIndex(100f).background(Color(0xFF101820)),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -47,9 +48,17 @@ internal fun PlayerCastStatusOverlay(
                 Text(message, color = Color(0xFF94A3B8), fontSize = 11.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
-            TextButton(onClick = onEndCast) {
-                Text("结束投屏", color = Color(0xFF8FC5FF), fontSize = 13.sp)
-            }
+        }
+        IconButton(
+            onClick = onEndCast,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp)
+        ) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = "结束投屏",
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
+            )
         }
     }
 }
