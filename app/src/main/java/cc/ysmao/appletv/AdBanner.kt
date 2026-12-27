@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +30,7 @@ internal fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, mo
         } else Modifier)) {
         AsyncImage(
             model = posterUrl(imageUrl),
-            contentDescription = label,
+            contentDescription = "推广图片",
             modifier = (if (heightDp != null) Modifier.fillMaxWidth().height(heightDp.dp)
                 else Modifier.fillMaxWidth().aspectRatio(aspectRatio)).clip(RoundedCornerShape(14.dp)),
             contentScale = ContentScale.Crop,
@@ -42,7 +41,6 @@ internal fun ModernImageAd(imageUrl: String, clickUrl: String, label: String, mo
                 }
             }
         )
-        Text("广告", color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
             .clip(RoundedCornerShape(6.dp)).background(Color(0xAA111820))
             .padding(horizontal = 7.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
     }
