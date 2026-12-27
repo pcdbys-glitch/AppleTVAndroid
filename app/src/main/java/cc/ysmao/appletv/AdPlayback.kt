@@ -65,6 +65,8 @@ internal fun ModernAdPlayback(
         } else null
     }
     var remaining by remember(sessionKey, mediaUrl, skipAfterSeconds) { mutableIntStateOf(skipAfterSeconds.coerceIn(0, 120)) }
+    var playedMs by remember(sessionKey, mediaUrl) { mutableLongStateOf(0L) }
+    var imageLoaded by remember(sessionKey, mediaUrl) { mutableStateOf(false) }
     var completed by remember(sessionKey, mediaUrl) { mutableStateOf(false) }
     val latestFinished by rememberUpdatedState(onFinished)
     fun finishAd() {
@@ -92,7 +94,7 @@ internal fun ModernAdPlayback(
             adPlayer?.release()
         }
     }
-    LaunchedEffect(adPlayer, sessionKey, mediaUrl) {
+    LaunchedEffect(adPlayer, sessionKey, mediaUrl, durationSeconds) {
         if (mediaUrl.isBlank()) {
             finishAd()
         } else if (adPlayer != null) {
@@ -102,21 +104,20 @@ internal fun ModernAdPlayback(
                 adPlayer.prepare()
                 adPlayer.playWhenReady = true
             }.onFailure { finishAd() }
-            delay(durationSeconds.coerceIn(1, 300) * 1000L)
-            finishAd()
-        } else {
-            delay(durationSeconds.coerceIn(1, 300) * 1000L)
-            finishAd()
         }
-    }
-    LaunchedEffect(sessionKey, mediaUrl, skipAfterSeconds) {
-        val deadline = android.os.SystemClock.elapsedRealtime() + skipAfterSeconds.coerceIn(0, 120) * 1000L
-        while (!completed) {
-            val left = deadline - android.os.SystemClock.elapsedRealtime()
-            remaining = ((left.coerceAtLeast(0L) + 999L) / 1000L).toInt()
-            if (left <= 0L) break
-            delay(minOf(left, 100L))
+        val durationMs = durationSeconds.coerceIn(1, 300) * 1000L
+        val skipMs = skipAfterSeconds.coerceIn(0, 120) * 1000L
+        var lastTick = android.os.SystemClock.elapsedRealtime()
+        while (!completed && playedMs < durationMs) {
+            delay(100L)
+            val now = android.os.SystemClock.elapsedRealtime()
+            val shouldCount = if (adPlayer != null) adPlayer.isPlaying else imageLoaded
+            if (shouldCount) playedMs += (now - lastTick).coerceAtLeast(0L)
+            lastTick = now
+            val skipLeft = skipMs - playedMs
+            remaining = ((skipLeft.coerceAtLeast(0L) + 999L) / 1000L).toInt()
         }
+        if (!completed && playedMs >= durationMs) finishAd()
     }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         if (adPlayer != null) {
@@ -129,7 +130,7 @@ internal fun ModernAdPlayback(
             AsyncImage(model = mediaUrl, contentDescription = "广告",
                 modifier = Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) { openAdLink() },
                 contentScale = ContentScale.Fit,
-                onSuccess = { trackImpression() },
+                onSuccess = { imageLoaded = true; trackImpression() },
                 onError = { finishAd() })
         } else {
             Text("广告暂不可用", color = Color.White)
