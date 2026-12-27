@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
@@ -56,7 +55,7 @@ internal fun AdPopupDialog(
                         }
                     },
                     onError = { onDismiss() },
-                    contentDescription = "广告",
+                    contentDescription = "推广图片",
                     modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio(0.75f)
                         .clickable(enabled = config.popupAdClickUrl.isNotBlank()) {
                             onDismiss()
@@ -68,21 +67,12 @@ internal fun AdPopupDialog(
                         },
                     contentScale = ContentScale.Fit
                 )
-                Text(
-                    "广告",
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
-                        .clip(RoundedCornerShape(7.dp)).background(Color(0xAA111820))
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
                         .size(36.dp).clip(RoundedCornerShape(50)).background(Color(0xCC111820))
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "关闭广告", tint = Color.White)
+                    Icon(Icons.Default.Close, contentDescription = "关闭", tint = Color.White)
                 }
             }
         }
