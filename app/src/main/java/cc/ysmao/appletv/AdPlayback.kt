@@ -19,7 +19,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -134,10 +133,7 @@ internal fun ModernAdPlayback(
                 onError = { finishAd() })
         }
         Row(
-            Modifier.align(Alignment.TopEnd)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .zIndex(10f)
-                .padding(top = 8.dp, end = 12.dp),
+            Modifier.align(Alignment.TopEnd).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (clickUrl.isNotBlank() && adPlayer != null) {
@@ -166,12 +162,10 @@ internal fun ModernAdPlayback(
                     }
                 } else if (!completed) {
                     Box(
-                        Modifier.padding(start = 8.dp)
-                            .sizeIn(minWidth = 64.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp))
                             .background(Color(0xCC111820))
-                            .clickable(onClick = { finishAd() })
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .clickable { finishAd() }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
                         Text("跳过", color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
