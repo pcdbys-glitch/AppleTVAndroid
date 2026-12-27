@@ -445,6 +445,7 @@ internal fun ModernPlayer(
         isVip = isVip,
         offlineOnly = offlineOnly,
         pauseAdDismissed = pauseAdDismissed,
+        pauseAdVisible = pauseAdVisible,
         pauseAdShownCount = pauseAdShownCount,
         setPauseAdVisible = { pauseAdVisible = it },
         setPauseAdDismissed = { pauseAdDismissed = it },
