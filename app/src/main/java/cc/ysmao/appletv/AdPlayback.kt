@@ -155,17 +155,29 @@ internal fun ModernAdPlayback(
                 }
             }
             if (skipEnabled) {
-                Box(
-                    Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x99000000))
-                        .clickable(enabled = remaining <= 0 && !completed) { finishAd() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        if (remaining > 0) "跳过 ${remaining}秒" else "跳过",
-                        color = if (remaining > 0) Color.LightGray else Color.White,
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                if (remaining > 0) {
+                    // A countdown is informational only; the skip action does not
+                    // appear until the required watched time has elapsed.
+                    Box(
+                        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp))
+                            .background(Color(0x99000000))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            "${remaining}秒后可跳过",
+                            color = Color.LightGray,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                } else if (!completed) {
+                    Box(
+                        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xCC111820))
+                            .clickable { finishAd() }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text("跳过", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
