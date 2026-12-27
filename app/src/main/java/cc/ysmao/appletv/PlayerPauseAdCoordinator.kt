@@ -21,6 +21,7 @@ internal fun PlayerPauseAdCoordinator(
     isVip: Boolean,
     offlineOnly: Boolean,
     pauseAdDismissed: Boolean,
+    pauseAdVisible: Boolean,
     pauseAdShownCount: Int,
     setPauseAdVisible: (Boolean) -> Unit,
     setPauseAdDismissed: (Boolean) -> Unit,
@@ -32,7 +33,7 @@ internal fun PlayerPauseAdCoordinator(
         activeDlnaDevice, index, hasStartedPlayback, adConfig?.pauseAdEnabled,
         adConfig?.pauseAdExpiresAt, adConfig?.pauseAdMediaType, adConfig?.pauseAdDelay,
         adConfig?.pauseAdFrequency, adConfig?.pauseAdMediaUrl, adConfig?.adVipFree, adConfig?.adSvipFree,
-        pauseAdDismissed, pauseAdShownCount, isVip, offlineOnly
+        pauseAdDismissed, pauseAdVisible, pauseAdShownCount, isVip, offlineOnly
     ) {
         if (isPlaying) {
             setPauseAdVisible(false)
@@ -47,7 +48,7 @@ internal fun PlayerPauseAdCoordinator(
                 playbackState != Player.STATE_ENDED && cfg != null && cfg.pauseAdEnabled == 1 &&
                 (cfg.pauseAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.pauseAdExpiresAt) &&
                 cfg.pauseAdMediaType in setOf("image", "video") && cfg.pauseAdMediaUrl.isNotBlank() &&
-                !(cfg.hasAdExemptions() && isVip) && !pauseAdDismissed && underLimit
+                !(cfg.hasAdExemptions() && isVip) && !pauseAdDismissed && !pauseAdVisible && underLimit
             if (eligible) {
                 delay((cfg!!.pauseAdDelay.coerceIn(0, 600) * 1000L))
                 val stillExplicitlyPaused = userPauseRequested && !player.playWhenReady &&
