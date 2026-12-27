@@ -30,12 +30,8 @@ internal fun rememberAdPopupController(
         context.getSharedPreferences("popup_ad_state", Context.MODE_PRIVATE)
     }
     var visible by remember { mutableStateOf(false) }
-    val username = remember(context) {
-        context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
-            .getString("username", "").orEmpty()
-    }
     LaunchedEffect(
-        route, categoryId, movieId, username,
+        route, categoryId, movieId,
         config?.popupAdEnabled, config?.popupAdExpiresAt, config?.popupAdImage,
         config?.popupAdPages, config?.popupAdDelay, config?.popupAdDailyLimit,
         config?.popupAdCooldownHours, config?.adVipFree, config?.adSvipFree,
@@ -52,6 +48,8 @@ internal fun rememberAdPopupController(
         val pages = cfg.popupAdPages.split(',').map { it.trim().lowercase() }
         if ("both" !in pages && route !in pages) return@LaunchedEffect
 
+        val username = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            .getString("username", "").orEmpty()
         if (cfg.hasAdExemptions() &&
             cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))) return@LaunchedEffect
 
@@ -70,8 +68,10 @@ internal fun rememberAdPopupController(
         val currentConfig = config
         val currentPages = currentConfig?.popupAdPages.orEmpty().split(',').map { it.trim().lowercase() }
         val pageStillEligible = "both" in currentPages || route in currentPages
+        val currentUsername = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE)
+            .getString("username", "").orEmpty()
         val memberStillEligible = currentConfig == null || !currentConfig.hasAdExemptions() ||
-            !currentConfig.isAdExempt(StartupDataCache.loadMemberInfo(context, username))
+            !currentConfig.isAdExempt(StartupDataCache.loadMemberInfo(context, currentUsername))
         val stillEligible = currentConfig?.popupAdEnabled == 1 &&
             (currentConfig.popupAdExpiresAt <= 0L || System.currentTimeMillis() / 1000L < currentConfig.popupAdExpiresAt) &&
             currentConfig.popupAdImage.isNotBlank() && pageStillEligible && memberStillEligible &&
