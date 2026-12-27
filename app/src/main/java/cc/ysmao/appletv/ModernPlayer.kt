@@ -261,6 +261,14 @@ internal fun ModernPlayer(
     val progressPrefs = remember(context) { context.getSharedPreferences("play_progress", Context.MODE_PRIVATE) }
     var pendingResumePosition by remember(episodes, index) { mutableLongStateOf(0L) }
     var showResumeDialog by remember(current.url) { mutableStateOf(false) }
+    val preRollGate = rememberPlayerPreRollGate(
+        player = player,
+        episodeUrl = current.url,
+        config = adConfig,
+        isVip = isVip,
+        offlineOnly = offlineOnly,
+        setControlsVisible = { controlsVisible = it }
+    )
     LaunchedEffect(current.url, manualSelectionRequired, playbackError) {
         if (manualSelectionRequired || playbackError.isNotBlank()) return@LaunchedEffect
         while (!firstFrameRendered && playbackError.isBlank() && !manualSelectionRequired) {
@@ -359,7 +367,7 @@ internal fun ModernPlayer(
                 player.seekTo(pendingResumePosition)
                 showResumeDialog = true
             } else {
-                player.playWhenReady = permissionGranted == true || offlineOnly
+                if (permissionGranted == true || offlineOnly) preRollGate.requestPlayback()
                 showResumeDialog = false
             }
         } else {
@@ -464,8 +472,7 @@ internal fun ModernPlayer(
                     (offlineOnly || permissionGranted == true) &&
                     player.currentMediaItem != null
                 ) {
-                    player.playWhenReady = true
-                    player.play()
+                    preRollGate.requestPlayback()
                 }
             }
         },
@@ -598,6 +605,21 @@ internal fun ModernPlayer(
                 controlsVisible = true
             }
         )
+        if (preRollGate.visible && adConfig != null) {
+            ModernAdPlayback(
+                modifier = Modifier.fillMaxSize(),
+                sessionKey = current.url,
+                mediaType = adConfig.prerollMediaType,
+                mediaUrl = adConfig.prerollMediaUrl,
+                durationSeconds = adConfig.prerollDuration,
+                skipEnabled = adConfig.prerollSkipEnabled == 1,
+                skipAfterSeconds = adConfig.prerollSkipAfter,
+                clickUrl = adConfig.prerollClickUrl,
+                muted = true,
+                statSlot = "preroll",
+                onFinished = preRollGate.finish
+            )
+        }
         if (playbackError.isBlank() && (permissionGranted == true || offlineOnly) &&
             player.playWhenReady && (playbackState == Player.STATE_BUFFERING ||
                 (!firstFrameRendered && firstFrameWaitSinceMs > 0L))) {
@@ -626,7 +648,7 @@ internal fun ModernPlayer(
                         firstFrameWaitSeconds = 0
                         player.seekTo(player.currentPosition.coerceAtLeast(0L))
                         player.prepare()
-                        player.playWhenReady = true
+                        preRollGate.requestPlayback()
                     }) { Text("重新连接", color = Color.White) }
                 }
             }
@@ -727,7 +749,7 @@ internal fun ModernPlayer(
                     Text(if (episodes.size > 1) "暂无新集，等待更新" else "可以重新播放当前内容",
                         color = Color(0xFFD6DCE5), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { player.seekTo(0L); player.play(); controlsVisible = true }) {
+                        TextButton(onClick = { player.seekTo(0L); preRollGate.requestPlayback(); controlsVisible = true }) {
                             Text("重新播放", color = Color.White)
                         }
                         TextButton(onClick = onBack) { Text("返回", color = Color.White) }
@@ -803,7 +825,7 @@ internal fun ModernPlayer(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         IconButton(onClick = {
                             if (player.isPlaying) { userPauseRequested = true; player.pause() }
-                            else { userPauseRequested = false; player.play() }
+                            else { userPauseRequested = false; preRollGate.requestPlayback() }
                         },
                             modifier = Modifier.size(if (embedded) 48.dp else 64.dp)) {
                             Icon(if (isPlaying) Icons.Default.PauseCircleFilled else Icons.Default.PlayCircleFilled,
@@ -1021,7 +1043,16 @@ internal fun ModernPlayer(
 
     }
 
-    PlayerResumeDialog(showResumeDialog, { showResumeDialog = it }, current, pendingResumePosition, player, progressPrefs) { controlsVisible = it }
+    PlayerResumeDialog(
+        visible = showResumeDialog,
+        setVisible = { showResumeDialog = it },
+        episode = current,
+        resumePosition = pendingResumePosition,
+        player = player,
+        prefs = progressPrefs,
+        setControls = { controlsVisible = it },
+        onPlaybackRequested = preRollGate.requestPlayback
+    )
     PlayerDownloadDialog(downloadDialog && !offlineOnly, { downloadDialog = it }, episodes, episodeDescending, { episodeDescending = it }, selectedDownloadUrls, { selectedDownloadUrls = it }, onDownload)
     PlayerCastDialog(dlnaDialog, { dlnaDialog = it }, dlnaSearching, { dlnaSearching = it }, dlnaDevices, { dlnaDevices = it }, dlnaMessage, { dlnaMessage = it }, { activeDlnaDevice = it }, player, context, scope)
     }
