@@ -122,6 +122,7 @@ internal fun ModernDetail(
     // A shared ViewModel can briefly expose the previous movie while the next detail request starts.
     // Never let another movie's detail payload drive this page or its player lifecycle.
     val data = detail.movie?.takeIf { it.vodId == movie.vodId } ?: movie
+    val adConfig = homeState.adConfig
     val context = LocalContext.current
     val detailListState = rememberLazyListState()
     val episodeGridState = rememberLazyGridState()
@@ -197,7 +198,6 @@ internal fun ModernDetail(
             showSourceMismatch = true
         }
     }
-    val adConfig = homeState.adConfig
     val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
     var detailIsVip by remember(detailUsername, adConfig) { mutableStateOf(false) }
