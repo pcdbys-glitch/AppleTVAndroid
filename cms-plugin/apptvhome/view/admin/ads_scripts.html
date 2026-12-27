@@ -1,9 +1,11 @@
 <script>
 (function(){
- const csrf=document.querySelector('input[name="_csrf"]').value;
+ const csrfInput=document.querySelector('input[name="_csrf"]');
+ const csrf=csrfInput?csrfInput.value:'';
  const slots={splash_image:'image/*',splash_video:'video/mp4,video/webm',popup_ad_image:'image/*',preroll_media_url:'image/*,video/mp4,video/webm',pause_ad_media_url:'image/*,video/mp4,video/webm',home_banner_image:'image/*',home_feed_image:'image/*',detail_banner_image:'image/*'};
  Object.keys(slots).forEach(function(name){
    const target=document.querySelector('input[name="'+name+'"]');
+   if(!target || !target.form) return;
    const wrap=document.createElement('div');wrap.className='ad-upload';
    const pick=document.createElement('input');pick.type='file';pick.accept=slots[name];pick.hidden=true;
    const button=document.createElement('button');button.type='button';button.textContent='上传素材';
@@ -19,7 +21,7 @@
      media.onload=function(){status.textContent='';};media.onloadeddata=function(){status.textContent='';};
      media.src=url;preview.appendChild(media);
    }
-   target.addEventListener('input',show);if(name==='preroll_media_url'||name==='pause_ad_media_url')document.querySelector('select[name="'+(name==='preroll_media_url'?'preroll_media_type':'pause_ad_media_type')+'"]').addEventListener('change',show);show();button.onclick=function(){pick.click();};
+   target.addEventListener('input',show);if(name==='preroll_media_url'||name==='pause_ad_media_url'){const typeSelect=document.querySelector('select[name="'+(name==='preroll_media_url'?'preroll_media_type':'pause_ad_media_type')+'"]');if(typeSelect)typeSelect.addEventListener('change',show);}show();button.onclick=function(){pick.click();};
    clear.onclick=function(){target.value='';show();status.textContent='已清空地址，请保存广告配置后回收旧素材';};
    pick.onchange=async function(){if(!pick.files.length)return;const data=new FormData();data.append('_csrf',csrf);data.append('slot',name);data.append('media',pick.files[0]);button.disabled=true;status.textContent='上传中…';
      try{const response=await fetch('/addons/apptvhome/admin/uploadAdMedia',{method:'POST',body:data,credentials:'same-origin'});const result=await response.json();if(!response.ok||!result.url)throw new Error(result.error||'上传失败');target.value=result.url;show();status.textContent='上传成功，请点击保存广告配置';}catch(e){status.textContent=e.message||'上传失败';}finally{button.disabled=false;pick.value='';}};
