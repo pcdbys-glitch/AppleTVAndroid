@@ -78,8 +78,8 @@ internal fun ModernAdPlayback(
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) finishAd()
             }
-            override fun onRenderedFirstFrame() {
-                trackImpression()
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) trackImpression()
             }
             override fun onPlayerError(error: PlaybackException) {
                 // Fail open: a broken ad must never block the actual video.
