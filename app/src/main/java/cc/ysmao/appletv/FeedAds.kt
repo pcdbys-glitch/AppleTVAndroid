@@ -34,16 +34,16 @@ internal fun feedPositions(count:Int,cfg:HomePluginConfig?,start:Int):List<Int> 
  return cfg!=null&&cfg.homeFeedEnabled==1&&cfg.homeFeedImage.isNotBlank()&&(cfg.homeFeedExpiresAt<=0L||System.currentTimeMillis()/1000L<cfg.homeFeedExpiresAt)&&
    (!cfg.hasAdExemptions()||memberChecked)&&!(cfg.hasAdExemptions()&&vip)
 }
-@Composable internal fun FeedPoster(cfg:HomePluginConfig,height:Int){
+@Composable internal fun FeedPoster(cfg:HomePluginConfig,height:Int,statSlot:String="home_feed"){
  val ctx=LocalContext.current
  val scope=rememberCoroutineScope()
  var impressionTracked by remember(cfg.homeFeedImage){mutableStateOf(false)}
  Column(Modifier.fillMaxWidth().clickable(enabled=cfg.homeFeedLink.isNotBlank()){
-   trackAdEvent(scope,ctx,"ad_click","home_feed")
+   trackAdEvent(scope,ctx,"ad_click",statSlot)
    runCatching{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(cfg.homeFeedLink)))}
  }){
  AsyncImage(model=posterUrl(cfg.homeFeedImage),contentDescription="广告",modifier=Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp)),
-   onSuccess={if(!impressionTracked){impressionTracked=true;trackAdEvent(scope,ctx,"ad_impression","home_feed")}})
+   onSuccess={if(!impressionTracked){impressionTracked=true;trackAdEvent(scope,ctx,"ad_impression",statSlot)}})
  Text("广告",color=Color.Gray,style=MaterialTheme.typography.labelSmall)
  }
 }
