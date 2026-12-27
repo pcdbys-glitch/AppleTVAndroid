@@ -23,9 +23,21 @@ trait AdMediaManager
             if (!preg_match('~/uploads/apptv_ads/([a-f0-9]{40}\\.(?:jpg|png|webp|gif|mp4|webm))(?:[?#].*)?$~i', $url, $m)) continue;
             $src = $old . '/' . $m[1];
             $target = $dest . '/' . $m[1];
-            if (!is_file($src) || is_file($target)) continue;
+            // Never follow links during migration; only copy regular legacy assets.
+            if (is_link($old) || is_link($src) || !is_file($src) || is_link($target) || is_file($target)) continue;
             if (!is_dir($dest) && !@mkdir($dest, 0755, true) && !is_dir($dest)) continue;
-            @copy($src, $target);
+            if (is_link($dest)) continue;
+            $realDest = realpath($dest);
+            if ($realDest === false || !is_writable($realDest)) continue;
+            $sourceSize = @filesize($src);
+            if ($sourceSize === false || $sourceSize < 1 || $sourceSize > 30 * 1024 * 1024) continue;
+            $tmp = $target . '.migrate-' . bin2hex(random_bytes(6));
+            if (!@copy($src, $tmp)) { @unlink($tmp); continue; }
+            $copiedSize = @filesize($tmp);
+            if ($copiedSize !== $sourceSize || !@rename($tmp, $target)) {
+                @unlink($tmp);
+                continue;
+            }
         }
     }
 
