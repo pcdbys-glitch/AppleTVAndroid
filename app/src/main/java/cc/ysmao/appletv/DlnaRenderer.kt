@@ -37,11 +37,18 @@ object DlnaRenderer {
             ).toByteArray()
             val found = linkedMapOf<String, DlnaDevice>()
             DatagramSocket().use { socket ->
-                socket.soTimeout = 450
+                socket.soTimeout = 400
                 val target = InetAddress.getByName("239.255.255.250")
-                socket.send(DatagramPacket(request, request.size, target, 1900))
-                val until = System.currentTimeMillis() + 4500
+                val until = System.currentTimeMillis() + 6500
+                var nextSearchAt = 0L
                 while (System.currentTimeMillis() < until) {
+                    val now = System.currentTimeMillis()
+                    // Repeat M-SEARCH so a delayed or dropped multicast request does not
+                    // make an otherwise available renderer disappear from the device list.
+                    if (now >= nextSearchAt) {
+                        socket.send(DatagramPacket(request, request.size, target, 1900))
+                        nextSearchAt = now + 1500
+                    }
                     try {
                         val buf = ByteArray(8192)
                         val packet = DatagramPacket(buf, buf.size)
