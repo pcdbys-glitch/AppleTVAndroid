@@ -31,7 +31,8 @@ trait AdMediaManager
             if ($realDest === false || !is_writable($realDest)) continue;
             $sourceSize = @filesize($src);
             if ($sourceSize === false || $sourceSize < 1 || $sourceSize > 30 * 1024 * 1024) continue;
-            $tmp = $target . '.migrate-' . bin2hex(random_bytes(6));
+            try { $tmp = $target . '.migrate-' . bin2hex(random_bytes(6)); }
+            catch (\Exception $e) { continue; }
             if (!@copy($src, $tmp)) { @unlink($tmp); continue; }
             $copiedSize = @filesize($tmp);
             if ($copiedSize !== $sourceSize || !@rename($tmp, $target)) {
@@ -102,9 +103,13 @@ trait AdMediaManager
         if ($ext === null) return $fail('文件格式无效，请上传 JPG、PNG、WebP、GIF、MP4 或 WebM');
         $dir = $this->adMediaDirectory();
         if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) return $fail('无法创建广告上传目录');
+        if (is_link($dir) || !is_dir($dir)) return $fail('广告上传目录无效');
+        $realDir = realpath($dir);
+        if ($realDir === false || !is_writable($realDir)) return $fail('广告上传目录不可写');
         try { $name = bin2hex(random_bytes(20)) . '.' . $ext; }
         catch (\Exception $e) { return $fail('无法生成文件名'); }
-        if (!move_uploaded_file($f['tmp_name'], $dir . DIRECTORY_SEPARATOR . $name)) return $fail('保存失败，请检查 uploads 目录权限');
+        $target = $realDir . DIRECTORY_SEPARATOR . $name;
+        if (!move_uploaded_file($f['tmp_name'], $target)) return $fail('保存失败，请检查 uploads 目录权限');
         return json(array('url'=>$this->request->domain() . '/uploads/apptv_ads/' . $name));
     }
 }
