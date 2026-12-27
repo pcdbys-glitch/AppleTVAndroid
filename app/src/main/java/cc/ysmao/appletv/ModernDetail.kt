@@ -201,9 +201,12 @@ internal fun ModernDetail(
     val detailSessionPrefs = remember(context) { context.getSharedPreferences("cms_session", Context.MODE_PRIVATE) }
     val detailUsername = detailSessionPrefs.getString("username", "").orEmpty()
     var detailIsVip by remember(detailUsername) { mutableStateOf(false) }
+    var detailVipChecked by remember(detailUsername) { mutableStateOf(false) }
     LaunchedEffect(detailUsername, adConfig) {
+        detailVipChecked = false
         detailIsVip = if (detailUsername.isBlank() || adConfig == null) false
             else adConfig.isAdExempt(StartupDataCache.loadMemberInfo(context, detailUsername))
+        detailVipChecked = true
     }
     var lastConfirmedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
     LaunchedEffect(selectedEpisodeIndex, awaitingManualEpisodeSelection) {
@@ -396,7 +399,8 @@ internal fun ModernDetail(
 
             if (adConfig != null && adConfig.detailBannerEnabled == 1 &&
                 (adConfig.detailBannerExpiresAt <= 0L || System.currentTimeMillis() / 1000L < adConfig.detailBannerExpiresAt) &&
-                adConfig.detailBannerImage.isNotBlank() && !(adConfig.hasAdExemptions() && detailIsVip)) {
+                adConfig.detailBannerImage.isNotBlank() &&
+                (!adConfig.hasAdExemptions() || detailVipChecked) && !(adConfig.hasAdExemptions() && detailIsVip)) {
                 item {
                     ModernImageAd(adConfig.detailBannerImage, adConfig.detailBannerLink,
                         "详情页横幅广告", Modifier.padding(horizontal = 16.dp), heightDp = 96f)
@@ -563,7 +567,7 @@ internal fun ModernDetail(
                     modifier = playbackSurfaceModifier,
                     episodes = eps, vodId = data.vodId, initialIndex = selectedEpisodeIndex, selectedIndex = selectedEpisodeIndex,
                     player = player, permissionGranted = if (offlineEpisode != null) true else permissionGranted,
-                    adConfig = adConfig, isVip = memberIsVip,
+                    adConfig = adConfig, isVip = memberIsVip || (adConfig?.hasAdExemptions() == true && !vipStatusLoaded),
                     onEpisodeSelected = {
                         selectedEpisodeIndex = it
                         awaitingManualEpisodeSelection = false
