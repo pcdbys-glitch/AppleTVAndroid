@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -127,24 +126,19 @@ internal fun ModernAdPlayback(
                 onRelease = { view -> adPlayer.clearVideoTextureView(view) }
             )
         } else if (mediaUrl.isNotBlank()) {
-            AsyncImage(model = mediaUrl, contentDescription = "广告",
+            AsyncImage(model = mediaUrl, contentDescription = "播放画面",
                 modifier = Modifier.fillMaxSize().clickable(enabled = clickUrl.isNotBlank()) { openAdLink() },
                 contentScale = ContentScale.Fit,
                 onSuccess = { imageLoaded = true; trackImpression() },
                 onError = { finishAd() })
-        } else {
-            Text("广告暂不可用", color = Color.White)
         }
         Row(
-            Modifier.align(Alignment.TopEnd).zIndex(10f).padding(16.dp),
+            Modifier.align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .zIndex(10f)
+                .padding(top = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "广告",
-                color = Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x88000000))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            )
             if (clickUrl.isNotBlank() && adPlayer != null) {
                 Box(
                     Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp))
@@ -171,10 +165,12 @@ internal fun ModernAdPlayback(
                     }
                 } else if (!completed) {
                     Box(
-                        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.padding(start = 8.dp)
+                            .sizeIn(minWidth = 64.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(Color(0xCC111820))
-                            .clickable { finishAd() }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .clickable(onClick = { finishAd() })
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Text("跳过", color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
