@@ -54,7 +54,7 @@ internal fun PlayerPauseAdOverlay(
         Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
             AsyncImage(
                 model = posterUrl(adConfig.pauseAdMediaUrl),
-                contentDescription = "暂停广告",
+                contentDescription = "暂停画面",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                     .heightIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
                     .clickable(enabled = adConfig.pauseAdLink.isNotBlank()) {
@@ -75,13 +75,14 @@ internal fun PlayerPauseAdOverlay(
                     }
                 }
             )
-            Row(Modifier.align(Alignment.TopEnd).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("广告", color = Color.White, modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp)).background(Color(0xAA17191D))
-                    .padding(horizontal = 10.dp, vertical = 6.dp))
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "关闭广告", tint = Color.White)
-                }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(8.dp).size(40.dp)
+                    .clip(RoundedCornerShape(50)).background(Color(0xAA17191D))
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "关闭", tint = Color.White)
             }
         }
     }
