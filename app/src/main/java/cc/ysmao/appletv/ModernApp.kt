@@ -799,7 +799,6 @@ fun ModernAppleTVApp(vm: MovieViewModel = viewModel()) {
     if (splashVisible) {
         AdSplashOverlay(
             config = state.adConfig,
-            splashImageUrl = state.splashImageUrl,
             splashDuration = state.splashDuration,
             vipChecked = splashVipChecked,
             memberExempt = splashMemberIsVip,
