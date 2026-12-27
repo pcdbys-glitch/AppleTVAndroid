@@ -24,8 +24,8 @@ internal fun feedPositions(count:Int,cfg:HomePluginConfig?,start:Int):List<Int> 
  val ctx=LocalContext.current
  val prefs=remember(ctx){ctx.getSharedPreferences("cms_session",android.content.Context.MODE_PRIVATE)}
  val user=prefs.getString("username","").orEmpty()
- var vip by remember(user){mutableStateOf(false)}
- var memberChecked by remember(user){mutableStateOf(false)}
+ var vip by remember(user,cfg){mutableStateOf(false)}
+ var memberChecked by remember(user,cfg){mutableStateOf(false)}
  LaunchedEffect(user,cfg){
    memberChecked=false
    vip=if(user.isBlank()||cfg==null)false else cfg.isAdExempt(StartupDataCache.loadMemberInfo(ctx,user))
