@@ -208,35 +208,25 @@ internal fun ModernDetail(
             else adConfig.isAdExempt(StartupDataCache.loadMemberInfo(context, detailUsername))
         detailVipChecked = true
     }
-    var lastConfirmedEpisodeIndex by remember(data.vodId) { mutableIntStateOf(0) }
-    LaunchedEffect(selectedEpisodeIndex, awaitingManualEpisodeSelection) {
+    var lastConfirmedEpisodeUrl by remember(data.vodId) {
+        mutableStateOf(eps.getOrNull(selectedEpisodeIndex)?.url.orEmpty())
+    }
+    LaunchedEffect(selectedEpisodeIndex, awaitingManualEpisodeSelection, eps) {
         if (!awaitingManualEpisodeSelection && selectedEpisodeIndex >= 0) {
-            lastConfirmedEpisodeIndex = selectedEpisodeIndex
+            lastConfirmedEpisodeUrl = eps.getOrNull(selectedEpisodeIndex)?.url.orEmpty()
         }
     }
     // A pending manual selection is not an episode change. Keep the last confirmed
-    // ad/player key stable until the user actually chooses an episode.
+    // URL stable until the user explicitly chooses an episode on the new source.
     val adEpisodeKey = if (adConfig?.prerollEachEpisode == 1) {
-        if (awaitingManualEpisodeSelection || selectedEpisodeIndex < 0) lastConfirmedEpisodeIndex
-        else selectedEpisodeIndex
-    } else 0
+        if (awaitingManualEpisodeSelection || selectedEpisodeIndex < 0) lastConfirmedEpisodeUrl
+        else eps.getOrNull(selectedEpisodeIndex)?.url.orEmpty()
+    } else ""
     var preRollComplete by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) {
         mutableStateOf(offlineEpisode != null)
     }
     var preRollStarted by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
     var preRollReleasePending by remember(data.vodId, offlineEpisode?.url, adEpisodeKey) { mutableStateOf(false) }
-    var memberIsVip by remember(data.vodId, adConfig) { mutableStateOf(false) }
-    var vipStatusLoaded by remember(data.vodId, adConfig) { mutableStateOf(false) }
-    LaunchedEffect(adConfig) {
-        val cfg = adConfig
-        memberIsVip = false
-        vipStatusLoaded = cfg == null || !cfg.hasAdExemptions()
-        if (cfg != null && cfg.hasAdExemptions()) {
-            val username = context.getSharedPreferences("cms_session", Context.MODE_PRIVATE).getString("username", "").orEmpty()
-            memberIsVip = cfg.isAdExempt(StartupDataCache.loadMemberInfo(context, username))
-            vipStatusLoaded = true
-        }
-    }
     LaunchedEffect(preRollReleasePending) {
         if (preRollReleasePending) {
             // Let Compose dispose and release the ad player before constructing the main player.
@@ -254,11 +244,13 @@ internal fun ModernDetail(
             if (cfg == null) {
                 if (homeState.adConfigLoaded) preRollComplete = true
                 // Wait for the plugin configuration request before deciding whether pre-roll is disabled.
-            } else if (cfg.hasAdExemptions() && !vipStatusLoaded) {
+            } else if (cfg.hasAdExemptions() && !detailVipChecked) {
                 // Wait for membership verification before deciding whether to show a paid ad.
             } else {
-                val needsAd = cfg.prerollEnabled == 1 && (cfg.prerollExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.prerollExpiresAt) && cfg.prerollMediaUrl.isNotBlank() &&
-                    !(cfg.hasAdExemptions() && memberIsVip)
+                val needsAd = cfg.prerollEnabled == 1 &&
+                    (cfg.prerollExpiresAt <= 0L || System.currentTimeMillis() / 1000L < cfg.prerollExpiresAt) &&
+                    cfg.prerollMediaType in setOf("image", "video") && cfg.prerollMediaUrl.isNotBlank() &&
+                    !(cfg.hasAdExemptions() && detailIsVip)
                 if (needsAd) preRollStarted = true
                 else { preRollComplete = true; preRollStarted = false }
             }
