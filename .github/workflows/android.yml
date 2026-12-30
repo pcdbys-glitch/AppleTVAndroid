@@ -205,8 +205,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$GH_TOKEN" ]]; then
-            echo "::warning::DOWNLOAD_REPO_TOKEN is not configured; public APK upload skipped."
-            exit 0
+            echo "::error::DOWNLOAD_REPO_TOKEN is not configured; public APK upload failed."
+            exit 1
           fi
           repo="pcdbys-glitch/yscat-download"
           tag="v1.0.${GITHUB_RUN_NUMBER}"
