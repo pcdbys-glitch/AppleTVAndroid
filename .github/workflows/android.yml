@@ -196,3 +196,22 @@ jobs:
             dist/AppleTV.apk
             ${{ steps.changes.outputs.plugin_changed == 'true' && 'dist/AppleTV-AppleCMS-Homepage-Plugin.zip' || '' }}
             dist/SHA256SUMS.txt
+
+      - name: Publish signed APK to public download repository
+        if: ${{ github.ref == 'refs/heads/main' && hashFiles('dist/AppleTV.apk') != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.DOWNLOAD_REPO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::DOWNLOAD_REPO_TOKEN is not configured; public APK upload skipped."
+            exit 0
+          fi
+          repo="pcdbys-glitch/yscat-download"
+          tag="v1.0.${GITHUB_RUN_NUMBER}"
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/AppleTV.apk --repo "$repo" --clobber
+          else
+            gh release create "$tag" dist/AppleTV.apk --repo "$repo" --target main --title "影视猫 $tag" --notes "正式签名安装包" --latest
+          fi
