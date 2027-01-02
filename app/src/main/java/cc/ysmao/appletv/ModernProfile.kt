@@ -695,6 +695,9 @@ internal fun ModernProfile(
                                     // HTTP 200 下的业务失败才按服务端返回的登录结果提示。
                                     message = body?.msg?.takeIf { it.isNotBlank() }
                                         ?: "账号或密码不正确，请重新输入。"
+                                } else {
+                                    message = body?.msg?.takeIf { it.isNotBlank() }
+                                        ?: "注册未成功，请检查注册信息后重试。"
                                 }
                             }.onFailure { error ->
                                 val detail = error.message?.trim()
