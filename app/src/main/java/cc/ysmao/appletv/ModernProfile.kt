@@ -413,15 +413,16 @@ internal fun ModernProfile(
                                             message = if (response.isSuccessful && body?.code == 1) {
                                                 body.msg ?: "请求已受理；如果账号已绑定邮箱，请留意邮箱。"
                                             } else {
-                                                body?.msg ?: safeRegistrationErrorMessage(errorBodyText)
-                                                    ?: "验证码发送失败，请稍后重试。"
+                                                body?.msg?.takeIf { it.isNotBlank() }
+                                                    ?: safeRegistrationErrorMessage(errorBodyText)
+                                                    ?: emailCodeHttpFailure(response.code())
                                             }
                                             resetCodeCooldown = when {
                                                 response.isSuccessful && body?.code == 1 -> (body?.retryAfterSeconds ?: 0).coerceIn(0, 3600)
                                                 (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                                 else -> serverSendRateLimitCooldown(errorText, wait)
                                             }
-                                        }.onFailure { message = it.message ?: "验证码发送失败" }
+                                        }.onFailure { message = emailCodeTransportFailure(it) }
                                     sendingResetCode = false
                                 }
                             }
@@ -573,17 +574,17 @@ internal fun ModernProfile(
                                                     val body = response.body()
                                                     val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                                     messageOk = response.isSuccessful && body?.code == 1
-                                                    message = body?.msg
+                                                    message = body?.msg?.takeIf { it.isNotBlank() }
                                                         ?: safeRegistrationErrorMessage(errorText)
-                                                        ?: if (!response.isSuccessful) "验证码服务暂时无法响应（HTTP ${response.code()}），请稍后重试。"
-                                                        else "验证码发送请求失败"
+                                                        ?: if (!response.isSuccessful) emailCodeHttpFailure(response.code())
+                                                        else "验证码发送未成功，请稍后重试。"
                                                     codeCooldown = when {
                                                         response.isSuccessful && body?.code == 1 -> (body?.retryAfterSeconds ?: 0).coerceIn(0, 3600)
                                                         (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
                                                         else -> serverSendRateLimitCooldown(errorText, wait)
                                                     }
                                                 }
-                                                .onFailure { message = it.message ?: "验证码发送失败" }
+                                                .onFailure { message = emailCodeTransportFailure(it) }
                                             sendingCode = false
                                         }
                                     }
@@ -732,6 +733,25 @@ internal fun ModernProfile(
             AccountToast(message, messageOk)
         }
     }
+}
+
+private fun emailCodeHttpFailure(statusCode: Int): String = when (statusCode) {
+    400 -> "邮箱信息不正确，请检查后重试。"
+    401, 403 -> "当前请求未获授权，请检查账号状态或稍后重试。"
+    404 -> "邮箱验证码服务暂不可用，请稍后重试。"
+    408 -> "验证码请求超时，请稍后重试。"
+    429 -> "验证码发送过于频繁，请等待倒计时结束后重试。"
+    in 500..599 -> "邮件服务暂时异常（HTTP $statusCode），请稍后重试。"
+    in 300..399 -> "验证码服务发生异常跳转，请稍后重试。"
+    else -> "验证码发送请求失败（HTTP $statusCode），请稍后重试。"
+}
+
+private fun emailCodeTransportFailure(error: Throwable): String = when (error) {
+    is java.net.SocketTimeoutException -> "邮件服务响应超时，请稍后重试。"
+    is java.net.UnknownHostException -> "无法连接邮件服务，请检查网络后重试。"
+    is java.net.ConnectException -> "邮件服务连接失败，请检查网络或稍后重试。"
+    is java.io.IOException -> "网络连接异常，请检查网络后重试。"
+    else -> "验证码发送遇到异常，请稍后重试。"
 }
 
 @Composable
