@@ -573,7 +573,10 @@ internal fun ModernProfile(
                                                     val body = response.body()
                                                     val errorText = body?.msg ?: runCatching { response.errorBody()?.string() }.getOrNull()
                                                     messageOk = response.isSuccessful && body?.code == 1
-                                                    message = body?.msg ?: "验证码发送请求失败"
+                                                    message = body?.msg
+                                                        ?: safeRegistrationErrorMessage(errorText)
+                                                        ?: if (!response.isSuccessful) "验证码服务暂时无法响应（HTTP ${response.code()}），请稍后重试。"
+                                                        else "验证码发送请求失败"
                                                     codeCooldown = when {
                                                         response.isSuccessful && body?.code == 1 -> (body?.retryAfterSeconds ?: 0).coerceIn(0, 3600)
                                                         (body?.retryAfterSeconds ?: 0) > 0 -> body!!.retryAfterSeconds.coerceIn(1, 3600)
@@ -679,23 +682,19 @@ internal fun ModernProfile(
                                             password = ""
                                         }
                                     }
-                                } else if (!register && response.isSuccessful) {
-                                    // 登录凭据错误统一提示，避免暴露账号是否存在，也不直接透传 CMS 的内部错误文案。
-                                    message = "账号或密码不正确，请重新输入。"
                                 } else if (!response.isSuccessful) {
-                                    val registrationError = if (register && emailRegister) {
-                                        safeRegistrationErrorMessage(
-                                            runCatching { response.errorBody()?.string() }.getOrNull()
-                                        )
-                                    } else null
-                                    message = when {
-                                        !register -> "账号或密码不正确，请重新输入。"
-                                        registrationError != null -> registrationError
-                                        response.code() in 400..499 -> "注册信息无效，请检查邮箱、验证码和账号信息。"
-                                        else -> "服务器暂时无法响应，请稍后再试。"
+                                    // 网络/网关/服务器状态不能误报为账号密码错误。
+                                    message = when (response.code()) {
+                                        401 -> "登录验证未通过，请检查账号和密码。"
+                                        429 -> "登录请求过于频繁，请稍后再试。"
+                                        in 500..599 -> "登录服务暂时异常（HTTP ${response.code()}），请稍后重试。"
+                                        in 300..399 -> "登录服务返回了异常跳转，请稍后重试。"
+                                        else -> "登录请求未成功（HTTP ${response.code()}），请稍后重试。"
                                     }
-                                } else {
-                                    message = body?.msg ?: "服务器暂时无法响应，请稍后再试。"
+                                } else if (!register) {
+                                    // HTTP 200 下的业务失败才按服务端返回的登录结果提示。
+                                    message = body?.msg?.takeIf { it.isNotBlank() }
+                                        ?: "账号或密码不正确，请重新输入。"
                                 }
                             }.onFailure { error ->
                                 val detail = error.message?.trim()
